@@ -31,6 +31,12 @@ public sealed class SystemInfo
     public bool IsAmdCpu => CpuVendor.Contains("AMD", StringComparison.OrdinalIgnoreCase);
     /// <summary>Ryzen X3D chips rely on AMD's 3D V-Cache driver and Xbox Game Bar to place games on the right cores.</summary>
     public bool HasX3D => Cpu.Contains("X3D", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Ryzen X3D chips with two core dies (7900X3D, 7950X3D, 9900X3D, 9950X3D): only one die has the 3D V-Cache, and
+    /// AMD's driver parks the other one while a game runs.
+    /// </summary>
+    public bool HasDualCcdX3D => HasX3D && System.Text.RegularExpressions.Regex.IsMatch(Cpu, @"\b[79]9[05]0X3D\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
     public string CpuBrand => IsIntelCpu ? "Intel" : IsAmdCpu ? "AMD" : "Other";
 
     public bool HasNvidiaGpu => Gpus.Any(g => g.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
@@ -46,6 +52,13 @@ public sealed class SystemInfo
     /// <summary>AMD Radeon RX 5000 series and newer.</summary>
     public bool HasAmdHagsCapable => Gpus.Any(g => Regex.IsMatch(g, @"\bRX\s?([5-9])\d{3}", RegexOptions.IgnoreCase));
     public bool IsLaptop { get; private set; }
+
+    /// <summary>
+    /// The name of an installed or running app that manages process priorities in real time while you play
+    /// (Process Lasso, CPUCores), or null. Apply recommended then leaves Game Mode as it is, so the two never pull the
+    /// same games in different directions.
+    /// </summary>
+    public string? PriorityManager { get; private set; }
     public bool IsVirtualMachine { get; private set; }
     public bool DomainJoined { get; private set; }
 
@@ -116,8 +129,35 @@ public sealed class SystemInfo
         s.DocumentsInOneDrive = !string.IsNullOrEmpty(oneDriveRoot) &&
                                 docs.StartsWith(oneDriveRoot, StringComparison.OrdinalIgnoreCase);
 
+        s.PriorityManager = DetectPriorityManager(pf, pf86);
+
         Current = s;
         return s;
+    }
+
+    static readonly (string Name, Regex Uninstall, string[] Processes, string? Service, string[] Paths)[] PriorityManagers =
+    {
+        ("Process Lasso", new Regex(@"^Process Lasso\b", RegexOptions.IgnoreCase), new[] { "ProcessLasso", "ProcessGovernor" }, "ProcessGovernor",
+            new[] { @"Process Lasso\ProcessLasso.exe", @"Process Lasso\ProcessGovernor.exe" }),
+        ("CPUCores", new Regex(@"^CPUCores\b", RegexOptions.IgnoreCase), new[] { "CPUCores" }, null, Array.Empty<string>()),
+    };
+
+    /// <summary>Reads only: uninstall entries, the install folder, the background service and running programs.</summary>
+    static string? DetectPriorityManager(string pf, string pf86)
+    {
+        try
+        {
+            var names = WingetService.ReadUninstallNames();
+            foreach (var m in PriorityManagers)
+            {
+                if (names.Any(n => m.Uninstall.IsMatch(n.Trim()))) return m.Name;
+                if (m.Paths.Any(p => File.Exists(Path.Combine(pf, p)) || File.Exists(Path.Combine(pf86, p)))) return m.Name;
+                if (m.Service != null && RegUtil.KeyExists(RegistryHive.LocalMachine, $@"SYSTEM\CurrentControlSet\Services\{m.Service}")) return m.Name;
+                if (m.Processes.Any(p => { try { return System.Diagnostics.Process.GetProcessesByName(p).Length > 0; } catch { return false; } })) return m.Name;
+            }
+        }
+        catch (Exception ex) { Log.Error("Couldn't check for priority managers: " + ex.Message); }
+        return null;
     }
 
     /// <summary>What the slow checks are tied to: they only change with Windows itself (or new hardware, caught by the background re-check).</summary>

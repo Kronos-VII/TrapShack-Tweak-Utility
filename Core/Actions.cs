@@ -64,6 +64,22 @@ public sealed class RegistryAction : TweakAction
     public string ValueKey => $"{HiveName}\\{_path}|{_name}".ToLowerInvariant();
     public string TargetText => Display(_value());
 
+    /// <summary>For the tests: what "Windows default" puts back when there's no backup (null = the value is removed).</summary>
+    public string? DefaultText => _windowsDefault == null ? null : Display(_windowsDefault);
+
+    /// <summary>For the tests: true when the value as Windows has it now equals this setting's Windows default.</summary>
+    public bool CurrentIsDefault(out string current)
+    {
+        var now = RegUtil.Read(_hive, _path, _name);
+        current = now == null ? "(no value)" : Display(now);
+        if (_windowsDefault == null) return now == null;
+        if (now == null) return false;
+        return Same(now, _windowsDefault) || string.Equals(Display(now), Display(_windowsDefault), StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>True when a custom "is it applied" test is used (several values count as applied).</summary>
+    public bool HasMatcher => _matcher != null;
+
     public bool IsMachinePolicy =>
         _hive == RegistryHive.LocalMachine && _path.Contains("\\Policies\\", StringComparison.OrdinalIgnoreCase);
 
@@ -359,6 +375,10 @@ public sealed class ServiceAction : TweakAction
 
     /// <summary>The service this changes (the repair tool leaves services TrapShack manages alone).</summary>
     public string ServiceName => _name;
+    public string TargetMode => _target;
+    public string WindowsDefault => _windowsDefault;
+    /// <summary>For the tests: the startup type the service has right now (sc.exe words), or null.</summary>
+    public string? CurrentStartMode => CurrentMode();
 
     string KeyPath => $@"SYSTEM\CurrentControlSet\Services\{_name}";
 

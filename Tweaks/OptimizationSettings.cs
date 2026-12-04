@@ -13,7 +13,9 @@ public static partial class Catalog
         yield return Mk("opt.gaming-game-mode", Category.Gaming, "Game experience",
             "Game Mode",
             "Optimize your PC for play by turning things off in the background",
-            Always,
+            s => s.PriorityManager != null
+                ? Verdict.Opt($"{s.PriorityManager} manages your games' priorities itself, so Apply recommended leaves Game Mode as you have it.")
+                : Verdict.Rec(),
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\GameBar", "AutoGameModeEnabled", 1, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\GameBar", "AllowAutoGameMode", 1, RegistryValueKind.DWord, null)),
             detail: "Optimize your PC for play by turning things off in the background. Recommended for most PCs.");
@@ -84,7 +86,7 @@ public static partial class Catalog
             "Connected Devices Platform Service",
             "Enables cross-device experiences like phone linking and nearby sharing. Disabling reduces background activity and device interaction logging",
             Always,
-            L(new ServiceAction("CDPSvc", "demand", "auto"),
+            L(new ServiceAction("CDPSvc", "demand", "delayed-auto"),
               new ServiceAction("CDPUserSvc", "demand", "auto")),
             detail: "Enables cross-device experiences like phone linking and nearby sharing. Disabling reduces background activity and device interaction logging. Part of the recommended set.", restart: true, confirm: "Manual or Disabled startup can break Windows Night Light and delay cross-device features (Phone Link, Nearby Sharing, clipboard sync). Choose Automatic if you use Night Light.");
 
@@ -184,7 +186,7 @@ public static partial class Catalog
             "Smooth edges of screen fonts",
             "Apply anti-aliasing to text for smoother, more readable fonts on screen",
             Always,
-            L(new RegistryAction(RegistryHive.CurrentUser, "Control Panel\\Desktop", "FontSmoothing", "2", RegistryValueKind.String, "0")),
+            L(new RegistryAction(RegistryHive.CurrentUser, "Control Panel\\Desktop", "FontSmoothing", "2", RegistryValueKind.String, "2")),
             detail: "Apply anti-aliasing to text for smoother, more readable fonts on screen. Part of the recommended set.", restart: true);
 
         yield return Mk("opt.gaming-narrator-hotkey", Category.Customize, "Accessibility shortcuts",
@@ -212,7 +214,7 @@ public static partial class Catalog
             "Turn off the Mouse Keys shortcut (Alt+Shift+Num Lock)",
             "Enable the keyboard shortcut to activate MouseKeys, which allows using the numeric keypad to control the mouse pointer",
             Always,
-            L(new RegistryAction(RegistryHive.CurrentUser, "Control Panel\\Accessibility\\MouseKeys", "Flags", "130", RegistryValueKind.String, "126")),
+            L(new RegistryAction(RegistryHive.CurrentUser, "Control Panel\\Accessibility\\MouseKeys", "Flags", "130", RegistryValueKind.String, "62")),
             detail: "Enable the keyboard shortcut to activate MouseKeys, which allows using the numeric keypad to control the mouse pointer. Part of the recommended set.");
 
         yield return Mk("opt.security-uac-level", Category.Privacy, "Security",
@@ -226,7 +228,9 @@ public static partial class Catalog
         yield return Mk("opt.security-bitlocker-auto-encryption", Category.Privacy, "Security",
             "Turn off BitLocker automatic encryption",
             "Controls whether Windows can automatically encrypt drives with BitLocker. Has no effect if BitLocker encryption is already active on your device",
-            s => s.IsLaptop ? Verdict.Warn("Automatic encryption protects your files if the laptop is lost or stolen. Leave this off.") : Verdict.Opt("Stops Windows encrypting this PC automatically. A security setting, so it's never applied automatically."),
+            s => s.IsLaptop ? Verdict.Warn("Automatic encryption protects your files if the laptop is lost or stolen. Leave this off.")
+               : s.IsVirtualMachine ? Verdict.Opt("A virtual machine's drive is protected by the host instead.")
+               : Verdict.Rec("Stops Windows encrypting this desktop's drive by itself, for example after a reset or reinstall."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\BitLocker", "PreventDeviceEncryption", 1, RegistryValueKind.DWord, 0)),
             detail: "Controls whether Windows can automatically encrypt drives with BitLocker. Has no effect if BitLocker encryption is already active on your device. Part of the recommended set.", risk: Risk.Advanced);
 

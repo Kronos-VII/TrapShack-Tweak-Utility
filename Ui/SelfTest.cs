@@ -26,7 +26,7 @@ public static class SelfTest
     /// Settings that are left out of the test, and why. These remove things for good, take a long time, or need
     /// something a throwaway Windows doesn't have. Their code is the same kind as the settings that are tested.
     /// </summary>
-    static readonly Dictionary<string, string> LeftOut = new(StringComparer.OrdinalIgnoreCase)
+    internal static readonly Dictionary<string, string> LeftOut = new(StringComparer.OrdinalIgnoreCase)
     {
         ["debloat.onedrive"] = "uninstalls OneDrive (the Sandbox has no OneDrive)",
         ["browsers.edge-remove"] = "uninstalls Microsoft Edge",

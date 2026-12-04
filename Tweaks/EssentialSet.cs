@@ -59,11 +59,11 @@ public static partial class Catalog
             "Disables a few services you rarely need and sets two to Manual.",
             Sometimes,
             L(new ServiceAction("CscService", "disabled", "demand"),
-              new ServiceAction("MapsBroker", "demand", "auto"),
-              new ServiceAction("StorSvc", "demand", "auto"),
+              new ServiceAction("MapsBroker", "demand", "delayed-auto"),
+              new ServiceAction("StorSvc", "demand", "delayed-auto"),
               // Windows Sandbox, Hyper-V, WSL and Docker give their machines internet through this service, and Windows
               // switches it straight back on when they start. On those PCs it's left alone.
-              new ServiceAction("SharedAccess", "disabled", "auto", applicable: () => !RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\hns"))),
+              new ServiceAction("SharedAccess", "disabled", "demand", applicable: () => !RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\hns"))),
             detail: "Disables Offline Files and Internet Connection Sharing (needed for sharing your connection as a hotspot); sets Maps and Storage services to Manual. " +
                     "On PCs with Windows Sandbox, Hyper-V, WSL or Docker, Internet Connection Sharing is left on: they need it for their internet, and Windows turns it back on anyway. " +
                     "Each service goes back to its original startup type when you restore.");

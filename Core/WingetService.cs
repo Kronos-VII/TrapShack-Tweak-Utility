@@ -193,7 +193,7 @@ public static class WingetService
         return null;
     }
 
-    static List<string> ReadUninstallNames()
+    internal static List<string> ReadUninstallNames()
     {
         var list = new List<string>();
         void Scan(RegistryHive hive, RegistryView view)

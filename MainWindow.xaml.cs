@@ -138,6 +138,7 @@ public partial class MainWindow : Window, IPageHost
         CheckReady.TrySetResult();
         if (CheckMode) return;   // the page check opens every page itself; no questions, and nothing written
 
+        StartUpdateChecks();   // quiet background check; a popup only if a newer version is published
         await OfferToFinishInterruptedApplyAsync();
 
         if (!_engine.State.Has("app.welcomed"))
@@ -1170,14 +1171,15 @@ public partial class MainWindow : Window, IPageHost
             if (IsOptimizations)
             {
                 var area = _cat;
-                return area != null ? v => v.PageKey == area : v => PageDefs.Get(v.PageKey).Section == PageDefs.Optimizations;
+                // "all areas" leaves Customization alone: it has its own Apply recommended and Undo
+                return area != null ? v => v.PageKey == area : v => PageDefs.Get(v.PageKey).Section == PageDefs.Optimizations && v.PageKey != "customize";
             }
             var key = _page.Key; return v => v.PageKey == key;
         }
         if (_hub)
         {
             var section = _hubSection;
-            var keys = PageDefs.All.Where(p => p.Section == section).Select(p => p.Key).ToHashSet();
+            var keys = PageDefs.All.Where(p => p.Section == section && p.Key != "customize").Select(p => p.Key).ToHashSet();
             return v => keys.Contains(v.PageKey);
         }
         return null;
@@ -1226,7 +1228,20 @@ public partial class MainWindow : Window, IPageHost
     /// What Home's Apply recommended covers: everything recommended for this PC, except Customization picks that are
     /// a matter of taste (those are applied from the Customization page's own Apply recommended).
     /// </summary>
-    static bool InHomeSet(TweakVM v) => v.V.Fit == Fit.Recommended && !Recommended.PersonalChoice.Contains(v.T.Id);
+    /// <summary>
+    /// Every setting Apply recommended stands for in a scope (null = Home), whether it's on already or not.
+    /// The button applies the ones that are off; the tests use the same list, so they check exactly what it does.
+    /// </summary>
+    internal List<TweakVM> RecommendedSet(Func<TweakVM, bool>? scope)
+    {
+        // taste-only Customization picks are applied only from the Customization page itself
+        var personalOk = scope != null && _vms.Where(scope).ToList() is { Count: > 0 } scoped && scoped.All(v => v.PageKey == "customize");
+        return _vms.Where(v => scope == null ? InHomeSet(v)
+                             : scope(v) && v.V.Fit == Fit.Recommended && (personalOk || (v.PageKey != "customize" && !Recommended.PersonalChoice.Contains(v.T.Id)))).ToList();
+    }
+
+    /// <summary>Home applies every recommended setting except the Customization page's: those only come from its own button.</summary>
+    static bool InHomeSet(TweakVM v) => v.V.Fit == Fit.Recommended && v.PageKey != "customize" && !Recommended.PersonalChoice.Contains(v.T.Id);
 
     void OnHomeClean(object sender, RoutedEventArgs e) => SelectNav("cleaner");
 
@@ -1246,13 +1261,10 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_busy) return;
 
-        // taste-only Customization picks are applied only from the Customization page itself
-        var personalOk = scope != null && _vms.Where(scope).ToList() is { Count: > 0 } scoped && scoped.All(v => v.PageKey == "customize");
         // a loaded profile applies its own list (only settings that are off and allowed on this PC)
         var todo = profile != null
             ? profile.Where(v => !v.IsOn && v.CanToggle && !v.T.OneShot).ToList()
-            : _vms.Where(v => (scope == null ? InHomeSet(v) : scope(v) && v.V.Fit == Fit.Recommended && (personalOk || !Recommended.PersonalChoice.Contains(v.T.Id)))
-                              && !v.IsOn && !(v.T.OneShot && RanRecently(v.T))).ToList();
+            : RecommendedSet(scope).Where(v => !v.IsOn && !(v.T.OneShot && RanRecently(v.T))).ToList();
         // settings first, one-time clean-ups after them, and Disk Cleanup last (it then carries on in the background)
         todo = todo.OrderBy(v => !v.T.OneShot ? 0 : v.T.Id == DiskCleanupId ? 2 : 1).ToList();
         var cleanupStarted = false;
@@ -1273,6 +1285,9 @@ public partial class MainWindow : Window, IPageHost
                     ? $"TrapShack will apply {todo.Count} setting{(todo.Count == 1 ? "" : "s")} from the profile:\n\n{lines}\n\n"
                     : $"TrapShack will apply {todo.Count} setting{(todo.Count == 1 ? "" : "s")} chosen for this PC " +
                       $"({_sys.OsName}, {_sys.CpuBrand} CPU, {GpuBrand}):\n\n{lines}\n\n") +
+                (todo.Any(v => v.T.Id == "clean.bitlocker")
+                    ? "BitLocker: the system drive is decrypted in the background. The PC stays usable while it runs, which can take an hour or more.\n\n"
+                    : "") +
                 "A restore point is created first, and every change can be switched off again.", "Apply"))
             return;
 
@@ -1910,29 +1925,7 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_update == null) return;
         if (!Dialogs.Confirm(this, "Update TrapShack", "TrapShack will download the new version, close, and open again by itself. Your settings and undo data are kept.", "Update now", "Not now")) return;
-        UpdInstall.IsEnabled = false; UpdCheck.IsEnabled = false;
-        UpdBar.Value = 0; UpdBar.Visibility = Visibility.Visible;
-        UpdStatus.Foreground = (Brush)FindResource("MutedBrush");
-        UpdStatus.Text = "Downloading…";
-        try
-        {
-            var file = await Updater.DownloadAsync(_update, new Progress<(long Done, long Total)>(p =>
-            {
-                if (p.Total <= 0) { UpdStatus.Text = "Downloading… " + WingetService.FormatMb(p.Done); return; }
-                var f = (double)p.Done / p.Total; UpdBar.Value = f;
-                UpdStatus.Text = $"Downloading…  {WingetService.FormatPair(p.Done, p.Total)}  ·  {(int)(f * 100)}%";
-            }));
-            UpdStatus.Text = "Installing and restarting…";
-            Updater.StartSwap(file);
-            Application.Current.Shutdown();
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Update failed: " + ex.Message);
-            UpdStatus.Text = "The update did not work: " + ex.Message;
-            UpdBar.Visibility = Visibility.Collapsed;
-            UpdInstall.IsEnabled = true; UpdCheck.IsEnabled = true;
-        }
+        await InstallUpdateAsync();
     }
 
     void StopSensors() => MonitorPanel.Hide();

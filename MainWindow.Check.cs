@@ -11,6 +11,9 @@ namespace TrapShack;
 /// </summary>
 public partial class MainWindow
 {
+    /// <summary>Every setting as the app shows it (with its verdict for this PC), for the Apply recommended checks.</summary>
+    internal IReadOnlyList<TweakVM> CheckVms => _vms;
+
     /// <summary>True only during the page check: no welcome or "interrupted change" question at startup.</summary>
     public static bool CheckMode;
 

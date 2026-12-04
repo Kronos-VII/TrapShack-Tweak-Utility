@@ -12,9 +12,9 @@ public static partial class Catalog
         yield return Mk("opt.power-display-timeout", Category.Performance, "Display",
             "Turn off the display",
             "Plugged in: Never. On battery: 5 minutes.",
-            s => s.IsLaptop ? Verdict.Rec("Sets separate plugged-in and on-battery values, so it also changes how the laptop behaves on battery.") : Verdict.Rec(),
+            s => Verdict.Opt("A personal choice with no effect on games. A screen that never turns off can burn in on OLED monitors."),
             L(new PowerCfgAction("Turn off the display", "7516b95f-f776-4464-8c53-06167f40cc99", "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e", 0, 300, 300, 180)),
-            detail: "Specifies the period of inactivity before Windows turns off the display. Changes the active power plan. Restore puts back your previous values. Part of the recommended set.");
+            detail: "Specifies the period of inactivity before Windows turns off the display. Changes the active power plan. Restore puts back your previous values.");
         yield return Mk("opt.power-harddisk-timeout", Category.Performance, "Hard Disk",
             "Turn off hard disk after",
             "Plugged in: Never. On battery: 600 s.",
@@ -36,9 +36,9 @@ public static partial class Catalog
         yield return Mk("opt.power-sleep-timeout", Category.Performance, "Sleep",
             "Put the computer to sleep",
             "Plugged in: Never. On battery: 15 minutes.",
-            s => s.IsLaptop ? Verdict.Rec("Sets separate plugged-in and on-battery values, so it also changes how the laptop behaves on battery.") : Verdict.Rec(),
+            s => Verdict.Opt("A personal choice with no effect on games: the PC just stays on at full power when you walk away."),
             L(new PowerCfgAction("Put the computer to sleep", "238c9fa8-0aad-41ed-83f4-97be242c8f20", "29f6c1db-86da-48c5-9fdb-f2b67b1f44da", 0, 900, 900, 600)),
-            detail: "Specifies the period of inactivity before Windows puts the computer to sleep. Changes the active power plan. Restore puts back your previous values. Part of the recommended set.");
+            detail: "Specifies the period of inactivity before Windows puts the computer to sleep. Changes the active power plan. Restore puts back your previous values.");
         yield return Mk("opt.power-wake-timers", Category.Performance, "Sleep",
             "Allow wake timers",
             "Plugged in: Disable. On battery: Disable.",
@@ -126,9 +126,11 @@ public static partial class Catalog
         yield return Mk("opt.power-processor-core-parking-min-cores", Category.Performance, "Processor Power Management",
             "CPU Core Parking Minimum Cores",
             "Plugged in: 0%. On battery: 0%.",
-            s => s.IsLaptop ? Verdict.Rec("Sets separate plugged-in and on-battery values, so it also changes how the laptop behaves on battery.") : Verdict.Rec(),
+            s => s.IsAmdCpu && s.HasDualCcdX3D
+                ? Verdict.Warn("Your dual-CCD Ryzen X3D chip relies on AMD's driver parking the cores without 3D V-Cache while you game. Leave this to Windows and AMD.")
+                : Verdict.Opt("Windows already keeps every core awake when plugged in. 0% lets cores sleep, which saves power but can add latency in games."),
             L(new PowerCfgAction("CPU Core Parking Minimum Cores", "54533251-82be-4824-96c1-47b60b740d00", "0cc5b647-c1df-4637-891a-dec35c318583", 0, 0, 100, 10)),
-            detail: "Set the minimum percentage of CPU cores that must remain active and responsive. Changes the active power plan. Restore puts back your previous values. Part of the recommended set.");
+            detail: "Set the minimum percentage of CPU cores that must remain active and responsive. Changes the active power plan. Restore puts back your previous values.");
         yield return Mk("opt.power-processor-energy-performance-preference", Category.Performance, "Processor Power Management",
             "Processor Energy Performance Preference",
             "Plugged in: 0%. On battery: 50%.",

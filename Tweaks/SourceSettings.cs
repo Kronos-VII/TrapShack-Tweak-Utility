@@ -469,7 +469,7 @@ public static partial class Catalog
             "Show the file icon on thumbnails",
             "A small type icon in the corner of each picture preview.",
             s => Verdict.Rec(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ShowTypeOverlay", 1, RegistryValueKind.DWord, 0)),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ShowTypeOverlay", 1, RegistryValueKind.DWord, 1)),
             detail: "A small type icon in the corner of each picture preview. About this setting: Shows file type icon overlay on bottom-right corner of thumbnail previews.");
 
         yield return Choice("Icon cache size", "Windows default", Mk("cz.explorer-customization-icon-cache-size.windows-default", Category.Customize, "File Explorer",
@@ -561,7 +561,7 @@ public static partial class Catalog
             "Hide drive letters",
             "Drives show their names without C:, D: and so on.",
             s => Verdict.Opt(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ShowDriveLettersFirst", 2, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 2, RegistryValueKind.DWord, null)),
             detail: "Drives show their names without C:, D: and so on. About this setting: Displays drive letters (C:, D:) before drive names in This PC.");
 
         yield return Mk("cz.explorer-customization-compressed-color", Category.Customize, "File Explorer",

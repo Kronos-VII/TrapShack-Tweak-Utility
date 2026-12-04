@@ -12,7 +12,7 @@ Options: `build.bat -Run`, `-Clean`, `-Debug`. If a build fails, send `build.log
 Double-click `push.bat`. First run it sets up git here and points it at https://github.com/Kronos-VII/TrapShack-PC-Panel, then asks for a one-line description, commits and pushes.
 
 ## Updating the app
-Settings > Updates > Check for updates. TrapShack reads the newest GitHub release, and if its version is higher than the running one it downloads the attached .exe, closes, swaps itself and reopens. To ship an update: run `push.bat` (saves the code), then double-click `release.bat`. It raises the version number, builds, asks what changed and publishes the release. It installs and signs in to the GitHub CLI the first time.
+TrapShack checks GitHub by itself a few seconds after it opens and every 6 hours while it stays open (Settings > Updates > Check for updates does the same on demand). When the newest release's version is higher than the running one, a popup shows what changed with **Update now** and **Later**; it waits until no apply or other dialog is in progress, asks once per version each time the app runs, and stays quiet when offline. Update now downloads the attached .exe, checks it against the size and SHA-256 fingerprint GitHub lists for it (a mismatch is thrown away and nothing changes), closes, swaps itself and reopens. An .exe uploaded by hand without a new version number is never offered: publish with `release.bat`. A release the PC already runs is never offered again, even when its version number was set wrong: the app compares its own file with the SHA-256 fingerprint GitHub lists for the release's .exe, and the updater notes the release it installed in `C:\ProgramData\TrapShack\installed-release.txt`. To ship an update: run `push.bat` (saves the code), then double-click `release.bat`. It raises the version number, builds, asks what changed and publishes the release. It installs and signs in to the GitHub CLI the first time.
 The version number is only used behind the scenes so the app can tell an update is newer; it is never shown in the app. GitHub turns spaces in attached file names into dots, so each release also carries `TrapShack Tweak Utility.zip`: unzipped, it gives `TrapShack Tweak Utility.exe` with its proper name. Updating from inside the app keeps the name the program already has.
 
 ## Layout
@@ -29,6 +29,12 @@ Ui/        page list (PageDefs.cs), what "recommended" means (Recommended.cs), v
 * **List pages** (Debloat, Optimizations, Apps, Debloat apps, PC Cleaner, Utilities, Startup apps, Restore points, Settings): the categories are listed on the left with their counts; the chosen category's settings show on the right as 64 px rows in two columns. Search looks through every category. Optimizations is one page: its areas are listed gaming first, updates last; Debloat lists Gaming first and Windows AI and Windows Update last.
 * **Utilities**: Windows' own repair tools (DISM then SFC, Windows Update reset, network fixes, drive optimise, Xbox and audio fixes, reports) run in a pop-up terminal that only opens while a tool runs, plus shortcuts to Windows tools. Edit `Core/UtilityCatalog.cs` to add more.
 * **PC Cleaner**: scans for temporary files and caches with the safe winapp2.ini rules, then cleans what you keep ticked (see Assets/Cleaner/LICENSES.txt).
+  A scan reads each folder once (names, sizes and dates together); only files written in the last 24 hours are checked
+  for being held open by a program. Cleaning runs three rules at a time and deletes big rules' files four at a time;
+  a file two rules both found is deleted and counted once. The result shows what was really freed.
+* **BitLocker**: on desktops, Apply recommended (Home and Debloat) decrypts the system drive in the background and stops
+  Windows encrypting it again by itself. Laptops keep encryption (Caution, never automatic); virtual machines are optional.
+  A drive whose BitLocker is only paused still counts as encrypted.
 * The colour-wheel button at the top right opens Settings > Appearance. The sidebar shows Windows and the CPU and graphics makers it detected (for example "AMD CPU · NVIDIA GPU").
 * **Settings** has a colour wheel for the accent colour (the whole app recolours as you drag), a **Light theme** switch (soft grey, the terminal stays dark),
   and **Profiles**: *Save profile* writes the settings that are on to a `.tsprofile` file; *Load profile* applies that file on another PC
@@ -40,6 +46,8 @@ Ui/        page list (PageDefs.cs), what "recommended" means (Recommended.cs), v
   stuck. Values and services TrapShack's own settings set are never listed: those are the verified tweaks.
 * **Apps detection** (`Core/AppDetect.cs`): every app is found by its uninstall entry (machine and per-user, 64- and 32-bit), its
   install folder, a winget portable install, or winget's list, so per-user installs such as Brave, Discord or Spotify show as installed.
+* **Game Mode and priority managers**: when Process Lasso or CPUCores is installed or running, Apply recommended leaves
+  Game Mode as it is (Optional instead of Recommended), so the two never manage the same games' priorities at once.
 * **Settings → Updates → Shortcuts**: creates Desktop and Start menu shortcuts to the running copy of the app. The card below it
   lists what TrapShack needs (nothing to install; winget only for the Apps page; PawnIO only for CPU temperatures).
 * **Utilities → DNS**: switch every connected adapter to Cloudflare, Google or Quad9 (IPv4 and IPv6), back to Automatic, or time each server from this PC.
@@ -53,11 +61,12 @@ Each page and hub has a **Quick actions** menu: *Apply recommended settings* and
 restore point first, is all-or-nothing per setting, and survives restarts (settings are written to the registry, services and tasks).
 
 * **Home** applies everything recommended for this PC in one go: the standard debloat set of the two debloat sources, plus every
-  optimisation the optimisation source recommends, with nothing applied twice. Customization picks that are only a matter of taste
-  (taskbar size, Explorer layout and so on) are left out here and applied from the Customization page's own button.
+  optimisation the optimisation source recommends, with nothing applied twice. Nothing on the Customization page is applied
+  here: those settings come only from the Customization page's own button.
 * **Every other page** applies only that page's recommended settings. The Customization page (inside Optimizations) applies the
   optimisation source's recommended customisation settings shown on that page, with one change: the taskbar goes to the left
   instead of the centre. It never changes anything shown on another page.
+  Optimizations' "all areas" Apply recommended and Revert leave the Customization page alone too.
 * Debloat's recommended set is the list in `Ui/Recommended.cs`. Optimizations follow the optimisation source's recommended value for
   each setting (`opt.*` settings carry it, `Recommended.OptimizationRecommended` lists the others). Where the source recommends
   Windows' own default there is nothing to change, so that switch simply stays off.
@@ -125,9 +134,20 @@ stutters for a while. They are still measured, so you can see their size and tic
    the sensors, startup apps, restore points, what the cleaner would find (nothing is deleted), winget and the
    Utilities' programs, then opens every page once and saves a picture of it. Every value the app can change is read
    before and after, and the report shows they're identical. Nothing is switched, removed, cleaned or installed.
-3. **Windows Sandbox, everything for real** (a throwaway copy of Windows, wiped when it closes): every page, every
-   setting switched on, checked, switched off and checked to be exactly as before, then every feature, every utility,
-   the one-time actions and the app removals. It refuses to run anywhere but the Sandbox or a GitHub build machine.
+   It also writes **What Apply recommended would change.txt**: for Home, Debloat, Optimizations and Customization,
+   every setting the button would apply on this PC, each registry value, service or task with its value now. And it
+   checks that no two recommended settings write the same value differently (they would undo each other).
+3. **Windows Sandbox, everything for real** (a throwaway copy of Windows, wiped when it closes):
+   * every page;
+   * every setting's "Windows default" compared with the fresh Windows, before anything changes;
+   * **Apply recommended for real**, with this PC's own list (handed over from step 2) plus the Sandbox's: everything
+     applied together and checked still on, the app's memory restarted from disk, applied a second time, everything
+     undone, and every value the app can change compared with how it started (and no backups left behind). Then the
+     same for Customization;
+   * every setting switched on, checked, switched off and checked to be exactly as before, one by one;
+   * every feature, every utility, the one-time actions and the app removals.
+   It refuses to run anywhere but the Sandbox or a GitHub build machine. The test code lives in `Ui/SelfTest.cs`,
+   `Ui/FullTest.cs` and `Ui/DeepCheck.cs`.
 4. Everything is packed into **TrapShack test results.zip** next to the .bat. Send that one file.
 
 Needs Windows Sandbox turned on for part 3 (Windows 11 Pro: "Turn Windows features on or off" > Windows Sandbox);

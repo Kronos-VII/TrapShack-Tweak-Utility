@@ -148,33 +148,41 @@ public partial class App : Application
         DispatcherUnhandledException += (_, ev) => { Log.Error("Sandbox test: " + ev.Exception); ev.Handled = true; };
         System.IO.Directory.CreateDirectory(outDir);
         var window = TrapShack.Ui.SelfTest.MakeWindow(out var progress, out var done, heading: "TrapShack full test",
-            runningNote: "Part 1: every page.  Part 2: every setting on, checked, off, checked.  Part 3: every feature, utility, one-time action and app removal, for real. " +
+            runningNote: "Part 1: every page.  Part 2: Apply recommended for real, then everything undone and compared.  Part 3: every setting on, checked, off, checked.  Part 4: every feature, utility, one-time action and app removal, for real. " +
                          "This all happens inside the Sandbox, which is thrown away when it closes. It takes a while; you can leave it.",
             doneNote: "Finished. The results are already on your PC; the Sandbox can be closed.");
         window.Show();
         var started = DateTime.Now;
         var parts = new List<(string, string, int)>();
 
-        int pageFails;
+        int pageFails, applyFails;
         try
         {
-            var pages = await TrapShack.Ui.FullTest.RunPageCheck(System.IO.Path.Combine(outDir, "Pages"), progress);
-            System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "TrapShack page check.txt"),
-                string.Join("\n", pages.Select(r => $"[{r.Outcome}] {r.Name}" + (r.Detail != null ? "\n      " + r.Detail.Replace("\n", "\n      ") : ""))));
+            var all = await TrapShack.Ui.FullTest.RunPageCheck(System.IO.Path.Combine(outDir, "Pages"), progress);
+            static string Lines(IEnumerable<TrapShack.Ui.FullTest.Row> rows) =>
+                string.Join("\n", rows.Select(r => $"[{r.Outcome}] {r.Name}" + (r.Detail != null ? "\n      " + r.Detail.Replace("\n", "\n      ") : "")));
+            var pages = all.Where(r => r.Part != "Apply recommended").ToList();
+            var apply = all.Where(r => r.Part == "Apply recommended").ToList();
+            System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "TrapShack page check.txt"), Lines(pages));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "TrapShack Apply recommended check.txt"),
+                "Apply recommended, for real: everything applied together, the app restarted, applied again, everything undone, every value compared.\n" +
+                "CHECK = a difference to look at (not counted as a failure).\n\n" + Lines(apply));
             pageFails = pages.Count(r => r.Outcome == "FAIL");
+            applyFails = apply.Count(r => r.Outcome == "FAIL");
         }
-        catch (Exception ex) { Log.Error("Page check crashed: " + ex); pageFails = -1; }
+        catch (Exception ex) { Log.Error("Page check crashed: " + ex); pageFails = -1; applyFails = -1; }
         parts.Add(("Part 1: every page", "TrapShack page check.txt + Pages folder", pageFails));
+        parts.Add(("Part 2: Apply recommended for real, undo, everything back exactly", "TrapShack Apply recommended check.txt", applyFails));
 
         int settingFails;
         try { settingFails = await Task.Run(() => TrapShack.Ui.SelfTest.Run(outDir, progress)); }
         catch (Exception ex) { Log.Error("Self-test crashed: " + ex); settingFails = -1; }
-        parts.Add(("Part 2: every setting on and off", "TrapShack self-test.txt", settingFails));
+        parts.Add(("Part 3: every setting on and off, one by one", "TrapShack self-test.txt", settingFails));
 
         int extraFails;
         try { extraFails = await Task.Run(() => TrapShack.Ui.FullTest.RunSandboxExtras(outDir, progress)); }
         catch (Exception ex) { Log.Error("Features test crashed: " + ex); extraFails = -1; }
-        parts.Add(("Part 3: features, utilities, one-time actions, removals", "TrapShack features and one-time actions.txt", extraFails));
+        parts.Add(("Part 4: features, utilities, one-time actions, removals", "TrapShack features and one-time actions.txt", extraFails));
 
         var summary = TrapShack.Ui.FullTest.WriteSummary(outDir, "Windows Sandbox", started, parts);
         var total = parts.Any(p => p.Item3 < 0) ? -1 : parts.Sum(p => p.Item3);

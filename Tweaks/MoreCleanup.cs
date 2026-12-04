@@ -118,17 +118,44 @@ public static partial class Catalog
 
         yield return Mk("clean.bitlocker", Category.Debloat, Deep,
             "Turn off BitLocker on the system drive",
-            "Decrypts the system drive. Do not use without your recovery key.",
-            s => Verdict.Warn("Decrypting removes disk encryption protection. Laptops are exposed if lost or stolen."),
+            "Decrypts the system drive in the background. Your files stay as they are.",
+            s => s.IsVirtualMachine ? Verdict.Opt("A virtual machine's drive is protected by the host instead.")
+               : s.IsLaptop ? Verdict.Warn("Decrypting removes disk encryption. A laptop's files are exposed if it's lost or stolen.")
+               : Verdict.Rec("Software encryption costs SSD speed, and a desktop that stays at home gains little from it."),
             L(new CustomAction(
-                "Run Disable-BitLocker on the system drive (restore runs Enable-BitLocker)",
-                isApplied: () => SlowCheck.Get("bitlocker.off", () =>
-                    Shell.PowerShell("(Get-BitLockerVolume -MountPoint $env:SystemDrive).ProtectionStatus -eq 'On'").Output.Trim().Equals("False", StringComparison.OrdinalIgnoreCase)),
-                apply: () => { SlowCheck.Forget("bitlocker.off"); Ps("Disable-BitLocker -MountPoint $env:SystemDrive"); },
+                "Decrypt the system drive with Windows' own BitLocker interface (restore runs Enable-BitLocker)",
+                isApplied: () => SlowCheck.Get("bitlocker.off", () => BitLockerState() is "off" or "decrypting" or "none"),
+                apply: () =>
+                {
+                    SlowCheck.Forget("bitlocker.off");
+                    var r = Shell.PowerShell(BitLockerVolume +
+                        "if (-not $v) { 'none'; exit 0 }" +
+                        "$r = Invoke-CimMethod -InputObject $v -MethodName Decrypt;" +
+                        "if ($r.ReturnValue -ne 0) { throw ('Windows refused to decrypt (code ' + $r.ReturnValue + ')') }", 120_000);
+                    if (!r.Ok) throw new InvalidOperationException((r.Output + r.Error).Trim());
+                },
                 revert: _ => { SlowCheck.Forget("bitlocker.off"); Ps("Enable-BitLocker -MountPoint $env:SystemDrive -EncryptionMethod XtsAes128 -RecoveryPasswordProtector"); })),
-            detail: "Decryption takes a while in the background. Restore re-encrypts with a new recovery password you must save.",
+            detail: "Decryption runs in the background and the PC stays usable; it can take an hour or more on a big drive. " +
+                    "A drive whose BitLocker is only paused is still encrypted, so it counts as on. " +
+                    "Restore re-encrypts with a new recovery password you must save.",
             risk: Risk.Advanced,
             confirm: "This decrypts your system drive. Continue?");
+    }
+
+    /// <summary>The system drive's BitLocker volume, through the WMI class every Windows edition has (device encryption included).</summary>
+    const string BitLockerVolume =
+        "$v = Get-CimInstance -Namespace root/cimv2/Security/MicrosoftVolumeEncryption -ClassName Win32_EncryptableVolume " +
+        "-Filter \"DriveLetter='$env:SystemDrive'\" -ErrorAction SilentlyContinue;";
+
+    /// <summary>"none" (no BitLocker here), "off" (fully decrypted), "decrypting", or "on" (encrypted, encrypting or paused).</summary>
+    static string BitLockerState()
+    {
+        var r = Shell.PowerShell(BitLockerVolume +
+            "if (-not $v) { 'none'; exit 0 }" +
+            "$c = (Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus).ConversionStatus;" +
+            "switch ($c) { 0 { 'off' } 3 { 'decrypting' } default { 'on' } }", 60_000);
+        var answer = r.Output.Trim().ToLowerInvariant();
+        return answer is "none" or "off" or "decrypting" or "on" ? answer : "none";
     }
 
     static void Dism(string args)

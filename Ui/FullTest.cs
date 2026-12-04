@@ -64,7 +64,10 @@ public static class FullTest
     }
 
     /// <summary>Runs <paramref name="work"/> but stops waiting after <paramref name="limit"/>.</summary>
-    static (bool Finished, T? Value, Exception? Error) Within<T>(TimeSpan limit, Func<T> work)
+    internal static (bool Finished, bool Value, Exception? Error) Within(TimeSpan limit, Action work) =>
+        Within(limit, () => { work(); return true; });
+
+    internal static (bool Finished, T? Value, Exception? Error) Within<T>(TimeSpan limit, Func<T> work)
     {
         var task = Task.Run(work);
         try { return task.Wait(limit) ? (true, task.Result, null) : (false, default, null); }
@@ -129,6 +132,40 @@ public static class FullTest
                 {
                     rows.Add(new(part, name, "FAIL", "opening it crashed: " + ex.Message + Extra()));
                 }
+            }
+
+            // ---- Apply recommended: the same lists the buttons use
+            var outDir = Path.GetDirectoryName(Path.GetFullPath(picturesDir))!;
+            void Say(string what) => progress?.Invoke(pages.Count, pages.Count + 1, what);
+            var all = w.CheckVms.Select(v => v.T).ToList();
+            if (SelfTest.Allowed)
+            {
+                // Windows Sandbox: defaults first, while this copy of Windows is still untouched
+                Say("Comparing every setting's Windows default with this fresh Windows");
+                rows.AddRange(await Task.Run(() => DeepCheck.Defaults(all)));
+                rows.AddRange(DeepCheck.Conflicts(w));
+
+                // Apply recommended for real: this Sandbox's list plus your PC's own list (handed over by the PC scan)
+                var byId = w.CheckVms.GroupBy(v => v.T.Id).ToDictionary(g => g.Key, g => g.First());
+                var (pcHome, pcCustomize) = DeepCheck.ReadPcIds(outDir);
+                // a setting for your PC's hardware runs here only if it just writes registry values (as in the one-by-one test)
+                static bool RegistryOnly(Tweak t) => t.Actions.All(a => a is RegistryAction or RegistryDeleteAction or RegistryBitAction or RegistryKeyAction);
+                List<Tweak> Merge(IEnumerable<TweakVM> here, List<string> pc) =>
+                    here.Select(v => v.T)
+                        .Concat(pc.Where(byId.ContainsKey).Select(id => byId[id]).Where(v => v.V.Fit != Fit.Unavailable || RegistryOnly(v.T)).Select(v => v.T))
+                        .Distinct().ToList();
+                var pcNote = pcHome.Count > 0 ? "this Sandbox's list + your PC's list" : "this Sandbox's list; your PC's list wasn't handed over";
+                var home = Merge(w.RecommendedSet(null), pcHome);
+                var customize = Merge(w.RecommendedSet(v => v.PageKey == "customize"), pcCustomize);
+                rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"Home ({pcNote})", home, all, Say)));
+                rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"Customization ({pcNote})", customize, all, Say)));
+            }
+            else
+            {
+                // your PC: reads only
+                Say("Listing what each Apply recommended would change (reads only)");
+                rows.AddRange(DeepCheck.DryRun(w, outDir));
+                rows.AddRange(DeepCheck.Conflicts(w));
             }
         }
         catch (Exception ex)

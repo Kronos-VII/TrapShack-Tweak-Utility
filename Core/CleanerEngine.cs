@@ -44,6 +44,8 @@ public sealed class CleanScan
 {
     public CleanRule Rule { get; init; } = null!;
     public List<string> Files { get; } = new();
+    /// <summary>The size of each file in <see cref="Files"/>, same order, read while scanning so cleaning needn't ask again.</summary>
+    public List<long> Sizes { get; } = new();
     public List<(string Key, string? Value)> Registry { get; } = new();
     public long Bytes { get; set; }
     public int Count => Files.Count + Registry.Count;
@@ -338,12 +340,15 @@ public static class CleanerEngine
                 foreach (var dir in Resolve(fk.Path))
                 {
                     if (!Directory.Exists(dir)) continue;
-                    foreach (var f in Files(dir, patterns, excl, recurse, token))
+                    var recent = DateTime.UtcNow.AddHours(-RecentHours);
+                    foreach (var (f, size, written) in Files(dir, patterns, excl, recurse, token))
                     {
                         if (IsExcluded(f, excl) || IsProtected(f) || !seen.Add(f)) continue;
-                        var size = DeletableSize(f);
-                        if (size < 0) continue;   // in use: it could not be deleted anyway
+                        // only a recently written file can be held open by a running program; checking every file
+                        // was the slow part of a scan, so older ones skip the check (cleaning reports what it really freed)
+                        if (written > recent && !Deletable(f)) continue;
                         res.Files.Add(f);
+                        res.Sizes.Add(size);
                         res.Bytes += size;
                     }
                 }
@@ -366,39 +371,81 @@ public static class CleanerEngine
         return res;
     }
 
-    static IEnumerable<string> Files(string root, string[] patterns, List<(string Dir, string? Pattern)> excl, bool recurse, CancellationToken token)
+    const int RecentHours = 24;
+
+    /// <summary>
+    /// Every file under <paramref name="root"/> matching one of the patterns, with its size and last-write time read
+    /// in the same pass (one directory read gives all three, instead of asking Windows again for every file).
+    /// Patterns follow the same rules as Windows' own file search. Linked folders (junctions) are never followed,
+    /// folders excluded by the rule are never entered, and folders Windows refuses to open are skipped.
+    /// </summary>
+    static IEnumerable<(string Path, long Size, DateTime Written)> Files(string root, string[] patterns,
+        List<(string Dir, string? Pattern)> excl, bool recurse, CancellationToken token)
     {
         var scanRoot = root.TrimEnd('\\') + "\\";
-        if (excl.Any(r => r.Pattern == null && scanRoot.StartsWith(r.Dir, StringComparison.OrdinalIgnoreCase))) yield break;
-        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var p in patterns)
+        if (excl.Any(r => r.Pattern == null && scanRoot.StartsWith(r.Dir, StringComparison.OrdinalIgnoreCase))) return Array.Empty<(string, long, DateTime)>();
+        var exprs = patterns.Select(FileSystemName.TranslateWin32Expression).ToArray();
+        var skipDirs = excl.Where(r => r.Pattern == null).Select(r => r.Dir).ToArray();
+        var options = new EnumerationOptions
         {
-            IEnumerable<string> files;
-            try { files = Directory.EnumerateFiles(root, p).ToList(); } catch { files = Array.Empty<string>(); }
-            foreach (var f in files) if (seen.Add(f)) yield return f;
-        }
-        if (!recurse) yield break;
-        List<string> dirs;
-        try { dirs = Directory.EnumerateDirectories(root).Where(d => (File.GetAttributes(d) & FileAttributes.ReparsePoint) == 0).ToList(); }
-        catch { yield break; }
-        foreach (var d in dirs)
+            RecurseSubdirectories = recurse,
+            IgnoreInaccessible = true,
+            AttributesToSkip = 0,          // hidden and system files are cleaned too, as before
+            ReturnSpecialDirectories = false,
+        };
+        return new FileSystemEnumerable<(string, long, DateTime)>(root,
+            (ref FileSystemEntry e) => (e.ToFullPath(), e.Length, e.LastWriteTimeUtc.UtcDateTime), options)
         {
-            token.ThrowIfCancellationRequested();
-            foreach (var f in Files(d, patterns, excl, true, token)) yield return f;
-        }
+            ShouldIncludePredicate = (ref FileSystemEntry e) =>
+            {
+                if (e.IsDirectory) return false;
+                foreach (var x in exprs) if (FileSystemName.MatchesWin32Expression(x, e.FileName, ignoreCase: true)) return true;
+                return false;
+            },
+            ShouldRecursePredicate = (ref FileSystemEntry e) =>
+            {
+                token.ThrowIfCancellationRequested();
+                if ((e.Attributes & FileAttributes.ReparsePoint) != 0) return false;
+                if (skipDirs.Length == 0) return true;
+                var full = e.ToFullPath() + "\\";
+                foreach (var d in skipDirs) if (full.StartsWith(d, StringComparison.OrdinalIgnoreCase)) return false;
+                return true;
+            },
+        };
     }
 
     // ------------------------------------------------------------------------------------------ clean (deletes)
-    public static (int Count, long Bytes) Clean(CleanScan scan, CancellationToken token)
+    /// <summary>
+    /// Deletes what a scan found. Big rules delete several files at once. When several rules are cleaned at the same
+    /// time, pass one shared <paramref name="claimed"/> set so a file two rules both found is deleted and counted once.
+    /// </summary>
+    public static (int Count, long Bytes) Clean(CleanScan scan, CancellationToken token,
+        System.Collections.Concurrent.ConcurrentDictionary<string, byte>? claimed = null)
     {
         int count = 0; long bytes = 0;
         var regExcl = RegExclusions(scan.Rule);
-        foreach (var f in scan.Files)
+        var haveSizes = scan.Sizes.Count == scan.Files.Count;
+
+        void One(int i)
         {
-            token.ThrowIfCancellationRequested();
-            try { var size = new FileInfo(f).Length; File.Delete(f); count++; bytes += size; }
-            catch { }   // in use or already gone
+            var f = scan.Files[i];
+            if (claimed != null && !claimed.TryAdd(f, 0)) return;
+            try
+            {
+                var size = haveSizes ? scan.Sizes[i] : new FileInfo(f).Length;
+                if (!File.Exists(f)) return;   // already gone: nothing freed
+                File.Delete(f);
+                Interlocked.Increment(ref count);
+                Interlocked.Add(ref bytes, size);
+            }
+            catch { }   // in use, read-only or already gone
         }
+
+        if (scan.Files.Count >= 400)
+            Parallel.For(0, scan.Files.Count, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 4 }, One);
+        else
+            for (var i = 0; i < scan.Files.Count; i++) { token.ThrowIfCancellationRequested(); One(i); }
+
         foreach (var (key, value) in scan.Registry)
         {
             try { if (DeleteReg(key, value, regExcl)) count++; } catch { }
@@ -527,13 +574,12 @@ public static class CleanerEngine
         _ => null,
     };
 
-    /// <summary>Size of a file, or -1 when another program holds it open without allowing delete (it would fail anyway).</summary>
-    static long DeletableSize(string path)
+    /// <summary>False when another program holds the file open without allowing delete (deleting it would fail anyway).</summary>
+    static bool Deletable(string path)
     {
         const uint DELETE = 0x00010000, SHARE_ALL = 0x7, OPEN_EXISTING = 3;
         using var h = CreateFileW(path, DELETE, SHARE_ALL, IntPtr.Zero, OPEN_EXISTING, 0, IntPtr.Zero);
-        if (h.IsInvalid) return -1;
-        try { return new FileInfo(path).Length; } catch { return -1; }
+        return !h.IsInvalid;
     }
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

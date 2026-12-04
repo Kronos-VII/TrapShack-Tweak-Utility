@@ -12,7 +12,7 @@ public static partial class Catalog
             "GPU priority for games",
             "Gives games a higher GPU scheduling priority.",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "GPU Priority", 8, RegistryValueKind.DWord, 2)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "GPU Priority", 8, RegistryValueKind.DWord, 8)),
             detail: "Gives games a higher GPU scheduling priority. Restore puts your previous values back.");
 
         yield return Mk("opt.privacy-advertising-id", Category.Privacy, "Privacy & security",

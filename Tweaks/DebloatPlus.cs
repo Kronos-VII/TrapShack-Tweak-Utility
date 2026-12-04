@@ -228,13 +228,13 @@ public static partial class Catalog
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 0, RegistryValueKind.DWord, null)))),
         Choice(@"Drive letters", @"Before the name", Mk("rd.choice.drive-letters.before-the-name", Category.Debloat, "", @"Drive letters: Before the name", @"Drive letters: Before the name.",
             Sometimes, L(
-                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 4, RegistryValueKind.DWord, 0)))),
+                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 4, RegistryValueKind.DWord, null)))),
         Choice(@"Drive letters", @"Network drives first", Mk("rd.choice.drive-letters.network-drives-first", Category.Debloat, "", @"Drive letters: Network drives first", @"Drive letters: Network drives first.",
             Sometimes, L(
-                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 1, RegistryValueKind.DWord, 0)))),
+                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 1, RegistryValueKind.DWord, null)))),
         Choice(@"Drive letters", @"Hidden", Mk("rd.choice.drive-letters.hidden", Category.Debloat, "", @"Drive letters: Hidden", @"Drive letters: Hidden.",
             Sometimes, L(
-                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 2, RegistryValueKind.DWord, 0)))),
+                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 2, RegistryValueKind.DWord, null)))),
         Choice(@"All apps view in Start", @"By category (default)", Mk("rd.choice.all-apps-view-in-start.by-category-default", Category.Debloat, "", @"All apps view in Start: By category (default)", @"All apps view in Start: By category (default).",
             s => s.Build >= 26200 ? Verdict.Opt() : Verdict.No("Needs a newer version of Windows 11."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start", @"AllAppsViewMode", 0, RegistryValueKind.DWord, null)))),

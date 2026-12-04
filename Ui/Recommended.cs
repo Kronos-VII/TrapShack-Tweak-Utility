@@ -64,6 +64,8 @@ public static class Recommended
     public static readonly HashSet<string> HardwareChecked = new()
     {
         "gaming.hags", "gaming.windowed-opt", "gaming.game-dvr",
+        // BitLocker: recommended on desktops, never on laptops (each setting checks that itself)
+        "clean.bitlocker",
     };
 
     /// <summary>

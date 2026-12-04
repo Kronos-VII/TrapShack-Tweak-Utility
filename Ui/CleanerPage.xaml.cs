@@ -391,20 +391,28 @@ public partial class CleanerPage : UserControl
         int count = 0; long freed = 0; var done = 0;
         try
         {
-            foreach (var r in queue)
+            // several rules at once; a file two rules both found is deleted (and counted) once
+            var claimed = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+            foreach (var r in queue) r.IsBusy = true;
+            StateLine.Text = $"Cleaning {queue.Count} rules…";
+            var progress = new Progress<(CleanRuleVM R, int C, long B)>(p =>
             {
-                token.ThrowIfCancellationRequested();
-                r.IsBusy = true;
-                StateLine.Text = $"Cleaning {r.Name}  ({done + 1} of {queue.Count})";
-                var scan = r.Scan!;
-                var (c, b) = await Task.Run(() => CleanerEngine.Clean(scan, token), token);
-                count += c; freed += b; done++;
-                r.IsBusy = false; r.Scan = new CleanScan { Rule = r.Rule };
+                count += p.C; freed += p.B; done++;
+                p.R.IsBusy = false; p.R.Scan = new CleanScan { Rule = p.R.Rule };
                 StateSize.Text = CleanScan.Format(freed);
                 StateRest.Text = " freed so far";
+                StateLine.Text = $"Cleaned {done} of {queue.Count}: {p.R.Name}";
                 WorkBar.Value = (double)done / queue.Count;
-                foreach (var cat in _all) if (cat.Rules.Contains(r)) cat.Refresh();
-            }
+                foreach (var cat in _all) if (cat.Rules.Contains(p.R)) cat.Refresh();
+            });
+            IProgress<(CleanRuleVM, int, long)> report = progress;
+            var jobs = queue.Select(r => (Vm: r, Scan: r.Scan!)).ToList();
+            await Task.Run(() => Parallel.ForEach(jobs, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 3 }, j =>
+            {
+                var (c, b) = CleanerEngine.Clean(j.Scan, token, claimed);
+                report.Report((j.Vm, c, b));
+            }), token);
+            await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);   // let the last reports land
             StateLineAfter = $"Cleaned {CleanScan.Format(freed)}: {count:N0} items removed. Scan again any time.";
         }
         catch (OperationCanceledException) { StateLineAfter = $"Stopped. {CleanScan.Format(freed)} freed, {count:N0} items removed before stopping."; }
