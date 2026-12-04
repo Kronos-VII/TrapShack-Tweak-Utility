@@ -27,7 +27,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Resource Include="Assets\logo.png" />
     <!-- Drop PNG logos named after the app id (see Core/AppCatalog.cs) into Assets\AppLogos and they are used automatically. -->
     <Resource Include="Assets\AppLogos\*.png" />
     <!-- PC Cleaner rules (the safe set of winapp2.ini), carried inside the program -->

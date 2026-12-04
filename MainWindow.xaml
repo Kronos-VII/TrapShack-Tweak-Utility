@@ -52,10 +52,13 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
-                        <Border x:Name="Bd" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1" CornerRadius="14" Padding="14,12">
+                        <Border x:Name="Bd" Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="14" Padding="14,12">
                             <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock x:Name="Chev" Grid.Column="2" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource FaintBrush}"
+                                           VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                <Border Width="40" Height="40" CornerRadius="12" Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentPillEdgeBrush}"
+                                        BorderThickness="1" Margin="0,0,12,0" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource AccentHotBrush}"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
@@ -69,11 +72,53 @@
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverBrush}"/>
                                 <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentHoverBorderBrush}"/>
+                                <Setter TargetName="Chev" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
+        </Style>
+
+        <!-- Home live readings -->
+        <Style x:Key="LiveCard" TargetType="Border">
+            <Setter Property="Background" Value="{DynamicResource CardFillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="16"/>
+            <Setter Property="Padding" Value="16,14,18,14"/>
+        </Style>
+        <Style x:Key="LiveIcon" TargetType="Border">
+            <Setter Property="Width" Value="40"/>
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="CornerRadius" Value="12"/>
+            <Setter Property="Margin" Value="0,2,14,0"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource AccentPillBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentPillEdgeBrush}"/>
+        </Style>
+        <Style x:Key="LiveGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+            <Setter Property="FontSize" Value="17"/>
+            <Setter Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
+            <Setter Property="HorizontalAlignment" Value="Center"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+        <Style x:Key="LiveLabel" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/>
+        </Style>
+        <Style x:Key="LiveValue" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Margin" Value="0,1,0,0"/>
+        </Style>
+        <Style x:Key="LiveSub" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
 
         <Style x:Key="FitPill" TargetType="Border">
@@ -513,10 +558,10 @@
                     <Grid Width="44" Height="44">
                         <Ellipse Stroke="{DynamicResource AccentBrush}" StrokeThickness="2">
                             <Ellipse.Effect>
-                                <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="16" ShadowDepth="0" Opacity="0.55"/>
+                                <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.3"/>
                             </Ellipse.Effect>
                         </Ellipse>
-                        <Image Source="Assets/logo.png" Margin="3" RenderOptions.BitmapScalingMode="HighQuality"/>
+                        <ui:AccentLogo Small="True" Margin="4"/>
                     </Grid>
                     <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
                         <TextBlock Text="TRAPSHACK" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}"/>
@@ -529,7 +574,8 @@
                 </StackPanel>
 
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,4">
-                    <Rectangle Height="1" Fill="{DynamicResource Ink_FF17171C}" Margin="16,0,16,8"/>
+                    <Rectangle Height="1" Fill="{DynamicResource Ink_FF17171C}" Margin="16,0,16,0"/>
+                    <TextBlock Text="SYSTEM" Style="{StaticResource NavSection}" Margin="31,12,0,6"/>
                     <RadioButton x:Name="NavTemps" Style="{StaticResource NavButton}" Tag="&#xE9D9;"
                                  Content="Temperatures" GroupName="nav" Checked="OnNavChecked"/>
                     <RadioButton x:Name="NavSystem" Style="{StaticResource NavButton}" Tag="&#xE770;"
@@ -540,6 +586,7 @@
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel>
+                        <TextBlock Text="MAIN" Style="{StaticResource NavSection}" Margin="31,6,0,6"/>
                         <RadioButton x:Name="NavHome" Style="{StaticResource NavButton}" Tag="&#xE80F;" Margin="0,2,0,0"
                                      Content="Home" GroupName="nav" IsChecked="True" Checked="OnNavChecked"/>
                         <StackPanel x:Name="NavHost"/>
@@ -614,7 +661,7 @@
 
                     <ScrollViewer x:Name="SettingsScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <StackPanel Margin="0,0,14,24">
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,16">
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,16">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,14,0" VerticalAlignment="Center">
@@ -628,7 +675,7 @@
                         </Grid>
                     </Border>
                     <StackPanel x:Name="SetAppearance">
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="20,18">
                         <StackPanel>
                             <TextBlock Text="Accent colour" FontSize="15" FontWeight="SemiBold"/>
@@ -658,7 +705,7 @@
                             </Grid>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="20,16" Margin="0,10,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -671,7 +718,7 @@
                                           Checked="OnEffectsToggled" Unchecked="OnEffectsToggled"/>
                         </Grid>
                     </Border>
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="20,16" Margin="0,10,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -687,7 +734,7 @@
 
                     </StackPanel>
                     <StackPanel x:Name="SetProfiles" Visibility="Collapsed">
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="20,16">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -705,7 +752,7 @@
 
                     </StackPanel>
                     <StackPanel x:Name="SetSafety" Visibility="Collapsed">
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="20,16">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -720,7 +767,7 @@
 
                     </StackPanel>
                     <StackPanel x:Name="SetUpdates" Visibility="Collapsed">
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="20,16">
                         <StackPanel>
                             <Grid>
@@ -747,7 +794,7 @@
                             <ProgressBar x:Name="UpdBar" Style="{StaticResource ThinBar}" Height="6" Margin="0,14,0,0" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="20,16" Margin="0,12,0,0">
                         <StackPanel>
                             <Grid>
@@ -766,7 +813,7 @@
                             </Grid>
                         </StackPanel>
                     </Border>
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                             CornerRadius="14" Padding="20,16" Margin="0,12,0,0">
                         <StackPanel>
                             <Grid>
@@ -796,29 +843,96 @@
             <ScrollViewer x:Name="HomePanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid MinHeight="520">
                     <StackPanel MaxWidth="980" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="34,0,34,40">
-                        <Grid Width="104" Height="104" HorizontalAlignment="Center">
-                            <Ellipse Stroke="{DynamicResource AccentBrush}" StrokeThickness="3">
-                                <Ellipse.Effect>
-                                    <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="30" ShadowDepth="0" Opacity="0.6"/>
-                                </Ellipse.Effect>
+                        <!-- the logo, large and clean: just a faint light behind it, no glowing ring -->
+                        <Grid Width="230" Height="196" HorizontalAlignment="Center">
+                            <Ellipse Width="230" Height="196">
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="{DynamicResource AccentGlowColor}" Offset="0"/>
+                                        <GradientStop Color="{DynamicResource AccentGlowFadeColor}" Offset="1"/>
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
                             </Ellipse>
-                            <Image Source="Assets/logo.png" Margin="6" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <ui:AccentLogo Width="176" Height="176"/>
                         </Grid>
-                        <TextBlock Text="Welcome to JS Tweak Utility" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,20,0,0"/>
-                        <TextBlock x:Name="HomeSub" FontSize="13" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" TextAlignment="Center"
-                                   TextWrapping="Wrap" Margin="0,6,0,0"/>
+                        <TextBlock Text="WELCOME TO" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
+                        <TextBlock Text="TrapShack Tweak Utility" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                        <!-- this PC at a glance: Windows, CPU, GPU, RAM -->
+                        <ItemsControl x:Name="HomeChips" HorizontalAlignment="Center" Margin="0,14,0,0" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+                                            CornerRadius="13" Padding="12,5" Margin="4,3">
+                                        <TextBlock Text="{Binding}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"/>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
 
-                        <ui:AdaptiveGrid Columns="2" MinItemWidth="400" Gap="12" Margin="0,28,0,0">
-                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1" CornerRadius="16"
+                        <!-- live readings: shown only while Home is open, from the same sensors as the Temperatures page -->
+                        <ui:AdaptiveGrid x:Name="HomeLive" Columns="3" MinItemWidth="210" Gap="12" Margin="0,24,0,0">
+                            <Border Style="{StaticResource LiveCard}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource LiveIcon}"><TextBlock Text="&#xE950;" Style="{StaticResource LiveGlyph}"/></Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="PROCESSOR" Style="{StaticResource LiveLabel}"/>
+                                        <TextBlock x:Name="LiveCpuValue" Text="–" Style="{StaticResource LiveValue}"/>
+                                        <TextBlock x:Name="LiveCpuSub" Text="Reading sensors…" Style="{StaticResource LiveSub}"/>
+                                        <ProgressBar x:Name="LiveCpuBar" Style="{StaticResource ThinBar}" Height="4" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource LiveCard}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource LiveIcon}"><TextBlock Text="&#xE7F4;" Style="{StaticResource LiveGlyph}"/></Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="GRAPHICS" Style="{StaticResource LiveLabel}"/>
+                                        <TextBlock x:Name="LiveGpuValue" Text="–" Style="{StaticResource LiveValue}"/>
+                                        <TextBlock x:Name="LiveGpuSub" Text="Reading sensors…" Style="{StaticResource LiveSub}"/>
+                                        <ProgressBar x:Name="LiveGpuBar" Style="{StaticResource ThinBar}" Height="4" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <Border Style="{StaticResource LiveCard}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource LiveIcon}"><TextBlock Text="&#xE964;" Style="{StaticResource LiveGlyph}"/></Border>
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="MEMORY" Style="{StaticResource LiveLabel}"/>
+                                        <TextBlock x:Name="LiveRamValue" Text="–" Style="{StaticResource LiveValue}"/>
+                                        <TextBlock x:Name="LiveRamSub" Text="Reading…" Style="{StaticResource LiveSub}"/>
+                                        <ProgressBar x:Name="LiveRamBar" Style="{StaticResource ThinBar}" Height="4" Margin="0,8,0,0"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                        </ui:AdaptiveGrid>
+
+                        <ui:AdaptiveGrid Columns="2" MinItemWidth="400" Gap="12" Margin="0,12,0,0">
+                        <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="16"
                                 Padding="24,20">
                             <StackPanel>
                                 <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="HomeTitle" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="HomeCount" Grid.Column="1" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center"/>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <Grid Width="88" Height="88" Margin="0,0,20,0" VerticalAlignment="Top">
+                                        <ui:ProgressRing x:Name="HomeRing" Thickness="7">
+                                            <ui:ProgressRing.Effect>
+                                                <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="12" ShadowDepth="0" Opacity="0.45"/>
+                                            </ui:ProgressRing.Effect>
+                                        </ui:ProgressRing>
+                                        <TextBlock x:Name="HomePct" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Grid>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock x:Name="HomeTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        <Border x:Name="HomeCountPill" HorizontalAlignment="Left" CornerRadius="10" Padding="9,2,10,3" Margin="0,7,0,0" BorderThickness="1"
+                                                Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentPillEdgeBrush}">
+                                            <TextBlock x:Name="HomeCount" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}"/>
+                                        </Border>
+                                        <TextBlock x:Name="HomeText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0" LineHeight="18"/>
+                                    </StackPanel>
                                 </Grid>
-                                <ProgressBar x:Name="HomeBar" Style="{StaticResource ThinBar}" Height="6" Margin="0,12,0,0"/>
-                                <TextBlock x:Name="HomeText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,12,0,0" LineHeight="18"/>
                                 <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
                                     <Button x:Name="ApplyAllButton" Style="{StaticResource PrimaryButton}" Content="Apply recommended" Click="OnApplyAll"/>
                                     <Button Style="{StaticResource GhostButton}" Content="Create restore point" Margin="10,0,0,0" Click="OnRestorePoint"/>
@@ -826,17 +940,25 @@
                             </StackPanel>
                         </Border>
                         <!-- PC Cleaner: how much space a clean would free (measured quietly after startup) -->
-                        <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1" CornerRadius="16"
+                        <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="16"
                                 Padding="24,20">
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="PC Cleaner" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="HomeCleanSize" Grid.Column="1" Text="…" FontSize="17" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center"/>
+                                    <StackPanel>
+                                        <TextBlock Text="PC Cleaner" FontSize="17" FontWeight="SemiBold"/>
+                                        <TextBlock Text="CAN BE FREED" Style="{StaticResource LiveLabel}" Margin="0,12,0,0"/>
+                                        <TextBlock x:Name="HomeCleanSize" Text="…" FontSize="38" FontWeight="Bold" Margin="0,0,0,0"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="1" Width="56" Height="56" CornerRadius="16" VerticalAlignment="Top" BorderThickness="1"
+                                            Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentPillEdgeBrush}">
+                                        <TextBlock Text="&#xEA99;" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="{DynamicResource AccentHotBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
                                 </Grid>
                                 <TextBlock x:Name="HomeCleanText" Grid.Row="1" Text="Checking temporary files and caches…" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
-                                           TextWrapping="Wrap" LineHeight="18" Margin="0,30,0,0"/>
+                                           TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,0"/>
                                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,20,0,0">
                                     <Button Style="{StaticResource PrimaryButton}" Content="Clean now" Click="OnHomeClean"/>
                                 </StackPanel>
@@ -845,7 +967,7 @@
                         </ui:AdaptiveGrid>
 
                         <!-- shown only when a Windows update (or anything else) changed settings back; never a pop-up -->
-                        <Border x:Name="PutBackCard" Visibility="Collapsed" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}"
+                        <Border x:Name="PutBackCard" Visibility="Collapsed" Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}"
                                 BorderThickness="1" CornerRadius="16" Padding="20,14" Margin="0,12,0,0">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -988,16 +1110,16 @@
                     </Grid>
 
                     <!-- PC header: one slim strip -->
-                    <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,20,0,0">
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="16,12" Margin="0,20,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <Grid Width="40" Height="40" Margin="0,0,14,0" VerticalAlignment="Center">
                                 <Ellipse Stroke="{DynamicResource AccentBrush}" StrokeThickness="2">
                                     <Ellipse.Effect>
-                                        <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="14" ShadowDepth="0" Opacity="0.55"/>
+                                        <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.3"/>
                                     </Ellipse.Effect>
                                 </Ellipse>
-                                <Image Source="Assets/logo.png" Margin="3" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                <ui:AccentLogo Small="True" Margin="4"/>
                             </Grid>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock x:Name="SysName" FontSize="16" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
@@ -1021,7 +1143,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="290" Gap="14"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="18,16,18,10"
+                                <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="18,16,18,10"
                                         ui:Fx.Glow="True">
                                     <StackPanel>
                                         <Grid>
@@ -1134,7 +1256,7 @@
                     <!-- the chosen category -->
                     <ScrollViewer x:Name="TweakScroll" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="0,0,14,24">
-                            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,16">
+                            <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,16">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
@@ -1307,12 +1429,12 @@
             </Grid.Background>
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                 <Grid Width="230" Height="230" HorizontalAlignment="Center">
-                    <Ellipse x:Name="SplashGlow" Width="170" Height="170" Fill="{DynamicResource AccentBrush}" Opacity="0.35">
+                    <Ellipse x:Name="SplashGlow" Width="170" Height="170" Fill="{DynamicResource AccentBrush}" Opacity="0.12">
                         <Ellipse.Effect>
                             <BlurEffect Radius="46"/>
                         </Ellipse.Effect>
                     </Ellipse>
-                    <Image Source="Assets/logo.png" Width="200" Height="200" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <ui:AccentLogo Width="200" Height="200"/>
                 </Grid>
                 <TextBlock Text="TWEAK UTILITY" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}"
                            HorizontalAlignment="Center" Margin="0,12,0,34"/>

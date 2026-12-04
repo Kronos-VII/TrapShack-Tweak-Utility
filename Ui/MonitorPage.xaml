@@ -14,7 +14,7 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:MonitorDeviceVM}">
-            <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1" CornerRadius="12" Padding="18,16,18,14"
+            <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="18,16,18,14"
                     ui:Fx.Glow="True">
                 <StackPanel>
                     <!-- device -->

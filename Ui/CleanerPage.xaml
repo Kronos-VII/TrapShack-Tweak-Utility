@@ -72,7 +72,7 @@
         </Grid>
 
         <!-- one slim result bar: the figure, what's happening, and the two buttons -->
-        <Border Grid.Row="1" Margin="34,0,34,22" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
+        <Border Grid.Row="1" Margin="34,0,34,22" Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1"
                 CornerRadius="12" Padding="18,14">
             <Grid>
                 <Grid.ColumnDefinitions>

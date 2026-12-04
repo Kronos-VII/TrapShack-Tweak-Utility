@@ -24,11 +24,11 @@
     <SolidColorBrush x:Key="TrackBrush" Color="#26262E"/>
 
     <!-- Derived accent shades. AccentTheme.Apply replaces all of these when the accent changes. -->
-    <Color x:Key="AccentDeepColor">#1F0A10</Color>
-    <Color x:Key="AccentDeeperColor">#1B0A0E</Color>
-    <Color x:Key="AccentGlowColor">#24E5213B</Color>
+    <Color x:Key="AccentDeepColor">#150B0E</Color>
+    <Color x:Key="AccentDeeperColor">#130B0D</Color>
+    <Color x:Key="AccentGlowColor">#12E5213B</Color>
     <Color x:Key="AccentGlowFadeColor">#00E5213B</Color>
-    <Color x:Key="AccentHazeColor">#40E5213B</Color>
+    <Color x:Key="AccentHazeColor">#16E5213B</Color>
     <Color x:Key="AccentHazeFadeColor">#00E5213B</Color>
     <SolidColorBrush x:Key="AccentEdgeBrush" Color="#66E5213B"/>
     <SolidColorBrush x:Key="AccentWashBrush" Color="#1F0E13"/>
@@ -36,6 +36,15 @@
     <SolidColorBrush x:Key="AccentPanelBorderBrush" Color="#3A1219"/>
     <SolidColorBrush x:Key="AccentHoverBorderBrush" Color="#5A1822"/>
     <SolidColorBrush x:Key="OnAccentBrush" Color="White"/>
+    <!-- the modern finish (AccentTheme.Apply rebuilds these for the chosen accent and theme) -->
+    <LinearGradientBrush x:Key="CardFillBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#17171B" Offset="0"/><GradientStop Color="#111114" Offset="1"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="CardEdgeBrush" StartPoint="0,0" EndPoint="0.7,1"><GradientStop Color="#66E5213B" Offset="0"/><GradientStop Color="#2B2B32" Offset="0.38"/><GradientStop Color="#24242B" Offset="1"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="PrimaryFillBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#E8374E" Offset="0"/><GradientStop Color="#CA1D34" Offset="1"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="PrimaryEdgeBrush" Color="#40FFFFFF"/>
+    <SolidColorBrush x:Key="AccentPillBrush" Color="#1FE5213B"/>
+    <SolidColorBrush x:Key="AccentPillEdgeBrush" Color="#3AE5213B"/>
+    <LinearGradientBrush x:Key="NavActiveBrush" StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#2AE5213B" Offset="0"/><GradientStop Color="#05E5213B" Offset="1"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="NavActiveEdgeBrush" Color="#2EE5213B"/>
     <Color x:Key="TermAccentColor">#FF4D63</Color>
     <SolidColorBrush x:Key="TermAccentBrush" Color="#FF4D63"/>
     <!-- Theme tokens: every fixed colour in the pages. The light theme swaps these at run time (Ui/ThemeMode.cs). -->
@@ -205,7 +214,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{DynamicResource AccentBrush}" CornerRadius="10" Padding="20,11">
+                    <Border x:Name="Bd" Background="{DynamicResource PrimaryFillBrush}" BorderBrush="{DynamicResource PrimaryEdgeBrush}"
+                            BorderThickness="0,1,0,0" CornerRadius="10" Padding="20,10,20,11">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -214,6 +224,7 @@
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.4"/>
+                            <Setter TargetName="Bd" Property="BorderThickness" Value="0"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -295,7 +306,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}"
+                    <Border x:Name="Bd" Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}"
                             BorderThickness="1" CornerRadius="12" Padding="{TemplateBinding Padding}">
                         <ContentPresenter/>
                     </Border>
@@ -319,26 +330,39 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Grid Margin="12,2">
-                        <Border x:Name="Bg" CornerRadius="10" Background="Transparent"/>
-                        <Border x:Name="Bar" Width="3" Height="20" CornerRadius="2" HorizontalAlignment="Left"
-                                VerticalAlignment="Center" Background="{DynamicResource AccentBrush}" Opacity="0"/>
+                        <Border x:Name="Bg" CornerRadius="10" Background="Transparent" BorderThickness="1" BorderBrush="Transparent"/>
+                        <Border x:Name="Bar" Width="3" Height="20" CornerRadius="2" HorizontalAlignment="Left" Margin="-1,0,0,0"
+                                VerticalAlignment="Center" Background="{DynamicResource AccentBrush}" Opacity="0">
+                            <Border.Effect>
+                                <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="10" ShadowDepth="0" Opacity="0.7"/>
+                            </Border.Effect>
+                        </Border>
                         <StackPanel Orientation="Horizontal" Margin="18,11,12,11">
                             <TextBlock x:Name="Icon" Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}"
                                        FontSize="16" Width="22" VerticalAlignment="Center"
                                        Foreground="{TemplateBinding Foreground}"/>
                             <ContentPresenter VerticalAlignment="Center" Margin="12,0,0,0"/>
                         </StackPanel>
-                        <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,16,0" FontSize="11.5" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource AccentHotBrush}"
-                                   Text="{Binding (ui:NavBadge.Text), RelativeSource={RelativeSource TemplatedParent}}"/>
+                        <Border x:Name="Pill" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" Padding="8,1,8,2" CornerRadius="9"
+                                Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentPillEdgeBrush}" BorderThickness="1">
+                            <TextBlock FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}"
+                                       Text="{Binding (ui:NavBadge.Text), RelativeSource={RelativeSource TemplatedParent}}"/>
+                        </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="ui:NavBadge.Text" Value="">
+                            <Setter TargetName="Pill" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <Trigger Property="ui:NavBadge.Text" Value="{x:Null}">
+                            <Setter TargetName="Pill" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bg" Property="Background" Value="{DynamicResource Ink_FF15151A}"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource AccentWashBrush}"/>
+                            <Setter TargetName="Bg" Property="Background" Value="{DynamicResource NavActiveBrush}"/>
+                            <Setter TargetName="Bg" Property="BorderBrush" Value="{DynamicResource NavActiveEdgeBrush}"/>
                             <Setter TargetName="Bar" Property="Opacity" Value="1"/>
                             <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -347,6 +371,14 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- a small heading between groups of sidebar items -->
+    <Style x:Key="NavSection" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="10.5"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/>
+        <Setter Property="Margin" Value="31,14,0,6"/>
     </Style>
 
     <!-- ============================== SWITCH ============================== -->

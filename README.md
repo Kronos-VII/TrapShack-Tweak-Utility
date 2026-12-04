@@ -1,5 +1,12 @@
 # TrapShack Tweak Utility
 
+<p align="center"><img src="docs/social-preview.png" alt="TrapShack Tweak Utility" width="100%"></p>
+
+<p align="center"><img src="docs/trapshack-preview.gif" alt="TrapShack Tweak Utility preview: a tour of the app's pages" width="100%"></p>
+<p align="center"><a href="docs/trapshack-preview.mp4">Watch the preview as a video (MP4)</a></p>
+
+<p align="center"><img src="docs/app-preview.png" alt="TrapShack Tweak Utility: Optimizations, Debloat and PC Cleaner pages" width="100%"></p>
+
 A native Windows 10/11 tweak and debloat utility (WPF, .NET 8). Black and red theme, sidebar pages, every setting is a toggle with a
 proper restore, and everything recommended is chosen from what it detects on your PC.
 
@@ -15,9 +22,17 @@ Double-click `push.bat`. First run it sets up git here and points it at https://
 TrapShack checks GitHub by itself a few seconds after it opens and every 6 hours while it stays open (Settings > Updates > Check for updates does the same on demand). When the newest release's version is higher than the running one, a popup shows what changed with **Update now** and **Later**; it waits until no apply or other dialog is in progress, asks once per version each time the app runs, and stays quiet when offline. Update now downloads the attached .exe, checks it against the size and SHA-256 fingerprint GitHub lists for it (a mismatch is thrown away and nothing changes), closes, swaps itself and reopens. An .exe uploaded by hand without a new version number is never offered: publish with `release.bat`. A release the PC already runs is never offered again, even when its version number was set wrong: the app compares its own file with the SHA-256 fingerprint GitHub lists for the release's .exe, and the updater notes the release it installed in `C:\ProgramData\TrapShack\installed-release.txt`. To ship an update: run `push.bat` (saves the code), then double-click `release.bat`. It raises the version number, builds, asks what changed and publishes the release. It installs and signs in to the GitHub CLI the first time.
 The version number is only used behind the scenes so the app can tell an update is newer; it is never shown in the app. GitHub turns spaces in attached file names into dots, so each release also carries `TrapShack Tweak Utility.zip`: unzipped, it gives `TrapShack Tweak Utility.exe` with its proper name. Updating from inside the app keeps the name the program already has.
 
+## Logo
+The logo is a black O11-style gaming PC with glowing fans under a lightning bolt and a boost shot. `Assets/app.ico` holds every
+Windows size: the full logo at 256, 128, 64 and 48 px, and just the PC at 32, 24 and 16 px so it stays clear in the taskbar.
+Inside the app the logo follows the accent colour: `Ui/AccentLogo.cs` draws `Assets/Brand/logo-base.png` (everything that never
+changes colour) and paints `logo-accent.png` (where the accent goes, and how strongly, glow included) with the live accent.
+The `-small` pair is the PC on its own, used in the sidebar and on System info.
+
 ## Layout
 ```
-Assets/    logo, icon, app logos (AppLogos), cleaner rules (Cleaner), optional brand marks (Brand, e.g. github.png)
+Assets/    icon (app.ico), logo.png, app logos (AppLogos), cleaner rules (Cleaner), brand marks (Brand: the logo layers, github.png)
+docs/      images for this README and GitHub: social-preview.png (banner), trapshack-preview.gif/.mp4 (a short tour), app-preview.png (real page screenshots); not built into the app
 Core/      engine: actions, apply/revert, backups (state.json), hardware detection, live sensors
 Theme/     colours, buttons, tooltips
 Tweaks/    every setting, by area (edit or add settings here)

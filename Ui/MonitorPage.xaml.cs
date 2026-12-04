@@ -122,6 +122,21 @@ public partial class MonitorPage : UserControl
 
     public void Hide() => _timer.Stop();
 
+    /// <summary>True once the sensors have tried to start and could not.</summary>
+    public bool SensorsFailed => _failed;
+
+    /// <summary>One reading for Home's live cards. Returns null while the sensors start, or if they can't.</summary>
+    public async Task<List<SensorReading>?> ReadOnceAsync()
+    {
+        if (_start == null) return null;   // the app starts the sensors a few seconds after opening; never earlier
+        await _start;
+        if (_failed || _sensors == null || _busy) return null;
+        _busy = true;
+        try { return await Task.Run(() => _sensors.Read()); }
+        catch (Exception ex) { Log.Error("Home readings failed: " + ex.Message); return null; }
+        finally { _busy = false; }
+    }
+
     public void Shutdown() { _timer.Stop(); _sensors?.Dispose(); _sensors = null; }
 
     async Task TickAsync()

@@ -86,7 +86,7 @@ public partial class MainWindow : Window, IPageHost
             HomeCleanText.Text = "From the last scan. Checking again now…";
         }
         // the splash glow pulses until the app is ready (started here, in code, so it can be stopped for good)
-        SplashGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 0.6, TimeSpan.FromSeconds(1.4)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+        SplashGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0.06, 0.18, TimeSpan.FromSeconds(1.4)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
         var cleanerScan = QuietCleanerScanAsync();
         var probeCached = false;
         try
@@ -126,6 +126,7 @@ public partial class MainWindow : Window, IPageHost
         if (wait > 0) await Task.Delay(wait);
 
         _loaded = true;
+        HookHomeLive();
         StartSilentRecheck();
         PreloadSystemInfo();
         _ = BackgroundStartAsync(probeCached);
@@ -240,7 +241,7 @@ public partial class MainWindow : Window, IPageHost
                 : "") +
             "\n\nNothing has been changed, and nothing is ever applied until you switch it on or press an Apply button yourself. Every change can be switched off again.";
 
-        Dialogs.Info(this, "Welcome to JS Tweak Utility", message);
+        Dialogs.Info(this, "Welcome to TrapShack Tweak Utility", message);
         await Task.CompletedTask;
     }
 
@@ -362,6 +363,7 @@ public partial class MainWindow : Window, IPageHost
         Add("hub", "Optimizations", "\uE945", false);
         Add("winapps", Page("winapps").Title, Page("winapps").Glyph, false);
         Add("apps", Page("apps").Title, Page("apps").Glyph, false);
+        NavHost.Children.Add(new TextBlock { Text = "TOOLS", Style = (Style)FindResource("NavSection") });
         Add("cleaner", "PC Cleaner", "\uEA99", false);
         Add("utilities", "Utilities", "\uE90F", false);
         Add("startup", "Startup apps", "\uE7E8", false);
@@ -960,12 +962,32 @@ public partial class MainWindow : Window, IPageHost
         var done = recommended.Count(v => v.IsOn);
         var pending = recommended.Count - done;
 
-        HomeSub.Text = string.Join("  ·  ", new[] { _sys.OsName, _sys.Cpu, _sys.Gpus.Count > 0 ? _sys.Gpus[0] : "", _sys.RamGb > 0 ? $"{Math.Round(_sys.RamGb)} GB RAM" : "" }
-            .Where(x => !string.IsNullOrWhiteSpace(x)));
+        HomeChips.ItemsSource = new[] { _sys.OsName, _sys.Cpu, _sys.Gpus.Count > 0 ? _sys.Gpus[0] : "", _sys.RamGb > 0 ? $"{Math.Round(_sys.RamGb)} GB RAM" : "" }
+            .Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
         HomeTitle.Text = recommended.Count == 0 ? "Recommended settings"
                        : pending == 0 ? "All recommended settings applied" : "Recommended settings";
-        HomeCount.Text = recommended.Count == 0 ? "" : $"{done} / {recommended.Count}";
-        HomeBar.Value = recommended.Count == 0 ? 0 : (double)done / recommended.Count;
+        var share = recommended.Count == 0 ? 0 : (double)done / recommended.Count;
+        HomeRing.Value = share;
+        HomePct.Text = recommended.Count == 0 ? "–" : $"{Math.Floor(share * 100):0}%";
+        HomeCountPill.Visibility = recommended.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        HomeCount.Text = pending == 0 ? $"\u2713  {done} / {recommended.Count} on" : $"{done} / {recommended.Count} on";
+        _homeAllDone = pending == 0 && recommended.Count > 0;
+        PaintHomeRingGlow();
+        // all done: the ring and pill turn green; otherwise they follow the accent
+        if (pending == 0 && recommended.Count > 0)
+        {
+            HomeRing.SetResourceReference(Ui.ProgressRing.FillProperty, "GreenBrush");
+            HomeCount.SetResourceReference(TextBlock.ForegroundProperty, "GreenBrush");
+            HomeCountPill.Background = new SolidColorBrush(Color.FromArgb(0x1F, 0x3D, 0xD6, 0x8C));
+            HomeCountPill.BorderBrush = new SolidColorBrush(Color.FromArgb(0x3A, 0x3D, 0xD6, 0x8C));
+        }
+        else
+        {
+            HomeRing.SetResourceReference(Ui.ProgressRing.FillProperty, "AccentBrush");
+            HomeCount.SetResourceReference(TextBlock.ForegroundProperty, "AccentHotBrush");
+            HomeCountPill.SetResourceReference(Border.BackgroundProperty, "AccentPillBrush");
+            HomeCountPill.SetResourceReference(Border.BorderBrushProperty, "AccentPillEdgeBrush");
+        }
         HomeText.Text = pending > 0
             ? $"{(pending == 1 ? "1 setting is" : pending + " settings are")} ready for this PC. Nothing is changed until you press the button, and every change can be switched off again."
             : "Everything TrapShack recommends for this PC is already on. You can still browse every page on the left.";

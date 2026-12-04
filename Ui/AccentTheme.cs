@@ -11,7 +11,7 @@ public static class AccentTheme
 {
     public static readonly (string Name, string Hex)[] Swatches =
     {
-        ("Red", "#E5213B"), ("Crimson", "#C8102E"), ("Orange", "#F97316"), ("Amber", "#F5A524"),
+        ("Red", "#E5213B"), ("Bright red", "#FF2A40"), ("Crimson", "#C8102E"), ("Orange", "#F97316"), ("Amber", "#F5A524"),
         ("Green", "#22C55E"), ("Teal", "#14B8A6"), ("Blue", "#3B82F6"), ("Violet", "#8B5CF6"), ("Pink", "#EC4899"),
     };
 
@@ -93,11 +93,11 @@ public static class AccentTheme
         Brush(res, "AccentEdgeBrush", Color.FromArgb(0x66, c.R, c.G, c.B));
 
         // Dark tints of the accent: page glow, selected rows, borders of popups and hovered cards.
-        Put(res, "AccentDeepColor", Mix(c, page, 0.14));
-        Put(res, "AccentDeeperColor", Mix(c, page, 0.08));
-        Put(res, "AccentGlowColor", Color.FromArgb(0x24, c.R, c.G, c.B));
+        Put(res, "AccentDeepColor", Mix(c, page, 0.07));
+        Put(res, "AccentDeeperColor", Mix(c, page, 0.05));
+        Put(res, "AccentGlowColor", Color.FromArgb(0x12, c.R, c.G, c.B));
         Put(res, "AccentGlowFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
-        Put(res, "AccentHazeColor", Color.FromArgb(0x40, c.R, c.G, c.B));
+        Put(res, "AccentHazeColor", Color.FromArgb(0x16, c.R, c.G, c.B));
         Put(res, "AccentHazeFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
         Brush(res, "AccentWashBrush", Mix(c, side, 0.12));
         Brush(res, "AccentCardWashBrush", Mix(c, card, 0.10));
@@ -108,6 +108,33 @@ public static class AccentTheme
         Brush(res, "OnAccentBrush", Lum(c) > 0.62 ? Color.FromRgb(0x10, 0x10, 0x14) : Colors.White);
 
         res["LogoBrush"] = new LinearGradientBrush(hot, Mix(c, Colors.Black, 0.7), new Point(0, 0), new Point(1, 1));
+
+        // ---- the modern finish: lit card edges, soft card surfaces, glossy buttons, accent pills, the active menu item
+        var cardC = (res["CardBrush"] as SolidColorBrush)?.Color ?? card;
+        var edgeC = (res["BorderBrushSoft"] as SolidColorBrush)?.Color ?? Color.FromRgb(0x24, 0x24, 0x2B);
+        Gradient(res, "CardFillBrush", new Point(0, 0), new Point(0, 1),
+            (light ? Mix(Colors.White, cardC, 0.35) : Mix(Colors.White, cardC, 0.025), 0),
+            (light ? cardC : Mix(Colors.Black, cardC, 0.16), 1));
+        // a thin border that glows faintly in the accent at the top-left and fades to the normal edge
+        Gradient(res, "CardEdgeBrush", new Point(0, 0), new Point(0.7, 1),
+            (Color.FromArgb(light ? (byte)0x70 : (byte)0x66, c.R, c.G, c.B), 0),
+            (light ? edgeC : Mix(Colors.White, edgeC, 0.06), 0.38),
+            (edgeC, 1));
+        Gradient(res, "PrimaryFillBrush", new Point(0, 0), new Point(0, 1), (Lighten(c, 0.10), 0), (Mix(c, Colors.Black, 0.88), 1));
+        Brush(res, "PrimaryEdgeBrush", Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
+        Brush(res, "AccentPillBrush", Color.FromArgb(0x1F, c.R, c.G, c.B));
+        Brush(res, "AccentPillEdgeBrush", Color.FromArgb(0x3A, c.R, c.G, c.B));
+        Gradient(res, "NavActiveBrush", new Point(0, 0), new Point(1, 0),
+            (Color.FromArgb(light ? (byte)0x30 : (byte)0x2A, c.R, c.G, c.B), 0), (Color.FromArgb(0x05, c.R, c.G, c.B), 1));
+        Brush(res, "NavActiveEdgeBrush", Color.FromArgb(0x2E, c.R, c.G, c.B));
+    }
+
+    static void Gradient(ResourceDictionary res, string key, Point start, Point end, params (Color Color, double Offset)[] stops)
+    {
+        var g = new LinearGradientBrush { StartPoint = start, EndPoint = end };
+        foreach (var (col, off) in stops) g.GradientStops.Add(new GradientStop(col, off));
+        g.Freeze();
+        res[key] = g;
     }
 
     static void Put(ResourceDictionary r, string key, Color c) => r[key] = c;
