@@ -199,6 +199,18 @@ public partial class MainWindow : Window, IPageHost
             }
             await Task.Delay(1500);
             _ = MonitorPanel.Preload();
+
+            // the My PC pages get their lists ready quietly, one at a time, so each one is ready when it's opened.
+            // All of this only reads, and it starts after the window is up, so it never slows the app opening.
+            await Task.Delay(1500);
+            _ = CleanerPanel.LoadAsync();
+            await Task.Delay(1500);
+            _ = StartupPanel.LoadAsync();
+            await Task.Delay(1000);
+            _ = RestorePanel.LoadAsync();
+            // the driver check asks Microsoft and AMD online, so it goes last
+            await Task.Delay(4000);
+            DriversPanel.Prefetch();
         }
         catch (Exception ex) { Log.Error("Background start: " + ex.Message); }
     }

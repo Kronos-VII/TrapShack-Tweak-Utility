@@ -34,6 +34,7 @@ public sealed class StartupVM : Notify
 public partial class StartupPage : UserControl
 {
     List<StartupVM> _all = new();
+    readonly Dictionary<string, ImageSource?> _icons = new(StringComparer.OrdinalIgnoreCase);
     bool _loading;
     string _bootText = "";
 
@@ -45,18 +46,22 @@ public partial class StartupPage : UserControl
     {
         if (_loading) return;
         _loading = true;
-        Loading.Visibility = Visibility.Visible;
+        // the list from last time stays on screen while it's re-read, so the page is ready at once
+        Loading.Visibility = _all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         try
         {
             var (items, boot) = await Task.Run(() => (StartupApps.Read(), StartupApps.LastBootTime()));
             _all = items.Select(e => new StartupVM(e)).ToList();
+            foreach (var vm in _all) if (vm.E.FilePath is { } fp && _icons.TryGetValue(fp, out var known)) vm.Icon = known;
             _bootText = boot is TimeSpan t ? $"{t.TotalSeconds:0.#} s" : "not recorded";
             Refresh();
             // icons come in the background
             foreach (var vm in _all.ToList())
             {
                 var path = vm.E.FilePath;
+                if (path != null && _icons.ContainsKey(path)) continue;   // already shown from last time
                 vm.Icon = await Task.Run(() => { var i = ShellIcon.For(path); return i; });
+                if (path != null) _icons[path] = vm.Icon;
             }
         }
         catch (Exception ex) { Log.Error("Startup apps: " + ex.Message); Empty.Text = "Couldn't read the startup programs: " + ex.Message; Empty.Visibility = Visibility.Visible; }

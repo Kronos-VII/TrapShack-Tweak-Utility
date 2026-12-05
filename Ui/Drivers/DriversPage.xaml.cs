@@ -44,23 +44,44 @@ public partial class DriversPage : UserControl
     {
         if (_loadedOnce || TrapShack.MainWindow.CheckMode) return;   // the app's page check only looks at the page
         _loadedOnce = true;
-        _ = ScanAsync();   // scanning only reads, so it starts by itself the first time the page is opened
+        _ = ScanAsync(_prefetch);   // uses the quiet scan from startup when there is one, so the page is ready at once
     }
 
     void OnScan(object sender, RoutedEventArgs e) => _ = ScanAsync();
 
+    Task<ScanResult>? _prefetch;
+
+    /// <summary>
+    /// The quiet scan the app starts a little after it opens, so the page is ready when you get to it. It only reads:
+    /// it never touches the "no drivers from Windows Update" setting (if that's on, opening the page does the full check).
+    /// </summary>
+    public void Prefetch()
+    {
+        if (_prefetch != null || _loadedOnce || _scanning || IsInstalling || TrapShack.MainWindow.CheckMode) return;
+        _prefetch = Task.Run(() => DriverScanner.ScanAsync(_ => { }, CancellationToken.None, liftPolicy: false));
+    }
+
 
     // ------------------------------------------------------------------------------------------ scan
-    async Task ScanAsync()
+    async Task ScanAsync(Task<ScanResult>? ready = null)
     {
         if (_scanning || IsInstalling) return;
         _scanning = true;
         ScanButton.IsEnabled = false;
         InstallButton.IsEnabled = false;
-        ShowStatus("Starting the scan");
+        ShowStatus(ready != null && !ready.IsCompleted ? "Finishing the scan" : "Starting the scan");
         try
         {
-            var res = await DriverScanner.ScanAsync(s => Dispatcher.InvokeAsync(() => ShowStatus(s)), CancellationToken.None);
+            ScanResult? res = null;
+            if (ready != null)
+            {
+                try { res = await ready; }
+                catch (Exception ex) { Log.Error("[Drivers] Background scan failed, scanning again: " + ex.Message); }
+                // the quiet scan leaves Microsoft's drivers out when that setting is on, and goes stale after a while
+                if (res != null && (res.PolicyBlocked || (DateTime.Now - res.ScannedAt).TotalMinutes > 30)) res = null;
+            }
+            _prefetch = null;
+            res ??= await DriverScanner.ScanAsync(s => Dispatcher.InvokeAsync(() => ShowStatus(s)), CancellationToken.None);
             Show(res);
         }
         catch (Exception ex)
