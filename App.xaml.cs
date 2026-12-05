@@ -36,12 +36,27 @@ public partial class App : Application
             return;
         }
 
-        try { if (TrapShack.Ui.AccentTheme.TryParse(TrapShack.Core.Settings.Load().Accent, out var accent)) TrapShack.Ui.AccentTheme.Apply(accent); }
+        try
+        {
+            var st = TrapShack.Core.Settings.Load();
+            // one time only: the earlier default reds move to the new red (anyone can pick them again in Settings)
+            if (!st.AccentRedUpdated)
+            {
+                if (st.Accent.Equals("#E5213B", StringComparison.OrdinalIgnoreCase) || st.Accent.Equals("#C8102E", StringComparison.OrdinalIgnoreCase))
+                    st.Accent = TrapShack.Core.Settings.DefaultAccent;
+                st.AccentRedUpdated = true;
+                st.Save();
+            }
+            if (TrapShack.Ui.AccentTheme.TryParse(st.Accent, out var accent)) TrapShack.Ui.AccentTheme.Apply(accent);
+        }
         catch (Exception ex) { TrapShack.Core.Log.Error("Could not apply saved accent: " + ex.Message); }
 
         DispatcherUnhandledException += OnUnhandled;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             Log.Error("Fatal: " + args.ExceptionObject);
+        // if a driver install was cut off (power loss) while it had the Windows Update driver setting lifted, put it back
+        try { TrapShack.Core.Drivers.WuDriverPolicy.RecoverIfNeeded(); }
+        catch (Exception ex) { Log.Error("Driver policy check: " + ex.Message); }
         base.OnStartup(e);
         new MainWindow().Show();
     }
@@ -84,6 +99,9 @@ public partial class App : Application
             var pages = await TrapShack.Ui.FullTest.RunPageCheck(System.IO.Path.Combine(outDir, "Pages"), progress);
             await Task.Run(() => scan.Finish(pages, progress));
             failures = scan.Failures;
+            // the Drivers page's own read-only report: what it would offer on this PC (nothing is installed or changed)
+            try { await TrapShack.Core.Drivers.DriverSelfCheck.WriteReportAsync(outDir); }
+            catch (Exception ex) { Log.Error("Driver report: " + ex.Message); }
         }
         catch (Exception ex) { Log.Error("PC scan crashed: " + ex); failures = -1; }
         var summary = TrapShack.Ui.FullTest.WriteSummary(outDir, "this PC", started, new() { ("PC scan (reads only)", "TrapShack PC scan.txt", failures) });

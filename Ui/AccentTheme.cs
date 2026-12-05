@@ -11,7 +11,7 @@ public static class AccentTheme
 {
     public static readonly (string Name, string Hex)[] Swatches =
     {
-        ("Red", "#E5213B"), ("Bright red", "#FF2A40"), ("Crimson", "#C8102E"), ("Orange", "#F97316"), ("Amber", "#F5A524"),
+        ("Red", "#D3121F"), ("Bright red", "#FF2A40"), ("Crimson", "#C8102E"), ("Orange", "#F97316"), ("Amber", "#F5A524"),
         ("Green", "#22C55E"), ("Teal", "#14B8A6"), ("Blue", "#3B82F6"), ("Violet", "#8B5CF6"), ("Pink", "#EC4899"),
     };
 
@@ -68,8 +68,34 @@ public static class AccentTheme
 
     static Color Lighten(Color c, double amount) => Mix(Colors.White, c, amount);
 
+    /// <summary>
+    /// The lighter accent used for text and icons: the same colour, just brighter. Lifting the lightness (rather than
+    /// mixing in white) keeps a red red instead of turning it pink.
+    /// </summary>
+    static Color Brighter(Color c)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b)), l = (max + min) / 2, d = max - min;
+        if (d < 0.0001) return Lighten(c, 0.28);   // greys: the old way
+        double s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+        double h = max == r ? (g - b) / d + (g < b ? 6 : 0) : max == g ? (b - r) / d + 2 : (r - g) / d + 4;
+        h /= 6;
+        if (l < 0.70) l += (0.70 - l) * 0.45;
+        double q = l < 0.5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q;
+        static double Hue(double p, double q, double t)
+        {
+            if (t < 0) t += 1; if (t > 1) t -= 1;
+            if (t < 1.0 / 6) return p + (q - p) * 6 * t;
+            if (t < 0.5) return q;
+            if (t < 2.0 / 3) return p + (q - p) * (2.0 / 3 - t) * 6;
+            return p;
+        }
+        byte B(double v) => (byte)Math.Round(Math.Clamp(v, 0, 1) * 255);
+        return Color.FromRgb(B(Hue(p, q, h + 1.0 / 3)), B(Hue(p, q, h)), B(Hue(p, q, h - 1.0 / 3)));
+    }
+
     /// <summary>The accent last applied, so switching between the dark and light themes can redo the tints.</summary>
-    public static Color Current { get; private set; } = Color.FromRgb(0xE5, 0x21, 0x3B);
+    public static Color Current { get; private set; } = Color.FromRgb(0xD3, 0x12, 0x1F);
 
     public static void Apply(Color c)
     {
@@ -77,7 +103,7 @@ public static class AccentTheme
         var res = Application.Current.Resources;
         var light = ThemeMode.IsLight;
         // on the light theme, accent text is a shade darker so it stays readable on grey
-        var hot = light ? Mix(c, Colors.Black, 0.82) : Lighten(c, 0.28);
+        var hot = light ? Mix(c, Colors.Black, 0.82) : Brighter(c);
         var page = light ? ThemeMode.Map(Color.FromRgb(0x0B, 0x0B, 0x0E)) : Color.FromRgb(0x0B, 0x0B, 0x0E);
         var side = light ? ThemeMode.Map(Color.FromRgb(0x08, 0x08, 0x0A)) : Color.FromRgb(0x08, 0x08, 0x0A);
         var card = light ? ThemeMode.Map(Color.FromRgb(0x14, 0x14, 0x18)) : Color.FromRgb(0x14, 0x14, 0x18);

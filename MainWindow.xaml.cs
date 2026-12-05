@@ -131,7 +131,7 @@ public partial class MainWindow : Window, IPageHost
         PreloadSystemInfo();
         _ = BackgroundStartAsync(probeCached);
         UtilitiesPanel.Init(this, _sys.IsLaptop);
-        SidebarSystem.Text = $"{_sys.OsName}\n{HardwareLine}";
+        ShowSidebarPc();
         UpdatePutBack();
         Navigate("home");
         FadeOutSplash();
@@ -195,7 +195,7 @@ public partial class MainWindow : Window, IPageHost
                 var before = HardwareLine;
                 await Task.Run(() => _sys.ProbeSlow());
                 SaveProbe();
-                if (HardwareLine != before) SidebarSystem.Text = $"{_sys.OsName}\n{HardwareLine}";
+                if (HardwareLine != before) ShowSidebarPc();
             }
             await Task.Delay(1500);
             _ = MonitorPanel.Preload();
@@ -336,6 +336,17 @@ public partial class MainWindow : Window, IPageHost
     // Navigation
     // =============================================================================================
 
+    /// <summary>The sidebar's bottom card: Windows edition on top, detected processor and graphics under it.</summary>
+    void ShowSidebarPc()
+    {
+        SidebarOs.Text = string.IsNullOrWhiteSpace(_sys.OsName) ? "This PC" : _sys.OsName;
+        SidebarHw.Text = HardwareLine;
+        SidebarOs.ToolTip = SidebarOs.Text;
+        SidebarHw.ToolTip = HardwareLine;
+    }
+
+    void OnSidebarPcClick(object sender, RoutedEventArgs e) => SelectNav("system");
+
     void BuildNav()
     {
         _navKeys[NavHome] = "home"; _navByKey["home"] = NavHome;
@@ -344,7 +355,7 @@ public partial class MainWindow : Window, IPageHost
         _navKeys[NavSettings] = "settings"; _navByKey["settings"] = NavSettings;
         foreach (var fixedRb in new[] { NavHome, NavSystem, NavTemps, NavSettings }) fixedRb.PreviewMouseLeftButtonDown += OnNavReclick;
 
-        RadioButton Add(string key, string title, string glyph, bool sub)
+        RadioButton Add(string key, string title, string glyph, bool sub, Panel? into = null)
         {
             var rb = new RadioButton
             {
@@ -354,7 +365,7 @@ public partial class MainWindow : Window, IPageHost
             rb.Checked += OnNavChecked;
             rb.PreviewMouseLeftButtonDown += OnNavReclick;
             _navKeys[rb] = key; _navByKey[key] = rb;
-            NavHost.Children.Add(rb);
+            (into ?? NavHost).Children.Add(rb);
             return rb;
         }
         // Home, Debloat, Optimizations (every Optimizations page, Customization included, opens from there), Debloat apps, Apps.
@@ -363,11 +374,13 @@ public partial class MainWindow : Window, IPageHost
         Add("hub", "Optimizations", "\uE945", false);
         Add("winapps", Page("winapps").Title, Page("winapps").Glyph, false);
         Add("apps", Page("apps").Title, Page("apps").Glyph, false);
-        NavHost.Children.Add(new TextBlock { Text = "TOOLS", Style = (Style)FindResource("NavSection") });
-        Add("cleaner", "PC Cleaner", "\uEA99", false);
-        Add("utilities", "Utilities", "\uE90F", false);
-        Add("startup", "Startup apps", "\uE7E8", false);
-        Add("restore", "Restore points", "\uE81C", false);
+        // MY PC (System info and Temperatures sit above these in the sidebar)
+        Add("drivers", "Drivers", "\uE772", false, NavMyPc);
+        Add("cleaner", "PC Cleaner", "\uEA99", false, NavMyPc);
+        Add("startup", "Startup apps", "\uE7E8", false, NavMyPc);
+        // TOOLS
+        Add("utilities", "Utilities", "\uE90F", false, NavTools);
+        Add("restore", "Restore points", "\uE81C", false, NavTools);
     }
 
     /// <summary>
@@ -446,7 +459,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Shows one panel and hides the others.</summary>
     void ShowPanel(UIElement panel)
     {
-        foreach (UIElement p in new UIElement[] { HomePanel, SystemPanel, MonitorPanel, SearchPanel, HubPanel, TweakPanel, SettingsPanel, AppsPanel, DebloatAppsPanel, CleanerPanel, UtilitiesPanel, StartupPanel, RestorePanel })
+        foreach (UIElement p in new UIElement[] { HomePanel, SystemPanel, MonitorPanel, SearchPanel, HubPanel, TweakPanel, SettingsPanel, AppsPanel, DebloatAppsPanel, CleanerPanel, UtilitiesPanel, StartupPanel, RestorePanel, DriversPanel })
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         panel.BeginAnimation(OpacityProperty, null);   // pages switch instantly; the cards inside do a short rise
     }
@@ -466,6 +479,7 @@ public partial class MainWindow : Window, IPageHost
             case "apps": ShowPanel(AppsPanel); _ = AppsPanel.ScanAsync(); break;
             case "winapps": ShowPanel(DebloatAppsPanel); _ = DebloatAppsPanel.LoadAsync(); break;
             case "cleaner": ShowPanel(CleanerPanel); _ = CleanerPanel.LoadAsync(); break;
+            case "drivers": ShowPanel(DriversPanel); break;   // it scans by itself the first time it opens
             case "utilities": ShowPanel(UtilitiesPanel); break;
             case "startup": ShowPanel(StartupPanel); _ = StartupPanel.LoadAsync(); break;
             case "restore": ShowPanel(RestorePanel); _ = RestorePanel.LoadAsync(); break;
@@ -857,7 +871,7 @@ public partial class MainWindow : Window, IPageHost
         {
             IEnumerable<TweakVM> set = key switch
             {
-                "home" or "system" or "temps" or "search" or "settings" or "apps" or "winapps" or "cleaner" or "utilities" or "startup" or "restore" => Enumerable.Empty<TweakVM>(),
+                "home" or "system" or "temps" or "search" or "settings" or "apps" or "winapps" or "cleaner" or "utilities" or "startup" or "restore" or "drivers" => Enumerable.Empty<TweakVM>(),
                 "hub" => _vms.Where(v => PageDefs.Get(v.PageKey).Section == PageDefs.Optimizations),
                 _ => _vms.Where(v => v.PageKey == key),
             };
@@ -1007,7 +1021,7 @@ public partial class MainWindow : Window, IPageHost
 
     async void OnRunNowClick(object sender, RoutedEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is not TweakVM vm || _busy) return;
+        if (((FrameworkElement)sender).DataContext is not TweakVM vm || _busy || DriversInstalling()) return;
         if (!Dialogs.Confirm(this, vm.T.Title, vm.T.Confirm ?? "Run this one-time action now?", "Run now")) return;
         HideRestartBar();
         _busy = true;
@@ -1065,9 +1079,21 @@ public partial class MainWindow : Window, IPageHost
         foreach (var (id, list) in _clash) Log.Info($"Settings that share a value with {id}: {string.Join(", ", list.Select(v => v.T.Id))}");
     }
 
+    /// <summary>
+    /// While the Drivers page is installing, settings can't be changed: one of them ("drivers with Windows Update")
+    /// is held open by the installer until it finishes, and two jobs at once could leave it set wrong.
+    /// </summary>
+    bool DriversInstalling()
+    {
+        if (!DriversPanel.IsInstalling) return false;
+        Dialogs.Info(this, "Drivers are installing", "Wait until the Drivers page has finished installing, then try again.");
+        return true;
+    }
+
     async Task ToggleAsync(TweakVM vm, bool wantOn)
     {
         if (_busy) { vm.SetOn(vm.IsOn); return; }
+        if (DriversInstalling()) { vm.SetOn(vm.IsOn); return; }
 
         var clashing = wantOn && _clash.TryGetValue(vm.T.Id, out var cl) ? cl.Where(o => o.IsOn).ToList() : new List<TweakVM>();
         if (wantOn)
@@ -1281,7 +1307,7 @@ public partial class MainWindow : Window, IPageHost
 
     async Task ApplyRecommendedAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile = null, bool putBack = false)
     {
-        if (_busy) return;
+        if (_busy || DriversInstalling()) return;
 
         // a loaded profile applies its own list (only settings that are off and allowed on this PC)
         var todo = profile != null
@@ -1408,7 +1434,7 @@ public partial class MainWindow : Window, IPageHost
 
     async Task UndoAsync(Func<TweakVM, bool>? scope, bool toDefaults)
     {
-        if (_busy) return;
+        if (_busy || DriversInstalling()) return;
 
         var candidates = _vms.Where(v => (scope == null || scope(v)) && v.IsOn && (toDefaults || _engine.HasBackup(v.T))).ToList();
         var todo = candidates.Where(v => !v.T.StoreRestore).ToList();
@@ -1554,6 +1580,13 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Alt+F4 and the taskbar's Close go through here too: never close silently while something is being applied.</summary>
     void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
+        // a driver install is never cut off: Windows could be left with a half-installed driver
+        if (DriversPanel.IsInstalling)
+        {
+            e.Cancel = true;
+            Dialogs.Info(this, "Drivers are installing", "TrapShack can close once the driver install has finished. It only takes a few minutes.");
+            return;
+        }
         if (_closeConfirmed || !(_busy || CleanerPanel.Busy)) return;
         if (!Dialogs.Confirm(this, "TrapShack is still working",
                 "Changes are still being applied. Closing now could leave a setting half-done.\n\nWait until it finishes, or close anyway?",
@@ -2018,7 +2051,7 @@ public partial class MainWindow : Window, IPageHost
     {
         if (!AccentTheme.TryParse(hex, out var c))
         {
-            AccentHexNote.Text = "That is not a valid colour. Use six hex digits, like #E5213B.";
+            AccentHexNote.Text = "That is not a valid colour. Use six hex digits, like #D3121F.";
             return;
         }
         _hsv.Set(c);

@@ -5,8 +5,8 @@
 
     <!-- ============================== PALETTE ============================== -->
     <!-- Change the whole look of the app from here. -->
-    <Color x:Key="AccentColor">#E5213B</Color>
-    <Color x:Key="AccentHotColor">#FF4D63</Color>
+    <Color x:Key="AccentColor">#D3121F</Color>
+    <Color x:Key="AccentHotColor">#ED313E</Color>
 
     <SolidColorBrush x:Key="BgBrush" Color="#0B0B0E"/>
     <SolidColorBrush x:Key="SidebarBrush" Color="#08080A"/>
@@ -15,7 +15,7 @@
     <SolidColorBrush x:Key="BorderBrushSoft" Color="#24242B"/>
     <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource AccentColor}"/>
     <SolidColorBrush x:Key="AccentHotBrush" Color="{StaticResource AccentHotColor}"/>
-    <SolidColorBrush x:Key="AccentSoftBrush" Color="#33E5213B"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#33D3121F"/>
     <SolidColorBrush x:Key="TextBrush" Color="#F4F4F6"/>
     <SolidColorBrush x:Key="MutedBrush" Color="#9A9AA7"/>
     <SolidColorBrush x:Key="FaintBrush" Color="#686873"/>
@@ -26,11 +26,11 @@
     <!-- Derived accent shades. AccentTheme.Apply replaces all of these when the accent changes. -->
     <Color x:Key="AccentDeepColor">#150B0E</Color>
     <Color x:Key="AccentDeeperColor">#130B0D</Color>
-    <Color x:Key="AccentGlowColor">#12E5213B</Color>
-    <Color x:Key="AccentGlowFadeColor">#00E5213B</Color>
-    <Color x:Key="AccentHazeColor">#16E5213B</Color>
-    <Color x:Key="AccentHazeFadeColor">#00E5213B</Color>
-    <SolidColorBrush x:Key="AccentEdgeBrush" Color="#66E5213B"/>
+    <Color x:Key="AccentGlowColor">#12D3121F</Color>
+    <Color x:Key="AccentGlowFadeColor">#00D3121F</Color>
+    <Color x:Key="AccentHazeColor">#16D3121F</Color>
+    <Color x:Key="AccentHazeFadeColor">#00D3121F</Color>
+    <SolidColorBrush x:Key="AccentEdgeBrush" Color="#66D3121F"/>
     <SolidColorBrush x:Key="AccentWashBrush" Color="#1F0E13"/>
     <SolidColorBrush x:Key="AccentCardWashBrush" Color="#1D1116"/>
     <SolidColorBrush x:Key="AccentPanelBorderBrush" Color="#3A1219"/>
@@ -38,13 +38,13 @@
     <SolidColorBrush x:Key="OnAccentBrush" Color="White"/>
     <!-- the modern finish (AccentTheme.Apply rebuilds these for the chosen accent and theme) -->
     <LinearGradientBrush x:Key="CardFillBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#17171B" Offset="0"/><GradientStop Color="#111114" Offset="1"/></LinearGradientBrush>
-    <LinearGradientBrush x:Key="CardEdgeBrush" StartPoint="0,0" EndPoint="0.7,1"><GradientStop Color="#66E5213B" Offset="0"/><GradientStop Color="#2B2B32" Offset="0.38"/><GradientStop Color="#24242B" Offset="1"/></LinearGradientBrush>
-    <LinearGradientBrush x:Key="PrimaryFillBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#E8374E" Offset="0"/><GradientStop Color="#CA1D34" Offset="1"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="CardEdgeBrush" StartPoint="0,0" EndPoint="0.7,1"><GradientStop Color="#66D3121F" Offset="0"/><GradientStop Color="#2B2B32" Offset="0.38"/><GradientStop Color="#24242B" Offset="1"/></LinearGradientBrush>
+    <LinearGradientBrush x:Key="PrimaryFillBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#D72A35" Offset="0"/><GradientStop Color="#BA101B" Offset="1"/></LinearGradientBrush>
     <SolidColorBrush x:Key="PrimaryEdgeBrush" Color="#40FFFFFF"/>
-    <SolidColorBrush x:Key="AccentPillBrush" Color="#1FE5213B"/>
-    <SolidColorBrush x:Key="AccentPillEdgeBrush" Color="#3AE5213B"/>
-    <LinearGradientBrush x:Key="NavActiveBrush" StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#2AE5213B" Offset="0"/><GradientStop Color="#05E5213B" Offset="1"/></LinearGradientBrush>
-    <SolidColorBrush x:Key="NavActiveEdgeBrush" Color="#2EE5213B"/>
+    <SolidColorBrush x:Key="AccentPillBrush" Color="#1FD3121F"/>
+    <SolidColorBrush x:Key="AccentPillEdgeBrush" Color="#3AD3121F"/>
+    <LinearGradientBrush x:Key="NavActiveBrush" StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#2AD3121F" Offset="0"/><GradientStop Color="#05D3121F" Offset="1"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="NavActiveEdgeBrush" Color="#2ED3121F"/>
     <Color x:Key="TermAccentColor">#FF4D63</Color>
     <SolidColorBrush x:Key="TermAccentBrush" Color="#FF4D63"/>
     <!-- Theme tokens: every fixed colour in the pages. The light theme swaps these at run time (Ui/ThemeMode.cs). -->
@@ -367,6 +367,62 @@
                             <Setter TargetName="Icon" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
                             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
                         </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Settings in the sidebar's bottom card: a round gear that lights up in the accent when Settings is open -->
+    <Style x:Key="NavGear" TargetType="RadioButton">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Bd" Width="36" Height="36" CornerRadius="11" Background="Transparent" BorderThickness="1" BorderBrush="Transparent">
+                        <TextBlock x:Name="G" Text="&#xE713;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{TemplateBinding Foreground}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                            <TextBlock.RenderTransform><RotateTransform x:Name="Spin"/></TextBlock.RenderTransform>
+                        </TextBlock>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ink_FF1D1D24}"/>
+                            <Setter TargetName="G" Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            <Trigger.EnterActions>
+                                <BeginStoryboard>
+                                    <Storyboard><DoubleAnimation Storyboard.TargetName="Spin" Storyboard.TargetProperty="Angle" To="60" Duration="0:0:0.25"/></Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.EnterActions>
+                            <Trigger.ExitActions>
+                                <BeginStoryboard>
+                                    <Storyboard><DoubleAnimation Storyboard.TargetName="Spin" Storyboard.TargetProperty="Angle" To="0" Duration="0:0:0.25"/></Storyboard>
+                                </BeginStoryboard>
+                            </Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentPillBrush}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentPillEdgeBrush}"/>
+                            <Setter TargetName="G" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- the sidebar's bottom card (this PC): a plain button that brightens on hover -->
+    <Style x:Key="SidebarCardButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Bd" Background="Transparent" CornerRadius="10" Padding="6,4">
+                        <ContentPresenter/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource Ink_FF15151A}"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

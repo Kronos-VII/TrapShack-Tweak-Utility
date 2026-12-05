@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:ui="clr-namespace:TrapShack.Ui"
+        xmlns:drivers="clr-namespace:TrapShack.Ui.Drivers"
         Title="TrapShack Tweak Utility" Width="1220" Height="800" MinWidth="980" MinHeight="640"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
@@ -569,27 +570,47 @@
                     </StackPanel>
                 </StackPanel>
 
-                <StackPanel DockPanel.Dock="Bottom" Margin="22,10,16,18">
-                    <TextBlock x:Name="SidebarSystem" FontSize="11" Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" LineHeight="16"/>
-                </StackPanel>
-
-                <StackPanel DockPanel.Dock="Bottom" Margin="0,0,0,4">
-                    <Rectangle Height="1" Fill="{DynamicResource Ink_FF17171C}" Margin="16,0,16,0"/>
-                    <TextBlock Text="SYSTEM" Style="{StaticResource NavSection}" Margin="31,12,0,6"/>
-                    <RadioButton x:Name="NavTemps" Style="{StaticResource NavButton}" Tag="&#xE9D9;"
-                                 Content="Temperatures" GroupName="nav" Checked="OnNavChecked"/>
-                    <RadioButton x:Name="NavSystem" Style="{StaticResource NavButton}" Tag="&#xE770;"
-                                 Content="System info" GroupName="nav" Checked="OnNavChecked"/>
-                    <RadioButton x:Name="NavSettings" Style="{StaticResource NavButton}" Tag="&#xE713;"
-                                 Content="Settings" GroupName="nav" Checked="OnNavChecked"/>
-                </StackPanel>
+                <!-- bottom card: this PC at a glance (opens System info) and Settings -->
+                <Border DockPanel.Dock="Bottom" Margin="14,8,14,16" Padding="6,6,6,6" CornerRadius="14" BorderThickness="1"
+                        Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Button Style="{StaticResource SidebarCardButton}" Click="OnSidebarPcClick" ToolTip="Open System info">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <Border Width="32" Height="32" CornerRadius="10" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,10,0"
+                                        Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentPillEdgeBrush}">
+                                    <TextBlock Text="&#xE7F8;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentHotBrush}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="SidebarOs" Text="This PC" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="SidebarHw" FontSize="10.5" Foreground="{DynamicResource FaintBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+                        <RadioButton x:Name="NavSettings" Grid.Column="1" Style="{StaticResource NavGear}" GroupName="nav" Checked="OnNavChecked"
+                                     VerticalAlignment="Center" Margin="4,0,2,0" ToolTip="Settings"/>
+                    </Grid>
+                </Border>
 
                 <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                    <StackPanel>
+                    <StackPanel Margin="0,0,0,8">
                         <TextBlock Text="MAIN" Style="{StaticResource NavSection}" Margin="31,6,0,6"/>
                         <RadioButton x:Name="NavHome" Style="{StaticResource NavButton}" Tag="&#xE80F;" Margin="0,2,0,0"
                                      Content="Home" GroupName="nav" IsChecked="True" Checked="OnNavChecked"/>
                         <StackPanel x:Name="NavHost"/>
+
+                        <TextBlock Text="MY PC" Style="{StaticResource NavSection}"/>
+                        <RadioButton x:Name="NavSystem" Style="{StaticResource NavButton}" Tag="&#xE7F8;"
+                                     Content="System info" GroupName="nav" Checked="OnNavChecked"/>
+                        <RadioButton x:Name="NavTemps" Style="{StaticResource NavButton}" Tag="&#xE9D9;"
+                                     Content="Temperatures" GroupName="nav" Checked="OnNavChecked"/>
+                        <StackPanel x:Name="NavMyPc"/>
+
+                        <TextBlock Text="TOOLS" Style="{StaticResource NavSection}"/>
+                        <StackPanel x:Name="NavTools"/>
                     </StackPanel>
                 </ScrollViewer>
             </DockPanel>
@@ -1094,7 +1115,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="SYSTEM" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
+                            <TextBlock Text="MY PC" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
                             <TextBlock Text="System info" Style="{StaticResource PageTitleText}"/>
                             <TextBlock Text="What's inside this PC. Live temperatures and load have their own page." FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"
                                        TextTrimming="CharacterEllipsis"/>
@@ -1317,6 +1338,7 @@
             <ui:StartupPage x:Name="StartupPanel" Grid.Row="1" Visibility="Collapsed"/>
             <ui:RestorePage x:Name="RestorePanel" Grid.Row="1" Visibility="Collapsed"/>
             <ui:MonitorPage x:Name="MonitorPanel" Grid.Row="1" Visibility="Collapsed"/>
+            <drivers:DriversPage x:Name="DriversPanel" Grid.Row="1" Visibility="Collapsed"/>
 
             <!-- ============ QUICK ACTIONS MENU (one menu, shared by every page that has the button) ============ -->
             <Popup x:Name="QuickPop" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="6">

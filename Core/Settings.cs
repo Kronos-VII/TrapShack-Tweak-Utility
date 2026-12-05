@@ -6,7 +6,13 @@ namespace TrapShack.Core;
 /// <summary>Small user settings file, kept next to the undo data so it survives updates and restarts.</summary>
 public sealed class Settings
 {
-    public string Accent { get; set; } = "#E5213B";
+    public string Accent { get; set; } = DefaultAccent;
+
+    /// <summary>The app's red: a deep, true red (not orange, not pink).</summary>
+    public const string DefaultAccent = "#D3121F";
+
+    /// <summary>True once the earlier default reds (#E5213B and Crimson #C8102E) have been moved to the new red, once.</summary>
+    public bool AccentRedUpdated { get; set; }
 
     /// <summary>GitHub repository (owner/name) the Update button checks for new releases.</summary>
     public string UpdateRepo { get; set; } = "Kronos-VII/TrapShack-PC-Panel";

@@ -60,7 +60,7 @@ public static class UtilityCatalog
         new("repair-tweaks", "Repair Windows", "Repair harmful tweaks",
             "Finds changes other tweak tools and guides make that break Windows or hurt games (disabled core services, bad boot settings, " +
             "the page file switched off and more) and puts each one back to Windows' default. Shows what it found first; changes nothing unless you say so.",
-            "", Array.Empty<UtilStep>(), Builtin: true),
+            "\uEA18", Array.Empty<UtilStep>(), Builtin: true),
         new("sfc", "Repair Windows", "Quick system file check",
             "Runs System File Checker on its own. Finds and replaces damaged Windows files. About 5 to 15 minutes.",
             "", new[] { new UtilStep("Repair system files", "sfc.exe", "/scannow", Unicode: true) }),

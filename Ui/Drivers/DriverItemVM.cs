@@ -1,0 +1,111 @@
+using System.ComponentModel;
+using System.Runtime.CompilerServices;
+using TrapShack.Core.Drivers;
+
+namespace TrapShack.Ui.Drivers;
+
+public abstract class Notify : INotifyPropertyChanged
+{
+    public event PropertyChangedEventHandler? PropertyChanged;
+    protected void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
+    {
+        if (EqualityComparer<T>.Default.Equals(field, value)) return;
+        field = value;
+        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+    }
+    protected void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
+}
+
+/// <summary>One "update ready" row.</summary>
+public sealed class OfferVM : Notify
+{
+    public DriverOffer Offer { get; }
+    public OfferVM(DriverOffer offer) { Offer = offer; _selected = true; }
+
+    bool _selected;
+    public bool IsSelected { get => _selected; set => Set(ref _selected, value); }
+
+    string _status = "";
+    /// <summary>"", "Installing", "Done", "Failed" while/after installing.</summary>
+    public string Status { get => _status; set { Set(ref _status, value); Raise(nameof(StatusGlyph)); } }
+    string _statusText = "";
+    public string StatusText { get => _statusText; set => Set(ref _statusText, value); }
+    public string StatusGlyph => Status switch { "Done" => "", "Failed" => "", "Installing" => "", _ => "" };
+
+    public string Name => Offer.DeviceName;
+    public string Sub => string.Join("  ·  ", new[] { Offer.Category, Offer.Provider, DriverVersion.Size(Offer.SizeBytes),
+                                                   Offer.Source == OfferSource.AmdChipset ? "AMD's standard install, same as its installer's default" : "" }.Where(s => s.Length > 0));
+    public string From => Offer.IsMissingDriver ? "No driver" : (Offer.CurrentVersion.Length > 0 ? Offer.CurrentVersion : "Unknown");
+    public string To => Offer.NewVersion.Length > 0 ? Offer.NewVersion : "Newer";
+    public string Dates => Offer.NewDate is { } nd
+        ? (Offer.CurrentDate is { } cd ? $"{cd:MMM yyyy}  →  {nd:MMM yyyy}" : $"Released {nd:MMM yyyy}")
+        : "";
+    public string Badge => Offer.VerifiedBy;
+
+    public bool HasInfo => Offer.Description.Length > 0 || Offer.InfoUrl.Length > 0;
+    public bool HasInfoUrl => Offer.InfoUrl.Length > 0;
+    public string Description => Offer.Description.Length > 0 ? Offer.Description
+        : "The maker didn't include notes with this driver. Their page may have more.";
+    bool _showInfo;
+    public bool ShowInfo { get => _showInfo; set => Set(ref _showInfo, value); }
+    public string Icon => Glyphs.ForCategory(Offer.Category);
+}
+
+/// <summary>One "managed by maker app" row.</summary>
+public sealed class ToolVM
+{
+    public MakerTool Tool { get; }
+    public ToolVM(MakerTool t) => Tool = t;
+
+    public string Title => Tool.Title;
+    public string AppName => Tool.AppName;
+    public string Detail => Tool.Detail;
+    public string Kind => Tool.Kind switch
+    {
+        ToolKind.Graphics => "GRAPHICS", ToolKind.Chipset => "CHIPSET", ToolKind.Motherboard => "MOTHERBOARD & BIOS",
+        ToolKind.Laptop => "LAPTOP", _ => "PERIPHERALS",
+    };
+    public string Icon => Tool.Kind switch
+    {
+        ToolKind.Graphics => "", ToolKind.Chipset => "", ToolKind.Motherboard => "", ToolKind.Laptop => "", _ => "",
+    };
+    public bool HasApp => Tool.App != null;
+    public string AppButton => Tool.App != null ? "Open " + Tool.App.Name : "";
+    public string Found => Tool.App != null ? $"·  {Tool.App.Name} installed" : (Tool.AppName.Length > 0 ? $"·  {Tool.AppName} not installed" : "");
+    /// <summary>The page button shows when the app isn't installed, and always for the board (its BIOS page).</summary>
+    public bool HasUrl => Tool.Url.Length > 0 && (Tool.App == null || Tool.Kind == ToolKind.Motherboard);
+    public string UrlButton => Tool.UrlLabel;
+}
+
+/// <summary>One driver from the last install, checked against what Windows uses now.</summary>
+public sealed class LastVM
+{
+    public InstallHistory.Check Check { get; }
+    public LastVM(InstallHistory.Check c) => Check = c;
+    public string Name => Check.Entry.Device;
+    public string Change => $"{(Check.Entry.From.Length > 0 ? Check.Entry.From : "No driver")}  →  {Check.Entry.To}";
+    public string Status => Check.Text;
+    public string Glyph => Check.Confirmed switch { true => "\uE73E", null => "\uE777", _ => "\uE7BA" };
+    public string State => Check.Confirmed switch { true => "ok", null => "wait", _ => "bad" };
+}
+
+/// <summary>One "up to date" row.</summary>
+public sealed class DeviceVM
+{
+    public DeviceInfo Device { get; }
+    public DeviceVM(DeviceInfo d) => Device = d;
+    public string Name => Device.Name;
+    public string Sub => string.Join("  ·  ", new[] { DriverScanner.Category(Device.Class), Device.DriverProvider }.Where(s => s.Length > 0));
+    public string Version => Device.DriverVersion;
+    public string Date => Device.DriverDate is { } d ? d.ToString("MMM yyyy") : "";
+}
+
+static class Glyphs
+{
+    public static string ForCategory(string c) => c switch
+    {
+        "Network" => "", "Bluetooth" => "", "Audio" => "", "Chipset" => "", "USB" => "",
+        "Storage" => "", "Camera" => "", "Input" => "", "Missing driver" => "", "Fingerprint" => "",
+        _ => "",
+    };
+}

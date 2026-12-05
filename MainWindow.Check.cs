@@ -24,17 +24,18 @@ public partial class MainWindow
     internal static IEnumerable<(string Key, string Name)> CheckPages()
     {
         yield return ("home", "Home");
-        yield return ("system", "System info");
-        yield return ("temps", "Temperatures");
         yield return ("search", "Search settings");
         yield return ("debloat", "Debloat");
         yield return ("hub", "Optimizations");
         foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimizations - " + PageDefs.Get(key).Title);
         yield return ("winapps", "Debloat apps");
         yield return ("apps", "Apps");
+        yield return ("system", "System info");
+        yield return ("temps", "Temperatures");
+        yield return ("drivers", "Drivers");
         yield return ("cleaner", "PC Cleaner");
-        yield return ("utilities", "Utilities");
         yield return ("startup", "Startup apps");
+        yield return ("utilities", "Utilities");
         yield return ("restore", "Restore points");
         foreach (var s in SettingsSections) yield return ("settings:" + s.Key, "Settings - " + s.Key);
     }
