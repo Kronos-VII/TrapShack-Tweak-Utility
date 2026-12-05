@@ -374,9 +374,9 @@ public partial class MainWindow : Window, IPageHost
         Add("hub", "Optimizations", "\uE945", false);
         Add("winapps", Page("winapps").Title, Page("winapps").Glyph, false);
         Add("apps", Page("apps").Title, Page("apps").Glyph, false);
-        // MY PC (System info and Temperatures sit above these in the sidebar)
-        Add("drivers", "Drivers", "\uE772", false, NavMyPc);
+        // MY PC (Temperatures and System info sit under these in the sidebar)
         Add("cleaner", "PC Cleaner", "\uEA99", false, NavMyPc);
+        Add("drivers", "Drivers", "\uE772", false, NavMyPc);
         Add("startup", "Startup apps", "\uE7E8", false, NavMyPc);
         // TOOLS
         Add("utilities", "Utilities", "\uE90F", false, NavTools);

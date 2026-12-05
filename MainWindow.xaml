@@ -603,11 +603,11 @@
                         <StackPanel x:Name="NavHost"/>
 
                         <TextBlock Text="MY PC" Style="{StaticResource NavSection}"/>
-                        <RadioButton x:Name="NavSystem" Style="{StaticResource NavButton}" Tag="&#xE7F8;"
-                                     Content="System info" GroupName="nav" Checked="OnNavChecked"/>
+                        <StackPanel x:Name="NavMyPc"/>
                         <RadioButton x:Name="NavTemps" Style="{StaticResource NavButton}" Tag="&#xE9D9;"
                                      Content="Temperatures" GroupName="nav" Checked="OnNavChecked"/>
-                        <StackPanel x:Name="NavMyPc"/>
+                        <RadioButton x:Name="NavSystem" Style="{StaticResource NavButton}" Tag="&#xE7F8;"
+                                     Content="System info" GroupName="nav" Checked="OnNavChecked"/>
 
                         <TextBlock Text="TOOLS" Style="{StaticResource NavSection}"/>
                         <StackPanel x:Name="NavTools"/>

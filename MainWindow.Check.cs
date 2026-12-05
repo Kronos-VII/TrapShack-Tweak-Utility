@@ -30,11 +30,11 @@ public partial class MainWindow
         foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimizations - " + PageDefs.Get(key).Title);
         yield return ("winapps", "Debloat apps");
         yield return ("apps", "Apps");
-        yield return ("system", "System info");
-        yield return ("temps", "Temperatures");
-        yield return ("drivers", "Drivers");
         yield return ("cleaner", "PC Cleaner");
+        yield return ("drivers", "Drivers");
         yield return ("startup", "Startup apps");
+        yield return ("temps", "Temperatures");
+        yield return ("system", "System info");
         yield return ("utilities", "Utilities");
         yield return ("restore", "Restore points");
         foreach (var s in SettingsSections) yield return ("settings:" + s.Key, "Settings - " + s.Key);
