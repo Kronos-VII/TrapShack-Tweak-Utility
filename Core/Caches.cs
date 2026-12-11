@@ -16,6 +16,12 @@ public static class Caches
     public static bool TasksValid { get; private set; }
     public static bool AppxValid { get; private set; }
 
+    /// <summary>The dry-run tests put pretend tasks and apps here.</summary>
+    internal static void DryRun(Dictionary<string, string> tasks, List<string> apps)
+    {
+        lock (Gate) { _tasks = tasks; _appx = apps; TasksValid = AppxValid = true; }
+    }
+
     public static void Refresh() => Parallel.Invoke(RefreshTasks, RefreshAppx);
 
     public static void RefreshTasks()

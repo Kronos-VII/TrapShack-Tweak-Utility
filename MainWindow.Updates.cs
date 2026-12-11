@@ -46,7 +46,7 @@ public partial class MainWindow
 
             if (_updateOffered == info.Tag) return;   // already asked about this one while the app has been open
             // wait for a quiet moment: no batch running, no other dialog open
-            while (_busy || OwnedWindows.Count > 0 || BusyOverlay.Visibility == Visibility.Visible)
+            while (_busy || DriversPanel.IsInstalling || OwnedWindows.Count > 0 || BusyOverlay.Visibility == Visibility.Visible)
                 await Task.Delay(2000);
             _updateOffered = info.Tag;
             Log.Info("Update available: " + info.Tag);
@@ -65,7 +65,8 @@ public partial class MainWindow
     /// <summary>Downloads, checks and installs <see cref="_update"/>, showing progress over the whole window.</summary>
     async Task InstallUpdateAsync()
     {
-        if (_update == null || _updateInstalling) return;
+        // updating restarts the app, so never while settings or drivers are being changed
+        if (_update == null || _updateInstalling || _busy || DriversInstalling()) return;
         _updateInstalling = true;
         UpdInstall.IsEnabled = false; UpdCheck.IsEnabled = false;
         UpdBar.Value = 0; UpdBar.Visibility = Visibility.Visible;
@@ -85,7 +86,8 @@ public partial class MainWindow
             SetBusyText("Installing and restarting…");
             UpdStatus.Text = "Installing and restarting…";
             Log.Info("Update downloaded and checked; restarting into " + _update.Tag);
-            Updater.StartSwap(file, _update.Tag);
+            var tag = _update.Tag;
+            await Task.Run(() => Updater.StartSwap(file, tag));
             Application.Current.Shutdown();
         }
         catch (Exception ex)

@@ -47,7 +47,15 @@ public static class PreFlight
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
             var text = await http.GetStringAsync("http://www.msftconnecttest.com/connecttest.txt");
-            return text.Contains("Microsoft Connect Test", StringComparison.OrdinalIgnoreCase);
+            if (text.Contains("Microsoft Connect Test", StringComparison.OrdinalIgnoreCase)) return true;
+        }
+        catch { }
+        // some ad blockers and DNS filters block Microsoft's test page while everything else works
+        try
+        {
+            using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+            using var r = await http.GetAsync("https://www.microsoft.com/", HttpCompletionOption.ResponseHeadersRead);
+            return true;
         }
         catch { return false; }
     }
@@ -92,10 +100,10 @@ public static class DriverBackup
     }
 
     /// <summary>Exports e.g. oem42.inf with all its files. Built-in Windows drivers (not oemNN.inf) are always on the PC and need no copy.</summary>
-    public static bool Export(string infName, string folder)
+    public static bool Export(string infName, Func<string> folder)
     {
         if (!System.Text.RegularExpressions.Regex.IsMatch(infName, @"^oem\d+\.inf$", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) return true;
-        var dest = Path.Combine(folder, Path.GetFileNameWithoutExtension(infName));
+        var dest = Path.Combine(folder(), Path.GetFileNameWithoutExtension(infName));
         Directory.CreateDirectory(dest);
         var r = Shell.Run(Path.Combine(Environment.SystemDirectory, "pnputil.exe"), $"/export-driver {infName} \"{dest}\"", 120_000);
         if (!r.Ok) Log.Error($"[Drivers] Backup of {infName} failed: {r.Output.Trim()} {r.Error.Trim()}");

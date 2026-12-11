@@ -1,0 +1,501 @@
+using System.IO;
+using System.Text;
+using System.Text.RegularExpressions;
+using Microsoft.Win32;
+using TrapShack.Core;
+using TrapShack.Tweaks;
+using TrapShack.Ui;
+
+namespace TrapShack.DryRun;
+
+/// <summary>Runs every check and prints a plain report. The exit code is the number of failed checks.</summary>
+static class Program
+{
+    static int _checks;
+    static readonly List<string> Failures = new();
+    static readonly List<string> Notes = new();
+
+    static void Check(bool ok, string what)
+    {
+        _checks++;
+        if (!ok) Failures.Add(what);
+    }
+
+    static void Safely(string what, Action run)
+    {
+        try { run(); _checks++; }
+        catch (Exception ex) { _checks++; Failures.Add($"{what}: {ex.GetType().Name}: {ex.Message}"); }
+    }
+
+    [STAThread]
+    static int Main(string[] args)
+    {
+        if (args.Contains("--ids")) { foreach (var t in Catalog.Build()) Console.WriteLine(t.Id); return 0; }   // makes tweak-ids.txt
+        if (args.Length == 2 && args[0] == "--pictures") return Pictures.Take(args[1]);
+        Console.OutputEncoding = Encoding.UTF8;
+        Sandbox.Start();
+        try
+        {
+            SystemInfo.Current = Pc();
+            var all = Catalog.Build();
+            Section("Every setting is still in the app", () => Inventory(all));
+            Section("Registry paths, names and types", () => Definitions(all));
+            Section("Apply, apply twice, undo, undo twice", () => ApplyAndUndo(all));
+            Section("A failure half way puts everything back", () => RollBack(all));
+            Section("No administrator rights", () => NoAdmin(all));
+            Section("Missing services, tasks, apps and power settings", () => Missing(all));
+            Section("Undo without a saved original", () => UndoForeign(all));
+            Section(".reg backups restore the exact values", () => RegBackups(all));
+            Section("The undo file", UndoFile);
+            Section("Action rules", ActionRules);
+            Section("Apply recommended", () => HomeSet(all));
+            Section("Hardware rules", () => Hardware(all));
+            Section("PC Cleaner: files, links and read-only", () => CleanerChecks.Files(Check));
+            Section("PC Cleaner: never undoes a setting", () => CleanerChecks.Overlap(all, Check));
+            Section("PC Cleaner: keeps what matters", () => CleanerChecks.Safety(Check));
+            Section("Updating never loses the app", () => CleanerChecks.Update(Check));
+            Section("PC Cleaner: registry backup", () => CleanerChecks.Backup(Check));
+            Section("Driver rules", () => CleanerChecks.Drivers(Check));
+        }
+        finally { Sandbox.Stop(); }
+
+        Console.WriteLine();
+        foreach (var n in Notes) Console.WriteLine("  note: " + n);
+        foreach (var f in Failures) Console.WriteLine("  FAIL: " + f);
+        Console.WriteLine();
+        Console.WriteLine(Failures.Count == 0 ? $"PASSED: all {_checks} checks" : $"FAILED: {Failures.Count} of {_checks} checks");
+        return Math.Min(Failures.Count, 100);
+    }
+
+    static void Section(string name, Action run)
+    {
+        int checks = _checks, failed = Failures.Count;
+        try { run(); }
+        catch (Exception ex) { Failures.Add($"{name} stopped: {ex}"); }
+        Console.WriteLine($"{(Failures.Count == failed ? "PASS" : "FAIL")}  {name}  ({_checks - checks} checks)");
+    }
+
+    // ------------------------------------------------------------------ helpers
+    static SystemInfo Pc(string cpu = "AMD Ryzen 7 9800X3D 8-Core Processor", string gpu = "NVIDIA GeForce RTX 5080", bool laptop = false, ulong ramGb = 32, bool? ssd = true) => new()
+    {
+        Build = 26100, EditionId = "Professional", Cpu = cpu, CpuVendor = cpu.Contains("Intel") ? "GenuineIntel" : "AuthenticAMD",
+        Gpus = new() { gpu }, IsLaptop = laptop, RamKb = ramGb * 1024 * 1024, SystemDriveIsSsd = ssd, EdgeInstalled = true, BraveInstalled = true,
+    };
+
+    /// <summary>Custom code can be run against the pretend PC only when everything it does goes through the registry helper and Shell.</summary>
+    static readonly HashSet<string> RunnableCustom = new() { "custom.classic-menu", "extra.explorer-autodiscovery", "essential.hibernation", "advanced.teredo", "extra.telemetry",
+        "gaming.ultimate-power", "opt.system-restore-protection" };
+
+    static bool Runnable(Tweak t) => !t.OneShot && (RunnableCustom.Contains(t.Id) || !t.Actions.Any(a => a is CustomAction));
+
+    static Tweak Copy(Tweak t, params TweakAction[] more)
+    {
+        var c = new Tweak { Id = t.Id, Category = t.Category, Title = t.Title, Summary = t.Summary, StoreRestore = t.StoreRestore };
+        c.Actions.AddRange(t.Actions.Concat(more));
+        return c;
+    }
+
+    static string Parts(Tweak t) => string.Join(" ; ", t.Actions.Where(a => a is not CustomAction && a.IsApplicable()).Select(a => a.TestState() ?? "-"));
+
+    /// <summary>The parts whose undo must be exact (a removed Store app can't come back by itself).</summary>
+    static bool Undoable(Tweak t) => !t.Actions.Any(a => a is AppxAction);
+
+    // ------------------------------------------------------------------ the checks
+    static void Inventory(List<Tweak> all)
+    {
+        var file = Path.Combine(AppContext.BaseDirectory, "tweak-ids.txt");
+        var expected = File.ReadAllLines(file).Where(l => l.Length > 0).ToList();
+        var ids = all.Select(t => t.Id).ToHashSet();
+        foreach (var id in expected) Check(ids.Contains(id), $"{id} has disappeared from the app");
+        foreach (var dup in all.GroupBy(t => t.Id).Where(g => g.Count() > 1)) Check(false, $"two settings are called {dup.Key}");
+        foreach (var t in all)
+        {
+            Check(t.Title.Length > 0 && t.Summary.Length > 0, $"{t.Id} has no title or description");
+            Check(t.Actions.Count > 0, $"{t.Id} does nothing");
+            Check(!string.IsNullOrEmpty(PageDefs.KeyOf(t)), $"{t.Id} is on no page");
+        }
+        Notes.Add($"{all.Count} settings, {all.Sum(t => t.Actions.Count)} separate changes");
+    }
+
+    static void Definitions(List<Tweak> all)
+    {
+        foreach (var t in all)
+        {
+            var seen = new Dictionary<string, string>();
+            foreach (var a in t.Actions)
+            {
+                Check(!string.IsNullOrWhiteSpace(a.Describe()), $"{t.Id}: a change has no description");
+                var (path, name) = a switch
+                {
+                    RegistryAction r => (r.Path, r.ValueName),
+                    RegistryDeleteAction d => (d.Path, d.ValueName),
+                    RegistryBitAction b => (b.Path, b.ValueName),
+                    RegistryKeyAction k => (k.Path, ""),
+                    _ => (null as string, ""),
+                };
+                if (path != null)
+                {
+                    Check(!Regex.IsMatch(path, @"^\\|\\$|\\\\|/|^\s|\s$|\s\\|\\\s"), $"{t.Id}: badly formed registry path \"{path}\"");
+                    Check(!Regex.IsMatch(path, @"^(HKEY_|HK(LM|CU|CR|U)\b)", RegexOptions.IgnoreCase), $"{t.Id}: the path repeats the hive \"{path}\"");
+                    Check(!path.Contains("ControlSet00", StringComparison.OrdinalIgnoreCase), $"{t.Id}: uses a fixed control set \"{path}\"");
+                    Check(name == name.Trim() && !name.Contains('\n'), $"{t.Id}: badly formed value name \"{name}\"");
+                    Check(Regex.IsMatch(path, @"^(SOFTWARE|SYSTEM|Control Panel|Keyboard Layout|Environment|Console|AppEvents|CLSID|\.DEFAULT|[A-Za-z.*]+file|\.[a-z]+|AllFilesystemObjects|Directory|Drive|\*)(\\|$)", RegexOptions.IgnoreCase), $"{t.Id}: unexpected registry root \"{path}\"");
+                }
+                if (a is RegistryAction reg)
+                {
+                    Safely($"{t.Id}: {reg.ValueName} type", () =>
+                    {
+                        Sandbox.Reset();
+                        reg.Apply();
+                        var v = RegUtil.Read(reg.Hive, reg.Path, reg.ValueName);
+                        var fits = reg.Kind switch
+                        {
+                            RegistryValueKind.DWord => v is int, RegistryValueKind.QWord => v is long, RegistryValueKind.Binary => v is byte[],
+                            RegistryValueKind.MultiString => v is string[], _ => v is string,
+                        };
+                        Check(fits, $"{t.Id}: {reg.ValueName} is written as {v?.GetType().Name} but declared {reg.Kind}");
+                        Check(reg.IsApplied(), $"{t.Id}: {reg.ValueName} isn't recognised as on straight after it is written");
+                    });
+                    if (seen.TryGetValue(reg.ValueKey, out var other) && other != reg.TargetText) Check(false, $"{t.Id} writes {reg.ValueName} twice with different values");
+                    seen[reg.ValueKey] = reg.TargetText;
+                }
+                if (a is PowerCfgAction p) Check(Guid.TryParse(p.Subgroup, out _) && Guid.TryParse(p.Setting, out _), $"{t.Id}: bad power setting id");
+                if (a is ServiceAction s)
+                    Check(Regex.IsMatch(s.ServiceName, @"^[A-Za-z0-9_.\-]+$") && s.TargetMode is "auto" or "delayed-auto" or "demand" or "disabled", $"{t.Id}: bad service \"{s.ServiceName}\" / \"{s.TargetMode}\"");
+            }
+        }
+
+        // settings that want different things from the same value: the app switches the other one off first
+        var writes = all.Where(t => !t.OneShot && t.ChoiceGroup == null).SelectMany(t => t.Actions.OfType<RegistryAction>().Select(r => (t.Id, r.ValueKey, r.TargetText)))
+            .GroupBy(x => x.ValueKey).Where(g => g.Select(x => x.TargetText).Distinct().Count() > 1);
+        foreach (var g in writes) Notes.Add($"{string.Join(" and ", g.Select(x => x.Id).Distinct())} share {g.Key.Split('|')[^1]}: switching one on switches the other off");
+    }
+
+    static void ApplyAndUndo(List<Tweak> all)
+    {
+        foreach (var t in all.Where(t => !Runnable(t))) Notes.Add($"apply/undo not run in the dry run: {t.Id}");
+        var ran = 0;
+        foreach (var t in all.Where(Runnable))
+            foreach (var filled in new[] { false, true })
+                Safely($"{t.Id} ({(filled ? "values already set" : "clean")})", () =>
+                {
+                    Sandbox.Prepare(t, filled);
+                    var engine = new TweakEngine();
+                    if (!engine.IsAvailable(t)) { Notes.Add($"{t.Id} doesn't apply to the pretend PC"); return; }
+                    var before = Sandbox.Snapshot();
+                    var parts = Parts(t);
+
+                    // undo when it was never applied
+                    if (!engine.IsApplied(t) && !t.Actions.Any(a => a.IsApplicable() && a.IsApplied()))
+                    {
+                        engine.Revert(t);
+                        Check(Sandbox.Difference(before, Sandbox.Snapshot()) is null, $"{t.Id}: undoing it when it was never on changed something");
+                    }
+
+                    engine.Apply(t);
+                    Check(engine.IsApplied(t), $"{t.Id}: not on after applying");
+                    Check(engine.HasBackup(t), $"{t.Id}: no backup was saved");
+                    var after = Sandbox.Snapshot();
+
+                    engine.Apply(t);
+                    Check(Sandbox.Difference(after, Sandbox.Snapshot()) is null, $"{t.Id}: applying twice changed something more");
+
+                    // a fresh start of the app must be able to undo it
+                    engine = new TweakEngine();
+                    engine.Revert(t);
+                    Check(!engine.HasBackup(t), $"{t.Id}: the backup is still there after undo");
+                    if (Undoable(t))
+                    {
+                        var diff = Sandbox.Difference(before, Sandbox.Snapshot());
+                        Check(diff is null, $"{t.Id}: undo isn't exact: {diff}");
+                        Check(Parts(t) == parts, $"{t.Id}: undo isn't exact: {parts} became {Parts(t)}");
+                        var undone = Sandbox.Snapshot();
+                        if (!t.Actions.Any(a => a.IsApplicable() && a.IsApplied())) engine.Revert(t);
+                        Check(Sandbox.Difference(undone, Sandbox.Snapshot()) is null, $"{t.Id}: undoing twice changed something");
+                    }
+                    ran++;
+                });
+        Notes.Add($"{ran} apply/undo runs completed");
+    }
+
+    static void RollBack(List<Tweak> all)
+    {
+        foreach (var t in all.Where(t => Runnable(t) && Undoable(t)))
+            Safely($"{t.Id} roll back", () =>
+            {
+                Sandbox.Prepare(t, true);
+                var engine = new TweakEngine();
+                var before = Sandbox.Snapshot();
+                var parts = Parts(t);
+                var broken = Copy(t, new CustomAction("fails", () => false, () => throw new UnauthorizedAccessException("test")));
+                var failed = false;
+                try { engine.Apply(broken); } catch (TweakException) { failed = true; }
+                Check(failed, $"{t.Id}: a failure wasn't reported");
+                var diff = Sandbox.Difference(before, Sandbox.Snapshot());
+                Check(diff is null, $"{t.Id}: a failed apply left something behind: {diff}");
+                Check(Parts(t) == parts, $"{t.Id}: a failed apply left {Parts(t)} instead of {parts}");
+                Check(!engine.HasBackup(t), $"{t.Id}: a failed apply is still listed as applied");
+            });
+    }
+
+    static void NoAdmin(List<Tweak> all)
+    {
+        foreach (var t in all.Where(t => Runnable(t) && t.Actions.Any(a => a.NeedsAdmin)))
+            Safely($"{t.Id} without administrator", () =>
+            {
+                Sandbox.Prepare(t, false);
+                var engine = new TweakEngine();
+                if (!engine.IsAvailable(t) || !t.Actions.Any(a => a.IsApplicable() && a.NeedsAdmin)) return;
+                var before = Sandbox.Snapshot();
+                Privileges.DryRunAdmin = false;
+                string? message = null;
+                try { engine.Apply(t); } catch (TweakException ex) { message = ex.Message; }
+                Check(message != null && message.Contains("administrator"), $"{t.Id}: no clear message without administrator rights");
+                Check(Sandbox.Difference(before, Sandbox.Snapshot()) is null, $"{t.Id}: changed something without administrator rights");
+            });
+    }
+
+    static void Missing(List<Tweak> all)
+    {
+        foreach (var t in all.Where(Runnable))
+            Safely($"{t.Id} on an empty PC", () =>
+            {
+                Sandbox.Reset();   // no services, tasks, apps or power settings at all
+                var engine = new TweakEngine();
+                _ = engine.IsApplied(t);
+                try { engine.Apply(t); engine.Revert(t); }
+                catch (TweakException ex) { Check(ex.Message.Length > 10, $"{t.Id}: unclear message on an empty PC: {ex.Message}"); }
+            });
+
+        // the command itself fails
+        foreach (var t in all.Where(t => Runnable(t) && t.Actions.Any(a => a is ServiceAction or ScheduledTaskAction or PowerCfgAction)))
+            Safely($"{t.Id} when Windows refuses", () =>
+            {
+                Sandbox.Prepare(t, true);
+                var engine = new TweakEngine();
+                var before = Sandbox.Snapshot();
+                Sandbox.FailCommand = t.Actions.Any(a => a is ServiceAction) ? "sc.exe config" : t.Actions.Any(a => a is ScheduledTaskAction) ? "schtasks.exe" : "valueindex";
+                var failed = false;
+                try { engine.Apply(t); } catch (TweakException ex) { failed = ex.Message.Length > 10; }
+                Check(failed, $"{t.Id}: Windows refusing wasn't reported");
+                Sandbox.FailCommand = null;
+                // the backup of a part that couldn't be put back is kept on purpose: undo now finishes the job
+                engine.RevertSaved(t);
+                var diff = Sandbox.Difference(before, Sandbox.Snapshot());
+                Check(diff is null, $"{t.Id}: not back to normal after Windows refused: {diff}");
+            });
+    }
+
+    static void UndoForeign(List<Tweak> all)
+    {
+        foreach (var t in all.Where(Runnable))
+            Safely($"{t.Id} set by another tool", () =>
+            {
+                Sandbox.Prepare(t, false);
+                foreach (var a in t.Actions.Where(a => a.IsApplicable())) a.Apply();
+                var engine = new TweakEngine();
+                if (!engine.IsAvailable(t)) return;
+                Check(engine.IsApplied(t), $"{t.Id}: not detected when another tool switched it on");
+                engine.Revert(t);
+                // where the Windows default is the same as the target, "off" looks the same as "on"
+                if (Undoable(t) && engine.IsApplied(t)) Notes.Add($"{t.Id}: its Windows default is the same as switched on");
+            });
+    }
+
+    static void RegBackups(List<Tweak> all)
+    {
+        foreach (var t in all.Where(t => Runnable(t) && t.Actions.Any(a => a is RegistryAction or RegistryDeleteAction or RegistryBitAction or ServiceAction or RegistryKeyAction or SettingsPageAction)))
+            foreach (var filled in new[] { false, true })
+                Safely($"{t.Id} .reg backup", () =>
+                {
+                    Sandbox.Prepare(t, filled);
+                    if (!new TweakEngine().IsAvailable(t)) return;
+                    var before = Sandbox.Snapshot();
+                    var text = RegBackup.Build(new[] { t });
+                    foreach (var a in t.Actions.Where(a => a.IsApplicable() && a is RegistryAction or RegistryDeleteAction or RegistryBitAction or ServiceAction or RegistryKeyAction or SettingsPageAction)) a.Apply();
+                    RegFile.Import(text);
+                    var diff = Sandbox.Difference(before, Sandbox.Snapshot());
+                    if (t.Actions.Any(a => a is CustomAction)) return;
+                    Check(diff is null, $"{t.Id}: its .reg backup doesn't restore everything: {diff}");
+                });
+
+        Sandbox.Reset();
+        for (var i = 0; i < 2; i++) RegBackup.Create(all.Take(20), "test/one:" + i);
+        Check(RegBackup.List().Count == 2, "backups aren't listed");
+        var bytes = File.ReadAllBytes(RegBackup.List()[0].Path);
+        Check(bytes[0] == 0xFF && bytes[1] == 0xFE && File.ReadAllText(RegBackup.List()[0].Path).StartsWith("Windows Registry Editor Version 5.00"), "a backup isn't a file regedit accepts");
+    }
+
+    static void UndoFile()
+    {
+        Sandbox.Reset();
+        var s = new StateStore();
+        s.SetOriginal("a/0", "one");
+        s.SetOriginal("a/1", "two");
+        var file = Path.Combine(Log.Dir, "state.json");
+        Check(new StateStore().Get("a/1") == "two", "the undo file isn't read back");
+        File.WriteAllText(file, "{ broken");
+        s = new StateStore();
+        Check(s.LoadProblem != null && s.Get("a/0") == "one", "a damaged undo file isn't recovered from its copy");
+        Check(File.Exists(file + ".damaged"), "the damaged undo file wasn't kept");
+        File.WriteAllText(file, "");
+        File.Delete(file + ".bak");
+        Check(new StateStore().LoadProblem != null, "a lost undo file isn't reported");
+
+        Sandbox.Reset();
+        Directory.CreateDirectory(Log.Dir);
+        Directory.CreateDirectory(file);   // a folder in the way: saving must fail
+        var refused = false;
+        try { new StateStore().SetOriginal("x/0", "y"); } catch (IOException) { refused = true; }
+        Check(refused, "a setting would be changed although its original couldn't be saved");
+    }
+
+    static void ActionRules()
+    {
+        // pages hidden in Settings share one value
+        Sandbox.Reset();
+        var home = new SettingsPageAction(RegistryHive.LocalMachine, "home");
+        var ai = new SettingsPageAction(RegistryHive.LocalMachine, "aicomponents");
+        string? Value() => RegUtil.ReadString(RegistryHive.LocalMachine, SettingsPageAction.KeyPath, SettingsPageAction.ValueName);
+        home.Apply(); ai.Apply(); ai.Apply();
+        Check(Value() == "hide:home;aicomponents", "hidden Settings pages aren't merged: " + Value());
+        home.Revert("shown");
+        Check(Value() == "hide:aicomponents" && ai.IsApplied() && !home.IsApplied(), "un-hiding one page disturbs another: " + Value());
+        ai.Revert("shown");
+        Check(Value() == null, "un-hiding the last page leaves something behind");
+        Sandbox.Set(RegistryHive.LocalMachine, SettingsPageAction.KeyPath, SettingsPageAction.ValueName, "showonly:display");
+        var refused = false;
+        try { home.Apply(); } catch (InvalidOperationException) { refused = true; }
+        home.Revert("shown");
+        Check(refused && Value() == "showonly:display", "a work policy for Settings pages was overwritten");
+
+        // backups written by earlier versions still undo
+        foreach (var (saved, start) in new[] { ("DWord|3", 3), ("demand|0", 3), ("auto|1", 2), ("delayed-auto|0", 2), ("nonsense", 3), ("", 3) })
+        {
+            Sandbox.Reset();
+            Sandbox.Set(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\Test", "Start", 4);
+            new ServiceAction("Test").Revert(saved);
+            Check(RegUtil.ReadInt(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\Test", "Start") == start, $"a service saved as \"{saved}\" isn't put back");
+        }
+        foreach (var saved in new[] { "absent", "DWord|5", "String|hello", "MultiString|a\nb", "Binary|AQI=", "ExpandString|%TEMP%" })
+            Safely("saved value " + saved, () =>
+            {
+                Sandbox.Reset();
+                var a = new RegistryAction(RegistryHive.CurrentUser, @"Software\Test", "V", 1);
+                a.Apply(); a.Revert(saved);
+                Check(a.Capture() == saved, $"\"{saved}\" came back as \"{a.Capture()}\"");
+            });
+
+        // already set before TrapShack: undo leaves it alone
+        Sandbox.Reset();
+        var t = new Tweak { Id = "test.one", Category = Category.Gaming, Title = "t", Summary = "s" };
+        t.Actions.Add(new RegistryAction(RegistryHive.CurrentUser, @"Software\Test", "A", 1));
+        t.Actions.Add(new RegistryAction(RegistryHive.CurrentUser, @"Software\Test", "B", 1));
+        Sandbox.Set(RegistryHive.CurrentUser, @"Software\Test", "A", 1);
+        var e = new TweakEngine();
+        e.Apply(t); e.Revert(t);
+        Check(RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "A") == 1 && RegUtil.Read(RegistryHive.CurrentUser, @"Software\Test", "B") == null, "a value that was already set was removed by undo");
+
+        // stopped half way (power cut): the next start can see and repair it
+        Check(e.State.Get(TweakEngine.PendingKey) == null, "a finished apply is still marked as running");
+
+        foreach (var text in new[] { TweakEngine.StatusText(true, false, false, false), TweakEngine.StatusText(true, false, true, true), TweakEngine.StatusText(true, false, true, false), TweakEngine.StatusText(false, false, false, false), TweakEngine.StatusText(true, true, false, false), TweakEngine.StatusText(true, false, false, true) })
+            Check(text.StartsWith("Status:"), "a status message is missing");
+    }
+
+    static bool InHome(Tweak t, SystemInfo pc) =>
+        Recommended.Judge(t, pc).Fit == Fit.Recommended && PageDefs.KeyOf(t) != "customize" && !Recommended.PersonalChoice.Contains(t.Id);
+
+    static void HomeSet(List<Tweak> all)
+    {
+        var byId = all.ToDictionary(t => t.Id);
+        foreach (var id in HardwareRules.HardwareGated) Check(byId.ContainsKey(id), $"a hardware rule names {id}, which doesn't exist");
+        foreach (var pc in Pcs())
+        {
+            var set = all.Where(t => InHome(t, pc)).ToList();
+            Check(set.Count > 100, $"Apply recommended is nearly empty on {pc.Cpu}");
+            Check(!set.Any(t => t.Actions.Any(a => Regex.IsMatch(a.Describe(), "DeviceGuard|HypervisorEnforced"))), "Apply recommended touches VBS or Memory integrity");
+            Check(!set.Any(t => HardwareRules.HardwareReason(t, pc) != null), "Apply recommended ignores a hardware rule");
+        }
+        if (Environment.GetEnvironmentVariable("TS_DUMP") is { } dumpTo)
+            System.IO.File.WriteAllLines(dumpTo, all.SelectMany(t => t.Actions.Select((x, n) => string.Join("\t", t.Id, n, x.GetType().Name,
+                string.Join("\t", x.GetType().GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)
+                    .Where(f => f.FieldType == typeof(string) || f.FieldType.IsPrimitive || f.FieldType.IsEnum || f.FieldType == typeof(object)).Select(f => f.Name + "=" + (f.GetValue(x) is byte[] by ? Convert.ToHexString(by) : f.GetValue(x) ?? "<none>"))),
+                x is RegistryAction r ? "target=" + r.TargetText + "\tdef=" + (r.DefaultText ?? "<none>") : "", x.Describe())).ToList()));
+        if (Environment.GetEnvironmentVariable("TS_LIST") is { } listTo) System.IO.File.WriteAllLines(listTo, all.Select(t => $"{t.Id}\t{Recommended.Judge(t, Pc()).Fit}\t{PageDefs.KeyOf(t)}\t{InHome(t, Pc())}\t{t.Title}\t{Recommended.Judge(t, Pc()).Note}"));
+        Notes.Add($"Apply recommended on an X3D desktop: {all.Count(t => InHome(t, Pc()))} settings");
+    }
+
+    static IEnumerable<SystemInfo> Pcs() => new[]
+    {
+        Pc(), Pc("AMD Ryzen 9 9950X3D"), Pc("AMD Ryzen 9 7945HX3D", laptop: true), Pc("AMD Ryzen 7 7700X", "AMD Radeon RX 7800 XT"),
+        Pc("Intel(R) Core(TM) Ultra 9 285K", "Intel(R) Arc(TM) B580"), Pc("Intel(R) Core(TM) i7-12700H", "NVIDIA GeForce RTX 4060 Laptop GPU", laptop: true),
+        Pc("Intel(R) Core(TM) i3-8100", "Intel(R) UHD Graphics 630", ramGb: 8, ssd: false), Pc("AMD Ryzen 5 3500U", "AMD Radeon(TM) Graphics", laptop: true, ramGb: 8),
+    };
+
+    static void Hardware(List<Tweak> all)
+    {
+        Check(Pc("AMD Ryzen 9 9950X3D").HasDualCcdX3D && Pc("AMD Ryzen 9 7945HX3D").HasDualCcdX3D && !Pc().HasDualCcdX3D && Pc().HasX3D, "X3D processors aren't recognised correctly");
+        Check(!Pc("AMD Ryzen 7 7700X").HasX3D && !Pc("AMD Ryzen 9 9950X").HasDualCcdX3D, "an ordinary Ryzen is taken for an X3D");
+        Check(Pc("Intel(R) Core(TM) i7").IsIntelCpu && Pc().IsAmdCpu, "the processor maker isn't recognised");
+        Check(Pc(ramGb: 8).IsLowRam && !Pc(ramGb: 16).IsLowRam && !Pc(ramGb: 32).IsLowRam, "low memory isn't recognised");
+        Check(Pc().HasNvidiaGpu && Pc(gpu: "AMD Radeon RX 9070 XT").HasAmdDiscreteGpu && Pc(gpu: "Intel(R) Arc(TM) B580").HasIntelArcGpu, "graphics cards aren't recognised");
+
+        foreach (var pc in Pcs())
+        {
+            foreach (var t in all) Safely($"{t.Id} on {pc.Cpu}", () => Recommended.Judge(t, pc));
+            if (pc.IsLaptop)
+                foreach (var t in all.Where(t => t.Actions.Any(a => a is PowerCfgAction)))
+                    Check(Recommended.Judge(t, pc).Fit is Fit.Caution or Fit.Unavailable, $"{t.Id}: a desktop power setting is offered on a laptop");
+            if (pc.IsLowRam || pc.IsLaptop)
+                Check(all.Where(t => t.Id is "perf.sysmain" or "opt.gaming-performance-prefetch").All(t => Recommended.Judge(t, pc).Fit is Fit.Caution or Fit.Unavailable), "a memory-management change is offered on a PC that needs it");
+            if (pc.HasX3D)
+                Check(all.Where(t => t.Id.StartsWith("opt.power-processor-m") || t.Id == "gaming.ultimate-power").All(t => Recommended.Judge(t, pc).Fit != Fit.Recommended), $"a processor power setting is recommended on {pc.Cpu}");
+        }
+        foreach (var t in all.Where(t => t.Actions.OfType<RegistryAction>().Any(a => Regex.IsMatch(a.Describe(), "DeviceGuard|HypervisorEnforced"))))
+            Check(Pcs().All(pc => Recommended.Judge(t, pc).Fit is Fit.Caution or Fit.Unavailable || t.Id.Contains("enable")), $"{t.Id}: changes VBS/Memory Integrity, which anti-cheats need, without a warning");
+    }
+}
+
+/// <summary>Reads a .reg file the way regedit does, into the pretend registry. Anything it doesn't understand is an error.</summary>
+static class RegFile
+{
+    public static void Import(string text)
+    {
+        var lines = text.Split("\r\n");
+        if (lines[0] != "Windows Registry Editor Version 5.00") throw new FormatException("bad header");
+        RegistryHive hive = default; string path = "";
+        foreach (var line in lines.Skip(1).Where(l => l.Length > 0 && l[0] != ';'))
+        {
+            var key = Regex.Match(line, @"^\[(-?)(HKEY_[A-Z_]+)\\(.+)\]$");
+            if (key.Success)
+            {
+                hive = key.Groups[2].Value switch { "HKEY_LOCAL_MACHINE" => RegistryHive.LocalMachine, "HKEY_CURRENT_USER" => RegistryHive.CurrentUser, "HKEY_CLASSES_ROOT" => RegistryHive.ClassesRoot, "HKEY_USERS" => RegistryHive.Users, _ => throw new FormatException(line) };
+                path = key.Groups[3].Value;
+                using var b = RegUtil.Base(hive);
+                if (key.Groups[1].Value == "-") b.DeleteSubKeyTree(path, false);
+                else b.CreateSubKey(path).Dispose();
+                continue;
+            }
+            var v = Regex.Match(line, "^(@|\"((?:[^\"\\\\]|\\\\.)*)\")=(.+)$", RegexOptions.Singleline);
+            if (!v.Success) throw new FormatException(line);
+            var name = v.Groups[1].Value == "@" ? "" : Unquote(v.Groups[2].Value);
+            var data = v.Groups[3].Value;
+            using var root = RegUtil.Base(hive);
+            using var k = root.OpenSubKey(path, true)!;
+            byte[] Bytes() => data[(data.IndexOf(':') + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries).Select(x => Convert.ToByte(x, 16)).ToArray();
+            string Text() => Encoding.Unicode.GetString(Bytes()).TrimEnd('\0');
+            if (data == "-") k.DeleteValue(name, false);
+            else if (data[0] == '"') k.SetValue(name, Unquote(data[1..^1]), RegistryValueKind.String);
+            else if (data.StartsWith("dword:")) k.SetValue(name, Convert.ToInt32(data[6..], 16), RegistryValueKind.DWord);
+            else if (data.StartsWith("hex:")) k.SetValue(name, Bytes(), RegistryValueKind.Binary);
+            else if (data.StartsWith("hex(b):")) k.SetValue(name, BitConverter.ToInt64(Bytes()), RegistryValueKind.QWord);
+            else if (data.StartsWith("hex(2):")) k.SetValue(name, Text(), RegistryValueKind.ExpandString);
+            else if (data.StartsWith("hex(1):")) k.SetValue(name, Text(), RegistryValueKind.String);
+            else if (data.StartsWith("hex(7):")) k.SetValue(name, Text().Split('\0'), RegistryValueKind.MultiString);
+            else throw new FormatException(line);
+        }
+    }
+
+    static string Unquote(string s) => Regex.Replace(s, @"\\(.)", "$1");
+}

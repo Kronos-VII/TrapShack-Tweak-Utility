@@ -35,9 +35,11 @@ public partial class MainWindow
     {
         if (HomeRing.Effect is not DropShadowEffect fx) return;
         if (fx.IsFrozen) { fx = fx.Clone(); HomeRing.Effect = fx; }
-        fx.Color = _homeAllDone ? Color.FromRgb(0x3D, 0xD6, 0x8C)
-                 : TryFindResource("AccentColor") is Color c ? c : Color.FromRgb(0xE5, 0x21, 0x3B);
+        fx.Color = _homeAllDone ? ThemeGreen : Ui.AccentTheme.Current;
     }
+
+    /// <summary>The theme's own green (it differs between dark and light).</summary>
+    Color ThemeGreen => (TryFindResource("GreenBrush") as SolidColorBrush)?.Color ?? Colors.Green;
 
     async Task LiveTickAsync()
     {

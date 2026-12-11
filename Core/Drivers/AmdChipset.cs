@@ -151,6 +151,7 @@ public static class AmdChipset
         Directory.CreateDirectory(dir);
         var file = Path.Combine(dir, "AMD_Chipset_Software.exe");
         try { if (File.Exists(file)) File.Delete(file); } catch { }
+        var startedInstaller = false;   // true while the installer may still be using the file
 
         try
         {
@@ -161,14 +162,19 @@ public static class AmdChipset
                 var total = resp.Content.Headers.ContentLength ?? 0;
                 await using var src = await resp.Content.ReadAsStreamAsync(ct);
                 await using var dst = File.Create(file);
+                using var stall = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 var buf = new byte[1 << 16];
                 long got = 0; int n;
-                while ((n = await src.ReadAsync(buf, ct)) > 0)
+                // no data for a minute means the connection died: give up instead of waiting for ever
+                while (true)
                 {
+                    stall.CancelAfter(TimeSpan.FromMinutes(1));
+                    if ((n = await src.ReadAsync(buf, stall.Token)) == 0) break;
                     await dst.WriteAsync(buf.AsMemory(0, n), ct);
                     got += n;
                     if (total > 0) stage("Downloading from AMD", (double)got / total);
                 }
+                if (total > 0 && got != total) return (false, false, "The download from AMD was incomplete. Nothing was installed.");
             }
             if (new FileInfo(file).Length < 5_000_000) { TryDelete(file); return (false, false, "The download from AMD was incomplete. Nothing was installed."); }
 
@@ -187,6 +193,7 @@ public static class AmdChipset
             if (fileVer != null && installed != null && fileVer.Major == installed.Major && fileVer <= installed)
             { TryDelete(file); return (false, false, "The download isn't newer than what you have. Nothing was installed."); }
 
+            startedInstaller = true;
             stage("Installing AMD chipset drivers (takes a few minutes)", 1);
             var p = Process.Start(new ProcessStartInfo(file, "/S") { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = dir })
                     ?? throw new InvalidOperationException("The installer didn't start.");
@@ -195,6 +202,7 @@ public static class AmdChipset
             try { await p.WaitForExitAsync(timeout.Token); }
             catch (OperationCanceledException) { return (false, false, "The AMD installer is taking unusually long. Let it finish, then scan again."); }
 
+            startedInstaller = false;
             var code = p.ExitCode;
             // the installer can hand work to a helper and return early: wait (up to 2 minutes) for Windows to list the new version
             var now = DriverVersion.Parse(InstalledVersion());
@@ -211,12 +219,14 @@ public static class AmdChipset
                 ? (false, false, $"AMD's installer finished but Windows still lists {installed}. Restart, then scan again.")
                 : (false, false, $"AMD's installer stopped with code {code}. Your current chipset drivers are still in place.");
         }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { return (false, false, "The download from AMD stopped responding. Nothing was installed."); }
         catch (OperationCanceledException) { return (false, false, "Stopped."); }
         catch (Exception ex)
         {
             Log.Error("[Drivers] AMD chipset install failed: " + ex);
             return (false, false, ex.Message);
         }
+        finally { if (!startedInstaller) TryDelete(file); }   // over 70 MB, and no use once it's done
     }
 
     static void TryDelete(string f) { try { File.Delete(f); } catch { } }

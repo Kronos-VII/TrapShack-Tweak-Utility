@@ -8,7 +8,6 @@ public sealed record PageDef(string Key, string Title, string Subtitle, string G
 public static class PageDefs
 {
     public const string Debloat = "DEBLOAT";
-    public const string Personalize = "PERSONALIZE";
     public const string Optimizations = "OPTIMIZATIONS";
 
     // Order here is the order in the sidebar and on the Optimizations hub.

@@ -13,7 +13,7 @@ public static partial class Catalog
             "Turn off the display",
             "Plugged in: Never. On battery: 5 minutes.",
             s => Verdict.Opt("A personal choice with no effect on games. A screen that never turns off can burn in on OLED monitors."),
-            L(new PowerCfgAction("Turn off the display", "7516b95f-f776-4464-8c53-06167f40cc99", "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e", 0, 300, 300, 180)),
+            L(new PowerCfgAction("Turn off the display", "7516b95f-f776-4464-8c53-06167f40cc99", "3c0bc021-c8a8-4e07-a973-6b14cbcb2b7e", 0, 300, 600, 300)),
             detail: "Specifies the period of inactivity before Windows turns off the display. Changes the active power plan. Restore puts back your previous values.");
         yield return Mk("opt.power-harddisk-timeout", Category.Performance, "Hard Disk",
             "Turn off hard disk after",
@@ -25,7 +25,7 @@ public static partial class Catalog
             "JavaScript Timer Frequency",
             "Plugged in: Maximum Performance. On battery: Maximum Performance.",
             s => s.IsLaptop ? Verdict.Rec("Sets separate plugged-in and on-battery values, so it also changes how the laptop behaves on battery.") : Verdict.Rec(),
-            L(new PowerCfgAction("JavaScript Timer Frequency", "02f815b5-a5cf-4c84-bf20-649d1f75d3d8", "4c793e7d-a264-42e1-87d3-7a0d2f523ccd", 0, 0, 0, 1)),
+            L(new PowerCfgAction("JavaScript Timer Frequency", "02f815b5-a5cf-4c84-bf20-649d1f75d3d8", "4c793e7d-a264-42e1-87d3-7a0d2f523ccd", 1, 1, 1, 0)),
             detail: "Specifies the frequency of JavaScript timers. Changes the active power plan. Restore puts back your previous values. Part of the recommended set.");
         yield return Mk("opt.power-desktop-slideshow", Category.Performance, "Desktop Background Settings",
             "Desktop Background Slide Show",
@@ -37,19 +37,19 @@ public static partial class Catalog
             "Put the computer to sleep",
             "Plugged in: Never. On battery: 15 minutes.",
             s => Verdict.Opt("A personal choice with no effect on games: the PC just stays on at full power when you walk away."),
-            L(new PowerCfgAction("Put the computer to sleep", "238c9fa8-0aad-41ed-83f4-97be242c8f20", "29f6c1db-86da-48c5-9fdb-f2b67b1f44da", 0, 900, 900, 600)),
+            L(new PowerCfgAction("Put the computer to sleep", "238c9fa8-0aad-41ed-83f4-97be242c8f20", "29f6c1db-86da-48c5-9fdb-f2b67b1f44da", 0, 900, 1800, 900)),
             detail: "Specifies the period of inactivity before Windows puts the computer to sleep. Changes the active power plan. Restore puts back your previous values.");
         yield return Mk("opt.power-wake-timers", Category.Performance, "Sleep",
             "Allow wake timers",
             "Plugged in: Disable. On battery: Disable.",
             s => s.IsLaptop ? Verdict.Rec("Sets separate plugged-in and on-battery values, so it also changes how the laptop behaves on battery.") : Verdict.Rec(),
-            L(new PowerCfgAction("Allow wake timers", "238c9fa8-0aad-41ed-83f4-97be242c8f20", "bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d", 0, 0, 1, 1)),
+            L(new PowerCfgAction("Allow wake timers", "238c9fa8-0aad-41ed-83f4-97be242c8f20", "bd3b718a-0680-4d9d-8ab2-e1d2b4ac806d", 0, 0, 1, 0)),
             detail: "Allow scheduled tasks and applications to wake your computer from sleep. Changes the active power plan. Restore puts back your previous values. Part of the recommended set.");
         yield return Mk("opt.power-hibernate-timeout", Category.Performance, "Sleep",
             "Hibernate after",
             "Plugged in: 0. On battery: 0.",
             s => s.IsLaptop ? Verdict.Rec("Sets separate plugged-in and on-battery values, so it also changes how the laptop behaves on battery.") : Verdict.Rec(),
-            L(new PowerCfgAction("Hibernate after", "238c9fa8-0aad-41ed-83f4-97be242c8f20", "9d7815a6-7ee4-497e-8888-515a05f02364", 0, 0, 0, 10800)),
+            L(new PowerCfgAction("Hibernate after", "238c9fa8-0aad-41ed-83f4-97be242c8f20", "9d7815a6-7ee4-497e-8888-515a05f02364", 0, 0, 0, 0)),
             detail: "Specifies the period of inactivity before Windows hibernates the computer. Changes the active power plan. Restore puts back your previous values. Part of the recommended set.");
         yield return Mk("opt.power-hybrid-sleep", Category.Performance, "Sleep",
             "Allow hybrid sleep",
@@ -189,7 +189,7 @@ public static partial class Catalog
             "Turn off Fast Startup",
             "Shut down fully instead of hibernating, so Windows starts from scratch each time.",
             Always,
-            L(LM(@"SYSTEM\ControlSet001\Control\Session Manager\Power", "HiberbootEnabled", 0, null)),
+            L(LM(@"SYSTEM\CurrentControlSet\Control\Session Manager\Power", "HiberbootEnabled", 0, 1)),
             detail: "Shut down fully instead of hibernating, so Windows starts from scratch each time. Part of the recommended set.", restart: true);
         yield return Mk("opt.power-start-lock-option", Category.Performance, "Start Menu",
             "Hide Lock in the Start power menu",

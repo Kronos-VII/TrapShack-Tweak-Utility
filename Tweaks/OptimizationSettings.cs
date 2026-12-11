@@ -24,7 +24,7 @@ public static partial class Catalog
             "Turn off WebView2 in Windows Search",
             "Allow Windows Search to use WebView2 (Edge) for rendering search results. Disabling removes Edge processes spawned by SearchHost.exe, reducing…",
             _ => Verdict.Rec("Uses an undocumented Windows feature override that a Windows update may change."),
-            L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260", "EnabledState", 1, RegistryValueKind.DWord, 2),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260", "EnabledState", 1),
               new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260", "EnabledStateOptions", 0, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260", "Variant", 0, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\FeatureManagement\\Overrides\\8\\1694661260", "VariantPayload", 0, RegistryValueKind.DWord, null),
@@ -41,7 +41,7 @@ public static partial class Catalog
         yield return Mk("opt.gaming-virtualization-based-security", Category.Privacy, "Security",
             "Turn off Virtualization Based Security (VBS)",
             "Isolates parts of memory to protect the system from vulnerabilities. Disabling can improve gaming performance but reduces system security",
-            _ => Verdict.Warn("Turns off a Windows security feature (VBS). Not worth it unless you know your game needs it."),
+            _ => Verdict.Warn("Turns off a Windows security feature (VBS). Some anti-cheats (Vanguard, FACEIT) require it and will block their games without it."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard", "EnableVirtualizationBasedSecurity", 0, RegistryValueKind.DWord, 1),
               new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard", "RequirePlatformSecurityFeatures", 0, RegistryValueKind.DWord, 1),
               new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard", "Locked", 0, RegistryValueKind.DWord, 0)),
@@ -50,7 +50,7 @@ public static partial class Catalog
         yield return Mk("opt.gaming-memory-integrity", Category.Privacy, "Security",
             "Turn off Memory Integrity (HVCI)",
             "Prevents malicious code from being inserted into high-security processes. Disabling can improve gaming performance but reduces system security",
-            _ => Verdict.Warn("Turns off Memory Integrity, a Windows security feature. Leave on unless a driver forces you to."),
+            _ => Verdict.Warn("Turns off Memory Integrity, a Windows security feature. Some anti-cheats (Vanguard, FACEIT) require it and will block their games without it."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity", "Enabled", 0, RegistryValueKind.DWord, 1),
               new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity", "Locked", 0, RegistryValueKind.DWord, 0),
               new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\DeviceGuard\\Scenarios\\HypervisorEnforcedCodeIntegrity", "WasEnabledBy", 0, RegistryValueKind.DWord, 2)),
@@ -58,10 +58,10 @@ public static partial class Catalog
 
         yield return Mk("opt.gaming-performance-background-services", Category.Performance, "System services",
             "Optimize Background Services",
-            "Reduce the startup timeout for Windows services from 60 to 30 seconds. This can speed up boot time slightly",
+            "Sets how long Windows waits for a service to start back to its standard 30 seconds",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control", "ServicesPipeTimeout", 30000, RegistryValueKind.DWord, 60000)),
-            detail: "Reduce the startup timeout for Windows services from 60 to 30 seconds. This can speed up boot time slightly. Recommended for most PCs.");
+            L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control", "ServicesPipeTimeout", 30000, RegistryValueKind.DWord, null)),
+            detail: "Writes Windows' own 30-second service timeout into the registry, replacing a longer one another tool may have set. Switching it off puts back what was there.");
 
         yield return Mk("opt.gaming-performance-prefetch", Category.Performance, "System services",
             "Turn off Prefetch",
@@ -94,7 +94,7 @@ public static partial class Catalog
             "Windows Mixed Reality OpenXR Service",
             "Runs OpenXR applications on Windows Mixed Reality devices. Safe to disable if you don't use VR or AR headsets",
             Always,
-            L(new ServiceAction("MixedRealityOpenXRSvc", "demand", "disabled")),
+            L(new ServiceAction("MixedRealityOpenXRSvc", "demand", "demand")),
             detail: "Runs OpenXR applications on Windows Mixed Reality devices. Safe to disable if you don't use VR or AR headsets. Recommended for most PCs.", restart: true);
 
         yield return Mk("opt.gaming-ai-fabric-service", Category.Performance, "System services",
@@ -143,7 +143,7 @@ public static partial class Catalog
             "Turn off the Maps update task",
             "Updates offline maps data for the Windows Maps app. Disable if you don't use the Maps app to save bandwidth and storage",
             Always,
-            L(new ScheduledTaskAction("\\Microsoft\\Windows\\Maps\\MapsUpdateTask")),
+            L(new ScheduledTaskAction("\\Microsoft\\Windows\\Maps\\MapsUpdateTask", shippedOff: true)),
             detail: "Updates offline maps data for the Windows Maps app. Disable if you don't use the Maps app to save bandwidth and storage. Recommended for most PCs.");
 
         yield return Mk("opt.gaming-task-autochk-proxy", Category.Privacy, "Telemetry scheduled tasks",
@@ -246,6 +246,7 @@ public static partial class Catalog
             "Controls the Smart App Control feature which blocks untrusted and potentially dangerous applications",
             _ => Verdict.Warn("Turns off Smart App Control for good. Windows cannot switch it back on without a reset."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\CI\\Policy", "VerifiedAndReputablePolicyState", 0, RegistryValueKind.DWord, 2)),
+            confirm: "This can't be undone: once Smart App Control is off, Windows only lets it back on after a reset or reinstall.",
             detail: "Controls the Smart App Control feature which blocks untrusted and potentially dangerous applications. TrapShack never applies this automatically.", risk: Risk.Advanced);
 
         yield return Mk("opt.security-powershell-execution-policy", Category.Privacy, "Security",
@@ -274,7 +275,7 @@ public static partial class Catalog
             "Turn off promotional feature management",
             "Stops Windows switching on promotional features and automatic app installs.",
             Always,
-            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "FeatureManagementEnabled", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "FeatureManagementEnabled", 0, RegistryValueKind.DWord, 0)),
             detail: "Sets FeatureManagementEnabled to 0 for your account. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-oem-preinstalled-apps", Category.Privacy, "Ads & promotional content",
@@ -386,7 +387,9 @@ public static partial class Catalog
             "Turn off the Copilot key",
             "Controls whether the dedicated Copilot key on keyboards opens Copilot",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CopilotKey", "SetCopilotHardwareKey", "", RegistryValueKind.String, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\CopilotKey", "SetCopilotHardwareKey", "", RegistryValueKind.String, null),
+              // the documented policy, which Windows reads for the signed-in account: an empty app makes the key open Search
+              new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Windows\\CopilotKey", "SetCopilotHardwareKey", "", RegistryValueKind.String, null)),
             detail: "Controls whether the dedicated Copilot key on keyboards opens Copilot. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-disable-copilot-runtime", Category.Privacy, "Windows AI",
@@ -400,14 +403,14 @@ public static partial class Catalog
             "Make Copilot unavailable in Windows",
             "Controls whether Copilot is available in the Windows Shell",
             Always,
-            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\Shell\\Copilot", "IsCopilotAvailable", 0, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\Shell\\Copilot", "IsCopilotAvailable", 0, RegistryValueKind.DWord, 0)),
             detail: "Controls whether Copilot is available in the Windows Shell. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-disable-bing-chat", Category.Privacy, "Windows AI",
             "Turn off Bing Chat eligibility",
             "Controls whether the user is eligible for Bing Chat and Copilot in Search",
             Always,
-            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\Shell\\Copilot\\BingChat", "IsUserEligible", 0, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\Shell\\Copilot\\BingChat", "IsUserEligible", 0, RegistryValueKind.DWord, 0)),
             detail: "Controls whether the user is eligible for Bing Chat and Copilot in Search. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-deny-generative-ai-access", Category.Privacy, "Windows AI",
@@ -439,35 +442,35 @@ public static partial class Catalog
             "Turn off Paint Image Creator",
             "Controls whether the AI Image Creator feature is available in Microsoft Paint",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Paint", "DisableImageCreator", 1, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "DisableImageCreator", 1, RegistryValueKind.DWord, null)),
             detail: "Controls whether the AI Image Creator feature is available in Microsoft Paint. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-disable-paint-ai-cocreator", Category.Privacy, "Windows AI",
             "Turn off Paint Cocreator",
             "Controls whether the AI Cocreator feature is available in Microsoft Paint",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Paint", "DisableCocreator", 1, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "DisableCocreator", 1, RegistryValueKind.DWord, null)),
             detail: "Controls whether the AI Cocreator feature is available in Microsoft Paint. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-disable-paint-generative-fill", Category.Privacy, "Windows AI",
             "Turn off Paint generative fill",
             "Controls whether the AI Generative Fill feature is available in Microsoft Paint",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Paint", "DisableGenerativeFill", 1, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "DisableGenerativeFill", 1, RegistryValueKind.DWord, null)),
             detail: "Controls whether the AI Generative Fill feature is available in Microsoft Paint. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-disable-paint-generative-erase", Category.Privacy, "Windows AI",
             "Turn off Paint generative erase",
             "Controls whether the AI Generative Erase feature is available in Microsoft Paint",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Paint", "DisableGenerativeErase", 1, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "DisableGenerativeErase", 1, RegistryValueKind.DWord, null)),
             detail: "Controls whether the AI Generative Erase feature is available in Microsoft Paint. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-disable-paint-remove-background", Category.Privacy, "Windows AI",
             "Turn off Paint background removal",
             "Controls whether the AI Remove Background feature is available in Microsoft Paint",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Paint", "DisableRemoveBackground", 1, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "DisableRemoveBackground", 1, RegistryValueKind.DWord, null)),
             detail: "Controls whether the AI Remove Background feature is available in Microsoft Paint. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-disable-input-insights", Category.Privacy, "Windows AI",
@@ -653,7 +656,7 @@ public static partial class Catalog
             "Turn off startup app notifications",
             "Show notifications when apps are added to your Windows startup list",
             Always,
-            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.StartupApp", "Enabled", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\Notifications\\Settings\\Windows.SystemToast.StartupApp", "Enabled", 0, RegistryValueKind.DWord, 0)),
             detail: "Show notifications when apps are added to your Windows startup list. Recommended for most PCs.");
 
         yield return Mk("opt.notifications-clock-change", Category.Customize, "Notifications",
@@ -709,14 +712,14 @@ public static partial class Catalog
             "Don't restart early to finish updates",
             "Restart as soon as possible (even during active hours) to finish updating",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\WindowsUpdate\\UX\\Settings", "IsExpedited", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\WindowsUpdate\\UX\\Settings", "IsExpedited", 0, RegistryValueKind.DWord, 0)),
             detail: "Restart as soon as possible (even during active hours) to finish updating. Recommended for most PCs.");
 
         yield return Mk("opt.updates-metered-connection", Category.Updates, "Update behaviour",
             "Don't download updates over metered connections",
             "Allow Windows to download updates when using mobile hotspots or data-limited connections",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "AllowAutoWindowsUpdateDownloadOverMeteredNetwork", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "AllowAutoWindowsUpdateDownloadOverMeteredNetwork", 0, RegistryValueKind.DWord, 0)),
             detail: "Allow Windows to download updates when using mobile hotspots or data-limited connections. Recommended for most PCs.");
     }
 }

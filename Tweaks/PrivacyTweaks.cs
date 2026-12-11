@@ -87,8 +87,8 @@ public static partial class Catalog
             "Hide the AI components page in Settings",
             "Hides the \"AI components\" page in the Settings app.",
             s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("The AI components page is part of Windows 11."),
-            L(LMs(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer", "SettingsPageVisibility", "hide:aicomponents")),
-            detail: "Sets the machine-wide Settings page visibility policy to hide:aicomponents. Restore removes the policy.");
+            L(new SettingsPageAction(RegistryHive.LocalMachine, "aicomponents")),
+            detail: "Adds the AI components page to the machine-wide list of hidden Settings pages. Restore takes just that page out of the list again.");
 
         yield return Mk("ai.copilot-app", Category.Privacy, WindowsAi,
             "Remove the Copilot app",

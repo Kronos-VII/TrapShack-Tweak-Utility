@@ -240,6 +240,7 @@
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
+                                <TextBlock Text="{Binding StatusNote, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" TextWrapping="Wrap"/>
                                 <TextBlock Text="{Binding RestoreNote}" FontSize="12" Foreground="{DynamicResource AccentHotBrush}" Margin="0,10,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Border>
@@ -406,6 +407,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
+                    <TextBlock Text="{Binding StatusNote, Mode=OneWay}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" TextWrapping="Wrap"/>
                     <TextBlock Text="{Binding RestoreNote}" FontSize="12" Foreground="{DynamicResource AccentHotBrush}" Margin="0,10,0,0" TextWrapping="Wrap"/>
                 </StackPanel>
             </Border>
@@ -954,10 +956,13 @@
                                         <TextBlock x:Name="HomeText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0" LineHeight="18"/>
                                     </StackPanel>
                                 </Grid>
-                                <StackPanel Orientation="Horizontal" Margin="0,20,0,0">
-                                    <Button x:Name="ApplyAllButton" Style="{StaticResource PrimaryButton}" Content="Apply recommended" Click="OnApplyAll"/>
-                                    <Button Style="{StaticResource GhostButton}" Content="Create restore point" Margin="10,0,0,0" Click="OnRestorePoint"/>
-                                </StackPanel>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button x:Name="ApplyAllButton" Style="{StaticResource PrimaryButton}" Content="Apply recommended" Click="OnApplyAll" Margin="0,8,10,0"
+                                            ToolTip="Applies everything recommended for this PC"/>
+                                    <Button x:Name="HomeRestoreBtn" Style="{StaticResource GhostButton}" Content="Restore" Margin="0,8,10,0" Click="OnRestoreEverything"
+                                            ToolTip="Puts everything TrapShack changed back the way it was"/>
+                                    <Button Style="{StaticResource GhostButton}" Content="Restore point" Margin="0,8,0,0" ToolTip="Create a Windows restore point now" Click="OnRestorePoint"/>
+                                </WrapPanel>
                             </StackPanel>
                         </Border>
                         <!-- PC Cleaner: how much space a clean would free (measured quietly after startup) -->
@@ -988,6 +993,16 @@
                         </ui:AdaptiveGrid>
 
                         <!-- shown only when a Windows update (or anything else) changed settings back; never a pop-up -->
+                        <Border x:Name="ImprovedLine" Visibility="Collapsed" Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}"
+                                BorderThickness="1" CornerRadius="12" Padding="16,8,10,8" Margin="0,12,0,0">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                <TextBlock x:Name="ImprovedText" Grid.Column="1" FontSize="13" VerticalAlignment="Center" TextWrapping="Wrap" Margin="0,0,12,0"/>
+                                <Button Grid.Column="2" Style="{StaticResource MiniButton}" Content="Switch on" Click="OnImprovedOn"/>
+                                <Button Grid.Column="3" Style="{StaticResource MiniButton}" Content="Dismiss" Margin="8,0,0,0" Click="OnImprovedDismiss"/>
+                            </Grid>
+                        </Border>
                         <Border x:Name="PutBackCard" Visibility="Collapsed" Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}"
                                 BorderThickness="1" CornerRadius="16" Padding="20,14" Margin="0,12,0,0">
                             <Grid>
@@ -1296,7 +1311,7 @@
                                         <ProgressBar x:Name="CatBar" Style="{StaticResource ThinBar}" Height="4" Margin="0,6,0,0" Maximum="1"/>
                                     </StackPanel>
                                     <Grid Grid.Column="3" VerticalAlignment="Center">
-                                        <Button x:Name="CatRecBtn" Style="{StaticResource PrimaryButton}" Height="36" Click="OnCatRecommended"/>
+                                        <Button x:Name="CatRecBtn" Style="{StaticResource PrimaryButton}" Height="36" Padding="16,6" Click="OnCatRecommended"/>
                                         <TextBlock x:Name="CatRecDone" FontSize="12.5" Foreground="{DynamicResource GreenBrush}" VerticalAlignment="Center"><Run Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"/><Run Text="  Recommended are on"/></TextBlock>
                                     </Grid>
                                 </Grid>

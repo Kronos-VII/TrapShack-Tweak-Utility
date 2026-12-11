@@ -87,7 +87,7 @@ public partial class DriversPage : UserControl
         catch (Exception ex)
         {
             Log.Error("[Drivers] Scan failed: " + ex);
-            NotesList.ItemsSource = new[] { "The scan couldn't finish: " + ex.Message + " Try Scan again. If it keeps happening, run \"Scan report.bat\" and send the report." };
+            NotesList.ItemsSource = new[] { "The scan couldn't finish: " + ex.Message + " Try Scan again. If it keeps happening, restart the PC and scan once more." };
         }
         finally
         {
@@ -322,7 +322,9 @@ public partial class DriversPage : UserControl
             {
                 PanelTitle.Text = "No restore point";
                 PanelText.Text = "Windows couldn't create a restore point: " + rp.Message +
-                                 "\n\nEach driver is still backed up before it's replaced. Install anyway?";
+                                 (picked.Any(p => p.Offer.Source == OfferSource.AmdChipset)
+                                     ? "\n\nOther drivers are still backed up before they're replaced, but AMD's chipset package isn't. Install anyway?"
+                                     : "\n\nEach driver is still backed up before it's replaced. Install anyway?");
                 ProgressBlock.Visibility = Visibility.Collapsed;
                 if (!await Ask("Cancel", "Install anyway")) { foreach (var o in picked) o.StatusText = "Not started"; return; }
                 ProgressBlock.Visibility = Visibility.Visible;
@@ -335,8 +337,13 @@ public partial class DriversPage : UserControl
             var (results, reboot) = await DriverInstaller.InstallAsync(picked.Select(p => p.Offer).ToList(), step =>
                 Dispatcher.InvokeAsync(() =>
                 {
-                    var vm = picked.FirstOrDefault(p => p.Name == step.Device && p.Status is "" or "Installing");
-                    if (vm != null && vm != current)
+                    var vm = picked.FirstOrDefault(p => ReferenceEquals(p.Offer, step.Offer));
+                    if (step.Finished is { } f && vm != null)
+                    {
+                        vm.Status = f.Ok ? "Done" : "Failed";
+                        vm.StatusText = f.Message;
+                    }
+                    else if (vm != null && vm != current)
                     {
                         current = vm;
                         vm.Status = "Installing";
@@ -354,6 +361,13 @@ public partial class DriversPage : UserControl
             }
             _rebootWanted = reboot;
             _installedAny = results.Any(r => r.Ok);
+            if (reboot)
+            {
+                // already installed, just waiting for the restart: not offered a second time
+                _allOffers.RemoveAll(v => results.Any(r => r.Ok && ReferenceEquals(r.Offer, v.Offer)));
+                RefreshOffers();
+                AllGoodSub.Text = "Restart your PC to finish the drivers you just installed.";
+            }
             InstallHistory.Save(results.Where(r => r.Ok).Select(r => r.Offer));
 
             var ok = results.Count(r => r.Ok);

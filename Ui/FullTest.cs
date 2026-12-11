@@ -159,6 +159,17 @@ public static class FullTest
                 var customize = Merge(w.RecommendedSet(v => v.PageKey == "customize"), pcCustomize);
                 rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"Home ({pcNote})", home, all, Say)));
                 rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"Customization ({pcNote})", customize, all, Say)));
+
+                // each tab's own button: it may only touch its own tab
+                foreach (var key in new[] { "debloat" }.Concat(PageDefs.AreaOrder).Where(k => k != "customize"))
+                {
+                    var title = PageDefs.Get(key).Title;
+                    var here = w.RecommendedSet(v => v.PageKey == key);
+                    var stray = here.Where(v => v.PageKey != key).Select(v => v.T.Id).ToList();
+                    rows.Add(new("Apply recommended", $"{title} tab: only its own settings", stray.Count == 0 ? "PASS" : "FAIL", stray.Count == 0 ? $"{here.Count} settings" : string.Join(", ", stray)));
+                    var set = Merge(here, pcHome.Where(id => byId.TryGetValue(id, out var v) && v.PageKey == key).ToList());
+                    if (set.Count > 0) rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"{title} tab ({pcNote})", set, all, Say)));
+                }
             }
             else
             {
@@ -325,7 +336,7 @@ public static class FullTest
             long bytes = 0; var files = 0; var bad = new List<string>();
             foreach (var s in scans.Where(x => x.Count > 0))
             {
-                try { var (c, b) = CleanerEngine.Clean(s, CancellationToken.None); files += c; bytes += b; }
+                try { var r = CleanerEngine.Clean(s, CancellationToken.None); files += r.Count; bytes += r.Bytes; }
                 catch (Exception ex) { bad.Add(s.Rule.Name + ": " + ex.Message); }
             }
             var left = scans.Select(s => s.Rule).Sum(r => { try { return CleanerEngine.Scan(r, CancellationToken.None).Bytes; } catch { return 0L; } });
@@ -456,8 +467,27 @@ public static class FullTest
                     : new(O, "Debloat apps: remove " + d.Name, r.Value ? "PASS" : "FAIL", r.Value ? "removed for all users" : "still installed afterwards"));
             }
         });
-        foreach (var id in new[] { "debloat.onedrive", "browsers.edge-remove" })
-            if (T(id) is { } t) Step(t.Title, () => Add(RemoveOnce(O, engine, t, TimeSpan.FromMinutes(20))));
+        // the settings the dry run can't try: really switched on and off here, with what happened written down
+        foreach (var id in new[] { "clean.store-search", "clean.razer-block", "clean.logi-block", "clean.adobe-block", "ai.recall-feature",
+                                   "clean.reserved-storage", "extra.restore-point", "clean.bitlocker", "debloat.onedrive", "browsers.edge-remove" })
+            if (T(id) is { } hard) Step(hard.Title, () => Add(ForReal("Hard-to-test settings, for real", engine, hard)));
+        if (T("extra.disk-cleanup") is { } cleanup)
+            Step(cleanup.Title, () =>
+            {
+                string? said = null;
+                void Heard(string m) => said = m;
+                DiskCleanup.Finished += Heard;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                try
+                {
+                    cleanup.Actions[0].Apply();
+                    var returned = clock.Elapsed;
+                    while (said == null && clock.Elapsed < TimeSpan.FromMinutes(15)) Thread.Sleep(2000);
+                    Add(new("Hard-to-test settings, for real", cleanup.Title, returned < TimeSpan.FromSeconds(20) ? "PASS" : "FAIL",
+                        $"handed control back after {Took(returned)}; " + (said != null ? $"{said} (after {Took(clock.Elapsed)})" : "still running in the background after 15 minutes")));
+                }
+                finally { DiskCleanup.Finished -= Heard; }
+            });
 
         foreach (var tool in UtilityCatalog.Tools.Where(t => last.Contains(t.Id)))
             Step(tool.Title, () => Add(RunUtility(U, tool, sys, longRepairs)));
@@ -482,6 +512,35 @@ public static class FullTest
         error.Message.StartsWith("No release has been published", StringComparison.Ordinal)
             ? new(part, "Settings: check for updates", "PASS", $"running {Updater.CurrentText}; GitHub answered: no release published yet (publish one with release.bat)")
             : new(part, "Settings: check for updates", "FAIL", error.Message);
+
+    /// <summary>Switches one setting on, off again, and says exactly what happened. Sandbox only.</summary>
+    static Row ForReal(string part, TweakEngine engine, Tweak t)
+    {
+        var said = new List<string>();
+        string State()
+        {
+            SlowCheck.ForgetAll();
+            var r = Within(TimeSpan.FromMinutes(3), () => engine.IsApplied(t));
+            return !r.Finished ? "unreadable" : r.Error != null ? "unreadable (" + r.Error.Message + ")" : r.Value ? "on" : "off";
+        }
+        bool Try(string what, Action go)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var r = Within(TimeSpan.FromMinutes(20), () => { go(); return true; });
+            said.Add($"{what}: " + (!r.Finished ? "still running after 20 minutes" : r.Error != null ? "didn't work: " + r.Error.Message : "worked") + $" ({Took(clock.Elapsed)}); it now reads as {State()}");
+            return r.Finished && r.Error == null;
+        }
+        var available = Within(TimeSpan.FromMinutes(3), () => engine.IsAvailable(t));
+        if (!available.Finished || available.Error != null || !available.Value) return new(part, t.Title, "N/A", "this copy of Windows doesn't have it");
+        var before = State();
+        said.Add("before: " + before);
+        if (t.OneShot) return new(part, t.Title, Try("run", () => engine.Apply(t)) ? "PASS" : "INFO", string.Join("\n", said));
+        // already gone (the Sandbox may not have it, or an earlier step removed it): put it there first
+        if (before == "on") Try("put there first", () => engine.Revert(t));
+        var on = Try("switch on", () => engine.Apply(t));
+        var off = Try("switch off", () => engine.Revert(t));
+        return new(part, t.Title, on && off && State() != "on" ? "PASS" : "INFO", string.Join("\n", said));
+    }
 
     /// <summary>Removes an app (or runs an uninstall) once and checks Windows no longer has it.</summary>
     static Row RemoveOnce(string part, TweakEngine engine, Tweak t, TimeSpan limit)

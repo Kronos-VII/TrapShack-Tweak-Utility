@@ -94,6 +94,24 @@
                             </StackPanel>
                         </Grid>
                     </Border>
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="18,14" Margin="0,0,0,16">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,14,0" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="Registry backup" FontSize="17" FontWeight="SemiBold"/>
+                                <TextBlock x:Name="RegLine" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <WrapPanel Grid.Row="1" Grid.Column="1" Margin="0,12,0,0">
+                                <Button x:Name="RegRestoreBtn" Style="{StaticResource GhostButton}" Height="40" Content="Restore newest backup" Margin="0,0,10,0" Click="OnRegRestore"/>
+                                <Button x:Name="RegFolderBtn" Style="{StaticResource GhostButton}" Height="40" Content="Open backups folder" Click="OnRegFolder"/>
+                            </WrapPanel>
+                        </Grid>
+                    </Border>
                     <TextBlock x:Name="Empty" Margin="2,4,0,0" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Text="Looking for restore points…"/>
                     <ItemsControl x:Name="Points">
                         <ItemsControl.ItemsPanel>

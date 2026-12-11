@@ -8,8 +8,20 @@ public partial class App : Application
 {
     static Mutex? _singleInstance;
 
+    /// <summary>The layout test opens the windows itself. Always false in the app.</summary>
+    internal static bool LayoutTest;
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        if (LayoutTest) { base.OnStartup(e); return; }
+        // the second half of an update: puts the new version in place, without a window
+        if (Updater.IsInstallRun(e.Args))
+        {
+            try { Updater.FinishInstall(e.Args); }
+            catch (Exception ex) { Log.Error("Update: " + ex); }
+            Shutdown();
+            return;
+        }
         // "--pcscan" is only used by Test everything.bat. It only reads; it never changes anything on the PC.
         if (e.Args.Any(a => a.Equals("--pcscan", StringComparison.OrdinalIgnoreCase)))
         {
@@ -36,6 +48,10 @@ public partial class App : Application
             return;
         }
 
+        // the saved originals are read back with administrator rights, so only administrators may change them
+        try { Privileges.SecureFolder(Log.Dir); }
+        catch (Exception ex) { Log.Error("Could not protect the data folder: " + ex.Message); }
+
         try
         {
             var st = TrapShack.Core.Settings.Load();
@@ -57,6 +73,7 @@ public partial class App : Application
         // if a driver install was cut off (power loss) while it had the Windows Update driver setting lifted, put it back
         try { TrapShack.Core.Drivers.WuDriverPolicy.RecoverIfNeeded(); }
         catch (Exception ex) { Log.Error("Driver policy check: " + ex.Message); }
+        Task.Delay(20_000).ContinueWith(_ => Updater.CleanUp());   // once the half that installed an update has closed
         base.OnStartup(e);
         new MainWindow().Show();
     }

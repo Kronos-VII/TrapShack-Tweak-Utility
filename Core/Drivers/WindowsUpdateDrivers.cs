@@ -134,9 +134,12 @@ public static class WindowsUpdateDrivers
             try { reboot = (bool)ir.RebootRequired; } catch { }
             int hr = 0;
             try { hr = (int)ir.HResult; } catch { }
+            // the answer for this one driver is more exact than the one for the whole batch
+            try { dynamic one = ir.GetUpdateResult(0); code = (int)one.ResultCode; if ((int)one.HResult != 0) hr = (int)one.HResult; } catch { }
+            if (code == 3) Log.Error($"[Drivers] Windows installed it but reported 0x{hr:X8}");
             return code is 2 or 3
-                ? (true, reboot, reboot ? "Installed. Finishes after a restart." : "Installed.")
-                : (false, false, $"Windows didn't install it ({Result(code)}{(hr != 0 ? $", 0x{hr:X8}" : "")}). Nothing was changed.");
+                ? (true, reboot, (code == 3 ? "Installed, but Windows reported a problem." : "Installed.") + (reboot ? " Finishes after a restart." : ""))
+                : (false, reboot, $"Windows didn't install it ({Result(code)}{(hr != 0 ? $", 0x{hr:X8}" : "")}). Nothing was changed.");
         }
         catch (COMException ex)
         {

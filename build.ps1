@@ -9,7 +9,7 @@
       .\build.ps1 -Clean     delete bin, obj and dist first (use this if a build acts strangely)
       .\build.ps1 -Debug     quick debug build into .\bin, no packaging
 
-  If the .NET 8 SDK is missing, this script offers to install it for you using winget.
+  If the .NET 10 SDK is missing, this script offers to install it for you using winget.
 #>
 param(
     [switch]$Run,
@@ -38,19 +38,19 @@ function Get-SdkMajor {
 }
 
 Step "Checking for the .NET SDK"
-if ((Get-SdkMajor) -lt 8) {
-    Write-Host "The .NET 8 SDK (or newer) is needed and was not found."
+if ((Get-SdkMajor) -lt 10) {
+    Write-Host "The .NET 10 SDK (or newer) is needed and was not found."
     if (Get-Command winget -ErrorAction SilentlyContinue) {
         $a = Read-Host "Install it now with winget? (Y/n)"
         if ($a -eq '' -or $a -match '^[Yy]') {
-            & winget install --id Microsoft.DotNet.SDK.8 -e --accept-package-agreements --accept-source-agreements
+            & winget install --id Microsoft.DotNet.SDK.10 -e --accept-package-agreements --accept-source-agreements
             # winget updates PATH for new windows only, so pick it up here.
             $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' +
                         [Environment]::GetEnvironmentVariable('Path', 'User')
         }
     }
-    if ((Get-SdkMajor) -lt 8) {
-        Fail ("Install the .NET 8 SDK from https://dotnet.microsoft.com/download/dotnet/8.0 , then run build.bat again.`n" +
+    if ((Get-SdkMajor) -lt 10) {
+        Fail ("Install the .NET 10 SDK from https://dotnet.microsoft.com/download/dotnet/10.0 , then run build.bat again.`n" +
               "(If you just installed it, close this window and double-click build.bat once more.)")
     }
 }
@@ -59,7 +59,7 @@ Write-Host ("Found .NET SDK " + (& dotnet --version)) -ForegroundColor Green
 # ---- 1b. Tidy: only 'TrapShack Tweak Utility.csproj' may exist -------------------------------------------
 Step "Checking project files"
 Get-ChildItem -Path $PSScriptRoot -Recurse -Include *.csproj, *.sln, *.slnx -File -ErrorAction SilentlyContinue |
-    Where-Object { $_.FullName -notmatch '\\(bin|obj|dist)\\' -and $_.Name -ne 'TrapShack Tweak Utility.csproj' } |
+    Where-Object { $_.FullName -notmatch '\\(bin|obj|dist|tests|\.claude\\worktrees)\\' -and $_.Name -ne 'TrapShack Tweak Utility.csproj' } |
     ForEach-Object { Write-Host ("Removing leftover project file: " + $_.Name) -ForegroundColor Yellow; Remove-Item $_.FullName -Force }
 # Stale restore data from an older project would hide the new package list, so always start from a fresh obj folder.
 if (Test-Path (Join-Path $PSScriptRoot 'obj')) { Remove-Item (Join-Path $PSScriptRoot 'obj') -Recurse -Force }
@@ -80,7 +80,7 @@ if ($Debug) {
     Step "Building (Debug)"
     & dotnet build 'TrapShack Tweak Utility.csproj' -c Debug -nologo 2>&1 | Tee-Object -FilePath $log
     if ($LASTEXITCODE -ne 0) { Fail "Build failed. The full output is saved in build.log." }
-    Write-Host "Done: bin\Debug\net8.0-windows\TrapShackTweakUtility.exe" -ForegroundColor Green
+    Write-Host "Done: bin\Debug\net10.0-windows\TrapShackTweakUtility.exe" -ForegroundColor Green
     exit 0
 }
 

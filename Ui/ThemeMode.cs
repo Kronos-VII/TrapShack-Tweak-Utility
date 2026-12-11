@@ -63,6 +63,7 @@ public static class ThemeMode
         double nl;
         if (l < 0.12) nl = 0.82 + l * 0.9;                 // page, sidebar, cards: 0.82 .. 0.93
         else if (l < 0.35) nl = 0.80 - (l - 0.12) * 1.1;   // borders and tracks: a step darker than the cards
+        else if (s > 0.5 && c.A == 255) nl = 0.28;         // green and amber text: dark enough to read on grey
         else nl = Math.Clamp(1.04 - l, 0.08, 0.62);        // text and icons: light becomes dark
         var sat = l < 0.35 ? Math.Min(s, 0.35) : s;
         var o = FromHsl(h, sat, Math.Clamp(nl, 0, 1));

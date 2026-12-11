@@ -23,6 +23,7 @@ public static class DriverSelfCheck
         ("Maker driver replaces old Windows built-in one", DriverVersion.IsNewer(Mar, "6.0.9733.1", new DateTime(2006, 6, 21), "10.0.26100.1", false)),
         ("Version read from a Windows Update title", DriverVersion.FromTitle("Realtek Semiconductor Corp. - MEDIA - 6.0.9733.1") == "6.0.9733.1"),
         ("AMD-style version compares correctly", DriverVersion.Parse("7.06.02.123") < DriverVersion.Parse("7.10.1.5")),
+        ("A missing version part counts as zero", !DriverVersion.IsNewer(Mar, "1.2.3.0", Jan, "1.2.3", true)),
         ("Provider names match loosely", DriverVersion.SameProvider("Realtek Semiconductor Corp.", "Realtek")),
         ("Different providers don't match", !DriverVersion.SameProvider("Microsoft", "Realtek")),
         ("Gigabyte is shortened", PcProfile.ShortMaker("Gigabyte Technology Co., Ltd.") == "Gigabyte"),
@@ -35,6 +36,8 @@ public static class DriverSelfCheck
         ("A look-alike signer is refused", !Signature.SameCompany("Advanced Micro Devices Software", "Advanced Micro Devices, Inc.")),
         ("Old and new drivers compare by date in any language", DateTime.TryParseExact("2026-03-05", "yyyy-MM-dd",
             System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) && d.Month == 3),
+        ("A device with no driver is matched before its working twin", DriverScanner.Match(new()
+            { new() { InstanceId = "works", HardwareIds = { "X" } }, new() { InstanceId = "none", HardwareIds = { "X" }, ProblemCode = 28 } }, "X")?.InstanceId == "none"),
         ("Graphics devices are recognised", new DeviceInfo { HardwareIds = { @"PCI\VEN_10DE&DEV_2C02" } }.IsGpuVendorDevice),
         ("AMD chipset devices aren't mistaken for graphics", !new DeviceInfo { HardwareIds = { @"PCI\VEN_1022&DEV_14D8" } }.IsGpuVendorDevice),
     };

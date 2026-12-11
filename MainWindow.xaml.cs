@@ -24,8 +24,6 @@ public partial class MainWindow : Window, IPageHost
     SystemInfo _sys = SystemInfo.Current;
     List<TweakVM> _vms = new();
     PageDef? _page;
-    bool _hub;
-    string _hubSection = PageDefs.Optimizations;
     readonly Dictionary<RadioButton, string> _navKeys = new();
     readonly Dictionary<string, RadioButton> _navByKey = new();
     bool _loaded;
@@ -38,6 +36,12 @@ public partial class MainWindow : Window, IPageHost
     {
         InitializeComponent();
         ThemeWheel.Source = ColorWheelIcon.Create();
+        // a small screen, or one scaled to 125% or 150%, can be smaller than the window's usual size: never open bigger than it
+        var screen = SystemParameters.WorkArea;
+        MinWidth = Math.Min(MinWidth, screen.Width);
+        MinHeight = Math.Min(MinHeight, screen.Height);
+        Width = Math.Min(Width, screen.Width);
+        Height = Math.Min(Height, screen.Height);
         SourceInitialized += (_, _) => WorkArea.Hook(this);   // maximised = the screen minus the taskbar
         Closing += OnWindowClosing;
         Action<string> cleanupDone = msg => Dispatcher.InvokeAsync(() => SetStatus(msg));
@@ -48,7 +52,7 @@ public partial class MainWindow : Window, IPageHost
         Fx.On = _settings.LiveEffects;
         EffectsCheck.IsChecked = _settings.LiveEffects;
         LightCheck.IsChecked = _settings.LightTheme;
-        if (_settings.LightTheme) ThemeMode.Apply(true);   // after the window is built, so the terminal keeps its dark look
+        if (_settings.LightTheme) TrapShack.Ui.ThemeMode.Apply(true);   // after the window is built, so the terminal keeps its dark look
         _effectsReady = true;
         Fx.Haze(Haze, _settings.LiveEffects);
         QuickPop.Closed += (_, _) => _quickClosed = DateTime.Now;
@@ -106,6 +110,7 @@ public partial class MainWindow : Window, IPageHost
             var tweaks = await Task.Run(() => Catalog.Build());
             _vms = tweaks.Select(t => new TweakVM(t, Judge(t))).ToList();
 
+            TweakVM.HasBackup = _engine.HasBackup;
             SetSplash("Reading what is already applied…", 0.9);
             // What is ALREADY applied on this PC, whoever applied it.
             // read in parallel: each setting is checked on its own, so this is several times faster than one by one
@@ -132,6 +137,8 @@ public partial class MainWindow : Window, IPageHost
         _ = BackgroundStartAsync(probeCached);
         UtilitiesPanel.Init(this, _sys.IsLaptop);
         ShowSidebarPc();
+        FindImproved();
+        UpdateImproved();
         UpdatePutBack();
         Navigate("home");
         FadeOutSplash();
@@ -140,6 +147,14 @@ public partial class MainWindow : Window, IPageHost
         if (CheckMode) return;   // the page check opens every page itself; no questions, and nothing written
 
         StartUpdateChecks();   // quiet background check; a popup only if a newer version is published
+        if (_engine.State.LoadProblem is { } undoProblem) Dialogs.Info(this, "Undo file", undoProblem);
+        if (Privileges.OtherSignedInUser() is { } signedIn && !_engine.State.Has("app.account-note/" + signedIn))
+        {
+            _engine.State.Set("app.account-note/" + signedIn, "1");   // said once, not at every start
+            Dialogs.Info(this, "Running as another account",
+                $"You're signed in as {signedIn}, but TrapShack is running as {Environment.UserName}. Personal settings (look, Explorer, games) would change for {Environment.UserName} only. " +
+                "To tweak your own account, give it administrator rights first.");
+        }
         await OfferToFinishInterruptedApplyAsync();
 
         if (!_engine.State.Has("app.welcomed"))
@@ -291,25 +306,7 @@ public partial class MainWindow : Window, IPageHost
         if (!_engine.IsAvailable(t))
             return Verdict.No("Not present on this PC.");
 
-        var v = t.Evaluate(_sys);
-        if (_sys.DomainJoined && t.UsesMachinePolicy && v.Fit == Fit.Recommended)
-            return Verdict.Opt("This PC is joined to a domain, so your organisation's policies may override this.");
-
-        // What counts as "recommended" depends on the section: the standard set for Debloat, the per-setting recommended values for Optimizations.
-        var pageKey = PageDefs.KeyOf(t);
-        if (pageKey == "customize") return v;   // Customization sits under Optimizations but keeps its own verdicts
-        var section = PageDefs.Get(pageKey).Section;
-        if (section is PageDefs.Debloat or PageDefs.Optimizations)
-        {
-            // Debloat: the standard set of the two debloat sources
-            if (section == PageDefs.Debloat && Recommended.Standard.Contains(t.Id)) return v.Fit == Fit.Optional ? Verdict.Rec(v.Note) : v;
-            // the optimisation source's recommended values, wherever the setting is shown (some sit on the Debloat page)
-            if (t.Id.StartsWith("opt.")) return v;   // carries its own verdict
-            if (Recommended.OptimizationRecommended.Contains(t.Id)) return v.Fit == Fit.Optional ? Verdict.Rec(v.Note) : v;
-            if (Recommended.HardwareChecked.Contains(t.Id)) return v;
-            if (v.Fit == Fit.Recommended) return Verdict.Opt(v.Note);
-        }
-        return v;
+        return Recommended.Judge(t, _sys);
     }
 
     /// <summary>
@@ -481,7 +478,6 @@ public partial class MainWindow : Window, IPageHost
         UpdateNavCounts();
         StopSensors();
         _page = null;
-        _hub = false;
         switch (key)
         {
             case "home": ShowPanel(HomePanel); RefreshHome(); break;
@@ -651,7 +647,6 @@ public partial class MainWindow : Window, IPageHost
         "Multitasking", "Browsers & apps", "Network", "Clean up", "Windows AI", "Windows Update",
     };
 
-    /// <summary>Order of the groups inside an Optimizations area: gaming and performance first, AI, services and updates last.</summary>
     /// <summary>The order of the groups on the Customization page.</summary>
     static readonly string[] CustomizeOrder =
     {
@@ -659,6 +654,7 @@ public partial class MainWindow : Window, IPageHost
         "Mouse & keyboard", "Accessibility shortcuts", "Appearance", "Windows behaviour", "Devices",
     };
 
+    /// <summary>Order of the groups inside an Optimizations area: gaming and performance first, AI, services and updates last.</summary>
     static int GroupRank(string name)
     {
         var c = Array.IndexOf(CustomizeOrder, name);
@@ -771,7 +767,7 @@ public partial class MainWindow : Window, IPageHost
         if (_page == null || _cat == null) return;
         var key = _page.Key; var cat = _cat;
         if (IsOptimizations) await ApplyRecommendedAsync(v => v.PageKey == cat);
-        else await ApplyRecommendedAsync(v => v.PageKey == key && v.Group == cat);
+        else await ApplyRecommendedAsync(v => v.PageKey == key && v.Group == cat, group: true);
     }
 
     /// <summary>After any change: the counts in the category list, the drop-downs and the header follow.</summary>
@@ -834,36 +830,6 @@ public partial class MainWindow : Window, IPageHost
                 items.Count(v => v.IsOn && v.V.Fit != Fit.Recommended), items.Count);
     }
 
-    void RefreshHub()
-    {
-        HubTitle.Text = "Optimizations";
-        HubBlurb.Text = "Pick an area. The bar shows how many of its recommended settings are on; the grey tag counts settings still at the Windows default.";
-        var rows = new List<HubRow>();
-        foreach (var p in PageDefs.All.Where(p => p.Section == _hubSection))
-        {
-            var items = _vms.Where(v => v.PageKey == p.Key).ToList();
-            if (items.Count == 0) continue;
-            var st = Stats(items);
-            var groups = items.Select(v => v.Group).Distinct().ToList();
-            var text = string.Join(", ", groups.Take(5)) + (groups.Count > 5 ? ", …" : "");
-            rows.Add(new HubRow(p.Key, p.Title, text, p.Glyph,
-                $"Recommended {st.RecDone}/{st.RecTotal}", st.RecTotal > 0,
-                $"Default {st.Default}/{st.Total}",
-                $"Custom {st.Custom}/{st.Total}", st.Custom > 0,
-                st.RecTotal == 0 ? 0 : (double)st.RecDone / st.RecTotal) { FullGroups = string.Join(", ", groups) });
-        }
-        // the first area (Gaming & Performance) is the big card on the left; the others fill a 3 x 2 grid beside it
-        var featured = rows.Count >= 4 ? rows[0] : null;
-        HubFeatured.Content = featured;
-        HubFeatured.Visibility = featured != null ? Visibility.Visible : Visibility.Collapsed;
-        HubFeaturedCol.Width = featured != null ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
-        HubGapCol.Width = featured != null ? new GridLength(12) : new GridLength(0);
-        HubList.ItemsSource = featured != null ? rows.Skip(1).ToList() : rows;
-        var all = _vms.Where(v => PageDefs.All.Any(p => p.Section == _hubSection && p.Key == v.PageKey)).ToList();
-        var s = Stats(all);
-        HubSummary.Text = s.RecTotal == 0 ? "" : $"{s.RecDone} of {s.RecTotal} recommended settings applied across these pages";
-    }
-
     void UpdatePageProgress()
     {
         if (_page == null) return;
@@ -895,9 +861,9 @@ public partial class MainWindow : Window, IPageHost
     void RefreshViews()
     {
         UpdateNavCounts();
+        UpdateImproved();
         UpdatePutBack();
         if (_page != null) { UpdatePageProgress(); RefreshListPage(); }
-        else if (_hub) RefreshHub();
         else RefreshHome();
     }
 
@@ -910,6 +876,49 @@ public partial class MainWindow : Window, IPageHost
     // nearly always by a Windows update. Shown as one quiet card on Home, never as a pop-up.
     // "Seen working" matters: a setting Windows refused in the first place is reported when it is applied, not here.
     const string SeenOnKey = "app.seen-on/";
+    // Settings an update of TrapShack improved: they were on, but now read as off until their new part is applied too.
+    // Home says so in one line, once per update that improves something (raise the number to say it again).
+    const string ImprovedKey = "app.improved/1";
+    static readonly string[] ImprovedNow =
+    {
+        "extra.togglehidesettingshome", "extra.togglestandbyfix", "rd.gamebar-integration", "updates.delay-features",
+        "opt.privacy-disable-copilot-hardware-key", "opt.privacy-disable-paint-ai-image-creator", "opt.privacy-disable-paint-ai-cocreator",
+        "opt.privacy-disable-paint-generative-fill", "opt.privacy-disable-paint-generative-erase", "opt.privacy-disable-paint-remove-background",
+        "opt.power-internet-explorer-javascript-timer",
+    };
+    List<TweakVM> _improved = new();
+
+    /// <summary>At the first start after the update: which of the improved settings had been switched on with TrapShack.</summary>
+    void FindImproved()
+    {
+        if (CheckMode || _engine.State.Has(ImprovedKey)) return;
+        _engine.State.Set(ImprovedKey, string.Join(",", _vms.Where(v => ImprovedNow.Contains(v.T.Id) && !v.IsOn && _engine.HasBackup(v.T)).Select(v => v.T.Id)));
+    }
+
+    void UpdateImproved()
+    {
+        if (_busy) return;
+        var ids = (_engine.State.Get(ImprovedKey) ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
+        _improved = _vms.Where(v => ids.Contains(v.T.Id) && !v.IsOn && v.V.Fit != Fit.Unavailable && _engine.HasBackup(v.T)).ToList();
+        ImprovedLine.Visibility = _improved.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ImprovedText.Text = _improved.Count == 1 ? "1 setting was improved and needs switching on again."
+                                                 : $"{_improved.Count} settings were improved and need switching on again.";
+        ImprovedText.ToolTip = string.Join("\n", _improved.Select(v => v.T.Title));
+    }
+
+    async void OnImprovedOn(object sender, RoutedEventArgs e)
+    {
+        await ApplyRecommendedAsync(null, _improved.ToList(), putBack: true, improved: true);
+    }
+
+    void OnImprovedDismiss(object sender, RoutedEventArgs e)
+    {
+        // you chose to leave them off, so they aren't reported as changed back by Windows either
+        foreach (var v in _improved) _engine.State.Remove(SeenOnKey + v.T.Id);
+        _engine.State.Set(ImprovedKey, "");
+        UpdateImproved();
+    }
+
     List<TweakVM> _putBack = new();
 
     void UpdatePutBack()
@@ -929,7 +938,7 @@ public partial class MainWindow : Window, IPageHost
             }
             if (!_engine.State.Has(seenKey)) continue;
             if (!_engine.HasBackup(v.T)) { _engine.State.Remove(seenKey); continue; }   // switched off in TrapShack: nothing to report
-            if (v.V.Fit == Fit.Unavailable) continue;
+            if (v.V.Fit == Fit.Unavailable || _improved.Contains(v)) continue;
             // a setting that shares its Windows value with another one that is on was switched off on purpose
             if (_clash.TryGetValue(v.T.Id, out var cl) && cl.Any(o => o.IsOn)) continue;
             if (v.T.ChoiceGroup != null && _vms.Any(o => o != v && o.T.ChoiceGroup == v.T.ChoiceGroup && o.IsOn)) continue;
@@ -1004,8 +1013,9 @@ public partial class MainWindow : Window, IPageHost
         {
             HomeRing.SetResourceReference(Ui.ProgressRing.FillProperty, "GreenBrush");
             HomeCount.SetResourceReference(TextBlock.ForegroundProperty, "GreenBrush");
-            HomeCountPill.Background = new SolidColorBrush(Color.FromArgb(0x1F, 0x3D, 0xD6, 0x8C));
-            HomeCountPill.BorderBrush = new SolidColorBrush(Color.FromArgb(0x3A, 0x3D, 0xD6, 0x8C));
+            var green = ThemeGreen;
+            HomeCountPill.Background = new SolidColorBrush(Color.FromArgb(0x1F, green.R, green.G, green.B));
+            HomeCountPill.BorderBrush = new SolidColorBrush(Color.FromArgb(0x3A, green.R, green.G, green.B));
         }
         else
         {
@@ -1050,6 +1060,7 @@ public partial class MainWindow : Window, IPageHost
 
     string? TryRun(Tweak t)
     {
+        if (!Privileges.IsAdmin && t.Actions.Any(a => a.NeedsAdmin)) return "TrapShack needs to run as administrator for this.";
         try
         {
             foreach (var a in t.Actions) a.Apply();
@@ -1102,7 +1113,9 @@ public partial class MainWindow : Window, IPageHost
         return true;
     }
 
-    async Task ToggleAsync(TweakVM vm, bool wantOn)
+    Task ToggleAsync(TweakVM vm, bool wantOn) => Changing(() => ToggleCoreAsync(vm, wantOn));
+
+    async Task ToggleCoreAsync(TweakVM vm, bool wantOn)
     {
         if (_busy) { vm.SetOn(vm.IsOn); return; }
         if (DriversInstalling()) { vm.SetOn(vm.IsOn); return; }
@@ -1154,50 +1167,48 @@ public partial class MainWindow : Window, IPageHost
             return;
         }
 
-        // settings that would undo this one are put back first, so only one of them is ever in effect
-        foreach (var o in clashing)
-        {
-            var err = await Task.Run(() => _engine.Revert(o.T));
-            if (err != null) Log.Error($"Could not switch off {o.T.Id} before {vm.T.Id}: {err}");
-            o.SetOn(await Task.Run(() => _engine.IsApplied(o.T)));
-        }
-
         HideRestartBar();
         _busy = true;
         vm.SetBusy(true);
 
         // one switch runs quietly: the switch is greyed out while it works, and only a problem pops up
-        Action<int>? onStep = null;
-        string? error = null;
-        await Task.Run(() =>
+        string? error = null, hint = null;
+
+        // settings that would undo this one are put back first, so only one of them is ever in effect
+        foreach (var o in clashing)
         {
-            try
-            {
-                if (wantOn) _engine.Apply(vm.T, onStep);
-                else _engine.Revert(vm.T, onStep);
-            }
-            catch (Exception ex)
-            {
-                error = ex.Message;
-                Log.Error($"{(wantOn ? "Apply" : "Revert")} {vm.T.Id}: {ex}");
-            }
-        });
-        // read it back from Windows to be sure the change stuck
-        var verified = false;
-        if (error == null)
-        {
-            var isOn = await Task.Run(() => _engine.IsApplied(vm.T));
-            vm.SetOn(isOn);
-            verified = isOn == wantOn;
+            error ??= (await Task.Run(() => TryRevert(o.T))).Error;
+            o.SetOn(await Task.Run(() => _engine.IsApplied(o.T)));
         }
-        else vm.SetOn(await Task.Run(() => _engine.IsApplied(vm.T)));
+
+        if (error == null)
+            await Task.Run(() =>
+            {
+                try
+                {
+                    if (wantOn) _engine.Apply(vm.T);
+                    else hint = _engine.Revert(vm.T);
+                }
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                    Log.Error($"{(wantOn ? "Apply" : "Revert")} {vm.T.Id}: {ex}");
+                }
+            });
+        // read it back from Windows to be sure the change stuck
+        var isOn = await Task.Run(() => _engine.IsApplied(vm.T));
+        vm.SetOn(isOn);
+        var verified = error == null && isOn == wantOn;
 
         var needsRestart = wantOn && verified && (vm.T.RestartRequired || vm.T.SignOutRequired);
         vm.SetBusy(false);
         _busy = false;
 
         if (error != null)
-            Dialogs.Info(this, "Nothing was changed", vm.T.Title + ":\n\nTrapShack put back anything it had already changed.\n\n" + error);
+            Dialogs.Info(this, wantOn ? "Nothing was changed" : "Couldn't switch it off completely",
+                vm.T.Title + ":\n\n" + error + (wantOn ? "\n\nTrapShack put back anything it had already changed." : ""));
+        else if (!verified && hint != null)
+            Dialogs.Info(this, "Left as it was", vm.T.Title + ":\n\n" + hint);
         else if (!verified)
             Dialogs.Info(this, "Check this setting", vm.T.Title +
                 ":\n\nWindows accepted the change but the setting still reads as it did. A policy, another program or Windows itself may be overriding it.");
@@ -1222,7 +1233,7 @@ public partial class MainWindow : Window, IPageHost
     // Batches: apply recommended / undo
     // =============================================================================================
 
-    /// <summary>What "this page" means for the Quick actions menu: one page, or every optimization page on the hub.</summary>
+    /// <summary>What "this page" means for the Quick actions menu.</summary>
     Func<TweakVM, bool>? CurrentScope()
     {
         if (_page != null)
@@ -1235,12 +1246,6 @@ public partial class MainWindow : Window, IPageHost
                 return area != null ? v => v.PageKey == area : v => PageDefs.Get(v.PageKey).Section == PageDefs.Optimizations && v.PageKey != "customize";
             }
             var key = _page.Key; return v => v.PageKey == key;
-        }
-        if (_hub)
-        {
-            var section = _hubSection;
-            var keys = PageDefs.All.Where(p => p.Section == section && p.Key != "customize").Select(p => p.Key).ToHashSet();
-            return v => keys.Contains(v.PageKey);
         }
         return null;
     }
@@ -1285,10 +1290,6 @@ public partial class MainWindow : Window, IPageHost
     void OnApplyAll(object sender, RoutedEventArgs e) => _ = ApplyRecommendedAsync(null);
 
     /// <summary>
-    /// What Home's Apply recommended covers: everything recommended for this PC, except Customization picks that are
-    /// a matter of taste (those are applied from the Customization page's own Apply recommended).
-    /// </summary>
-    /// <summary>
     /// Every setting Apply recommended stands for in a scope (null = Home), whether it's on already or not.
     /// The button applies the ones that are off; the tests use the same list, so they check exactly what it does.
     /// </summary>
@@ -1317,10 +1318,15 @@ public partial class MainWindow : Window, IPageHost
     void OnUndoPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = UndoAsync(CurrentScope(), toDefaults: true); }
     void OnUndoAll(object sender, RoutedEventArgs e) => _ = UndoAsync(null, toDefaults: false);
 
-    async Task ApplyRecommendedAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile = null, bool putBack = false)
+    /// <param name="group">One group of a page: too small for a restore point of its own.</param>
+    Task ApplyRecommendedAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile = null, bool putBack = false, bool group = false, bool improved = false) =>
+        Changing(() => ApplyCoreAsync(scope, profile, putBack, group, improved));
+
+    async Task ApplyCoreAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile, bool putBack, bool group, bool improved)
     {
         if (_busy || DriversInstalling()) return;
 
+        var bulk = profile == null && !putBack && !group;   // Apply recommended: one restore point at the start
         // a loaded profile applies its own list (only settings that are off and allowed on this PC)
         var todo = profile != null
             ? profile.Where(v => !v.IsOn && v.CanToggle && !v.T.OneShot).ToList()
@@ -1337,7 +1343,8 @@ public partial class MainWindow : Window, IPageHost
         var lines = string.Join("\n", todo.Take(14).Select(v => "•  " + v.T.Title));
         if (todo.Count > 14) lines += $"\n…and {todo.Count - 14} more";
 
-        if (!Dialogs.Confirm(this, putBack ? "Turn your settings back on" : profile != null ? "Apply this profile" : "Apply recommended settings",
+        // the improved settings were already chosen by you, so their button just does it
+        if (!improved && !Dialogs.Confirm(this, putBack ? "Turn your settings back on" : profile != null ? "Apply this profile" : "Apply recommended settings",
                 (putBack
                     ? $"Windows changed {(todo.Count == 1 ? "this setting" : $"these {todo.Count} settings")} back after TrapShack set {(todo.Count == 1 ? "it" : "them")}. " +
                       $"This usually happens after a Windows update. TrapShack will set {(todo.Count == 1 ? "it" : "them")} again:\n\n{lines}\n\n"
@@ -1345,39 +1352,56 @@ public partial class MainWindow : Window, IPageHost
                     ? $"TrapShack will apply {todo.Count} setting{(todo.Count == 1 ? "" : "s")} from the profile:\n\n{lines}\n\n"
                     : $"TrapShack will apply {todo.Count} setting{(todo.Count == 1 ? "" : "s")} chosen for this PC " +
                       $"({_sys.OsName}, {_sys.CpuBrand} CPU, {GpuBrand}):\n\n{lines}\n\n") +
-                (todo.Any(v => v.T.Id == "clean.bitlocker")
-                    ? "BitLocker: the system drive is decrypted in the background. The PC stays usable while it runs, which can take an hour or more.\n\n"
-                    : "") +
-                "A restore point is created first, and every change can be switched off again.", "Apply"))
+                (bulk ? "A registry backup and a restore point are made first" : "A registry backup is made first") + ", and every change can be switched off again.", "Apply"))
             return;
 
         HideRestartBar();
         _busy = true;
         if (!_settings.RestorePointAsked) { _settings.RestorePointAsked = true; _settings.Save(); }   // this run makes one itself
-        var steps = new List<(string, string)> { ("Create a restore point", "Windows System Restore") };
-        steps.AddRange(todo.Select(v => (v.T.Title, v.T.Summary)));
+        var steps = new List<(string, string)> { ("Save a registry backup", "A .reg file of every value about to change") };
+        if (bulk) steps.Add(("Create a restore point", "Windows System Restore"));
+        // still to apply means BitLocker really is encrypting this drive, so the window says what happens
+        steps.AddRange(todo.Select(v => (v.T.Title, v.T.Id == "clean.bitlocker"
+            ? "Your drive is decrypted in the background. The PC stays usable; it can take an hour or more."
+            : v.T.Summary)));
+        var firstRow = steps.Count - todo.Count;
         Apply.Begin("Applying", putBack ? "Turning your settings back on" : "Applying recommended settings", steps, true);
 
+        // no backup, no changes: the registry backup has to succeed
         Apply.StartStep(0);
-        var (ok, message) = await Task.Run(() => RestorePoint.Create());
-        Apply.EndStep(0, ok ? StepResult.Done : StepResult.Warn, ok ? "Created" : "Skipped");
-        if (!ok &&
-            !Dialogs.Confirm(this, "No restore point",
-                $"Windows couldn't create a restore point:\n\n{message}\n\n" +
-                "Every change can still be switched off one by one. Continue without one?", "Continue anyway"))
+        var backupError = await Task.Run(() =>
         {
+            try { RegBackup.Create(todo.Select(v => v.T), putBack ? "before turning back on" : "before applying"); return null; }
+            catch (Exception ex) { Log.Error("Registry backup: " + ex); return ex.Message; }
+        });
+        if (backupError != null)
+        {
+            Apply.EndStep(0, StepResult.Failed);
             Apply.Dismiss();
             _busy = false;
+            Dialogs.Info(this, "Nothing was changed", "The registry backup couldn't be saved, so TrapShack stopped before changing anything.\n\n" + backupError);
             return;
+        }
+        Apply.EndStep(0, StepResult.Done, "Saved");
+
+        // Windows may refuse a restore point. The registry backup and the undo file still protect everything, so this never asks.
+        if (bulk)
+        {
+            Apply.StartStep(1);
+            var (ok, message) = await Task.Run(() => RestorePoint.Create(turnOn: true));
+            // the console in the apply window shows this
+            Log.Info(ok ? "Restore point created" : "Windows skipped the restore point. The registry backup and the undo file still protect you. (" + message + ")");
+            Apply.EndStep(1, ok ? StepResult.Done : StepResult.Warn, ok ? "Created" : "Skipped by Windows");
         }
 
         int good = 0, restart = 0, failed = 0, ran = 0;
+        var decrypting = false;
         var problems = new List<string>();
         for (var i = 0; i < todo.Count; i++)
         {
             if (Apply.CancelRequested) break;
             var vm = todo[i];
-            var row = i + 1;
+            var row = i + firstRow;   // after the backup steps
             Apply.StartStep(row);
 
             var error = await Task.Run(() => vm.T.OneShot ? TryRun(vm.T) : TryApply(vm.T));
@@ -1403,6 +1427,7 @@ public partial class MainWindow : Window, IPageHost
                 if (vm.T.RestartRequired || vm.T.SignOutRequired) { restart++; _restartIds.Add(vm.T.Id); }
                 var bg = vm.T.Id == DiskCleanupId;
                 cleanupStarted |= bg;
+                decrypting |= vm.T.Id == "clean.bitlocker";
                 Apply.EndStep(row, StepResult.Done, bg ? "Running in the background" : vm.T.OneShot ? "Done" : null);
             }
             else
@@ -1418,10 +1443,11 @@ public partial class MainWindow : Window, IPageHost
                  : "";
         if (failed > 0) note += "Problems: " + string.Join("; ", problems.Take(2)) + (problems.Count > 2 ? $" and {problems.Count - 2} more. Details are in the log." : ".");
         if (note.Length == 0) note = "Everything was applied and read back from Windows.";
+        if (decrypting) note += " BitLocker: your drive is being decrypted in the background. Keep using the PC; it can take an hour or more.";
 
         Apply.Finish(cancelled ? "Stopped" : failed > 0 ? "Finished with problems" : "Complete",
             cancelled ? "Stopped early" : failed > 0 ? "Some settings need attention" : "All settings applied",
-            note.Trim(), good, restart, failed, autoClose: !cancelled && failed == 0);
+            note.Trim(), good, restart, failed, autoClose: !cancelled && failed == 0 && !decrypting);
         await Apply.WaitClosedAsync();
         _busy = false;
         RefreshViews();
@@ -1431,6 +1457,13 @@ public partial class MainWindow : Window, IPageHost
     }
 
     const string DiskCleanupId = "extra.disk-cleanup";
+
+    /// <summary>LeftAsItWas: the setting was already like this before TrapShack, so undoing it rightly changes nothing.</summary>
+    (string? Error, bool LeftAsItWas) TryRevert(Tweak t)
+    {
+        try { return (null, _engine.Revert(t) != null); }
+        catch (Exception ex) { Log.Error($"Revert {t.Id}: {ex}"); return (ex.Message, false); }
+    }
 
     string? TryApply(Tweak t)
     {
@@ -1444,12 +1477,15 @@ public partial class MainWindow : Window, IPageHost
         }
     }
 
-    async Task UndoAsync(Func<TweakVM, bool>? scope, bool toDefaults)
+    Task UndoAsync(Func<TweakVM, bool>? scope, bool toDefaults) => Changing(() => UndoCoreAsync(scope, toDefaults));
+
+    async Task UndoCoreAsync(Func<TweakVM, bool>? scope, bool toDefaults)
     {
         if (_busy || DriversInstalling()) return;
 
-        var candidates = _vms.Where(v => (scope == null || scope(v)) && v.IsOn && (toDefaults || _engine.HasBackup(v.T))).ToList();
-        var todo = candidates.Where(v => !v.T.StoreRestore).ToList();
+        var candidates = _vms.Where(v => (scope == null || scope(v)) && !v.T.OneShot && (v.IsOn ? toDefaults || _engine.HasBackup(v.T) : !toDefaults && _engine.HasBackup(v.T))).ToList();
+        // what is on goes first: where two settings share one Windows value, the older original then has the last word
+        var todo = candidates.Where(v => !v.T.StoreRestore).OrderByDescending(v => v.IsOn).ToList();
         var storeOnly = candidates.Count - todo.Count;
 
         if (todo.Count == 0)
@@ -1484,16 +1520,12 @@ public partial class MainWindow : Window, IPageHost
             var vm = todo[i];
             Apply.StartStep(i);
 
-            var error = await Task.Run(() =>
-            {
-                try { _engine.Revert(vm.T); return (string?)null; }
-                catch (Exception ex) { Log.Error($"Revert {vm.T.Id}: {ex}"); return ex.Message; }
-            });
+            var (error, leftAsItWas) = await Task.Run(() => TryRevert(vm.T));
             ranCount++;
 
             var isOn = await Task.Run(() => _engine.IsApplied(vm.T));
             vm.SetOn(isOn);
-            if (error == null && !isOn)
+            if (error == null && (!isOn || leftAsItWas))
             {
                 restored++;
                 if (vm.T.RestartRequired || vm.T.SignOutRequired) { restartCount++; _restartIds.Add(vm.T.Id); }
@@ -1522,12 +1554,22 @@ public partial class MainWindow : Window, IPageHost
         QueueRestartPrompt();
     }
 
+    /// <summary>Home's Restore button: everything TrapShack changed goes back; with nothing to undo, it opens the Restore page.</summary>
+    void OnRestoreEverything(object sender, RoutedEventArgs e)
+    {
+        if (_busy) return;
+        if (_vms.Any(v => !v.T.OneShot && !v.T.StoreRestore && _engine.HasBackup(v.T))) { _ = UndoAsync(null, toDefaults: false); return; }
+        if (Dialogs.Confirm(this, "Nothing to restore",
+                "TrapShack hasn't changed any settings that still need putting back.\n\nYou can also go back to a Windows restore point or a saved registry backup.", "Show them", "Close"))
+            SelectNav("restore");
+    }
+
     async void OnRestorePoint(object sender, RoutedEventArgs e)
     {
         if (_busy) return;
         _busy = true;
         ShowBusy("Creating a restore point…");
-        var (ok, message) = await Task.Run(() => RestorePoint.Create());
+        var (ok, message) = await Task.Run(() => RestorePoint.Create(turnOn: true));
         _busy = false;
         HideBusy();
         Dialogs.Info(this, ok ? "Restore point created" : "No restore point",
@@ -1578,13 +1620,28 @@ public partial class MainWindow : Window, IPageHost
 
     void OnClose(object sender, RoutedEventArgs e)
     {
-        if ((_busy || CleanerPanel.Busy) && !Dialogs.Confirm(this, "TrapShack is still working",
-                "Closing now could interrupt a change in progress. Close anyway?", "Close anyway"))
-            return;
-        _closeConfirmed = true;
-        StopSensors();
-        MonitorPanel.Shutdown();
-        Close();
+        Close();   // OnWindowClosing decides, the same as for Alt+F4 and the taskbar
+    }
+
+    int _changing;
+
+    /// <summary>
+    /// Runs work that changes settings. The window can't be closed meanwhile, and if something unexpected goes wrong
+    /// the app is released again instead of staying busy forever.
+    /// </summary>
+    async Task Changing(Func<Task> work)
+    {
+        _changing++;
+        try { await work(); }
+        catch (Exception ex)
+        {
+            Log.Error("Unexpected: " + ex);
+            _busy = false;
+            Apply.Dismiss();
+            RefreshViews();
+            Dialogs.Info(this, "That didn't finish", "Something unexpected happened. What was already changed can be undone.\n\n" + ex.Message);
+        }
+        finally { _changing--; }
     }
 
     bool _closeConfirmed;
@@ -1597,6 +1654,13 @@ public partial class MainWindow : Window, IPageHost
         {
             e.Cancel = true;
             Dialogs.Info(this, "Drivers are installing", "TrapShack can close once the driver install has finished. It only takes a few minutes.");
+            return;
+        }
+        // and neither is an apply or undo: a setting could be left half-done
+        if (_changing > 0 && _busy)
+        {
+            e.Cancel = true;
+            Dialogs.Info(this, "TrapShack is still working", "TrapShack can close once it has finished changing settings. To stop early, press Stop in the progress panel.");
             return;
         }
         if (_closeConfirmed || !(_busy || CleanerPanel.Busy)) return;
@@ -1713,7 +1777,7 @@ public partial class MainWindow : Window, IPageHost
         Apply.Begin("Restore point", "Creating a restore point",
             new List<(string, string)> { ("Windows is saving a rollback point", "Windows System Restore") }, false);
         Apply.StartStep(0);
-        var (ok, message) = await Task.Run(() => RestorePoint.Create());
+        var (ok, message) = await Task.Run(() => RestorePoint.Create(turnOn: true));
         Apply.EndStep(0, ok ? StepResult.Done : StepResult.Warn);
         if (ok) Apply.Finish("Complete", "Restore point created", "Windows saved a rollback point.", 1, 0, 0, autoClose: true);
         else Apply.Finish("Skipped", "No restore point", "Windows couldn't create one: " + message, 0, 0, 1, autoClose: false);
@@ -1807,7 +1871,7 @@ public partial class MainWindow : Window, IPageHost
         if (!_effectsReady) return;
         var on = LightCheck.IsChecked == true;
         _settings.LightTheme = on; _settings.Save();
-        ThemeMode.Apply(on);
+        TrapShack.Ui.ThemeMode.Apply(on);
         BuildSwatches();
     }
 
@@ -2118,6 +2182,8 @@ public partial class MainWindow : Window, IPageHost
         _recheckTimer.Start();
         Activated += (_, _) => _ = SilentRecheckAsync();
     }
+
+    void IPageHost.RecheckNow() { _lastCheck = DateTime.MinValue; _ = SilentRecheckAsync(); }
 
     async Task SilentRecheckAsync()
     {

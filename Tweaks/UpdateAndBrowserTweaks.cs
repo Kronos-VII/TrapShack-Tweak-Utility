@@ -45,7 +45,12 @@ public static partial class Catalog
               new RegistryDeleteAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "PausedFeatureDate", RegistryValueKind.String, null),
               new RegistryDeleteAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "FlightSettingsMaxPauseDays", RegistryValueKind.DWord, null),
               new RegistryDeleteAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "PausedFeatureStatus", RegistryValueKind.DWord, null),
-              new RegistryDeleteAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "PausedQualityStatus", RegistryValueKind.DWord, null)),
+              new RegistryDeleteAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\WindowsUpdate\\UX\\Settings", "PausedQualityStatus", RegistryValueKind.DWord, null),
+              // Windows 11 only honours these delays as policies; the values above are what older Windows 10 used
+              LM(WuKey, "DeferFeatureUpdates", 1),
+              LM(WuKey, "DeferFeatureUpdatesPeriodInDays", 365),
+              LM(WuKey, "DeferQualityUpdates", 1),
+              LM(WuKey, "DeferQualityUpdatesPeriodInDays", 7)),
             detail: "Delays feature updates by a year and quality updates by a week, and sets Windows to ask before downloading updates. Security updates keep coming. " +
                     "It also clears any update pause or disable policy that was set, so it undoes \"Disable Windows Update completely\". If your Windows version is close to end of support, update manually first.");
 

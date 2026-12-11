@@ -64,7 +64,8 @@ public static partial class Catalog
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", @"DisableClickToDo", 1, RegistryValueKind.DWord, null))),
         Mk("rd.ai-service", Category.Debloat, "", @"AI service starts only when needed", @"Sets the Windows AI Fabric service to Manual so it no longer starts with Windows.",
             s => s.Build >= 22621 ? Verdict.Rec() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
-                new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc", @"Start", 3, RegistryValueKind.DWord, 2)), restart: true),
+                new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc", @"Start", 3, RegistryValueKind.DWord, 2,
+                    applicable: () => RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc"))), restart: true),
         Mk("rd.paint-ai", Category.Debloat, "", @"AI features in Paint off", @"Turns off Cocreator, generative fill, generative erase and Image Creator in Paint.",
             s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", @"DisableCocreator", 1, RegistryValueKind.DWord, null),
@@ -102,16 +103,16 @@ public static partial class Catalog
             s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe", @"IsEnabled", 0, RegistryValueKind.DWord, 1))),
         Mk("rd.gamebar-integration", Category.Debloat, "", @"Game Bar pop-ups off", @"Stops ""ms-gamebar"" pop-ups when a game starts or a controller connects, once the Game Bar app is removed.",
-            Sometimes, L(
+            s => s.HasX3D ? Verdict.Warn("Your Ryzen X3D chip uses the Game Bar app to recognise games. Keep it.") : Verdict.Opt(), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\GameBar", @"UseNexusForGameBarEnabled", 0, RegistryValueKind.DWord, 1),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebar", @"", @"URL:ms-gamebar", RegistryValueKind.String, @"URL:ms-gamebar"),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebar", @"URL Protocol", @"", RegistryValueKind.String, @""),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebar", @"NoOpenWith", @"", RegistryValueKind.String, null),
-                new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebar\shell\open\command", @"", @"%SystemRoot%/System32/systray.exe", RegistryValueKind.String, null),
+                new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebar\shell\open\command", @"", @"%SystemRoot%\System32\systray.exe", RegistryValueKind.ExpandString, null),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebarservices", @"", @"URL:ms-gamebarservices", RegistryValueKind.String, @"URL:ms-gamebarservices"),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebarservices", @"URL Protocol", @"", RegistryValueKind.String, @""),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebarservices", @"NoOpenWith", @"", RegistryValueKind.String, null),
-                new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebarservices\shell\open\command", @"", @"%SystemRoot%/System32/systray.exe", RegistryValueKind.String, null))),
+                new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebarservices\shell\open\command", @"", @"%SystemRoot%\System32\systray.exe", RegistryValueKind.ExpandString, null))),
         Mk("rd.fast-startup", Category.Debloat, "", @"Fast startup off", @"Shut down really shuts down. Fixes updates, drivers and dual-boot problems; cold starts take a few seconds longer.",
             Sometimes, L(
                 new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Session Manager\Power", @"HiberbootEnabled", 0, RegistryValueKind.DWord, 1))),

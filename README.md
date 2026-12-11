@@ -7,11 +7,11 @@
 
 <p align="center"><img src="docs/app-preview.png" alt="TrapShack Tweak Utility: Optimizations, Debloat and PC Cleaner pages" width="100%"></p>
 
-A native Windows 10/11 tweak and debloat utility (WPF, .NET 8). Black and red theme, sidebar pages, every setting is a toggle with a
+A native Windows 10/11 tweak and debloat utility (WPF, .NET 10). Black and red theme, sidebar pages, every setting is a toggle with a
 proper restore, and everything recommended is chosen from what it detects on your PC.
 
 ## Build
-Unzip into an empty folder and double-click `build.bat`. It checks for the .NET 8 SDK (offers to install it), restores packages
+Unzip into an empty folder and double-click `build.bat`. It checks for the .NET 10 SDK (offers to install it), restores packages
 (internet needed the first time), builds a single `TrapShack Tweak Utility.exe` into `dist\` and opens that folder.
 Options: `build.bat -Run`, `-Clean`, `-Debug`. If a build fails, send `build.log`.
 
@@ -72,8 +72,8 @@ Clicking the page you're already on in the sidebar takes you back to its start (
 Edit `Ui/PageDefs.cs` to rename, reorder or move pages.
 
 ## Apply recommended, Undo, Revert
-Each page and hub has a **Quick actions** menu: *Apply recommended settings* and *Revert all to Windows defaults*. Applying creates a
-restore point first, is all-or-nothing per setting, and survives restarts (settings are written to the registry, services and tasks).
+Each page and hub has a **Quick actions** menu: *Apply recommended settings* and *Revert all to Windows defaults*. A bulk Apply makes one
+restore point at the start (if Windows skips it, the apply window's log says so and the registry backup and undo file still protect you), saves a `.reg` backup, is all-or-nothing per setting, and survives restarts (settings are written to the registry, services and tasks).
 
 * **Home** applies everything recommended for this PC in one go: the standard debloat set of the two debloat sources, plus every
   optimisation the optimisation source recommends, with nothing applied twice. Nothing on the Customization page is applied
@@ -141,6 +141,12 @@ GPU and game shader caches (NVIDIA, AMD, Intel, DirectX, Steam's shader pre-cach
 listed as their own rules and are **not ticked by default**: deleting them makes games rebuild their shaders, which
 stutters for a while. They are still measured, so you can see their size and tick them when you want them gone.
 
+## Dry-run tests
+`dotnet run --project tests/DryRun -c Release` applies and undoes every setting against a pretend registry and pretend
+Windows commands. Nothing on the PC changes and it needs no administrator rights.
+`dotnet run --project tests/DryRun -- --pictures <folder>` opens every page at 100%, 125% and 150% scaling, in the dark and
+light themes with three accent colours, and looks for anything cut off.
+
 ## Testing everything
 **Test everything.bat** (stays on your PC, never pushed) is the one test. Double-click it and leave its window open:
 
@@ -158,7 +164,7 @@ stutters for a while. They are still measured, so you can see their size and tic
    * **Apply recommended for real**, with this PC's own list (handed over from step 2) plus the Sandbox's: everything
      applied together and checked still on, the app's memory restarted from disk, applied a second time, everything
      undone, and every value the app can change compared with how it started (and no backups left behind). Then the
-     same for Customization;
+     same for every tab on its own;
    * every setting switched on, checked, switched off and checked to be exactly as before, one by one;
    * every feature, every utility, the one-time actions and the app removals.
    It refuses to run anywhere but the Sandbox or a GitHub build machine. The test code lives in `Ui/SelfTest.cs`,
@@ -166,9 +172,9 @@ stutters for a while. They are still measured, so you can see their size and tic
 4. Everything is packed into **TrapShack test results.zip** next to the .bat. Send that one file.
 
 Needs Windows Sandbox turned on for part 3 (Windows 11 Pro: "Turn Windows features on or off" > Windows Sandbox);
-without it, parts 1, 2 and 4 still run. Only left out, everywhere: decrypting BitLocker, opening O&O ShutUp10++'s own
-window (it's downloaded and its signature checked), and the 10 to 30 minute Windows repairs (DISM and SFC, and Disk
-Cleanup, which ends with the same DISM cleanup), whose programs are checked to exist.
+without it, parts 1, 2 and 4 still run. Only left out, everywhere: decrypting a real BitLocker drive (the Sandbox has none), opening O&O ShutUp10++'s own
+window (it's downloaded and its signature checked), and the 10 to 30 minute Windows repairs (DISM and SFC), whose
+programs are checked to exist.
 
 **GitHub**: every push builds the program and runs the settings test on a Windows build machine
 (`.github/workflows/build-and-test.yml`). The finished program and the report are attached to each run under Actions.

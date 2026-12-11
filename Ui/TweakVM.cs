@@ -34,7 +34,6 @@ public sealed class TweakVM : INotifyPropertyChanged
     public string Tip { get; }
 
     public string DetailText => T.Detail ?? T.Summary;
-    public bool HasDetail => !string.IsNullOrWhiteSpace(T.Detail) || T.Actions.Count > 0;
 
     public List<string> ChangeLines
     {
@@ -49,6 +48,11 @@ public sealed class TweakVM : INotifyPropertyChanged
     public string RestoreNote => T.StoreRestore
         ? "To restore: reinstall the apps from the Microsoft Store."
         : "To restore: switch it off, or use Reset on this page.";
+
+    /// <summary>Set once by the main window: does TrapShack hold the original value of this setting?</summary>
+    public static Func<Tweak, bool> HasBackup { get; set; } = _ => false;
+
+    public string StatusNote => TweakEngine.StatusText(V.Fit != Fit.Unavailable, T.OneShot, _isOn, HasBackup(T));
 
     public bool IsOn => _isOn;
 
@@ -108,7 +112,7 @@ public sealed class TweakVM : INotifyPropertyChanged
     {
         _isOn = on;
         // Always raise, even if the value is unchanged, so a ToggleButton the user clicked snaps back to the real state.
-        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind) })
+        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(StatusNote) })
             Raise(name);
     }
 

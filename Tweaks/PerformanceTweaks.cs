@@ -23,7 +23,7 @@ public static partial class Catalog
             L(CU(visualKey, "VisualFXSetting", 3, 0),
               new RegistryAction(RegistryHive.CurrentUser, desktopKey, "UserPreferencesMask",
                   new byte[] { 0x90, 0x12, 0x03, 0x80, 0x10, 0x00, 0x00, 0x00 }, RegistryValueKind.Binary,
-                  new byte[] { 0x9E, 0x3E, 0x07, 0x80, 0x12, 0x00, 0x00, 0x00 }),
+                  new byte[] { 0x9E, 0x1E, 0x07, 0x80, 0x12, 0x00, 0x00, 0x00 }),
               CUs(@"Control Panel\Desktop\WindowMetrics", "MinAnimate", "0", "1"),
               CUs(desktopKey, "DragFullWindows", "0", "1"),
               CUs(desktopKey, "MenuShowDelay", "0", "400"),
@@ -90,7 +90,7 @@ public static partial class Catalog
             L(CU(@"System\GameConfigStore", "GameDVR_Enabled", 0, 1),
               CU(@"Software\Microsoft\Windows\CurrentVersion\GameDVR", "AppCaptureEnabled", 0, 1),
               LM(@"SOFTWARE\Policies\Microsoft\Windows\GameDVR", "AllowGameDVR", 0, null)),
-            detail: "Background capture costs a little performance in every game. Manual recording with the Game Bar is not touched. If you use \"record the last 30 seconds\", leave this off.");
+            detail: "Background capture costs a little performance in every game. It also turns off recording with Game Bar (Win+Alt+R). Recording with NVIDIA, AMD or OBS is not affected.");
 
         yield return Mk("gaming.hags", Category.Gaming, GamingGroup,
             "Hardware-accelerated GPU scheduling",
@@ -109,7 +109,7 @@ public static partial class Catalog
                 return Verdict.No("Your graphics hardware isn't known to support this safely.");
             },
             L(new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\GraphicsDrivers",
-                "HwSchMode", 2, RegistryValueKind.DWord, 1)),
+                "HwSchMode", 2)),
             detail: "The same switch as Settings > System > Display > Graphics > Default graphics settings. " +
                     "TrapShack only offers it for GPUs that support it and needs a current graphics driver. Takes effect after a restart.",
             restart: true);

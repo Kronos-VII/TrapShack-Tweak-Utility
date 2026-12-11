@@ -70,8 +70,9 @@ public static partial class Catalog
             "Hide the Settings Home page",
             "Settings opens straight on System instead of the Home page with its suggestions.",
             Sometimes,
-            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\Policies\\Explorer", "SettingsPageVisibility", "hide:home", RegistryValueKind.String, null)),
-            detail: "Sets SettingsPageVisibility to hide:home. Switching it off removes the value, which is Windows' default.");
+            L(new SettingsPageAction(RegistryHive.CurrentUser, "home"),
+              new SettingsPageAction(RegistryHive.LocalMachine, "home")),   // a machine-wide list, when there is one, wins over the personal one
+            detail: "Adds the Home page to the list of hidden Settings pages. Switching it off takes just that page out of the list again.");
 
         yield return Mk("extra.toggles3sleep", Category.Customize, "Power",
             "Use classic S3 sleep instead of Modern Standby",
@@ -84,7 +85,9 @@ public static partial class Catalog
             "No network during Modern Standby (plugged in)",
             "While asleep on Modern Standby, the PC stops using the network when plugged in.",
             Sometimes,
-            L(new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9", "ACSettingIndex", 0, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9", "ACSettingIndex", 0, RegistryValueKind.DWord, null),
+              // Windows only reads this policy machine-wide; the per-user value above stays so older backups still undo
+              new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Power\\PowerSettings\\f15576e8-98b7-4186-b944-eafa664402d9", "ACSettingIndex", 0, RegistryValueKind.DWord, null)),
             detail: "Sets the plugged-in value of the \"network connectivity in standby\" power policy to off. Switching it off removes the policy.");
     }
 }

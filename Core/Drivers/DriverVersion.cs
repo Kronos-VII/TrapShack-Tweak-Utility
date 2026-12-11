@@ -7,7 +7,7 @@ public static class DriverVersion
 {
     static readonly Regex VersionRx = new(@"(?<![\d.])\d+(?:\.\d+){1,3}(?![\d.])", RegexOptions.Compiled);
 
-    /// <summary>"7.06.02.123" → 7.6.2.123. Null when there's no usable version.</summary>
+    /// <summary>"7.06.02.123" → 7.6.2.123. Missing parts count as 0, so 1.2.3 equals 1.2.3.0. Null when there's no usable version.</summary>
     public static Version? Parse(string? text)
     {
         if (string.IsNullOrWhiteSpace(text)) return null;
@@ -15,12 +15,7 @@ public static class DriverVersion
         if (!m.Success) return null;
         var parts = m.Value.Split('.').Select(p => int.TryParse(p, out var n) ? n : -1).ToArray();
         if (parts.Any(p => p < 0)) return null;
-        return parts.Length switch
-        {
-            2 => new Version(parts[0], parts[1]),
-            3 => new Version(parts[0], parts[1], parts[2]),
-            _ => new Version(parts[0], parts[1], parts[2], parts[3]),
-        };
+        return new Version(parts[0], parts[1], parts.ElementAtOrDefault(2), parts.ElementAtOrDefault(3));
     }
 
     /// <summary>Windows Update titles end with the version: "Realtek Semiconductor Corp. - MEDIA - 6.0.9733.1".</summary>

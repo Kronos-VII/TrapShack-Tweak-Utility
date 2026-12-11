@@ -166,10 +166,4 @@ public static class Fx
         foreach (var child in haze.Children.OfType<Ellipse>())
             if (child.RenderTransform is TranslateTransform tt) { tt.BeginAnimation(TranslateTransform.XProperty, null); tt.BeginAnimation(TranslateTransform.YProperty, null); }
     }
-
-    static void Anim(TranslateTransform tt, DependencyProperty p, double from, double to, double seconds) =>
-        tt.BeginAnimation(p, new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds))
-        {
-            AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever, EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut },
-        });
 }

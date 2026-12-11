@@ -1,3 +1,5 @@
+using TrapShack.Core;
+
 namespace TrapShack.Ui;
 
 /// <summary>
@@ -96,5 +98,37 @@ public static class Recommended
         "cz.taskbar-small",
     };
 
-    public static string ApplyLabel(string? section) => "Apply recommended settings";
+    /// <summary>How well a setting suits this PC, and whether Apply recommended includes it.</summary>
+    public static Verdict Judge(Tweak t, SystemInfo pc)
+    {
+        var v = Rules(t, pc);
+        if (v.Fit is Fit.Unavailable or Fit.Caution) return v;
+        // the hardware rules: these stay in the app, but no button applies them on this PC
+        if (HardwareRules.HardwareReason(t, pc) is { } hardware) return Verdict.Warn(hardware);
+        return v;
+    }
+
+    /// <summary>The published recommendations and each setting's own hardware checks.</summary>
+    static Verdict Rules(Tweak t, SystemInfo pc)
+    {
+        var v = t.Evaluate(pc);
+        if (pc.DomainJoined && t.UsesMachinePolicy && v.Fit == Fit.Recommended)
+            return Verdict.Opt("This PC is joined to a domain, so your organisation's policies may override this.");
+
+        // What counts as "recommended" depends on the section: the standard set for Debloat, the per-setting recommended values for Optimizations.
+        var pageKey = PageDefs.KeyOf(t);
+        if (pageKey == "customize") return v;   // Customization sits under Optimizations but keeps its own verdicts
+        var section = PageDefs.Get(pageKey).Section;
+        if (section is PageDefs.Debloat or PageDefs.Optimizations)
+        {
+            // Debloat: the standard set of the two debloat sources
+            if (section == PageDefs.Debloat && Standard.Contains(t.Id)) return v.Fit == Fit.Optional ? Verdict.Rec(v.Note) : v;
+            // the optimisation source's recommended values, wherever the setting is shown (some sit on the Debloat page)
+            if (t.Id.StartsWith("opt.")) return v;   // carries its own verdict
+            if (OptimizationRecommended.Contains(t.Id)) return v.Fit == Fit.Optional ? Verdict.Rec(v.Note) : v;
+            if (HardwareChecked.Contains(t.Id)) return v;
+            if (v.Fit == Fit.Recommended) return Verdict.Opt(v.Note);
+        }
+        return v;
+    }
 }

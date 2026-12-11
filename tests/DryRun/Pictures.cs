@@ -1,0 +1,153 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using TrapShack.Core;
+using Ui = TrapShack.Ui;
+
+namespace TrapShack.DryRun;
+
+/// <summary>
+/// Opens every page at the sizes a maximised window has on a 1920x1080 screen at 100%, 125% and 150% scaling, and at
+/// the app's smallest size, and looks for text and buttons that are cut off. Takes a picture of each page.
+/// The window stays off the screen. It only reads this PC.
+/// </summary>
+static class Pictures
+{
+    static readonly (string Name, double W, double H, double Scale)[] Sizes =
+    {
+        ("100", 1920, 1032, 1.0), ("125", 1536, 824, 1.25), ("150", 1280, 680, 1.5), ("smallest", 980, 640, 1.0),
+    };
+
+    static readonly (string Name, bool Light, string Accent)[] Looks =
+    {
+        ("dark red", false, "#D3121F"), ("light red", true, "#D3121F"), ("dark blue", false, "#3B82F6"),
+        ("light blue", true, "#3B82F6"), ("dark amber", false, "#F5A524"), ("light amber", true, "#F5A524"),
+    };
+
+    public static int Take(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        Log.Dir = Directory.CreateTempSubdirectory("trapshack-layout-").FullName;
+        System.Reflection.Assembly.SetEntryAssembly(typeof(App).Assembly);   // so its pictures and styles are found
+        App.LayoutTest = true;
+        MainWindow.CheckMode = true;
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+        var problems = new SortedSet<string>();
+        app.DispatcherUnhandledException += (_, e) => { problems.Add("crash: " + e.Exception.Message); e.Handled = true; };
+        app.Dispatcher.BeginInvoke(async () =>
+        {
+            try { await Run(folder, problems); }
+            catch (Exception ex) { problems.Add("stopped: " + ex); }
+            app.Shutdown();
+        });
+        app.Run();
+        foreach (var p in problems) Console.WriteLine("  CUT OFF: " + p);
+        Console.WriteLine(problems.Count == 0 ? "PASSED: nothing is cut off at any size" : $"FAILED: {problems.Count} things");
+        Environment.Exit(Math.Min(problems.Count, 100));
+        return 0;
+    }
+
+    static async Task Run(string folder, SortedSet<string> problems)
+    {
+        var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+        w.Show();
+        if (await Task.WhenAny(w.CheckReady.Task, Task.Delay(TimeSpan.FromMinutes(3))) != w.CheckReady.Task) { problems.Add("the app didn't start"); return; }
+        await Task.Delay(9000);   // lists fill in the background
+        var slowest = new List<(string Name, double Ms)>();
+        foreach (var (look, light, accent) in Looks)
+        {
+            Ui.ThemeMode.Apply(light);
+            Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
+            var into = Path.Combine(folder, look);
+            Directory.CreateDirectory(into);
+            foreach (var (key, name) in MainWindow.CheckPages())
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                w.CheckOpen(key);
+                await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);   // laid out and drawn
+                slowest.Add(($"{name} ({look})", clock.Elapsed.TotalMilliseconds));
+                await Task.Delay(700);
+                foreach (var s in Sizes)
+                {
+                    w.MinWidth = w.MinHeight = 0;
+                    w.Width = s.W; w.Height = s.H;
+                    await Task.Delay(300);
+                    await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                    var root = (FrameworkElement)w.Content;
+                    Look(root, root, $"{name} @ {s.Name} {look}", problems);
+                    Picture(root, s.Scale, Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.png"));
+                }
+            }
+        }
+        Console.WriteLine("Slowest pages to open: " + string.Join(", ", slowest.OrderByDescending(x => x.Ms).Take(10).Select(x => $"{x.Name} {x.Ms:0} ms")));
+        w.CheckClose();
+    }
+
+    /// <summary>Finds elements Windows had to cut because their place is too small.</summary>
+    static void Look(DependencyObject at, FrameworkElement root, string where, SortedSet<string> problems)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+        {
+            var child = VisualTreeHelper.GetChild(at, i);
+            if (child is UIElement { IsVisible: false } or UIElement { Opacity: 0 }) continue;
+            if (child is FrameworkElement f)
+            {
+                var text = f switch
+                {
+                    TextBlock { TextTrimming: TextTrimming.None } t => t.Text,
+                    ButtonBase b => b.Content as string ?? b.Name,
+                    _ => null,
+                };
+                if (!string.IsNullOrWhiteSpace(text) && text.Any(char.IsLetter) && f.ActualWidth > 0)
+                {
+                    var clip = LayoutInformation.GetLayoutClip(f);
+                    if (clip != null && (clip.Bounds.Width < f.ActualWidth - 1.5 || clip.Bounds.Height < f.ActualHeight - 1.5))
+                        problems.Add($"{where}: \"{Short(text)}\" is cut");
+                    else if (HiddenByParent(f)) problems.Add($"{where}: \"{Short(text)}\" is cut by the panel around it");
+                    else if (!InScroller(f))
+                    {
+                        var r = f.TransformToAncestor(root).TransformBounds(new Rect(0, 0, f.ActualWidth, f.ActualHeight));
+                        if (r.Right > root.ActualWidth + 2 || r.Bottom > root.ActualHeight + 2 || r.Left < -2) problems.Add($"{where}: \"{Short(text)}\" is outside the window");
+                    }
+                }
+            }
+            Look(child, root, where, problems);
+        }
+    }
+
+    /// <summary>True when something around it is too narrow or too low for it (a scrolling list doesn't count).</summary>
+    static bool HiddenByParent(FrameworkElement f)
+    {
+        for (var p = VisualTreeHelper.GetParent(f); p != null && p is not ScrollContentPresenter; p = VisualTreeHelper.GetParent(p))
+            if (p is FrameworkElement e && LayoutInformation.GetLayoutClip(e) is { } clip)
+            {
+                var r = f.TransformToAncestor(e).TransformBounds(new Rect(0, 0, f.ActualWidth, f.ActualHeight));
+                if (r.Right > clip.Bounds.Right + 1.5 || r.Bottom > clip.Bounds.Bottom + 1.5) return true;
+            }
+        return false;
+    }
+
+    static bool InScroller(DependencyObject o)
+    {
+        for (var p = VisualTreeHelper.GetParent(o); p != null; p = VisualTreeHelper.GetParent(p))
+            if (p is ScrollViewer) return true;
+        return false;
+    }
+
+    static string Short(string s) => s.Length > 50 ? s[..50] + "…" : s;
+
+    static void Picture(FrameworkElement root, double scale, string file)
+    {
+        var bmp = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bmp.Render(root);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bmp));
+        using var f = File.Create(file);
+        png.Save(f);
+    }
+}

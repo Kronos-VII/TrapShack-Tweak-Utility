@@ -11,6 +11,8 @@ public interface IPageHost
     ProgressDock Dock { get; }
     bool Busy { get; set; }
     void SuggestRestart(string text);
+    /// <summary>Reads every switch from Windows again.</summary>
+    void RecheckNow();
 }
 
 /// <summary>True becomes Collapsed, false becomes Visible.</summary>

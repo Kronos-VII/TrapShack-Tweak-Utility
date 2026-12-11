@@ -207,6 +207,7 @@
 
     <!-- ============================== BUTTONS ============================== -->
     <Style x:Key="PrimaryButton" TargetType="Button">
+        <Setter Property="Padding" Value="20,10,20,11"/>
         <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
         <Setter Property="FontSize" Value="13.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -215,7 +216,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{DynamicResource PrimaryFillBrush}" BorderBrush="{DynamicResource PrimaryEdgeBrush}"
-                            BorderThickness="0,1,0,0" CornerRadius="10" Padding="20,10,20,11">
+                            BorderThickness="0,1,0,0" CornerRadius="10" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -233,6 +234,7 @@
     </Style>
 
     <Style x:Key="GhostButton" TargetType="Button">
+        <Setter Property="Padding" Value="20,10"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="FontSize" Value="13.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
@@ -241,7 +243,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="Transparent" BorderBrush="{DynamicResource Ink_FF34343E}" BorderThickness="1"
-                            CornerRadius="10" Padding="20,10">
+                            CornerRadius="10" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>

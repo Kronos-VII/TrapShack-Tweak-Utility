@@ -3,8 +3,16 @@ namespace TrapShack.Core;
 public static class RestorePoint
 {
     /// <summary>Creates a Windows System Restore point so a full rollback is always possible.</summary>
-    public static (bool Ok, string Message) Create(string description = "TrapShack - before changes")
+    /// <param name="turnOn">Switch System Restore on for the Windows drive first when it's off (it is on many new PCs).</param>
+    public static (bool Ok, string Message) Create(string description = "TrapShack - before changes", bool turnOn = false)
     {
+        if (turnOn && !RestorePoints.IsEnabled())
+        {
+            Log.Info("System Restore is off: turning it on for the Windows drive");
+            var on = RestorePoints.Enable();
+            if (!on.Ok) return on;
+        }
+
         // Windows normally refuses a second restore point within 24 hours. The frequency limit is lifted
         // for this one call and then put back exactly as it was.
         var script = @"
@@ -45,15 +53,14 @@ public static class RestorePoints
     {
         try
         {
-            using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(SrKey);
-            return k?.GetValue("RPSessionInterval") is int v && v == 1;
+            return RegUtil.ReadInt(Microsoft.Win32.RegistryHive.LocalMachine, SrKey, "RPSessionInterval") == 1;
         }
         catch { return false; }
     }
 
     public static (bool Ok, string Message) Enable()
     {
-        var r = Shell.PowerShell("Enable-ComputerRestore -Drive ($env:SystemDrive + '\\')", 120_000);
+        var r = Shell.PowerShell("Enable-ComputerRestore -Drive ($env:SystemDrive + '\\') -ErrorAction Stop", 120_000);
         return r.Ok ? (true, "System Restore is on for the Windows drive.") : (false, (r.Error + r.Output).Trim());
     }
 
