@@ -21,7 +21,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                         <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Sub}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <!-- how much it slows startup -->
                     <StackPanel Grid.Column="2" Margin="0,0,18,0" Width="104" VerticalAlignment="Center">
@@ -69,7 +69,7 @@
         </Grid>
 
         <Grid Grid.Row="1" Margin="36,0,22,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="244"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="256"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
             <ScrollViewer Margin="0,0,-16,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,16,24">
@@ -121,7 +121,7 @@
                         </Border.Style>
                         <ItemsControl x:Name="Tiles">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="400" Gap="0" RowHeight="68" FillLast="True"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0" RowHeight="64"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </Border>

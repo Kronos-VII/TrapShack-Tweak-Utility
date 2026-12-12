@@ -36,15 +36,13 @@
     <SolidColorBrush x:Key="Ink_33FFFFFF" Color="#33FFFFFF"/>
     <SolidColorBrush x:Key="PressBrush" Color="#2A000000"/>
     <!-- the modern finish (AccentTheme.Apply rebuilds these for the chosen accent and theme) -->
-    <LinearGradientBrush x:Key="CardFillBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#17171B" Offset="0"/><GradientStop Color="#111114" Offset="1"/></LinearGradientBrush>
-    <LinearGradientBrush x:Key="CardEdgeBrush" StartPoint="0,0" EndPoint="0.7,1"><GradientStop Color="#66D3121F" Offset="0"/><GradientStop Color="#2B2B32" Offset="0.38"/><GradientStop Color="#24242B" Offset="1"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="CardFillBrush" Color="#121215"/>
+    <SolidColorBrush x:Key="CardEdgeBrush" Color="#13FFFFFF"/>
     <LinearGradientBrush x:Key="PrimaryFillBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#D72A35" Offset="0"/><GradientStop Color="#BA101B" Offset="1"/></LinearGradientBrush>
     <SolidColorBrush x:Key="PrimaryEdgeBrush" Color="#40FFFFFF"/>
-    <!-- "glass": big panels (strong lit corner to accent corner), and the quieter card version above -->
-    <LinearGradientBrush x:Key="GlassFillBrush" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#42FFFFFF" Offset="0"/><GradientStop Color="#14FFFFFF" Offset="0.32"/><GradientStop Color="#0AFFFFFF" Offset="0.62"/><GradientStop Color="#66D3121F" Offset="1"/></LinearGradientBrush>
-    <LinearGradientBrush x:Key="GlassEdgeBrush" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#4DFFFFFF" Offset="0"/><GradientStop Color="#17FFFFFF" Offset="0.4"/><GradientStop Color="#12FFFFFF" Offset="0.66"/><GradientStop Color="#66D3121F" Offset="1"/></LinearGradientBrush>
-    <LinearGradientBrush x:Key="CardHoverFillBrush" StartPoint="0,0" EndPoint="1,1"><GradientStop Color="#2E2E34" Offset="0"/><GradientStop Color="#17171B" Offset="1"/></LinearGradientBrush>
-    <LinearGradientBrush x:Key="PopupFillBrush" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#1C1C21" Offset="0"/><GradientStop Color="#111115" Offset="1"/></LinearGradientBrush>
+    <SolidColorBrush x:Key="PopupEdgeBrush" Color="#1CFFFFFF"/>
+    <SolidColorBrush x:Key="CardHoverFillBrush" Color="#19191D"/>
+    <SolidColorBrush x:Key="PopupFillBrush" Color="#17171B"/>
     <LinearGradientBrush x:Key="AccentBarBrush" StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#8B111B" Offset="0"/><GradientStop Color="#ED313E" Offset="1"/></LinearGradientBrush>
     <LinearGradientBrush x:Key="FadeRuleV" StartPoint="0,0" EndPoint="0,1"><GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#1FFFFFFF" Offset="0.5"/><GradientStop Color="#00FFFFFF" Offset="1"/></LinearGradientBrush>
     <LinearGradientBrush x:Key="FadeRuleH" StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#00FFFFFF" Offset="0"/><GradientStop Color="#1FFFFFFF" Offset="0.5"/><GradientStop Color="#00FFFFFF" Offset="1"/></LinearGradientBrush>
@@ -123,12 +121,6 @@
 
     <!-- ============================== GLASS PANEL ============================== -->
     <!-- the big panels: put a GlassShadow border behind one for depth, so the shadow never touches the text -->
-    <Style x:Key="GlassPanel" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource GlassFillBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource GlassEdgeBrush}"/>
-        <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="30"/>
-    </Style>
     <Style x:Key="GlassCard" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource CardFillBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
@@ -229,7 +221,7 @@
     <!-- ============================== TOOLTIP ============================== -->
     <Style TargetType="ToolTip">
         <Setter Property="Background" Value="{DynamicResource PopupFillBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource GlassEdgeBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PopupEdgeBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="HasDropShadow" Value="False"/>
@@ -538,7 +530,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" CornerRadius="20" Background="{DynamicResource GlassFillBrush}" BorderThickness="1" BorderBrush="{DynamicResource GlassEdgeBrush}">
+                    <Border x:Name="Bd" CornerRadius="20" Background="{DynamicResource CardFillBrush}" BorderThickness="1" BorderBrush="{DynamicResource PopupEdgeBrush}">
                         <TextBlock x:Name="G" Text="{TemplateBinding Tag}" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{TemplateBinding Foreground}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
@@ -907,9 +899,9 @@
         <Setter Property="Padding" Value="8"/>
     </Style>
     <Style x:Key="ListRow" TargetType="Border">
-        <Setter Property="Height" Value="68"/>
-        <Setter Property="Margin" Value="6,0"/>
-        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="Height" Value="64"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="Padding" Value="16,0"/>
         <Setter Property="CornerRadius" Value="14"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="{DynamicResource FadeRuleH}"/>
@@ -933,7 +925,7 @@
     <!-- anything that floats over a page (questions, the apply panel): solid glass, so what's behind it never shows through the text -->
     <Style x:Key="FloatPanel" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource PopupFillBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource GlassEdgeBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PopupEdgeBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="24"/>
     </Style>

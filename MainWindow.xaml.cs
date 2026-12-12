@@ -79,8 +79,8 @@ public partial class MainWindow : Window, IPageHost
         if (_settings.LastCleanBytes >= 0)
         {
             SetFigure(HomeCleanSize, HomeCleanUnit, CleanScan.Format(_settings.LastCleanBytes));
-            HomeCleanText.Text = "Caches and temporary files";
-            Highlight(HomeCleanGo, _settings.LastCleanBytes > 0);
+            HomeCleanText.Text = "Temporary files found";
+            Highlight(HomeCleanGo, _settings.LastCleanBytes >= WorthCleaning);
         }
         // the splash glow pulses until the app is ready (started here, in code, so it can be stopped for good)
         if (Fx.On)
@@ -501,8 +501,7 @@ public partial class MainWindow : Window, IPageHost
     {
         var w = ShellGrid.ActualWidth;
         foreach (RadioButton pill in TopNav.Children) pill.Padding = new Thickness(w < 1120 ? 12 : 19, 0, w < 1120 ? 12 : 19, 0);
-        Resources["HomePad"] = w < 1200 ? new Thickness(16) : new Thickness(24, 20, 24, 20);
-        Resources["HomeRow"] = w < 1200 ? 212.0 : 232.0;
+        Resources["HomePad"] = w < 1200 ? new Thickness(16) : new Thickness(22, 18, 22, 18);
         FitPageSearch();
     }
 
@@ -1180,14 +1179,14 @@ public partial class MainWindow : Window, IPageHost
             .Where(x => !string.IsNullOrWhiteSpace(x)));
         HomeSpecs.ToolTip = HomeSpecs.Text;
 
-        HomeReady.Text = pending > 0 ? pending.ToString() : "";
-        HomeTitle.Text = recommended.Count == 0 ? "Recommended settings" : pending == 0 ? "Everything is on" : pending == 1 ? " setting ready" : " settings ready";
+        var allOn = recommended.Count > 0 && pending == 0;
+        HomeReady.Text = recommended.Count == 0 ? "\u2014" : allOn ? "All on" : pending.ToString();
+        HomeTitle.Text = pending > 0 ? pending == 1 ? " setting ready" : " settings ready" : "";
         HomeText.Text = recommended.Count == 0 ? "Nothing is recommended for this PC"
-            : pending > 0 ? $"{done} of {recommended.Count} on  \u00b7  backed up first, undo anytime"
-            : $"All {recommended.Count} recommended settings are on  \u00b7  undo anytime";
-        HomeLine.Value = recommended.Count == 0 ? 0 : (double)done / recommended.Count;
+            : allOn ? $"All {recommended.Count} settings for this PC" : $"{done} of {recommended.Count} already on";
         ApplyAllButton.IsEnabled = pending > 0;
-        ApplyAllButton.Content = pending == 0 && recommended.Count > 0 ? "All applied" : "Apply recommended";
+        ApplyAllButton.Visibility = allOn ? Visibility.Collapsed : Visibility.Visible;
+        HomeAllOn.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
         ShowStorageChip();
         ShowHomeDrivers();
         ShowHomeStartup();

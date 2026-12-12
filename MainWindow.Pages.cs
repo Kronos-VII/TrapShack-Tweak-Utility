@@ -53,8 +53,8 @@ public partial class MainWindow
     void ShowCleanSize(long total)
     {
         SetFigure(HomeCleanSize, HomeCleanUnit, CleanScan.Format(total));
-        HomeCleanText.Text = total > 0 ? "Caches and temporary files" : "Nothing to clean right now";
-        Highlight(HomeCleanGo, total > 0);
+        HomeCleanText.Text = total > 0 ? "Temporary files found" : "Nothing to clean right now";
+        Highlight(HomeCleanGo, total >= WorthCleaning);
         _settings.LastCleanBytes = total; _settings.LastCleanAt = DateTime.Now; _settings.Save();
     }
 
@@ -94,6 +94,9 @@ public partial class MainWindow
                           : a.On == 0 ? "Nothing starts with Windows" : "Added by " + Words.Count(a.On, "app");
         Highlight(HomeBootGo, a.Slow > 0);
     }
+
+    /// <summary>From here the cleaner's card stands out: a few MB are back within the hour.</summary>
+    const long WorthCleaning = 1L << 30;
 
     /// <summary>The button on a Home card lights up when there is something to do there.</summary>
     static void Highlight(System.Windows.Controls.Border button, bool on)

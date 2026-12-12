@@ -92,7 +92,7 @@ public sealed class HomeStage : Panel
 
         var chip = ChipWidth(s.Width);
         // close to the logo as in the design; further out when the window is low and the chips stand beside the name
-        var away = Math.Min(s.Height < Full * 0.85 ? s.Width : 390.0 / 330 * l, s.Width / 2 - chip - (s.Width > 1100 ? 36 : 0));   // chip's inner edge to the middle
+        var away = s.Width / 2 - chip;   // in line with the cards below
         Side("cpu", "gpu", true); Side("ram", "disk", false);
         InvalidateVisual();
         return s;
@@ -118,7 +118,7 @@ public sealed class HomeStage : Panel
             {
                 y = Math.Round(y);
                 c.Arrange(new Rect(x, y, chip, h));
-                var start = new Point(left ? x + chip : x, y + Math.Round(h * 0.34));
+                var start = new Point(left ? x + chip : x, y + h - 1.5);
                 var end = new Point(_logo.X + _logo.Width * lx, _logo.Y + _logo.Height * ly);
                 _lines.Add((start, new Point((start.X + end.X) / 2, start.Y), end));
             }
@@ -238,120 +238,5 @@ public sealed class HomeBackdrop : FrameworkElement
         }
         floor.Freeze();
         dc.DrawGeometry(null, pen, floor);
-    }
-}
-
-/// <summary>
-/// A small live line with a soft fill under it. New readings slide in from the right; nothing moves between readings,
-/// and nothing is drawn while it isn't on screen.
-/// </summary>
-public sealed class LiveGraph : FrameworkElement
-{
-    public static readonly DependencyProperty StrokeProperty = DependencyProperty.Register(nameof(Stroke), typeof(Brush), typeof(LiveGraph),
-        new FrameworkPropertyMetadata(Brushes.Red, FrameworkPropertyMetadataOptions.AffectsRender));
-    public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(nameof(Accent), typeof(Color), typeof(LiveGraph),
-        new FrameworkPropertyMetadata(Colors.Red, FrameworkPropertyMetadataOptions.AffectsRender));
-    static readonly DependencyProperty ShiftProperty = DependencyProperty.Register("Shift", typeof(double), typeof(LiveGraph),
-        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
-    public Brush Stroke { get => (Brush)GetValue(StrokeProperty); set => SetValue(StrokeProperty, value); }
-    public Color Accent { get => (Color)GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
-
-    const int Keep = 32;
-    readonly List<double> _values = new();
-
-    public LiveGraph()
-    {
-        ClipToBounds = true;
-        SetResourceReference(StrokeProperty, "AccentHotBrush");
-        SetResourceReference(AccentProperty, "AccentColor");
-    }
-
-    public void Add(double value)
-    {
-        if (_values.Count == 0) for (var i = 0; i < Keep; i++) _values.Add(value);   // a flat line to start with
-        _values.Add(value);
-        if (_values.Count > Keep) _values.RemoveAt(0);
-        if (IsVisible && Fx.On)
-            BeginAnimation(ShiftProperty, new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(250)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
-        InvalidateVisual();
-    }
-
-    protected override void OnRender(DrawingContext dc)
-    {
-        double w = ActualWidth, h = ActualHeight;
-        if (w < 4 || h < 4) return;
-        var a = Accent;
-        if (_values.Count < 2)
-        {
-            var idle = new Pen(new SolidColorBrush(Color.FromArgb(0x40, a.R, a.G, a.B)), 1.7);
-            dc.DrawLine(idle, new Point(0, h - 3), new Point(w, h - 3));
-            return;
-        }
-        // at least 12 units from bottom to top, so a steady reading stays a calm line
-        double min = _values.Min(), max = _values.Max(), room = Math.Max(12, max - min), mid = (min + max) / 2;
-        double lo = mid - room / 2, step = w / (Keep - 1), shift = (double)GetValue(ShiftProperty) * step;
-        Point P(int i) => new((i - (_values.Count - Keep)) * step + shift - (i == 0 ? step : 0), h - 3 - (_values[i] - lo) / room * (h - 6));
-
-        var line = new StreamGeometry(); var fill = new StreamGeometry();
-        using (var c = line.Open()) Trace(c, false);
-        using (var c = fill.Open()) Trace(c, true);
-        line.Freeze(); fill.Freeze();
-        var under = new LinearGradientBrush(Color.FromArgb(0x60, a.R, a.G, a.B), Color.FromArgb(0, a.R, a.G, a.B), 90); under.Freeze();
-        dc.DrawGeometry(under, null, fill);
-        dc.DrawGeometry(null, new Pen(Stroke, 1.7) { LineJoin = PenLineJoin.Round }, line);
-
-        // a smooth curve through every reading
-        void Trace(StreamGeometryContext c, bool closed)
-        {
-            var n = _values.Count;
-            if (closed) { c.BeginFigure(new Point(P(0).X, h), true, true); c.LineTo(P(0), false, false); }
-            else c.BeginFigure(P(0), false, false);
-            for (var i = 0; i < n - 1; i++)
-            {
-                Point p0 = P(Math.Max(0, i - 1)), p1 = P(i), p2 = P(i + 1), p3 = P(Math.Min(n - 1, i + 2));
-                c.BezierTo(p1 + (p2 - p0) / 6, p2 - (p3 - p1) / 6, p2, !closed, true);
-            }
-            c.LineTo(new Point(w + step, P(n - 1).Y), !closed, true);
-            if (closed) c.LineTo(new Point(w + step, h), false, false);
-        }
-    }
-}
-
-/// <summary>A hair-thin progress line that ends in a small glowing dot.</summary>
-public sealed class GlowLine : FrameworkElement
-{
-    public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(double), typeof(GlowLine),
-        new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsRender));
-    public static readonly DependencyProperty AccentProperty = DependencyProperty.Register(nameof(Accent), typeof(Color), typeof(GlowLine),
-        new FrameworkPropertyMetadata(Colors.Red, FrameworkPropertyMetadataOptions.AffectsRender));
-    public static readonly DependencyProperty TrackProperty = DependencyProperty.Register(nameof(Track), typeof(Brush), typeof(GlowLine),
-        new FrameworkPropertyMetadata(Brushes.Gray, FrameworkPropertyMetadataOptions.AffectsRender));
-    /// <summary>From 0 to 1.</summary>
-    public double Value { get => (double)GetValue(ValueProperty); set => SetValue(ValueProperty, value); }
-    public Color Accent { get => (Color)GetValue(AccentProperty); set => SetValue(AccentProperty, value); }
-    public Brush Track { get => (Brush)GetValue(TrackProperty); set => SetValue(TrackProperty, value); }
-
-    public GlowLine()
-    {
-        Height = 24;
-        SetResourceReference(AccentProperty, "AccentColor");
-        SetResourceReference(TrackProperty, "TrackBrush");
-    }
-
-    protected override void OnRender(DrawingContext dc)
-    {
-        double w = ActualWidth, y = Math.Round(ActualHeight / 2);
-        if (w < 12) return;
-        var a = Accent;
-        dc.DrawRoundedRectangle(Track, null, new Rect(0, y - 1, w, 2), 1, 1);
-        var x = 4 + (w - 8) * Math.Clamp(Value, 0, 1);
-        var fill = new LinearGradientBrush(Color.FromArgb(0x40, a.R, a.G, a.B), a, 0); fill.Freeze();
-        dc.DrawRoundedRectangle(fill, null, new Rect(0, y - 1, x, 2), 1, 1);
-        var halo = new RadialGradientBrush(Color.FromArgb(0xB0, a.R, a.G, a.B), Color.FromArgb(0, a.R, a.G, a.B)); halo.Freeze();
-        dc.DrawEllipse(halo, null, new Point(x, y), 12, 12);
-        // the dot is nearly white, with a breath of the accent
-        byte Pale(byte v) => (byte)(255 - (255 - v) * 0.12);
-        var dot = new SolidColorBrush(Color.FromRgb(Pale(a.R), Pale(a.G), Pale(a.B))); dot.Freeze();
-        dc.DrawEllipse(dot, null, new Point(x, y), 4, 4);
     }
 }

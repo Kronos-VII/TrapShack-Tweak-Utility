@@ -51,9 +51,9 @@ public partial class MainWindow
             r.FirstOrDefault(x => x.Label == $"{device} {kind}")
             ?? (device == "GPU" ? r.FirstOrDefault(x => x.Label.StartsWith("GPU 1 ") && x.Label.EndsWith(" " + kind)) : null);
 
-        ShowDevice("CPU", LiveCpuValue, LiveCpuUnit, LiveCpuSub, LiveCpuGraph,
+        ShowDevice("CPU", LiveCpuValue, LiveCpuUnit, LiveCpuSub, LiveCpuBar,
             "This processor did not report a temperature (it needs the optional PawnIO driver, see Temperatures).");
-        ShowDevice("GPU", LiveGpuValue, LiveGpuUnit, LiveGpuSub, LiveGpuGraph, "No temperature reported");
+        ShowDevice("GPU", LiveGpuValue, LiveGpuUnit, LiveGpuSub, LiveGpuBar, "No temperature reported");
 
         void ShowRam(SensorReading? ram)
         {
@@ -65,20 +65,20 @@ public partial class MainWindow
             Warn(LiveRamValue, ram.Hot);
         }
 
-        void ShowDevice(string device, TextBlock value, TextBlock unit, TextBlock sub, Ui.LiveGraph graph, string noTemp)
+        void ShowDevice(string device, TextBlock value, TextBlock unit, TextBlock sub, System.Windows.Controls.ProgressBar bar, string noTemp)
         {
             var t = Find(device, "temperature");
             var load = Find(device, "load");
             // the temperature is the big figure; on a PC that doesn't report one, the load takes its place
             value.Text = t != null ? t.Value.Replace(" °C", "") : load != null ? load.Value.Replace(" %", "") : "—";
-            unit.Text = t != null ? "°C" : "%";
+            unit.Text = t != null ? "°C" : "% load";
             unit.Visibility = t != null || load != null ? Visibility.Visible : Visibility.Collapsed;
             value.ToolTip = t == null ? noTemp : null;
             Warn(value, t?.Hot == true);
-            sub.Text = load != null && t == null ? "load" : load != null ? $"{load.Value.Replace(" %", "%")} load" : t == null ? "Not reported" : "";
-            // the line follows the temperature; without one, the load
-            if (t != null && double.TryParse(value.Text, out var c)) graph.Add(c);
-            else if (load?.Pct >= 0) graph.Add(load.Pct);
+            sub.Text = t == null && load != null ? "" : load != null ? $"{load.Value.Replace(" %", "%")} load" : t == null ? "Not reported" : "";
+            // the line fills with the temperature (100 °C is full); without one, with the load
+            var fill = t != null && double.TryParse(value.Text, out var c) ? c : load?.Pct ?? 0;
+            bar.Value = Math.Clamp(fill / 100, 0, 1);
         }
 
         void Warn(TextBlock tb, bool hot) => tb.SetResourceReference(TextBlock.ForegroundProperty, hot ? "AmberBrush" : "TextBrush");

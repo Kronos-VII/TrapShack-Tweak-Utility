@@ -26,13 +26,6 @@ public sealed class AdaptiveGrid : Panel
         nameof(RowHeight), typeof(double), typeof(AdaptiveGrid),
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
 
-    public static readonly DependencyProperty FillLastProperty = DependencyProperty.Register(
-        nameof(FillLast), typeof(bool), typeof(AdaptiveGrid),
-        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
-
-    /// <summary>In a list of rows: an odd last one runs across the whole width, so a list never ends in an empty hole.</summary>
-    public bool FillLast { get => (bool)GetValue(FillLastProperty); set => SetValue(FillLastProperty, value); }
-
     /// <summary>Set on everything in the bottom row, so a row can leave out the line under it.</summary>
     public static readonly DependencyProperty LastRowProperty = DependencyProperty.RegisterAttached(
         "LastRow", typeof(bool), typeof(AdaptiveGrid), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
@@ -68,7 +61,7 @@ public sealed class AdaptiveGrid : Panel
         for (var i = 0; i < total; i += cols)
         {
             var n = Math.Min(cols, total - i);
-            var across = RowHeight > 0 && !FillLast ? cols : n;
+            var across = RowHeight > 0 ? cols : n;
             yield return (i, n, Math.Max(0, (width - Gap * (across - 1)) / across));
         }
     }

@@ -132,29 +132,19 @@ public static class AccentTheme
         static Color K(double a) => Color.FromArgb((byte)(a * 255), 0x10, 0x10, 0x18);
         Color Acc(double a) => Color.FromArgb((byte)(a * 255), c.R, c.G, c.B);
         res["ShadowStrength"] = light ? 0.28 : 1.0;   // a grey page needs far less shadow than a black one
-        // the light falls from the top left; the far corner picks up the accent
-        Point from = new(0, 0), to = new(1, 1);
-        if (light)
-        {
-            Gradient(res, "GlassFillBrush", from, to, (W(0.80), 0), (W(0.52), 0.32), (W(0.44), 0.62), (Acc(0.26), 1));
-            Gradient(res, "GlassEdgeBrush", from, to, (W(0.95), 0), (K(0.10), 0.4), (K(0.09), 0.66), (Acc(0.45), 1));
-            Gradient(res, "CardFillBrush", from, to, (W(0.74), 0), (W(0.52), 0.45), (W(0.46), 1));
-            Gradient(res, "CardEdgeBrush", from, to, (W(0.95), 0), (K(0.11), 0.5), (Acc(0.38), 1));
-            Gradient(res, "CardHoverFillBrush", from, to, (W(0.92), 0), (W(0.72), 0.5), (W(0.62), 1));
-            Gradient(res, "PopupFillBrush", new Point(0, 0), new Point(0, 1), (Color.FromRgb(0xF1, 0xF1, 0xF3), 0), (Color.FromRgb(0xE6, 0xE6, 0xEA), 1));
-        }
-        else
-        {
-            Gradient(res, "GlassFillBrush", from, to, (W(0.26), 0), (W(0.08), 0.32), (W(0.04), 0.62), (Acc(0.46), 1));
-            Gradient(res, "GlassEdgeBrush", from, to, (W(0.30), 0), (W(0.09), 0.4), (W(0.07), 0.66), (Acc(0.40), 1));
-            Gradient(res, "CardFillBrush", from, to, (W(0.125), 0), (W(0.066), 0.35), (W(0.042), 0.7), (Acc(0.11), 1));
-            Gradient(res, "CardEdgeBrush", from, to, (W(0.22), 0), (W(0.07), 0.5), (Acc(0.35), 1));
-            Gradient(res, "CardHoverFillBrush", from, to, (W(0.17), 0), (W(0.10), 0.4), (W(0.075), 0.7), (Acc(0.17), 1));
-            Gradient(res, "PopupFillBrush", new Point(0, 0), new Point(0, 1), (Color.FromRgb(0x1C, 0x1C, 0x21), 0), (Color.FromRgb(0x11, 0x11, 0x15), 1));
-        }
+        // one solid surface and one hairline for every box, menu and list, so no two ever look like a different grey
+        static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
+        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x12, 0x12, 0x15);
+        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x19, 0x19, 0x1D);
+        var edge = light ? K(0.10) : W(0.075);
+        Brush(res, "CardFillBrush", surface);
+        Brush(res, "CardEdgeBrush", edge);
+        Brush(res, "CardHoverFillBrush", hover);
+        Brush(res, "PopupFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x17, 0x17, 0x1B));
+        Brush(res, "PopupEdgeBrush", light ? K(0.14) : W(0.11));
         Color Line(double a) => light ? K(a * 1.3) : W(a);
-        Gradient(res, "FadeRuleV", new Point(0, 0), new Point(0, 1), (Line(0), 0), (Line(0.12), 0.5), (Line(0), 1));
-        Gradient(res, "FadeRuleH", new Point(0, 0), new Point(1, 0), (Line(0), 0), (Line(0.12), 0.5), (Line(0), 1));
+        Gradient(res, "FadeRuleV", new Point(0, 0), new Point(0, 1), (Line(0), 0), (Line(0.075), 0.03), (Line(0.075), 0.97), (Line(0), 1));
+        Gradient(res, "FadeRuleH", new Point(0, 0), new Point(1, 0), (Line(0), 0), (Line(0.075), 0.03), (Line(0.075), 0.97), (Line(0), 1));
         Gradient(res, "PrimaryFillBrush", new Point(0, 0), new Point(0, 1), (Brighter(c), 0), (Mix(c, Colors.Black, 0.92), 0.55), (Mix(c, Colors.Black, 0.80), 1));
         Gradient(res, "AccentBarBrush", new Point(0, 0), new Point(1, 0), (Mix(c, Colors.Black, light ? 0.85 : 0.65), 0), (Brighter(c), 1));
         Brush(res, "PrimaryEdgeBrush", W(0.22));
