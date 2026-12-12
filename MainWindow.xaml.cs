@@ -32,9 +32,12 @@ public partial class MainWindow : Window, IPageHost
     readonly HashSet<string> _restartIds = new();
     string? _restartNote;
 
+    long _builtAfter, _xamlAfter;
+
     public MainWindow()
     {
         InitializeComponent();
+        _xamlAfter = SinceStart();
         ThemeWheel.Source = ColorWheelIcon.Create();
         // a small screen, or one scaled to 125% or 150%, can be smaller than the window's usual size: never open bigger than it
         var screen = SystemParameters.WorkArea;
@@ -67,6 +70,7 @@ public partial class MainWindow : Window, IPageHost
         Apply.ConsoleToggled += on => { _settings.ShowConsole = on; _settings.Save(); };
         AppsPanel.ScanFinished += () => { if (HomePanel.Visibility == Visibility.Visible) RefreshHome(); };
         PageCrumb.MouseLeftButtonUp += (_, _) => { if (_page?.Section == PageDefs.Optimizations) SelectNav("hub"); };
+        _builtAfter = SinceStart();
     }
 
     // =============================================================================================
@@ -76,8 +80,8 @@ public partial class MainWindow : Window, IPageHost
     async void OnLoaded(object sender, RoutedEventArgs e)
     {
         var clock = Stopwatch.StartNew();
-        // Home's "can be freed" figure: the last result shows at once, and a fresh scan starts right away, alongside
-        // the rest of the startup work, instead of waiting until the app is open.
+        var shownAfter = SinceStart();
+        // Home's "can be freed" figure: the last result shows at once; a fresh scan runs first thing once the window is up.
         CleanerPanel.Measured += total =>
         {
             HomeCleanSize.Text = CleanScan.Format(total);
@@ -91,12 +95,16 @@ public partial class MainWindow : Window, IPageHost
         }
         // the splash glow pulses until the app is ready (started here, in code, so it can be stopped for good)
         SplashGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0.06, 0.18, TimeSpan.FromSeconds(1.4)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
-        var cleanerScan = QuietCleanerScanAsync();
         var probeCached = false;
+        var steps = new System.Text.StringBuilder();
+        var slowChecks = new List<(string Id, long Ms)>();   // the slowest checks go into the log, to find what slows startup
+        void Step(string name) { steps.Append($"{name} {clock.ElapsedMilliseconds} ms, "); }
         try
         {
+            // the few checks that need PowerShell take seconds: start them now, alongside the scans below
+            var slow = Task.Run(Catalog.WarmSlowChecks);
             SetSplash("Detecting your hardware…", 0.14);
-            await Task.Run(() => _sys = SystemInfo.Detect());
+            await Task.Run(() => _sys = SystemInfo.Detect()); Step("hardware");
 
             SetSplash("Scanning apps, services and scheduled tasks…", 0.45);
             // The slow hardware checks only change with Windows itself: on the same build, start with last run's answers
@@ -104,19 +112,25 @@ public partial class MainWindow : Window, IPageHost
             probeCached = _settings.ProbeKey == _sys.ProbeKeyNow;
             if (probeCached) _sys.UseCachedProbe(_settings.ProbeSsd, _settings.ProbeRecall, _settings.ProbeGpus);
             await Task.Run(() => Parallel.Invoke(() => { if (!probeCached) _sys.ProbeSlow(); }, Caches.RefreshTasks, Caches.RefreshAppx));
-            if (!probeCached) SaveProbe();
+            if (!probeCached) SaveProbe(); Step("apps and tasks");
 
             SetSplash($"Choosing settings for your {_sys.CpuBrand} processor and {GpuBrand}…", 0.74);
             var tweaks = await Task.Run(() => Catalog.Build());
-            _vms = tweaks.Select(t => new TweakVM(t, Judge(t))).ToList();
+            _vms = tweaks.Select(t => new TweakVM(t, Judge(t))).ToList(); Step("settings list");
 
             TweakVM.HasBackup = _engine.HasBackup;
             SetSplash("Reading what is already applied…", 0.9);
+            try { await slow; } catch (Exception ex) { Log.Error("Slow checks: " + ex.Message); }
             // What is ALREADY applied on this PC, whoever applied it.
             // read in parallel: each setting is checked on its own, so this is several times faster than one by one
             var states = await Task.Run(() => _vms.AsParallel().AsOrdered().WithDegreeOfParallelism(Math.Clamp(Environment.ProcessorCount, 2, 8))
-                                                  .Select(v => { try { return _engine.IsApplied(v.T); } catch { return false; } }).ToList());
-            for (var i = 0; i < _vms.Count; i++) _vms[i].SetOn(states[i]);
+                                                  .Select(v =>
+                                                  {
+                                                      var took = Stopwatch.StartNew();
+                                                      try { return _engine.IsApplied(v.T); } catch { return false; }
+                                                      finally { lock (slowChecks) slowChecks.Add((v.T.Id, took.ElapsedMilliseconds)); }
+                                                  }).ToList());
+            for (var i = 0; i < _vms.Count; i++) _vms[i].SetOn(states[i]); Step("what is applied");
             BuildClashMap();
         }
         catch (Exception ex)
@@ -142,6 +156,8 @@ public partial class MainWindow : Window, IPageHost
         UpdatePutBack();
         Navigate("home");
         FadeOutSplash();
+        Log.Quiet($"Opened: code started after {App.CodeStartedAfter} ms, page layouts loaded after {_xamlAfter} ms, window built after {_builtAfter} ms, shown after {shownAfter} ms, ready after {SinceStart()} ms ({steps}probe {(probeCached ? "cached" : "read")}); graphics tier {RenderCapability.Tier >> 16}; slowest checks: " +
+            string.Join(", ", slowChecks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Id} {x.Ms} ms")));
 
         CheckReady.TrySetResult();
         if (CheckMode) return;   // the page check opens every page itself; no questions, and nothing written
@@ -187,6 +203,13 @@ public partial class MainWindow : Window, IPageHost
         RefreshViews();
     }
 
+    /// <summary>Milliseconds since the program was started, for the "Opened" line in the log.</summary>
+    static long SinceStart()
+    {
+        try { return (long)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds; }
+        catch { return -1; }
+    }
+
     void SetSplash(string text, double progress)
     {
         SplashStatus.Text = text;
@@ -195,36 +218,38 @@ public partial class MainWindow : Window, IPageHost
     }
 
     /// <summary>
-    /// Work that isn't needed to show the app, started one after another once the window is up so the first seconds stay
-    /// smooth: the slow hardware re-check (when cached), the installed-apps scan, then the temperature sensors.
-    /// Opening Apps or Temperatures earlier simply starts that one straight away.
+    /// Work that isn't needed to show the app, done once the window is up, one job at a time so the first seconds stay
+    /// smooth: PC Cleaner's quick look (Home's "can be freed"), the installed-apps scan, the slow hardware re-check (when
+    /// cached), the temperature sensors, then the lists of the My PC pages. Opening a page earlier simply starts its own
+    /// job straight away. Everything here only reads.
     /// </summary>
     async Task BackgroundStartAsync(bool probeCached)
     {
+        // waits for one job, but never longer than a little while: a slow job must not hold up the ones after it
+        static async Task One(Func<Task> job, int maxSeconds = 20)
+        {
+            try { await Task.WhenAny(job(), Task.Delay(TimeSpan.FromSeconds(maxSeconds))); }
+            catch (Exception ex) { Log.Error("Background start: " + ex.Message); }
+            await Task.Delay(400);   // a short breath between jobs
+        }
         try
         {
             await Task.Delay(1200);
-            _ = AppsPanel.ScanAsync();
+            await One(QuietCleanerScanAsync, 30);
+            await One(() => AppsPanel.ScanAsync());
             if (probeCached)
-            {
-                var before = HardwareLine;
-                await Task.Run(() => _sys.ProbeSlow());
-                SaveProbe();
-                if (HardwareLine != before) ShowSidebarPc();
-            }
-            await Task.Delay(1500);
-            _ = MonitorPanel.Preload();
-
-            // the My PC pages get their lists ready quietly, one at a time, so each one is ready when it's opened.
-            // All of this only reads, and it starts after the window is up, so it never slows the app opening.
-            await Task.Delay(1500);
-            _ = CleanerPanel.LoadAsync();
-            await Task.Delay(1500);
-            _ = StartupPanel.LoadAsync();
-            await Task.Delay(1000);
-            _ = RestorePanel.LoadAsync();
+                await One(async () =>
+                {
+                    var before = HardwareLine;
+                    await Task.Run(() => _sys.ProbeSlow());
+                    SaveProbe();
+                    if (HardwareLine != before) ShowSidebarPc();
+                });
+            await One(MonitorPanel.Preload);
+            await One(StartupPanel.LoadAsync);
+            await One(RestorePanel.LoadAsync);
             // the driver check asks Microsoft and AMD online, so it goes last
-            await Task.Delay(4000);
+            await Task.Delay(2000);
             DriversPanel.Prefetch();
         }
         catch (Exception ex) { Log.Error("Background start: " + ex.Message); }
@@ -712,10 +737,40 @@ public partial class MainWindow : Window, IPageHost
             }
             else groups.Add(new PaneGroup(cat.Title, "", false, BuildRows(cat.Items, _ => true, "")));
         }
-        _rows = groups.SelectMany(g => g.Rows).ToList();
-        TweakList.ItemsSource = groups;
+        ShowRows(_searching ? null : $"{_page?.Key}|{_cat}", groups);
         PanelEmpty.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateCategoryHeader();
+    }
+
+    // Each category's rows are built once and kept (hidden while another category shows), so going back to a page is
+    // instant instead of building every row again. Search results are built fresh each time.
+    readonly Dictionary<string, (ItemsControl List, List<PaneGroup> Groups)> _rowCache = new();
+
+    void ShowRows(string? key, List<PaneGroup> groups)
+    {
+        ItemsControl show;
+        if (key == null)
+        {
+            TweakList.ItemsSource = groups;
+            show = TweakList;
+        }
+        else
+        {
+            if (!_rowCache.TryGetValue(key, out var kept))
+            {
+                var list = new ItemsControl { ItemTemplate = TweakList.ItemTemplate, ItemsPanel = TweakList.ItemsPanel, Focusable = false, ItemsSource = groups };
+                var host = (Panel)TweakList.Parent;
+                host.Children.Insert(host.Children.IndexOf(TweakList), list);
+                _rowCache[key] = kept = (list, groups);
+            }
+            groups = kept.Groups;
+            show = kept.List;
+            TweakList.ItemsSource = null;
+            foreach (var c in groups.SelectMany(g => g.Rows).OfType<ChoiceVM>()) c.Refresh();   // may have changed while hidden
+        }
+        TweakList.Visibility = show == TweakList ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var (list, _) in _rowCache.Values) list.Visibility = list == show ? Visibility.Visible : Visibility.Collapsed;
+        _rows = groups.SelectMany(g => g.Rows).ToList();
     }
 
     /// <summary>The card above the rows: what the category is, how much of it is on, and its one action.</summary>
@@ -1260,7 +1315,7 @@ public partial class MainWindow : Window, IPageHost
         if (QuickPop.IsOpen || (DateTime.Now - _quickClosed).TotalMilliseconds < 250) { QuickPop.IsOpen = false; return; }
         UpdateQuickCounts();
         QuickPop.PlacementTarget = target;
-        QuickPop.HorizontalOffset = (target.ActualWidth - QuickWidth) * UiScale.ScaleX;   // right edges line up
+        QuickPop.HorizontalOffset = target.ActualWidth - QuickWidth;   // right edges line up
         QuickPop.IsOpen = true;
     }
 
@@ -1783,26 +1838,6 @@ public partial class MainWindow : Window, IPageHost
         else Apply.Finish("Skipped", "No restore point", "Windows couldn't create one: " + message, 0, 0, 1, autoClose: false);
         _busy = false;
         return true;
-    }
-
-    // Everything is laid out for a 1280 x 800 window and scaled smoothly to the real window: smaller in small windows (so
-    // pages fit without scrolling), larger on big screens. Cards re-flow by width on their own (see AdaptiveGrid), so the
-    // scale only has to keep text a readable size. The Quick actions menu and the detail pop-ups live in their own
-    // windows, so they read the same factor from the UiScaleFactor resource.
-    const double DesignW = 1280, DesignH = 800;
-
-    void OnWindowSizeChanged(object sender, SizeChangedEventArgs e)
-    {
-        var w = Math.Max(1, ActualWidth - (WindowState == WindowState.Maximized ? 14 : 0));
-        var h = Math.Max(1, ActualHeight - (WindowState == WindowState.Maximized ? 14 : 0));
-        var raw = Math.Min(w / DesignW, h / DesignH);
-        // shrink in small windows so pages fit; never blow things up on a normal screen (a maximised 1080p window
-        // stays at 100% and simply shows more cards). Only really big screens (1440p and up) grow a little.
-        if (raw > 1.0) raw = raw < 1.5 ? 1.0 : Math.Min(1.0 + (raw - 1.5) * 0.4, 1.25);
-        var scale = Math.Clamp(Math.Round(raw * 40) / 40, 0.75, 1.25);   // steps of 0.025 keep text sharp
-        if (Math.Abs(UiScale.ScaleX - scale) < 0.001) return;
-        UiScale.ScaleX = scale; UiScale.ScaleY = scale;
-        Application.Current.Resources["UiScaleFactor"] = scale;
     }
 
     bool _effectsReady;

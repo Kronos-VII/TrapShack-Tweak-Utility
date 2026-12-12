@@ -31,7 +31,7 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Contains("--ids")) { foreach (var t in Catalog.Build()) Console.WriteLine(t.Id); return 0; }   // makes tweak-ids.txt
-        if (args.Length == 2 && args[0] == "--pictures") return Pictures.Take(args[1]);
+        if (args.Length >= 2 && args[0] == "--pictures") return Pictures.Take(args[1], args.Contains("--quick"));
         Console.OutputEncoding = Encoding.UTF8;
         Sandbox.Start();
         try

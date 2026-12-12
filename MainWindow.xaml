@@ -6,9 +6,9 @@
         Title="TrapShack Tweak Utility" Width="1220" Height="800" MinWidth="980" MinHeight="640"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
-        FontFamily="Segoe UI Variable Text, Segoe UI" TextOptions.TextFormattingMode="Ideal"
+        FontFamily="Segoe UI Variable Text, Segoe UI" TextOptions.TextFormattingMode="Display" RenderOptions.ClearTypeHint="Enabled"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
-        Loaded="OnLoaded" StateChanged="OnStateChanged" SizeChanged="OnWindowSizeChanged" PreviewKeyDown="OnWindowKeyDown">
+        Loaded="OnLoaded" StateChanged="OnStateChanged" PreviewKeyDown="OnWindowKeyDown">
 
     <WindowChrome.WindowChrome>
         <WindowChrome CaptionHeight="44" ResizeBorderThickness="6" GlassFrameThickness="0"
@@ -26,7 +26,7 @@
                     <ControlTemplate TargetType="ToggleButton">
                         <Border Background="Transparent" Padding="0,4,0,8">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock x:Name="Car" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="2,0,9,0"
+                                <TextBlock x:Name="Car" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="2,0,9,0"
                                            Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"/>
                                 <ContentPresenter VerticalAlignment="Center"/>
                             </StackPanel>
@@ -49,6 +49,7 @@
         <!-- small pill used for Recommended / Caution / Not available -->
         <!-- a quick-jump tile on the Home page: icon in Content, title and line in the DataContext -->
         <Style x:Key="HomeTile" TargetType="Button">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
@@ -65,7 +66,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Text="{Binding Sub}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                                    <TextBlock Text="{Binding Sub}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
                                 </StackPanel>
                             </Grid>
                         </Border>
@@ -107,7 +108,7 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="LiveLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/>
         </Style>
@@ -117,7 +118,7 @@
             <Setter Property="Margin" Value="0,1,0,0"/>
         </Style>
         <Style x:Key="LiveSub" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
         </Style>
@@ -148,7 +149,7 @@
 
         <!-- ============ One setting: a compact card (title, two-line summary, info + switch on the right) ============ -->
         <DataTemplate DataType="{x:Type ui:TweakVM}">
-            <Border Padding="12,10,10,10" CornerRadius="11" BorderThickness="1" ui:Fx.Glow="True" ui:Fx.Rise="True">
+            <Border Padding="12,10,10,10" CornerRadius="12" BorderThickness="1" ui:Fx.Glow="True" ui:Fx.Rise="True">
                 <Border.Style>
                     <Style TargetType="Border">
                         <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
@@ -207,7 +208,7 @@
 
                     <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                MaxHeight="36" LineHeight="17" VerticalAlignment="Top" Margin="0,1,10,0" ToolTip="{Binding Title}"/>
-                    <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Summary}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"
+                    <TextBlock Grid.Column="1" Grid.Row="1" Text="{Binding Summary}" FontSize="12" Foreground="{DynamicResource MutedBrush}"
                                TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="32" LineHeight="16" Margin="0,2,10,0" VerticalAlignment="Top"/>
 
                     <!-- right side: what-it-does button and the switch -->
@@ -222,20 +223,17 @@
                     </StackPanel>
                     <Popup IsOpen="{Binding IsChecked, ElementName=InfoBtn, Mode=TwoWay}" PlacementTarget="{Binding ElementName=InfoBtn}"
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4">
-                        <Border Background="{DynamicResource Ink_FF111116}" BorderBrush="{DynamicResource Ink_FF34343D}" BorderThickness="1" CornerRadius="12" Padding="16,14" Width="390">
-                            <Border.LayoutTransform>
-                                <ScaleTransform ScaleX="{DynamicResource UiScaleFactor}" ScaleY="{DynamicResource UiScaleFactor}"/>
-                            </Border.LayoutTransform>
+                        <Border Background="{DynamicResource Ink_FF111116}" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14" Width="390">
                             <StackPanel>
                                 <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                <TextBlock Text="{Binding DetailText}" FontSize="12.5" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource Ink_FFC7C7D1}" Margin="0,6,0,0"/>
-                                <TextBlock Text="{Binding Note}" FontSize="12.5" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource AmberBrush}" Margin="0,8,0,0"
+                                <TextBlock Text="{Binding DetailText}" FontSize="13" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource Ink_FFC7C7D1}" Margin="0,6,0,0"/>
+                                <TextBlock Text="{Binding Note}" FontSize="13" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource AmberBrush}" Margin="0,8,0,0"
                                            Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
-                                <TextBlock Text="WHAT IT CHANGES" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="0,12,0,4"/>
+                                <TextBlock Text="WHAT IT CHANGES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="0,12,0,4"/>
                                 <ItemsControl ItemsSource="{Binding ChangeLines}">
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate>
-                                            <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="11.5" TextWrapping="Wrap"
+                                            <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource MutedBrush}" Margin="0,1"/>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
@@ -250,7 +248,7 @@
                     <StackPanel Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,7,0,0"
                                 Visibility="{Binding HasFooter, Converter={StaticResource B2V}}">
                         <Border Style="{StaticResource FitPill}" Margin="0,0,8,0">
-                            <TextBlock Text="{Binding FitText}" FontSize="10.5" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding FitText}" FontSize="11" FontWeight="SemiBold"/>
                         </Border>
                         <TextBlock Text="{Binding Tags}" FontSize="11" Foreground="{DynamicResource FaintBrush}" TextTrimming="CharacterEllipsis"
                                    VerticalAlignment="Center" Visibility="{Binding HasTags, Converter={StaticResource B2V}}"/>
@@ -301,7 +299,7 @@
                     <Grid Grid.Row="2" Grid.ColumnSpan="3" Margin="0,12,0,0" Visibility="{Binding HasRec, Converter={StaticResource B2V}}">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <ProgressBar Style="{StaticResource ThinBar}" Height="4" Value="{Binding RecFill, Mode=OneWay}" VerticalAlignment="Center"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Rec}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}" Margin="10,0,0,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Rec}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}" Margin="10,0,0,0"/>
                     </Grid>
 
                     <StackPanel Grid.Row="3" Grid.ColumnSpan="3" Orientation="Horizontal" Margin="0,9,0,0">
@@ -339,11 +337,11 @@
                         <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="{DynamicResource AccentHotBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
-                    <TextBlock Grid.Row="1" Text="{Binding Title}" FontSize="19" FontWeight="Bold" TextWrapping="Wrap" Margin="0,16,0,0"/>
-                    <TextBlock Grid.Row="2" Text="{Binding FullGroups}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,8,0,0"/>
+                    <TextBlock TextOptions.TextFormattingMode="Ideal" Grid.Row="1" Text="{Binding Title}" FontSize="19" FontWeight="Bold" TextWrapping="Wrap" Margin="0,16,0,0"/>
+                    <TextBlock Grid.Row="2" Text="{Binding FullGroups}" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" LineHeight="18" Margin="0,8,0,0"/>
                     <StackPanel Grid.Row="4" Margin="0,18,0,0">
                         <StackPanel Visibility="{Binding HasRec, Converter={StaticResource B2V}}">
-                            <TextBlock Text="{Binding RecShort}" FontSize="32" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}"/>
+                            <TextBlock TextOptions.TextFormattingMode="Ideal" Text="{Binding RecShort}" FontSize="32" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}"/>
                             <TextBlock Text="recommended settings on" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
                             <ProgressBar Style="{StaticResource ThinBar}" Height="6" Margin="0,12,0,0" Value="{Binding RecFill, Mode=OneWay}"/>
                         </StackPanel>
@@ -365,7 +363,7 @@
 
         <!-- one label on a row: red = recommended, amber = read first, grey = good to know -->
         <Style x:Key="RowLabel" TargetType="Border">
-            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="CornerRadius" Value="6"/>
             <Setter Property="Padding" Value="7,1.5"/>
             <Setter Property="Margin" Value="8,0,0,0"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -388,22 +386,19 @@
 
         <!-- what-it-does pop-up, shared by every setting row -->
         <DataTemplate x:Key="InfoPopupBody">
-            <Border Background="{DynamicResource Ink_FF111116}" BorderBrush="{DynamicResource Ink_FF34343D}" BorderThickness="1" CornerRadius="12" Padding="16,14" Width="390">
-                <Border.LayoutTransform>
-                    <ScaleTransform ScaleX="{DynamicResource UiScaleFactor}" ScaleY="{DynamicResource UiScaleFactor}"/>
-                </Border.LayoutTransform>
+            <Border Background="{DynamicResource Ink_FF111116}" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="12" Padding="16,14" Width="390">
                 <StackPanel>
                     <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding DetailText}" FontSize="12.5" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource Ink_FFC7C7D1}" Margin="0,6,0,0"/>
-                    <TextBlock Text="{Binding Note}" FontSize="12.5" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource AmberBrush}" Margin="0,8,0,0"
+                    <TextBlock Text="{Binding DetailText}" FontSize="13" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource Ink_FFC7C7D1}" Margin="0,6,0,0"/>
+                    <TextBlock Text="{Binding Note}" FontSize="13" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource AmberBrush}" Margin="0,8,0,0"
                                Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
                     <TextBlock Text="{Binding Tags}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"
                                Visibility="{Binding HasTags, Converter={StaticResource B2V}}"/>
-                    <TextBlock Text="WHAT IT CHANGES" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="0,12,0,4"/>
+                    <TextBlock Text="WHAT IT CHANGES" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="0,12,0,4"/>
                     <ItemsControl ItemsSource="{Binding ChangeLines}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="11.5" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,1"/>
+                                <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="12" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,1"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
@@ -454,7 +449,7 @@
                                 </TextBlock.Style>
                             </TextBlock>
                             <Border Grid.Column="1" Style="{StaticResource RowLabel}">
-                                <TextBlock Text="{Binding Label}" FontSize="10.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="SemiBold"/>
                             </Border>
                         </Grid>
                         <TextBlock Text="{Binding Summary}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
@@ -493,7 +488,7 @@
                                 <Border x:Name="Bd" Height="34" Background="{DynamicResource Ink_FF101014}" BorderBrush="{DynamicResource Ink_FF2A2A32}" BorderThickness="1" CornerRadius="8" Padding="11,0">
                                     <Grid VerticalAlignment="Center">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding SelectedLabel}" FontSize="12.5" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding SelectedLabel}" FontSize="13" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Grid.Column="1" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="10" Foreground="{DynamicResource MutedBrush}"
                                                    VerticalAlignment="Center" Margin="8,0,0,0"/>
                                     </Grid>
@@ -510,21 +505,18 @@
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4"
                            MinWidth="{Binding ActualWidth, ElementName=Drop}">
                         <Border Background="{DynamicResource Ink_FF111116}" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="5">
-                            <Border.LayoutTransform>
-                                <ScaleTransform ScaleX="{DynamicResource UiScaleFactor}" ScaleY="{DynamicResource UiScaleFactor}"/>
-                            </Border.LayoutTransform>
                             <ItemsControl ItemsSource="{Binding Options}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Button Click="OnChoicePick" Cursor="Hand">
                                             <Button.Template>
                                                 <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="Ob" Background="Transparent" CornerRadius="7" Padding="10,7">
+                                                    <Border x:Name="Ob" Background="Transparent" CornerRadius="8" Padding="10,7">
                                                         <Grid>
                                                             <Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                                             <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"
                                                                        Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" Visibility="Hidden"/>
-                                                            <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="12.5" Foreground="{DynamicResource TextBrush}"/>
+                                                            <TextBlock Grid.Column="1" Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource TextBrush}"/>
                                                         </Grid>
                                                     </Border>
                                                     <ControlTemplate.Triggers>
@@ -548,7 +540,6 @@
     </Window.Resources>
 
     <Grid x:Name="RootGrid">
-        <Grid.LayoutTransform><ScaleTransform x:Name="UiScale" ScaleX="1" ScaleY="1"/></Grid.LayoutTransform>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="232"/>
             <ColumnDefinition Width="*"/>
@@ -557,7 +548,7 @@
         <!-- =========================== SIDEBAR =========================== -->
         <Border Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource Ink_FF17171C}" BorderThickness="0,0,1,0">
             <DockPanel>
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,22,16,18">
+                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="22,18,16,12">
                     <Grid Width="44" Height="44">
                         <Ellipse Stroke="{DynamicResource AccentBrush}" StrokeThickness="2">
                             <Ellipse.Effect>
@@ -588,7 +579,7 @@
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock x:Name="SidebarOs" Text="This PC" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"
                                                TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock x:Name="SidebarHw" FontSize="10.5" Foreground="{DynamicResource FaintBrush}" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+                                    <TextBlock x:Name="SidebarHw" FontSize="11" Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="30" Margin="0,1,0,0"/>
                                 </StackPanel>
                             </Grid>
                         </Button>
@@ -654,9 +645,9 @@
                         <Ellipse Width="7" Height="7" Fill="{DynamicResource AccentBrush}" Stroke="{DynamicResource Ink_66FFFFFF}" StrokeThickness="0.75"/>
                     </Grid>
                 </Button>
-                <Button Style="{StaticResource WindowButton}" Content="&#xE921;" Click="OnMinimize"/>
-                <Button x:Name="MaxButton" Style="{StaticResource WindowButton}" Content="&#xE922;" Click="OnMaximize"/>
-                <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" Click="OnClose"/>
+                <Button Style="{StaticResource WindowButton}" Content="&#xE921;" ToolTip="Minimize" Click="OnMinimize"/>
+                <Button x:Name="MaxButton" Style="{StaticResource WindowButton}" Content="&#xE922;" ToolTip="Maximize" Click="OnMaximize"/>
+                <Button Style="{StaticResource CloseButton}" Content="&#xE8BB;" ToolTip="Close" Click="OnClose"/>
             </StackPanel>
 
             <!-- ============ SETTINGS PAGE ============ -->
@@ -666,7 +657,7 @@
                 <StackPanel Grid.Row="0" Margin="34,4,34,20">
                     <TextBlock Text="APP" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
                     <TextBlock Text="Settings" Style="{StaticResource PageTitleText}"/>
-                    <TextBlock Text="How TrapShack looks and behaves. Everything here is remembered." FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
+                    <TextBlock Text="How TrapShack looks and behaves. Everything here is remembered." FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
                 </StackPanel>
 
                 <Grid Grid.Row="1" Margin="34,0,20,0">
@@ -693,7 +684,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock x:Name="SetTitle" FontSize="17" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="SetDesc" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="SetDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -703,7 +694,7 @@
                         <StackPanel>
                             <TextBlock Text="Accent colour" FontSize="15" FontWeight="SemiBold"/>
                             <TextBlock Text="Drag around the wheel for any colour you like. The whole app changes as you drag."
-                                       FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,16" TextWrapping="Wrap"/>
+                                       FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,16" TextWrapping="Wrap"/>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
@@ -711,12 +702,12 @@
                                 </Grid.ColumnDefinitions>
                                 <ui:ColorWheel x:Name="Wheel" Width="190" Height="190" VerticalAlignment="Top"/>
                                 <StackPanel Grid.Column="1" Margin="26,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="BRIGHTNESS" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="0,0,0,6"/>
+                                    <TextBlock Text="BRIGHTNESS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="0,0,0,6"/>
                                     <ui:BrightnessBar x:Name="ValueBar"/>
 
-                                    <TextBlock Text="HEX CODE" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="0,16,0,6"/>
+                                    <TextBlock Text="HEX CODE" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="0,16,0,6"/>
                                     <StackPanel Orientation="Horizontal">
-                                        <Border x:Name="AccentPreview" Width="34" Height="34" CornerRadius="9" BorderBrush="{DynamicResource Ink_55FFFFFF}" BorderThickness="1" Margin="0,0,10,0"/>
+                                        <Border x:Name="AccentPreview" Width="34" Height="34" CornerRadius="10" BorderBrush="{DynamicResource Ink_55FFFFFF}" BorderThickness="1" Margin="0,0,10,0"/>
                                         <TextBox x:Name="AccentHex" Width="120" MaxLength="9" Padding="8,7" Background="{DynamicResource Ink_FF0F0F13}" VerticalContentAlignment="Center"
                                                  Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource BorderBrushSoft}"
                                                  CaretBrush="{DynamicResource TextBrush}" KeyDown="OnAccentHexKey" LostFocus="OnAccentHexLost"/>
@@ -735,7 +726,7 @@
                             <StackPanel>
                                 <TextBlock Text="Animated effects" FontSize="15" FontWeight="SemiBold"/>
                                 <TextBlock Text="The soft light that follows your mouse over cards, cards rising in, and the glow behind the pages. Turn off for a completely still app."
-                                           FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                           FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                             <ToggleButton x:Name="EffectsCheck" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="20,0,0,0"
                                           Checked="OnEffectsToggled" Unchecked="OnEffectsToggled"/>
@@ -748,7 +739,7 @@
                             <StackPanel>
                                 <TextBlock Text="Light theme" FontSize="15" FontWeight="SemiBold"/>
                                 <TextBlock Text="A soft grey look instead of black. Your accent colour carries over. The terminal stays dark."
-                                           FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                           FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                             <ToggleButton x:Name="LightCheck" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="20,0,0,0"
                                           Checked="OnLightToggled" Unchecked="OnLightToggled"/>
@@ -762,8 +753,8 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,16,0">
-                                <TextBlock Text="Save or load your settings" FontSize="15" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="ProfileStatus" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
+                                <TextBlock Text="Save or load your settings" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="ProfileStatus" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Text="Save which settings are on to a file, then load it on another PC to apply the same ones. Settings that don't suit that PC are skipped."/>
                             </StackPanel>
                             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
@@ -781,7 +772,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,20,0">
                                 <TextBlock Text="Restore point question" FontSize="15" FontWeight="SemiBold"/>
-                                <TextBlock x:Name="RpSettingNote" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="RpSettingNote" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                             <Button Grid.Column="1" Style="{StaticResource MiniButton}" Content="Ask me again" VerticalAlignment="Center"
                                     Click="OnAskRestorePointAgain"/>
@@ -805,7 +796,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="App updates" FontSize="15" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="UpdStatus" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"
+                                    <TextBlock x:Name="UpdStatus" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"
                                                Text="Checks GitHub for a newer release."/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -828,7 +819,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="Shortcuts" FontSize="15" FontWeight="SemiBold"/>
-                                    <TextBlock x:Name="ShortcutStatus" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"
+                                    <TextBlock x:Name="ShortcutStatus" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"
                                                Text="Adds TrapShack to the desktop and the Start menu, pointing at this copy of the app."/>
                                 </StackPanel>
                                 <Button Grid.Column="2" x:Name="ShortcutBtn" Style="{StaticResource GhostButton}" Content="Create shortcuts"
@@ -847,7 +838,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock Text="What TrapShack needs" FontSize="15" FontWeight="SemiBold"/>
-                                    <TextBlock FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"
+                                    <TextBlock FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"
                                                Text="Nothing to install to run it: everything the app itself needs is built into the one file. A few pages use parts of Windows, checked here."/>
                                 </StackPanel>
                                 <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="Check again"
@@ -879,7 +870,7 @@
                             <ui:AccentLogo Width="176" Height="176"/>
                         </Grid>
                         <TextBlock Text="WELCOME TO" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" Margin="0,14,0,0"/>
-                        <TextBlock Text="TrapShack Tweak Utility" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                        <TextBlock TextOptions.TextFormattingMode="Ideal" Text="TrapShack Tweak Utility" FontSize="36" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                         <!-- this PC at a glance: Windows, CPU, GPU, RAM -->
                         <ItemsControl x:Name="HomeChips" HorizontalAlignment="Center" Margin="0,14,0,0" Focusable="False">
                             <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Center"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -887,7 +878,7 @@
                                 <DataTemplate>
                                     <Border Background="{DynamicResource CardBrush}" BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="1"
                                             CornerRadius="13" Padding="12,5" Margin="4,3">
-                                        <TextBlock Text="{Binding}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"/>
+                                        <TextBlock Text="{Binding}" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
                                     </Border>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
@@ -945,15 +936,15 @@
                                                 <DropShadowEffect Color="{DynamicResource AccentColor}" BlurRadius="12" ShadowDepth="0" Opacity="0.45"/>
                                             </ui:ProgressRing.Effect>
                                         </ui:ProgressRing>
-                                        <TextBlock x:Name="HomePct" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <TextBlock TextOptions.TextFormattingMode="Ideal" x:Name="HomePct" FontSize="19" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Grid>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock x:Name="HomeTitle" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
                                         <Border x:Name="HomeCountPill" HorizontalAlignment="Left" CornerRadius="10" Padding="9,2,10,3" Margin="0,7,0,0" BorderThickness="1"
                                                 Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentPillEdgeBrush}">
-                                            <TextBlock x:Name="HomeCount" FontSize="11.5" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}"/>
+                                            <TextBlock x:Name="HomeCount" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}"/>
                                         </Border>
-                                        <TextBlock x:Name="HomeText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0" LineHeight="18"/>
+                                        <TextBlock x:Name="HomeText" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,9,0,0" LineHeight="18"/>
                                     </StackPanel>
                                 </Grid>
                                 <WrapPanel Margin="0,12,0,0">
@@ -975,7 +966,7 @@
                                     <StackPanel>
                                         <TextBlock Text="PC Cleaner" FontSize="17" FontWeight="SemiBold"/>
                                         <TextBlock Text="CAN BE FREED" Style="{StaticResource LiveLabel}" Margin="0,12,0,0"/>
-                                        <TextBlock x:Name="HomeCleanSize" Text="…" FontSize="38" FontWeight="Bold" Margin="0,0,0,0"/>
+                                        <TextBlock TextOptions.TextFormattingMode="Ideal" x:Name="HomeCleanSize" Text="…" FontSize="38" FontWeight="Bold" Margin="0,0,0,0"/>
                                     </StackPanel>
                                     <Border Grid.Column="1" Width="56" Height="56" CornerRadius="16" VerticalAlignment="Top" BorderThickness="1"
                                             Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentPillEdgeBrush}">
@@ -983,7 +974,7 @@
                                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                 </Grid>
-                                <TextBlock x:Name="HomeCleanText" Grid.Row="1" Text="Checking temporary files and caches…" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
+                                <TextBlock x:Name="HomeCleanText" Grid.Row="1" Text="Checking temporary files and caches…" FontSize="13" Foreground="{DynamicResource MutedBrush}"
                                            TextWrapping="Wrap" LineHeight="18" Margin="0,6,0,0"/>
                                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,20,0,0">
                                     <Button Style="{StaticResource PrimaryButton}" Content="Clean now" Click="OnHomeClean"/>
@@ -1013,7 +1004,7 @@
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                     <TextBlock x:Name="PutBackTitle" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock x:Name="PutBackText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock x:Name="PutBackText" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                                     <Button Style="{StaticResource GhostButton}" Content="Keep as is" Click="OnKeepAsIs"
@@ -1026,7 +1017,7 @@
                         <!-- quick jumps to the everyday tools -->
                         <ui:AdaptiveGrid Columns="4" MinItemWidth="200" Gap="12" Margin="0,12,0,0">
                             <Button Style="{StaticResource HomeTile}" Tag="startup" Click="OnHomeJump" Content="&#xE7E8;" ToolTip="Startup apps">
-                                <Button.DataContext><ui:HomeTileInfo Title="Startup apps" Sub="What opens with Windows"/></Button.DataContext>
+                                <Button.DataContext><ui:HomeTileInfo Title="Startup apps" Sub="Opens with Windows"/></Button.DataContext>
                             </Button>
                             <Button Style="{StaticResource HomeTile}" Tag="utilities" Click="OnHomeJump" Content="&#xE90F;" ToolTip="Utilities">
                                 <Button.DataContext><ui:HomeTileInfo Title="Utilities" Sub="Repairs, network and DNS"/></Button.DataContext>
@@ -1062,7 +1053,7 @@
                         <TextBlock x:Name="SearchAllHint" Text="Try: telemetry, copilot, taskbar, game mode…" IsHitTestVisible="False"
                                    FontSize="14" Foreground="{DynamicResource FaintBrush}" Margin="16,0,0,0" VerticalAlignment="Center"/>
                     </Grid>
-                    <TextBlock x:Name="SearchAllCount" FontSize="12.5" Foreground="{DynamicResource AccentHotBrush}" Margin="2,10,0,0"/>
+                    <TextBlock x:Name="SearchAllCount" FontSize="13" Foreground="{DynamicResource AccentHotBrush}" Margin="2,10,0,0"/>
                 </StackPanel>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="SearchAllList" Margin="34,0,34,24" ItemTemplate="{StaticResource SettingRow}">
@@ -1070,7 +1061,7 @@
                             <GroupStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" FontSize="11.5" FontWeight="SemiBold"
+                                        <TextBlock Text="{Binding Name}" FontSize="12" FontWeight="SemiBold"
                                                    Foreground="{DynamicResource FaintBrush}" Margin="2,12,0,8"/>
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
@@ -1095,7 +1086,7 @@
                         <StackPanel Margin="0,0,24,0">
                             <TextBlock x:Name="HubTitle" Style="{StaticResource PageTitleText}" Text="Optimizations"/>
                             <TextBlock x:Name="HubBlurb" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
-                            <TextBlock x:Name="HubSummary" FontSize="12.5" Foreground="{DynamicResource AccentHotBrush}" Margin="0,8,0,0"/>
+                            <TextBlock x:Name="HubSummary" FontSize="13" Foreground="{DynamicResource AccentHotBrush}" Margin="0,8,0,0"/>
                         </StackPanel>
                         <Button x:Name="HubQuickBtn" Grid.Column="1" Style="{StaticResource GhostButton}" VerticalAlignment="Top" Margin="0,4,0,0" Click="OnQuickActions">
                             <StackPanel Orientation="Horizontal">
@@ -1132,7 +1123,7 @@
                         <StackPanel>
                             <TextBlock Text="MY PC" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
                             <TextBlock Text="System info" Style="{StaticResource PageTitleText}"/>
-                            <TextBlock Text="What's inside this PC. Live temperatures and load have their own page." FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"
+                            <TextBlock Text="What's inside this PC. Live temperatures and load have their own page." FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"
                                        TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
                         <!-- the specs as plain text, ready to paste into Discord when asking for help -->
@@ -1165,7 +1156,7 @@
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel HorizontalAlignment="Right"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Border CornerRadius="9" Padding="8,1.5" Margin="5,2,0,2" Background="{DynamicResource Ink_FF1C1C22}" BorderBrush="{DynamicResource Ink_FF33333C}" BorderThickness="1">
+                                        <Border CornerRadius="10" Padding="8,1.5" Margin="5,2,0,2" Background="{DynamicResource Ink_FF1C1C22}" BorderBrush="{DynamicResource Ink_FF33333C}" BorderThickness="1">
                                             <TextBlock Text="{Binding}" FontSize="11" Foreground="{DynamicResource MutedBrush}"/>
                                         </Border>
                                     </DataTemplate>
@@ -1200,8 +1191,8 @@
                                                 <DataTemplate>
                                                     <Grid Margin="0,0,0,8">
                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" SharedSizeGroup="L"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="12.5" Margin="0,0,16,0"/>
-                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="12.5" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="18"/>
+                                                        <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="13" Margin="0,0,16,0"/>
+                                                        <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" FontWeight="SemiBold" TextWrapping="Wrap" LineHeight="18"/>
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
@@ -1232,7 +1223,7 @@
                         <TextBlock x:Name="PageCrumb" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"
 />
                         <TextBlock x:Name="PageTitle" Style="{StaticResource PageTitleText}"/>
-                        <TextBlock x:Name="PageSubtitle" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PageSubtitle" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <Grid Grid.Column="1" Width="300" VerticalAlignment="Bottom">
                         <TextBox x:Name="SearchBox" TextChanged="OnSearchChanged" Height="40" Padding="36,0,12,0" VerticalContentAlignment="Center" FontSize="13"
@@ -1303,22 +1294,22 @@
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock x:Name="CatTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock x:Name="CatDesc" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"
+                                        <TextBlock x:Name="CatDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"
                                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                     </StackPanel>
-                                    <StackPanel x:Name="CatProgress" Grid.Column="2" Width="140" VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <StackPanel x:Name="CatProgress" Grid.Column="2" Width="120" VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock x:Name="CatCount" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
                                         <ProgressBar x:Name="CatBar" Style="{StaticResource ThinBar}" Height="4" Margin="0,6,0,0" Maximum="1"/>
                                     </StackPanel>
                                     <Grid Grid.Column="3" VerticalAlignment="Center">
-                                        <Button x:Name="CatRecBtn" Style="{StaticResource PrimaryButton}" Height="36" Padding="16,6" Click="OnCatRecommended"/>
-                                        <TextBlock x:Name="CatRecDone" FontSize="12.5" Foreground="{DynamicResource GreenBrush}" VerticalAlignment="Center"><Run Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"/><Run Text="  Recommended are on"/></TextBlock>
+                                        <Button x:Name="CatRecBtn" Style="{StaticResource PrimaryButton}" Height="36" Padding="14,6" Click="OnCatRecommended"/>
+                                        <TextBlock x:Name="CatRecDone" FontSize="13" Foreground="{DynamicResource GreenBrush}" VerticalAlignment="Center"><Run Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"/><Run Text="  Recommended are on"/></TextBlock>
                                     </Grid>
                                 </Grid>
                             </Border>
 
-                            <TextBlock x:Name="PanelEmpty" Text="Nothing matches that. Try another word." Foreground="{DynamicResource MutedBrush}" Margin="2,6,0,0" Visibility="Collapsed"/>
-                            <!-- every row the same height, two even columns; an odd last row spans both -->
+                            <ui:EmptyNote x:Name="PanelEmpty" Glyph="&#xE721;" Text="Nothing matches that. Try another word." Visibility="Collapsed"/>
+                            <!-- every row the same height, two even columns; an odd last row stays one column wide -->
                             <ItemsControl x:Name="TweakList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
@@ -1358,11 +1349,8 @@
             <!-- ============ QUICK ACTIONS MENU (one menu, shared by every page that has the button) ============ -->
             <Popup x:Name="QuickPop" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="6">
                 <Border Background="{DynamicResource Ink_FF111116}" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="14" Padding="8" Width="340">
-                    <Border.LayoutTransform>
-                        <ScaleTransform ScaleX="{DynamicResource UiScaleFactor}" ScaleY="{DynamicResource UiScaleFactor}"/>
-                    </Border.LayoutTransform>
                     <StackPanel>
-                        <TextBlock x:Name="QuickScope" Text="QUICK ACTIONS" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="12,6,0,6"/>
+                        <TextBlock x:Name="QuickScope" Text="QUICK ACTIONS" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="12,6,0,6"/>
 
                         <Button x:Name="QuickApplyBtn" Style="{StaticResource MenuRow}" Click="OnApplyPage">
                             <Grid>
@@ -1371,11 +1359,11 @@
                                     <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Apply recommended" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                                    <TextBlock x:Name="QuickApplySub" Text="Turn on the settings picked for this PC" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
+                                    <TextBlock Text="Apply recommended" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock x:Name="QuickApplySub" Text="Turn on the settings picked for this PC" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
                                 </StackPanel>
-                                <Border Grid.Column="2" x:Name="QuickApplyPill" CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
-                                    <TextBlock x:Name="QuickApplyCount" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                                <Border Grid.Column="2" x:Name="QuickApplyPill" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
+                                    <TextBlock x:Name="QuickApplyCount" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
                                 </Border>
                             </Grid>
                         </Button>
@@ -1387,11 +1375,11 @@
                                     <TextBlock Text="&#xE7A7;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                    <TextBlock Text="Restore Windows defaults" FontSize="13.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                                    <TextBlock x:Name="QuickResetSub" Text="Put the changed settings back" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
+                                    <TextBlock Text="Restore Windows defaults" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                    <TextBlock x:Name="QuickResetSub" Text="Put the changed settings back" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
                                 </StackPanel>
-                                <Border Grid.Column="2" CornerRadius="9" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
-                                    <TextBlock x:Name="QuickResetCount" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                                <Border Grid.Column="2" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
+                                    <TextBlock x:Name="QuickResetCount" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
                                 </Border>
                             </Grid>
                         </Button>
@@ -1410,12 +1398,13 @@
             <ui:ProgressDock x:Name="Apply" Grid.RowSpan="3"/>
 
             <!-- Restart prompt: only shown once every queued change has finished -->
-            <Border x:Name="RestartBar" Grid.RowSpan="3" MinWidth="460" MaxWidth="640" Margin="24,0,24,22"
-                    VerticalAlignment="Bottom" HorizontalAlignment="Center" Visibility="Collapsed" Opacity="0"
-                    Background="{DynamicResource Ink_FF131317}" BorderBrush="{DynamicResource Ink_FF34343D}" BorderThickness="1" CornerRadius="14" Padding="16,13">
-                <Border.Effect>
-                    <DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.55" Color="Black"/>
-                </Border.Effect>
+            <Grid x:Name="RestartBar" Grid.RowSpan="3" MinWidth="460" MaxWidth="640" Margin="24,0,24,22"
+                  VerticalAlignment="Bottom" HorizontalAlignment="Center" Visibility="Collapsed" Opacity="0">
+                <!-- the shadow is on a layer of its own, so the text above it stays sharp -->
+                <Border Background="{DynamicResource Ink_FF131317}" CornerRadius="14">
+                    <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.55" Color="Black"/></Border.Effect>
+                </Border>
+                <Border Background="{DynamicResource Ink_FF131317}" BorderBrush="{DynamicResource Ink_FF34343D}" BorderThickness="1" CornerRadius="14" Padding="16,13">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -1425,15 +1414,16 @@
                     </Grid.ColumnDefinitions>
                     <Rectangle Width="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource AmberBrush}" Margin="0,0,14,0"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock x:Name="RestartTitle" Text="Restart to finish" FontSize="13.5" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="RestartTitle" Text="Restart to finish" FontSize="14" FontWeight="SemiBold"/>
                         <TextBlock x:Name="RestartSub" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                     </StackPanel>
-                    <Button x:Name="RestartLaterBtn" Grid.Column="2" Style="{StaticResource GhostButton}" Content="Later" FontSize="12.5"
+                    <Button x:Name="RestartLaterBtn" Grid.Column="2" Style="{StaticResource GhostButton}" Content="Later" FontSize="13"
                             Margin="0,0,8,0" Click="OnRestartLater"/>
-                    <Button x:Name="RestartNowBtn" Grid.Column="3" Style="{StaticResource PrimaryButton}" Content="Restart now" FontSize="12.5"
+                    <Button x:Name="RestartNowBtn" Grid.Column="3" Style="{StaticResource PrimaryButton}" Content="Restart now" FontSize="13"
                             IsEnabled="False" Click="OnRestartNow"/>
                 </Grid>
-            </Border>
+                </Border>
+            </Grid>
 
             <!-- ============ BUSY OVERLAY ============ -->
             <Grid x:Name="BusyOverlay" Grid.RowSpan="3" Background="{DynamicResource Ink_D80B0B0E}" Visibility="Collapsed">
@@ -1441,7 +1431,7 @@
                         Padding="34,28" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="380" MaxWidth="560">
                     <StackPanel>
                         <TextBlock x:Name="BusyText" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                        <TextBlock Text="Please keep this window open." FontSize="12.5"
+                        <TextBlock Text="Please keep this window open." FontSize="13"
                                    Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,18"/>
                         <Border Height="5" CornerRadius="3" Background="{DynamicResource TrackBrush}" ClipToBounds="True">
                             <Border Width="130" HorizontalAlignment="Left" CornerRadius="3"
@@ -1476,7 +1466,7 @@
                 <TextBlock Text="TWEAK UTILITY" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}"
                            HorizontalAlignment="Center" Margin="0,12,0,34"/>
                 <ProgressBar x:Name="SplashBar" Style="{StaticResource ThinBar}" Width="340" Value="0.04"/>
-                <TextBlock x:Name="SplashStatus" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
+                <TextBlock x:Name="SplashStatus" FontSize="13" Foreground="{DynamicResource MutedBrush}"
                            HorizontalAlignment="Center" Margin="0,16,0,0" Text="Starting..."/>
             </StackPanel>
         </Grid>

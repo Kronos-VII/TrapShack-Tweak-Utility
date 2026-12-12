@@ -7,7 +7,7 @@
         <ui:InverseBoolToVisibility x:Key="InvB2V"/>
 
         <Style x:Key="TagBox" TargetType="Border">
-            <Setter Property="CornerRadius" Value="7"/>
+            <Setter Property="CornerRadius" Value="8"/>
             <Setter Property="Padding" Value="9,3"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Background" Value="{DynamicResource Ink_FF1C1C22}"/>
@@ -32,7 +32,7 @@
             </Style.Triggers>
         </Style>
         <Style x:Key="TagText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
             <Style.Triggers>
@@ -48,7 +48,7 @@
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushSoft}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Height" Value="64"/>
             <Setter Property="Padding" Value="12,0,14,0"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -98,9 +98,9 @@
                         </Grid>
                         <TextBlock Text="{Binding Desc}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
-                    <Border Grid.Column="2" Style="{StaticResource TagBox}" Padding="7,1.5" Margin="0,0,12,0" CornerRadius="5" BorderThickness="0"
+                    <Border Grid.Column="2" Style="{StaticResource TagBox}" Padding="7,1.5" Margin="0,0,12,0" CornerRadius="6" BorderThickness="0"
                             Visibility="{Binding ShowTag, Converter={StaticResource B2V}}">
-                        <TextBlock Text="{Binding ShortTag}" FontSize="10.5" Style="{StaticResource TagText}"/>
+                        <TextBlock Text="{Binding ShortTag}" FontSize="11" Style="{StaticResource TagText}"/>
                     </Border>
                     <Grid Grid.Column="3" VerticalAlignment="Center" Width="22">
                         <CheckBox Style="{StaticResource TsCheck}" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
@@ -123,8 +123,8 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
                 <TextBlock Text="DEBLOAT" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
-                <TextBlock Text="Debloat apps" FontSize="26" FontWeight="SemiBold"/>
-                <TextBlock FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                <TextBlock TextOptions.TextFormattingMode="Ideal" Text="Debloat apps" FontSize="26" FontWeight="SemiBold"/>
+                <TextBlock FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
                            Text="The Windows apps found on this PC. Tick the ones you don't use. Apps Windows needs are locked."/>
             </StackPanel>
             <Grid Grid.Column="1" Width="300" VerticalAlignment="Bottom">
@@ -173,12 +173,12 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock x:Name="PaneTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="PaneDesc" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PaneDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <TextBlock x:Name="Loading" Text="Looking at what's installed…" Foreground="{DynamicResource MutedBrush}" Margin="2,4,0,0"/>
-                    <TextBlock x:Name="Empty" Visibility="Collapsed" Foreground="{DynamicResource MutedBrush}" Margin="2,4,0,0" TextWrapping="Wrap"/>
+                    <ui:EmptyNote x:Name="Loading" Glyph="&#xE895;" Text="Looking at what's installed…"/>
+                    <ui:EmptyNote x:Name="Empty" Glyph="&#xE73E;" Visibility="Collapsed"/>
                     <ItemsControl x:Name="Tiles">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="380" Gap="10" RowHeight="64"/></ItemsPanelTemplate>
@@ -192,7 +192,7 @@
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="PickText" FontSize="13.5" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="PickText" FontSize="14" FontWeight="SemiBold"/>
                     <TextBlock x:Name="PickSub" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <Button Grid.Column="1" Content="Clear" Style="{StaticResource GhostButton}" Click="OnClear" Margin="0,0,10,0"/>

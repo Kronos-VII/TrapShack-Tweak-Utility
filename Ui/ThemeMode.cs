@@ -13,7 +13,7 @@ public static class ThemeMode
     static readonly string[] BaseKeys =
     {
         "BgBrush", "SidebarBrush", "CardBrush", "CardHoverBrush", "BorderBrushSoft",
-        "TextBrush", "MutedBrush", "FaintBrush", "AmberBrush", "GreenBrush", "TrackBrush",
+        "TextBrush", "MutedBrush", "FaintBrush", "AmberBrush", "GreenBrush", "HotBrush", "TrackBrush",
     };
 
     static Dictionary<string, Color>? _dark;   // the original (dark) value of every themed key
@@ -27,6 +27,10 @@ public static class ThemeMode
         foreach (var (key, dark) in _dark)
         {
             var c = light ? Map(dark) : dark;
+            // the two quieter text colours: dark enough to read easily on the light greys
+            if (light && key == "MutedBrush") c = Color.FromRgb(0x4E, 0x4E, 0x5A);
+            if (light && key == "FaintBrush") c = Color.FromRgb(0x62, 0x62, 0x6E);
+            if (light && key == "HotBrush") c = Color.FromRgb(0xC8, 0x1E, 0x2A);
             if (key.StartsWith("InkC_")) res[key] = c;
             else { var b = new SolidColorBrush(c); b.Freeze(); res[key] = b; }
         }

@@ -23,7 +23,7 @@
                     <Button Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="12" Padding="12,4" Height="34" MinWidth="76" VerticalAlignment="Center"
                             Click="OnRunTool" IsEnabled="{Binding CanRun}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding ButtonGlyph}" FontFamily="{StaticResource IconFont}" FontSize="10.5" Margin="0,1,6,0" Foreground="{DynamicResource AccentHotBrush}"/>
+                            <TextBlock Text="{Binding ButtonGlyph}" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="0,1,6,0" Foreground="{DynamicResource AccentHotBrush}"/>
                             <TextBlock Text="{Binding ButtonText}"/>
                         </StackPanel>
                     </Button>
@@ -54,7 +54,7 @@
                     </StackPanel>
                     <Button Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="12" Padding="12,4" Height="34" MinWidth="76" VerticalAlignment="Center" Click="OnOpenWinTool">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource IconFont}" FontSize="10.5" Margin="0,1,6,0" Foreground="{DynamicResource AccentHotBrush}"/>
+                            <TextBlock Text="&#xE8A7;" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="0,1,6,0" Foreground="{DynamicResource AccentHotBrush}"/>
                             <TextBlock Text="Open"/>
                         </StackPanel>
                     </Button>
@@ -74,8 +74,8 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
                 <TextBlock Text="TOOLS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
-                <TextBlock Text="Utilities" FontSize="26" FontWeight="SemiBold"/>
-                <TextBlock FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                <TextBlock TextOptions.TextFormattingMode="Ideal" Text="Utilities" FontSize="26" FontWeight="SemiBold"/>
+                <TextBlock FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
                            Text="Windows' own repair and maintenance tools, run in the right order with one click. A terminal pops up while a tool runs."/>
             </StackPanel>
             <Grid Grid.Column="1" Width="300" VerticalAlignment="Bottom">
@@ -114,11 +114,11 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock x:Name="PaneTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="PaneDesc" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PaneDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Grid>
                     </Border>
-                    <TextBlock x:Name="NoMatch" Text="Nothing matches that." Foreground="{DynamicResource MutedBrush}" Margin="2,4,0,0" Visibility="Collapsed"/>
+                    <ui:EmptyNote x:Name="NoMatch" Glyph="&#xE721;" Text="Nothing matches that." Visibility="Collapsed"/>
                     <ItemsControl x:Name="Rows">
                         <ItemsControl.ItemsPanel>
                             <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="380" Gap="10" RowHeight="64"/></ItemsPanelTemplate>

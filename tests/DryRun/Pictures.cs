@@ -20,7 +20,13 @@ static class Pictures
     static readonly (string Name, double W, double H, double Scale)[] Sizes =
     {
         ("100", 1920, 1032, 1.0), ("125", 1536, 824, 1.25), ("150", 1280, 680, 1.5), ("smallest", 980, 640, 1.0),
+        ("window", 1220, 800, 1.0), ("1440p 125", 2048, 1104, 1.25), ("4K 150", 2560, 1392, 1.5), ("4K 200", 1920, 1032, 2.0),
     };
+
+    // a quick look while working on the visuals: a few pages in two looks (--quick)
+    static bool _quick;
+    static readonly string[] QuickPages = Environment.GetEnvironmentVariable("TS_PAGES")?.Split(',') ?? new[] { "home", "gaming", "debloat", "temps", "drivers", "settings:Appearance" };
+    static readonly string[] QuickSizes = { "window", "100", "150", "4K 150", "smallest" };
 
     static readonly (string Name, bool Light, string Accent)[] Looks =
     {
@@ -28,8 +34,9 @@ static class Pictures
         ("light blue", true, "#3B82F6"), ("dark amber", false, "#F5A524"), ("light amber", true, "#F5A524"),
     };
 
-    public static int Take(string folder)
+    public static int Take(string folder, bool quick = false)
     {
+        _quick = quick;
         Directory.CreateDirectory(folder);
         Log.Dir = Directory.CreateTempSubdirectory("trapshack-layout-").FullName;
         System.Reflection.Assembly.SetEntryAssembly(typeof(App).Assembly);   // so its pictures and styles are found
@@ -61,12 +68,14 @@ static class Pictures
         var slowest = new List<(string Name, double Ms)>();
         foreach (var (look, light, accent) in Looks)
         {
+            if (_quick && look is not ("dark red" or "light red" or "dark blue")) continue;
             Ui.ThemeMode.Apply(light);
             Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
             var into = Path.Combine(folder, look);
             Directory.CreateDirectory(into);
             foreach (var (key, name) in MainWindow.CheckPages())
             {
+                if (_quick && !QuickPages.Contains(key)) continue;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 w.CheckOpen(key);
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);   // laid out and drawn
@@ -74,6 +83,7 @@ static class Pictures
                 await Task.Delay(700);
                 foreach (var s in Sizes)
                 {
+                    if (_quick && !QuickSizes.Contains(s.Name)) continue;
                     w.MinWidth = w.MinHeight = 0;
                     w.Width = s.W; w.Height = s.H;
                     await Task.Delay(300);

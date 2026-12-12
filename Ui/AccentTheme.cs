@@ -121,9 +121,9 @@ public static class AccentTheme
         // Dark tints of the accent: page glow, selected rows, borders of popups and hovered cards.
         Put(res, "AccentDeepColor", Mix(c, page, 0.07));
         Put(res, "AccentDeeperColor", Mix(c, page, 0.05));
-        Put(res, "AccentGlowColor", Color.FromArgb(0x12, c.R, c.G, c.B));
+        Put(res, "AccentGlowColor", Color.FromArgb(light ? (byte)0x0A : (byte)0x12, c.R, c.G, c.B));
         Put(res, "AccentGlowFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
-        Put(res, "AccentHazeColor", Color.FromArgb(0x16, c.R, c.G, c.B));
+        Put(res, "AccentHazeColor", Color.FromArgb(light ? (byte)0x0B : (byte)0x16, c.R, c.G, c.B));
         Put(res, "AccentHazeFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
         Brush(res, "AccentWashBrush", Mix(c, side, 0.12));
         Brush(res, "AccentCardWashBrush", Mix(c, card, 0.10));

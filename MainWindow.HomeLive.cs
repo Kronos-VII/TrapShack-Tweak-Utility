@@ -16,6 +16,7 @@ public partial class MainWindow
 {
     readonly DispatcherTimer _liveTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     bool _liveHooked, _homeAllDone;
+    int _liveSkip;
 
     void HookHomeLive()
     {
@@ -45,6 +46,8 @@ public partial class MainWindow
     {
         if (!HomePanel.IsVisible) { _liveTimer.Stop(); return; }
         if (WindowState == WindowState.Minimized) return;
+        // while another window is in front (a game, say), the figures update every 10 seconds instead of every 2
+        if (!IsActive && ++_liveSkip % 5 != 0) return;
         var r = await MonitorPanel.ReadOnceAsync();
         if (!HomePanel.IsVisible) return;
         if (r == null)

@@ -11,7 +11,7 @@
             <Setter Property="Background" Value="{DynamicResource CardBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource BorderBrushSoft}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="Height" Value="64"/>
             <Setter Property="Padding" Value="12,0,14,0"/>
             <Setter Property="Cursor" Value="Hand"/>
@@ -74,10 +74,10 @@
                         <CheckBox Style="{StaticResource TsCheck}" IsChecked="{Binding Selected, Mode=TwoWay}"
                                   IsEnabled="{Binding CanSelect}" Visibility="{Binding NotInstalled, Converter={StaticResource B2V}}"/>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding ShowInstalled}">
-                            <Border CornerRadius="5" Padding="7,1.5" Background="{DynamicResource Ink_FF12221A}" VerticalAlignment="Center">
-                                <TextBlock Text="Installed" FontSize="10.5" FontWeight="SemiBold" Foreground="{DynamicResource GreenBrush}"/>
+                            <Border CornerRadius="6" Padding="7,1.5" Background="{DynamicResource Ink_FF12221A}" VerticalAlignment="Center">
+                                <TextBlock Text="Installed" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource GreenBrush}"/>
                             </Border>
-                            <Button Content="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="11.5" Style="{StaticResource GhostButton}" Padding="7,4" Margin="8,0,0,0"
+                            <Button Content="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12" Style="{StaticResource GhostButton}" Padding="7,4" Margin="8,0,0,0"
                                     ToolTip="Uninstall" Click="OnUninstallClick" VerticalAlignment="Center"
                                     Visibility="{Binding CanUninstall, Converter={StaticResource B2V}}" IsEnabled="{Binding CanUninstall}"/>
                         </StackPanel>
@@ -131,11 +131,11 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
                 <TextBlock Text="INSTALL" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
-                <TextBlock Text="Apps" FontSize="26" FontWeight="SemiBold"/>
-                <TextBlock x:Name="Subtitle" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+                <TextBlock TextOptions.TextFormattingMode="Ideal" Text="Apps" FontSize="26" FontWeight="SemiBold"/>
+                <TextBlock x:Name="Subtitle" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
                            Text="Game launchers, runtimes and everyday apps, installed through Windows' own package manager."/>
                 <Border x:Name="WingetNotice" Visibility="Collapsed" Background="{DynamicResource Ink_FF1E1812}" BorderBrush="{DynamicResource Ink_FF4A3716}" BorderThickness="1" CornerRadius="10" Padding="14,9" Margin="0,10,0,0">
-                    <TextBlock Foreground="{DynamicResource AmberBrush}" FontSize="12.5" TextWrapping="Wrap"
+                    <TextBlock Foreground="{DynamicResource AmberBrush}" FontSize="13" TextWrapping="Wrap"
                                Text="Windows' package manager (winget) isn't available on this PC, so installing is switched off. Update “App Installer” in the Microsoft Store, then reopen TrapShack."/>
                 </Border>
             </StackPanel>
@@ -188,7 +188,7 @@
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock x:Name="PaneTitle" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="PaneDesc" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PaneDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                             <StackPanel x:Name="PaneProgress" Grid.Column="2" Width="140" VerticalAlignment="Center">
                                 <TextBlock x:Name="PaneCount" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
@@ -215,7 +215,7 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock x:Name="NoMatch" Text="Nothing matches that." Foreground="{DynamicResource MutedBrush}" Margin="2,4,0,0" Visibility="Collapsed"/>
+                    <ui:EmptyNote x:Name="NoMatch" Glyph="&#xE721;" Text="Nothing matches that." Visibility="Collapsed"/>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
@@ -226,7 +226,7 @@
             <Grid>
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock x:Name="PickText" FontSize="13.5" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="PickText" FontSize="14" FontWeight="SemiBold"/>
                     <TextBlock x:Name="PickSub" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <Button Grid.Column="1" Content="Clear" Style="{StaticResource GhostButton}" Click="OnClearPicks" Margin="0,0,10,0"/>

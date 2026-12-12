@@ -170,7 +170,7 @@ public partial class CleanerPage : UserControl
         EmptyList.ItemsSource = empty;
         EmptyList.Visibility = _showEmptyGroups && empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyToggle.Visibility = empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyToggle.Content = (_showEmptyGroups ? "Hide " : "Show ") + (empty.Count == 1 ? "1 program with nothing to clean" : $"{empty.Count} programs with nothing to clean");
+        EmptyToggle.Content = (_showEmptyGroups ? "Hide " : "Show ") + $"{empty.Count} with nothing to clean";
         RailTitle.Text = _scanned ? "WHERE THE SPACE IS" : $"{_all.Count} PROGRAMS AND AREAS";
 
         List<CleanRuleVM> rules;

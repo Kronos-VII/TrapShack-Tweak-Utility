@@ -74,7 +74,6 @@ public partial class DebloatAppsPage : UserControl
                     var bi = new System.Windows.Media.Imaging.BitmapImage();
                     bi.BeginInit();
                     bi.StreamSource = fs;
-                    bi.DecodePixelWidth = 64;
                     bi.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
                     bi.EndInit();
                     bi.Freeze();

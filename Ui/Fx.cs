@@ -54,8 +54,8 @@ public static class Fx
             {
                 GradientStops = new GradientStopCollection
                 {
-                    new GradientStop(Color.FromArgb(0x40, 0xE5, 0x21, 0x3B), 0),
-                    new GradientStop(Color.FromArgb(0x00, 0xE5, 0x21, 0x3B), 1),
+                    new GradientStop(Color.FromArgb(0x40, AccentTheme.Current.R, AccentTheme.Current.G, AccentTheme.Current.B), 0),
+                    new GradientStop(Color.FromArgb(0x00, AccentTheme.Current.R, AccentTheme.Current.G, AccentTheme.Current.B), 1),
                 },
             },
         };
@@ -153,6 +153,33 @@ public static class Fx
         fe.BeginAnimation(UIElement.OpacityProperty,
             new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(180)) { BeginTime = delay, FillBehavior = FillBehavior.Stop });
         fe.Opacity = 1;
+    }
+
+    // ---------------------------------------------------------------------------------- switches
+    /// <summary>A switch's knob glides across when you flip it. Switches that load already on don't move.</summary>
+    public static readonly DependencyProperty SlideProperty =
+        DependencyProperty.RegisterAttached("Slide", typeof(bool), typeof(Fx), new PropertyMetadata(false, OnSlideChanged));
+    public static void SetSlide(DependencyObject d, bool v) => d.SetValue(SlideProperty, v);
+    public static bool GetSlide(DependencyObject d) => (bool)d.GetValue(SlideProperty);
+
+    static void OnSlideChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+    {
+        if (d is not System.Windows.Controls.Primitives.ToggleButton b) return;
+        b.Checked -= Glide; b.Unchecked -= Glide;
+        if (e.NewValue is true) { b.Checked += Glide; b.Unchecked += Glide; }
+    }
+
+    static void Glide(object sender, RoutedEventArgs e)
+    {
+        var b = (System.Windows.Controls.Primitives.ToggleButton)sender;
+        if (!Active || !b.IsLoaded || !(b.IsMouseOver || b.IsKeyboardFocused)) return;
+        if (b.Template?.FindName("Thumb", b) is not FrameworkElement thumb) return;
+        // the knob is already in its new place: start it where it was and let it glide over
+        var from = (b.IsChecked == true ? -1 : 1) * Math.Max(0, b.ActualWidth - thumb.ActualWidth - 8);
+        var move = thumb.RenderTransform as TranslateTransform;
+        if (move == null || move.IsFrozen) { move = new TranslateTransform(); thumb.RenderTransform = move; }
+        move.BeginAnimation(TranslateTransform.XProperty,
+            new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(170)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
     }
 
     // ---------------------------------------------------------------------------------- haze

@@ -95,6 +95,8 @@ public static class Log
 
     public static void Info(string message) { Write("INFO ", message); Echo(message); }
     public static void Error(string message) { Write("ERROR", message); Echo("! " + message); }
+    /// <summary>Only into the log file, not the in-app console.</summary>
+    public static void Quiet(string message) => Write("INFO ", message);
 
     /// <summary>Lines for the in-app console. Raised on whatever thread wrote them.</summary>
     public static event Action<string>? Console;

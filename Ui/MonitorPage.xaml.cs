@@ -13,7 +13,6 @@ public sealed record MonitorStat(string Label, string Value);
 public sealed class MonitorDeviceVM : Notify
 {
     const int Samples = 60;
-    const double GraphW = 300, GraphH = 80;
     readonly Queue<double> _history = new();
     readonly bool _isTemp;
 
@@ -32,7 +31,7 @@ public sealed class MonitorDeviceVM : Notify
     string _head = "–", _level = "none", _levelText = "", _peak = "";
     double _peakValue = double.MinValue;
     List<MonitorStat> _stats = new();
-    PointCollection _line = new(), _area = new();
+    PointCollection _line = new();
 
     public string Headline { get => _head; private set => Set(ref _head, value); }
     /// <summary>"ok", "warm", "hot" or "none": decides the colour of the big figure and the chip.</summary>
@@ -40,8 +39,8 @@ public sealed class MonitorDeviceVM : Notify
     public string LevelText { get => _levelText; private set => Set(ref _levelText, value); }
     public string Peak { get => _peak; private set => Set(ref _peak, value); }
     public List<MonitorStat> Stats { get => _stats; private set => Set(ref _stats, value); }
+    /// <summary>The last minute, each point from 0 to 1 across and down; the graph scales it to its own size.</summary>
     public PointCollection Line { get => _line; private set => Set(ref _line, value); }
-    public PointCollection Area { get => _area; private set => Set(ref _area, value); }
 
     /// <summary>Takes this device's readings from one sensor pass.</summary>
     public void Update(double? graphValue, string headline, string level, List<MonitorStat> stats, bool hotIsCpu)
@@ -60,14 +59,13 @@ public sealed class MonitorDeviceVM : Notify
         // fixed scale so the line means the same thing on every card: 20-100 °C, or 0-100 %
         double lo = _isTemp ? 20 : 0, hi = 100;
         var pts = _history.ToList();
-        var step = GraphW / (Samples - 1);
-        var x0 = GraphW - step * (pts.Count - 1);
+        var step = 1.0 / (Samples - 1);
+        var x0 = 1 - step * (pts.Count - 1);
         var line = new PointCollection();
         for (var i = 0; i < pts.Count; i++)
-            line.Add(new Point(x0 + i * step, GraphH - Math.Clamp((pts[i] - lo) / (hi - lo), 0, 1) * GraphH));
-        var area = new PointCollection(line) { new Point(GraphW, GraphH), new Point(x0, GraphH) };
-        line.Freeze(); area.Freeze();
-        Line = line; Area = area;
+            line.Add(new Point(x0 + i * step, 1 - Math.Clamp((pts[i] - lo) / (hi - lo), 0, 1)));
+        line.Freeze();
+        Line = line;
     }
 }
 
@@ -139,9 +137,13 @@ public partial class MonitorPage : UserControl
 
     public void Shutdown() { _timer.Stop(); _sensors?.Dispose(); _sensors = null; }
 
+    int _skip;
+
     async Task TickAsync()
     {
         if (_sensors == null || _busy) return;
+        // while another window is in front (a game, say), read every 5 seconds instead of every second
+        if (Window.GetWindow(this) is { IsActive: false } && ++_skip % 5 != 0) return;
         _busy = true;
         try
         {

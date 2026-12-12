@@ -15,8 +15,10 @@ public static class ShellIcon
         var info = new SHFILEINFO();
         try
         {
-            var r = SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_ICON | SHGFI_LARGEICON);
+            var r = SHGetFileInfo(path, 0, ref info, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_ICON | SHGFI_LARGEICON | SHGFI_SYSICONINDEX);
             if (r == IntPtr.Zero || info.hIcon == IntPtr.Zero) return null;
+            // Windows' 48-pixel icon, so it is only ever scaled down; the 32-pixel one if that fails
+            if (Large(info.iIcon) is { } big) return big;
             var img = Imaging.CreateBitmapSourceFromHIcon(info.hIcon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             img.Freeze();
             return img;
@@ -25,7 +27,34 @@ public static class ShellIcon
         finally { if (info.hIcon != IntPtr.Zero) DestroyIcon(info.hIcon); }
     }
 
-    const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0;
+    const uint SHGFI_ICON = 0x100, SHGFI_LARGEICON = 0x0, SHGFI_SYSICONINDEX = 0x4000;
+
+    static ImageSource? Large(int index)
+    {
+        IntPtr list = IntPtr.Zero, icon = IntPtr.Zero;
+        try
+        {
+            var id = new Guid("46EB5926-582E-4017-9FDF-E8998DAA0950");   // IImageList
+            if (SHGetImageList(2, ref id, out list) != 0 || list == IntPtr.Zero) return null;   // 2 = the 48-pixel list
+            icon = ImageList_GetIcon(list, index, 1);   // 1 = keep the transparency
+            if (icon == IntPtr.Zero) return null;
+            var img = Imaging.CreateBitmapSourceFromHIcon(icon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
+            img.Freeze();
+            return img;
+        }
+        catch { return null; }
+        finally
+        {
+            if (icon != IntPtr.Zero) DestroyIcon(icon);
+            if (list != IntPtr.Zero) Marshal.Release(list);
+        }
+    }
+
+    [DllImport("shell32.dll")]
+    static extern int SHGetImageList(int size, ref Guid id, out IntPtr list);
+
+    [DllImport("comctl32.dll")]
+    static extern IntPtr ImageList_GetIcon(IntPtr list, int index, uint flags);
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct SHFILEINFO

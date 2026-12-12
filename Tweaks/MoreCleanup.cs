@@ -90,8 +90,7 @@ public static partial class Catalog
                 "Run DISM /Online /Set-ReservedStorageState /State:Disabled (restore sets it to Enabled)",
                 // Windows' own answer (the same state DISM /Get-ReservedStorageState reports). ShippedWithReserves only
                 // records how Windows was set up, and DISM doesn't change it, so it can't tell whether this is on.
-                isApplied: () => SlowCheck.Get("reserved-storage.off", () =>
-                    Shell.PowerShell("(Get-WindowsReservedStorageState).ReservedStorageState", 60_000).Output.Trim().Equals("Disabled", StringComparison.OrdinalIgnoreCase)),
+                isApplied: ReservedStorageOff,
                 apply: () => { SlowCheck.Forget("reserved-storage.off"); Dism("/Online /Set-ReservedStorageState /State:Disabled"); },
                 revert: _ => { SlowCheck.Forget("reserved-storage.off"); Dism("/Online /Set-ReservedStorageState /State:Enabled"); })),
             detail: "Updates may fail if the disk is almost full afterwards. Keep some free space.",
@@ -124,7 +123,7 @@ public static partial class Catalog
                : Verdict.Rec("Software encryption costs SSD speed, and a desktop that stays at home gains little from it."),
             L(new CustomAction(
                 "Decrypt the system drive with Windows' own BitLocker interface (restore runs Enable-BitLocker)",
-                isApplied: () => SlowCheck.Get("bitlocker.off", () => BitLockerState() is "off" or "decrypting" or "none"),
+                isApplied: BitLockerOff,
                 apply: () =>
                 {
                     SlowCheck.Forget("bitlocker.off");
@@ -141,6 +140,18 @@ public static partial class Catalog
             risk: Risk.Advanced,
             confirm: "This decrypts your system drive. Continue?");
     }
+
+    static bool ReservedStorageOff() => SlowCheck.Get("reserved-storage.off", () =>
+        Shell.PowerShell("(Get-WindowsReservedStorageState).ReservedStorageState", 60_000).Output.Trim().Equals("Disabled", StringComparison.OrdinalIgnoreCase));
+
+    static bool BitLockerOff() => SlowCheck.Get("bitlocker.off", () => BitLockerState() is "off" or "decrypting" or "none");
+
+    /// <summary>
+    /// Asks Windows the few questions that need PowerShell (several seconds each) all at once, so the answers are ready
+    /// by the time the app reads what is already applied. Only reads; the answers are the same ones the checks give.
+    /// </summary>
+    public static void WarmSlowChecks() =>
+        Parallel.Invoke(() => ReservedStorageOff(), () => BitLockerOff(), () => DefenderSampleConsent());
 
     /// <summary>The system drive's BitLocker volume, through the WMI class every Windows edition has (device encryption included).</summary>
     const string BitLockerVolume =

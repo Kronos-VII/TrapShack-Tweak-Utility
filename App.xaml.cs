@@ -11,8 +11,12 @@ public partial class App : Application
     /// <summary>The layout test opens the windows itself. Always false in the app.</summary>
     internal static bool LayoutTest;
 
+    /// <summary>How long Windows and .NET took before the app's own code started (for the "Opened" line in the log).</summary>
+    public static long CodeStartedAfter { get; private set; }
+
     protected override void OnStartup(StartupEventArgs e)
     {
+        CodeStartedAfter = (long)(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds;
         if (LayoutTest) { base.OnStartup(e); return; }
         // the second half of an update: puts the new version in place, without a window
         if (Updater.IsInstallRun(e.Args))
