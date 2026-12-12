@@ -110,6 +110,7 @@ public partial class MainWindow : Window, IPageHost
 
             SetSplash($"Choosing settings for your {_sys.CpuBrand} processor and {GpuBrand}…", 0.74);
             var tweaks = await Task.Run(() => Catalog.Build());
+            if (!CheckMode) _engine.AdoptRetired(Catalog.Retired, tweaks);
             _vms = tweaks.Select(t => new TweakVM(t, Judge(t))).ToList(); Step("settings list");
 
             TweakVM.HasBackup = _engine.HasBackup;
@@ -182,15 +183,18 @@ public partial class MainWindow : Window, IPageHost
     {
         var id = _engine.State.Get(TweakEngine.PendingKey);
         if (string.IsNullOrEmpty(id)) return;
-        _engine.State.Remove(TweakEngine.PendingKey);
         var vm = _vms.FirstOrDefault(v => v.T.Id == id);
-        if (vm == null) return;
+        if (vm == null) { _engine.State.Remove(TweakEngine.PendingKey); return; }
         if (!Dialogs.Confirm(this, "A change was interrupted",
                 $"TrapShack was closed while it was applying \u201c{vm.T.Title}\u201d, so it may be only partly applied.\n\n" +
                 "Put it back the way it was? (You can apply it again afterwards.)", "Put it back", "Leave it"))
+        {
+            _engine.State.Remove(TweakEngine.PendingKey);
             return;
+        }
         var err = await Task.Run(() => { try { _engine.RevertSaved(vm.T); return null; } catch (Exception ex) { return ex.Message; } });
         vm.SetOn(await Task.Run(() => _engine.IsApplied(vm.T)));
+        _engine.State.Remove(TweakEngine.PendingKey);   // only now: closing the app on the question asks again next time
         if (err != null) Log.Error($"Undo of interrupted {id}: {err}");
         else Log.Info($"Interrupted {id} put back");
         RefreshViews();
@@ -308,10 +312,8 @@ public partial class MainWindow : Window, IPageHost
         return v;
     }
 
-    /// <summary>True when a one-time action (Disk Cleanup, temporary files) ran in the last 30 days.</summary>
-    bool RanRecently(Tweak t) =>
-        DateTime.TryParse(_engine.State.Get(RanKey + t.Id), null, System.Globalization.DateTimeStyles.RoundtripKind, out var at)
-        && DateTime.UtcNow - at < TimeSpan.FromDays(30);
+    /// <summary>True when a one-time action (Disk Cleanup, temporary files) has run here before. Apply recommended then leaves it alone.</summary>
+    bool RanBefore(Tweak t) => _engine.State.Has(RanKey + t.Id);
 
     Verdict JudgeCore(Tweak t)
     {
@@ -657,14 +659,14 @@ public partial class MainWindow : Window, IPageHost
     // Debloat categories, gaming first; Windows AI and Windows Update last.
     static readonly string[] DebloatOrder =
     {
-        "Gaming", "System", "Privacy & suggested content", "Start menu & search", "Taskbar", "File Explorer", "Appearance",
-        "Multitasking", "Browsers & apps", "Network", "Clean up", "Windows AI", "Windows Update",
+        "Gaming", "System", "Privacy & suggested content", "Start menu & search", "Taskbar", "File Explorer",
+        "Browsers & apps", "Network", "Clean up", "Windows AI", "Windows Update",
     };
 
     /// <summary>The order of the groups on the Customization page.</summary>
     static readonly string[] CustomizeOrder =
     {
-        "Start menu", "Taskbar & clock", "Desktop", "File Explorer", "Navigation pane", "This PC folders", "Context menu",
+        "Start menu", "Taskbar & clock", "Desktop", "File Explorer", "Navigation pane", "This PC folders", "Context menu", "Windows and snapping", "Lock screen",
         "Mouse & keyboard", "Accessibility shortcuts", "Appearance", "Windows behaviour", "Devices",
     };
 
@@ -785,7 +787,8 @@ public partial class MainWindow : Window, IPageHost
         CatTitle.Text = cat.Title;
         CatDesc.Text = cat.Desc ?? ($"{cat.Items.Count} setting{(cat.Items.Count == 1 ? "" : "s")}" +
                        (recAll > 0 ? $"  ·  {recAll} recommended for this PC" : "  ·  nothing here is switched on automatically"));
-        CatProgress.Visibility = sw.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _catHasSwitches = sw.Count > 0;
+        FitCategoryHeader();
         var on = sw.Count(v => v.IsOn);
         CatCount.Inlines.Clear();
         CatCount.Inlines.Add(new System.Windows.Documents.Run($"{on} of {sw.Count}") { FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush") });
@@ -795,6 +798,14 @@ public partial class MainWindow : Window, IPageHost
         CatRecBtn.Visibility = recTodo > 0 ? Visibility.Visible : Visibility.Collapsed;
         CatRecDone.Visibility = recTodo == 0 && recAll > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
+
+    bool _catHasSwitches;
+
+    /// <summary>In a small window the count steps aside for the button; the category list still shows it.</summary>
+    void FitCategoryHeader() =>
+        CatProgress.Visibility = _catHasSwitches && (TweakScroll.ActualWidth == 0 || TweakScroll.ActualWidth >= 520) ? Visibility.Visible : Visibility.Collapsed;
+
+    void OnTweakPaneResized(object sender, SizeChangedEventArgs e) => FitCategoryHeader();
 
     void OnRailPick(object sender, RoutedEventArgs e)
     {
@@ -922,13 +933,16 @@ public partial class MainWindow : Window, IPageHost
     const string SeenOnKey = "app.seen-on/";
     // Settings an update of TrapShack improved: they were on, but now read as off until their new part is applied too.
     // Home says so in one line, once per update that improves something (raise the number to say it again).
-    const string ImprovedKey = "app.improved/1";
+    const string ImprovedKey = "app.improved/2";
     static readonly string[] ImprovedNow =
     {
-        "extra.togglehidesettingshome", "extra.togglestandbyfix", "rd.gamebar-integration", "updates.delay-features",
+        "extra.togglehidesettingshome", "rd.gamebar-integration", "updates.delay-features",
         "opt.privacy-disable-copilot-hardware-key", "opt.privacy-disable-paint-ai-image-creator", "opt.privacy-disable-paint-ai-cocreator",
         "opt.privacy-disable-paint-generative-fill", "opt.privacy-disable-paint-generative-erase", "opt.privacy-disable-paint-remove-background",
-        "opt.power-internet-explorer-javascript-timer",
+        "opt.power-processor-performance-increase-threshold", "opt.power-processor-performance-decrease-threshold",
+        "opt.power-processor-core-parking-min-cores", "opt.power-desktop-slideshow", "opt.power-display-timeout",
+        "opt.power-usb-hub-selective-suspend-timeout", "rd.ai-service", "extra.telemetry", "rd.bing-search", "rd.standby-network",
+        "ai.copilot", "ai.recall-policy", "clean.store-search", "clean.start-recommended", "custom.classic-menu", "perf.startup-delay",
     };
     List<TweakVM> _improved = new();
 
@@ -1108,7 +1122,7 @@ public partial class MainWindow : Window, IPageHost
         try
         {
             foreach (var a in t.Actions) a.Apply();
-            // remembered, so Apply recommended doesn't offer it again for 30 days
+            // remembered, so Apply recommended never runs it a second time (its own button always does)
             _engine.State.Set(RanKey + t.Id, DateTime.UtcNow.ToString("o"));
             return null;
         }
@@ -1370,11 +1384,12 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_busy || DriversInstalling()) return;
 
-        var bulk = profile == null && !putBack && !group;   // Apply recommended: one restore point at the start
+        // Apply recommended makes a restore point the very first time only. Every run saves a registry backup, so undo always works.
+        var bulk = profile == null && !putBack && !group && !_settings.RestorePointAsked;
         // a loaded profile applies its own list (only settings that are off and allowed on this PC)
         var todo = profile != null
             ? profile.Where(v => !v.IsOn && v.CanToggle && !v.T.OneShot).ToList()
-            : RecommendedSet(scope).Where(v => !v.IsOn && !(v.T.OneShot && RanRecently(v.T))).ToList();
+            : RecommendedSet(scope).Where(v => !v.IsOn && !(v.T.OneShot && RanBefore(v.T))).ToList();
         // settings first, one-time clean-ups after them, and Disk Cleanup last (it then carries on in the background)
         todo = todo.OrderBy(v => !v.T.OneShot ? 0 : v.T.Id == DiskCleanupId ? 2 : 1).ToList();
         var cleanupStarted = false;
@@ -2028,7 +2043,7 @@ public partial class MainWindow : Window, IPageHost
     UpdateInfo? _update;
 
     /// <summary>Where releases are published. Kept in code only; the Settings page just shows a GitHub mark and the button.</summary>
-    internal const string UpdateRepo = "Kronos-VII/TrapShack-PC-Panel";
+    internal const string UpdateRepo = "Kronos-VII/TrapShack-Tweak-Utility";
 
     void ShowUpdateSetting()
     {

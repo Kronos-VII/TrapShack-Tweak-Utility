@@ -25,7 +25,7 @@ public static partial class Catalog
         yield return Mk("extra.revert-start-menu", Category.Debloat, "Tweaks",
             "Bring back the previous Start menu layout",
             "Turns the new Start menu layout off again. Only works on Windows 11 builds that still ship the old layout.",
-            s => W11(s, Verdict.Opt("On newer Windows 11 versions this setting is ignored.")),
+            s => W11(s, s.Build < 26200 ? Verdict.Rec() : Verdict.Opt("On this Windows version the setting is ignored.")),
             L(new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\3036241548", "EnabledState", 1, RegistryValueKind.DWord, null)),
             detail: "Adds one Feature Management override value. On Windows 11 25H2 and newer this has no effect. Restore removes the value.",
             restart: true);

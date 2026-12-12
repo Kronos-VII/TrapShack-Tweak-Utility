@@ -63,6 +63,9 @@ public static partial class Catalog
     /// <summary>Marks a card as a one-time action ("Run now") instead of a switch.</summary>
     static Tweak Once(Tweak t) { t.OneShot = true; return t; }
 
+    /// <summary>Diagnostic data at "Required" or lower. On Home and Pro, Windows treats 0 the same as 1.</summary>
+    static bool AtMostRequired(object? v) => v is int i && i is 0 or 1;
+
     static IEnumerable<Tweak> EssentialSet()
     {
         yield return Mk("extra.activity", Category.Debloat, Essential,
@@ -123,8 +126,11 @@ public static partial class Catalog
                 apply: () => { SlowCheck.Forget("defender.samples"); Ps("Set-MpPreference -SubmitSamplesConsent 2 -ErrorAction Stop"); },
                 revert: saved => { SlowCheck.Forget("defender.samples"); Ps($"Set-MpPreference -SubmitSamplesConsent {(int.TryParse(saved, out var n) ? n : 1)} -ErrorAction Stop"); },
                 capture: () => DefenderSampleConsent()?.ToString(),
-                applicable: () => DefenderSampleConsent() != null)),
-            detail: "Sets the diagnostic data policy to its lowest level, turns off tailored experiences, advertising ID, feedback prompts, handwriting and typing data collection and Defender automatic sample submission, and disables the telemetry and error reporting services. Windows Update keeps working. Restore removes each setting.");
+                applicable: () => DefenderSampleConsent() != null),
+              // Edge sends its own diagnostic data
+              LM(@"SOFTWARE\Policies\Microsoft\Edge", "PersonalizationReportingEnabled", 0),
+              LM(@"SOFTWARE\Policies\Microsoft\Edge", "DiagnosticData", 0)),
+            detail: "Sets the diagnostic data policy to its lowest level, turns off tailored experiences, advertising ID, feedback prompts, handwriting and typing data collection and Defender automatic sample submission, stops Microsoft Edge sending diagnostic data, and disables the telemetry and error reporting services. Windows Update keeps working. Restore removes each setting.");
 
         yield return Mk("extra.explorer-autodiscovery", Category.Debloat, Essential,
             "Stop File Explorer guessing folder types",

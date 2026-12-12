@@ -15,7 +15,7 @@ public sealed class Settings
     public bool AccentRedUpdated { get; set; }
 
     /// <summary>GitHub repository (owner/name) the Update button checks for new releases.</summary>
-    public string UpdateRepo { get; set; } = "Kronos-VII/TrapShack-PC-Panel";
+    public string UpdateRepo { get; set; } = "Kronos-VII/TrapShack-Tweak-Utility";
 
     /// <summary>True once the one-time "create a restore point first?" question has been answered.</summary>
     public bool RestorePointAsked { get; set; }
@@ -56,7 +56,7 @@ public sealed class Settings
         try
         {
             if (File.Exists(FilePath))
-                return JsonSerializer.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings();
+                return JsonSerializer.Deserialize<Settings>(SafeFile.Read(FilePath)) ?? new Settings();
         }
         catch (Exception ex) { Log.Error("Could not read settings: " + ex.Message); }
         return new Settings();
@@ -67,9 +67,7 @@ public sealed class Settings
         try
         {
             Directory.CreateDirectory(Log.Dir);
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tmp, FilePath, true);
+            SafeFile.Write(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Log.Error("Could not save settings: " + ex.Message); }
     }

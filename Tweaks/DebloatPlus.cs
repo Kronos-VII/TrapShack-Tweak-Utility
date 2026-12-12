@@ -62,9 +62,9 @@ public static partial class Catalog
             s => s.Build >= 22621 ? Verdict.Rec() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\WindowsAI", @"DisableClickToDo", 1, RegistryValueKind.DWord, null),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", @"DisableClickToDo", 1, RegistryValueKind.DWord, null))),
-        Mk("rd.ai-service", Category.Debloat, "", @"AI service starts only when needed", @"Sets the Windows AI Fabric service to Manual so it no longer starts with Windows.",
+        Mk("rd.ai-service", Category.Debloat, "", @"Windows AI service off", @"Turns off the Windows AI Fabric service, which runs Windows' AI features in the background.",
             s => s.Build >= 22621 ? Verdict.Rec() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
-                new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc", @"Start", 3, RegistryValueKind.DWord, 2,
+                new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc", @"Start", 4, RegistryValueKind.DWord, 2,
                     applicable: () => RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc"))), restart: true),
         Mk("rd.paint-ai", Category.Debloat, "", @"AI features in Paint off", @"Turns off Cocreator, generative fill, generative erase and Image Creator in Paint.",
             s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
@@ -95,7 +95,8 @@ public static partial class Catalog
             Always, L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\Explorer", @"DisableSearchBoxSuggestions", 1, RegistryValueKind.DWord, null),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", @"AllowCortana", 0, RegistryValueKind.DWord, null),
-                new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", @"CortanaConsent", 0, RegistryValueKind.DWord, null))),
+                new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", @"CortanaConsent", 0, RegistryValueKind.DWord, null),
+                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", @"BingSearchEnabled", 0, RegistryValueKind.DWord, null))),
         Mk("rd.start-all-apps", Category.Debloat, "", @"Hide ""All apps"" in Start", @"Removes the All apps list from the Start menu. Apps stay installed; you find them by searching.",
             s => s.Build >= 26200 ? Verdict.Opt() : Verdict.No("Needs Windows 11 25H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", @"NoStartMenuMorePrograms", 1, RegistryValueKind.DWord, null))),
@@ -119,7 +120,8 @@ public static partial class Catalog
         Mk("rd.standby-network", Category.Debloat, "", @"No network while asleep", @"Stops laptops that use Modern Standby from staying online (and draining battery) while asleep.",
             s => s.IsLaptop ? Verdict.Rec() : Verdict.Opt("Only matters on laptops and tablets that use Modern Standby."), L(
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Power\PowerSettings\f15576e8-98b7-4186-b944-eafa664402d9", @"ACSettingIndex", 0, RegistryValueKind.DWord, null),
-                new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Power\PowerSettings\f15576e8-98b7-4186-b944-eafa664402d9", @"DCSettingIndex", 0, RegistryValueKind.DWord, null))),
+                new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Power\PowerSettings\f15576e8-98b7-4186-b944-eafa664402d9", @"DCSettingIndex", 0, RegistryValueKind.DWord, null),
+                new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Policies\Microsoft\Power\PowerSettings\f15576e8-98b7-4186-b944-eafa664402d9", @"ACSettingIndex", 0, RegistryValueKind.DWord, null))),
         Mk("rd.snap-assist", Category.Debloat, "", @"No app suggestions when snapping", @"Snapping a window no longer fills the rest of the screen with suggested windows.",
             s => W11(s, Verdict.Opt()), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"SnapAssist", 0, RegistryValueKind.DWord, 1))),

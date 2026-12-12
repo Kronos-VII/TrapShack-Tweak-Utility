@@ -87,6 +87,12 @@ public sealed class RegistryAction : TweakAction
     public string ValueKey => $"{HiveName}\\{_path}|{_name}".ToLowerInvariant();
     public string TargetText => Display(_value());
 
+    /// <summary>
+    /// True when this still counts as on with the other one's value. Two settings like that can share a value: whichever
+    /// is applied first, both stay on.
+    /// </summary>
+    public bool AlsoAccepts(RegistryAction other) => _matcher?.Invoke(other._value()) ?? false;
+
     /// <summary>For the tests: what "Windows default" puts back when there's no backup (null = the value is removed).</summary>
     public string? DefaultText => _windowsDefault == null ? null : Display(_windowsDefault);
 

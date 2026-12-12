@@ -16,7 +16,7 @@ Unzip into an empty folder and double-click `build.bat`. It checks for the .NET 
 Options: `build.bat -Run`, `-Clean`, `-Debug`. If a build fails, send `build.log`.
 
 ## Pushing to GitHub
-Double-click `push.bat`. First run it sets up git here and points it at https://github.com/Kronos-VII/TrapShack-PC-Panel, then asks for a one-line description, commits and pushes.
+Double-click `push.bat`. First run it sets up git here and points it at https://github.com/Kronos-VII/TrapShack-Tweak-Utility, then asks for a one-line description, commits and pushes.
 
 ## Updating the app
 TrapShack checks GitHub by itself a few seconds after it opens and every 6 hours while it stays open (Settings > Updates > Check for updates does the same on demand). When the newest release's version is higher than the running one, a popup shows what changed with **Update now** and **Later**; it waits until no apply or other dialog is in progress, asks once per version each time the app runs, and stays quiet when offline. Update now downloads the attached .exe, checks it against the size and SHA-256 fingerprint GitHub lists for it (a mismatch is thrown away and nothing changes), closes, swaps itself and reopens. An .exe uploaded by hand without a new version number is never offered: publish with `release.bat`. A release the PC already runs is never offered again, even when its version number was set wrong: the app compares its own file with the SHA-256 fingerprint GitHub lists for the release's .exe, and the updater notes the release it installed in `C:\ProgramData\TrapShack\installed-release.txt`. To ship an update: run `push.bat` (saves the code), then double-click `release.bat`. It raises the version number, builds, asks what changed and publishes the release. It installs and signs in to the GitHub CLI the first time.
@@ -88,7 +88,8 @@ restore point at the start (if Windows skips it, the apply window's log says so 
 * Never applied automatically (Caution): security features such as VBS, Memory integrity, UAC, Smart App Control, the PowerShell
   execution policy, automatic maintenance and lock-screen locking, and anything that doesn't suit the hardware (laptop, HDD, CPU/GPU maker).
 * Disk Cleanup and temporary files are one-time actions: in Apply recommended they run after every setting, Disk Cleanup last and
-  silently in the background, and they aren't offered again for 30 days.
+  silently in the background, and Apply recommended only runs them the first time. The same goes for its restore point.
+  Their own buttons always work.
 * If Windows switches a setting back by itself twice, or you press *Keep as is* on the Home card, that setting is no longer part of
   Apply recommended on this PC (it can still be switched on by hand), so it never keeps coming back.
 

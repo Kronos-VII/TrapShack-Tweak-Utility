@@ -107,6 +107,17 @@ static class CleanerChecks
             using (new FileStream(app, FileMode.Open, FileAccess.Read, FileShare.Read))
                 check(!Updater.InstallOver(src, app, 1, 3000, _ => Ends(0)), "update: says it worked while the program was in use");
             check(File.ReadAllText(app) == "old", "update: a much older copy was put back");
+            Reset(); File.WriteAllText(app + ".new", "a fake one!"[..11]);   // same length as the real one
+            check(Updater.InstallOver(src, app, 2, 3000, _ => Ends(0)) && File.ReadAllText(app) == "the new one", "update: a file left next to the app by something else was used");
+
+            bool Refuses(string url, string? sha)
+            {
+                try { Updater.DownloadAsync(new UpdateInfo(new Version(99, 0), "v99", url, "", 0, sha), new Progress<(long, long)>()).GetAwaiter().GetResult(); return false; }
+                catch (InvalidOperationException) { return true; }
+                catch { return false; }
+            }
+            check(Refuses("https://github.com/a/b/releases/download/v99/a.exe", null), "update: a release without a fingerprint is downloaded");
+            check(Refuses("http://github.com/a.exe", new string('a', 64)) && Refuses("https://example.com/a.exe", new string('a', 64)), "update: a download outside GitHub is accepted");
 
             foreach (var text in new[] { "a b", "say \"hi\"", @"C:\a b\", "it's $x `n", "back\\\"slash", "one\ntwo\\" })
             {

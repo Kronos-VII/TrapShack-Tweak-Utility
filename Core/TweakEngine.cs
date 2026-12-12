@@ -113,6 +113,33 @@ public sealed class TweakEngine
     }
 
     /// <summary>
+    /// When two switches for the same thing became one, the original saved by the one that is gone moves to the one that
+    /// stays, so undo still puts back what was there before TrapShack.
+    /// </summary>
+    public void AdoptRetired(IEnumerable<Tweak> retired, IReadOnlyList<Tweak> live)
+    {
+        foreach (var old in retired.Where(HasBackup))
+        {
+            for (var i = 0; i < old.Actions.Count; i++)
+            {
+                if (old.Actions[i] is not RegistryAction from || State.Get(Key(old, i)) is not { } saved) continue;
+                if (saved == AlreadySet) { State.Remove(Key(old, i)); continue; }
+                var moved = false;
+                foreach (var t in live)
+                    for (var j = 0; j < t.Actions.Count; j++)
+                        if (t.Actions[j] is RegistryAction to && to.ValueKey == from.ValueKey && to.TargetText == from.TargetText)
+                        {
+                            if (State.Get(Key(t, j)) is null or AlreadySet) State.SetOriginal(Key(t, j), saved);
+                            moved = true;
+                        }
+                if (!moved) continue;
+                State.Remove(Key(old, i));
+                Log.Info($"{old.Id} is now part of another setting; its saved original moved there");
+            }
+        }
+    }
+
+    /// <summary>
     /// Saved for a part of a setting that was already in the wanted state when it was applied. Undo leaves such a part
     /// untouched. (Older versions saved an empty text here; that still means "no original known, use Windows' default".)
     /// </summary>

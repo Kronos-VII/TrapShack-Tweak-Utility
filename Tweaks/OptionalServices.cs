@@ -6,13 +6,16 @@ namespace TrapShack.Tweaks;
 // and puts it back to its original startup type on restore. All are personal preferences, so none is applied automatically.
 public static partial class Catalog
 {
+    /// <summary>Two services ship as Manual on Windows 11 and Automatic on Windows 10.</summary>
+    static bool OnWindows11 => Environment.OSVersion.Version.Build >= 22000;
+
     static IEnumerable<Tweak> OptionalServices()
     {
         yield return Mk("opt.gaming-compatibility-assistant-service", Category.Performance, "System services",
             "Set Program Compatibility Assistant Service to Manual",
             "It no longer runs all the time in the background; it still starts when a program needs it.",
             Always,
-            L(new ServiceAction("PcaSvc", "demand", "auto")),
+            L(new ServiceAction("PcaSvc", "demand", OnWindows11 ? "demand" : "auto")),
             detail: "Monitors programs for compatibility issues and suggests fixes. Manual means it no longer starts with Windows but still starts when a program needs it. Restore puts the service back to its original startup type.", restart: true);
 
         yield return Mk("opt.gaming-retail-demo-service", Category.Performance, "System services",
@@ -89,7 +92,7 @@ public static partial class Catalog
             "Set Remote Access Connection Manager to Disabled",
             "Manages VPN and dial-up connections. Set to Manual to reduce background activity while keeping VPN functionality available when needed.",
             _ => Verdict.Warn("Built-in Windows VPN connections and some VPN apps stop connecting while this is disabled."),
-            L(new ServiceAction("RasMan", "disabled", "demand")),
+            L(new ServiceAction("RasMan", "disabled", OnWindows11 ? "demand" : "auto")),
             detail: "Manages VPN and dial-up connections. Set to Manual to reduce background activity while keeping VPN functionality available when needed. Never part of \"Apply recommended\": the recommended startup for this service is Manual, which is how Windows already ships it. Restore puts the service back to its original startup type.", restart: true);
 
         yield return Mk("opt.gaming-remote-access-auto", Category.Performance, "System services",

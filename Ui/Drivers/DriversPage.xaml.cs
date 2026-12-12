@@ -378,7 +378,7 @@ public partial class DriversPage : UserControl
             if (reboot)
             {
                 if (await Ask("Restart later", "Restart now"))
-                    Process.Start(new ProcessStartInfo("shutdown.exe", "/r /t 5 /c \"TrapShack is restarting to finish driver updates.\"") { UseShellExecute = false, CreateNoWindow = true });
+                    Process.Start(new ProcessStartInfo(Shell.SystemTool("shutdown.exe"), "/r /t 5 /c \"TrapShack is restarting to finish driver updates.\"") { UseShellExecute = false, CreateNoWindow = true });
             }
             else await Ask(null, "Done");
         }

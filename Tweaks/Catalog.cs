@@ -36,6 +36,7 @@ public static partial class Catalog
             .Concat(DebloatPlus())
             .Concat(SourceSettings())
             .Concat(MoreSourceSettings())
+            .Concat(CustomizeMore())
             .ToList());
 
     // ---- builders -------------------------------------------------------------------------------

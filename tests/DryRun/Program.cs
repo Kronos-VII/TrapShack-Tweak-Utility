@@ -42,6 +42,7 @@ static class Program
             Section("Registry paths, names and types", () => Definitions(all));
             Section("Apply, apply twice, undo, undo twice", () => ApplyAndUndo(all));
             Section("A failure half way puts everything back", () => RollBack(all));
+            Section("Merged settings keep their undo", () => MergedSettings(all));
             Section("No administrator rights", () => NoAdmin(all));
             Section("Missing services, tasks, apps and power settings", () => Missing(all));
             Section("Undo without a saved original", () => UndoForeign(all));
@@ -76,9 +77,9 @@ static class Program
     }
 
     // ------------------------------------------------------------------ helpers
-    static SystemInfo Pc(string cpu = "AMD Ryzen 7 9800X3D 8-Core Processor", string gpu = "NVIDIA GeForce RTX 5080", bool laptop = false, ulong ramGb = 32, bool? ssd = true) => new()
+    static SystemInfo Pc(string cpu = "AMD Ryzen 7 9800X3D 8-Core Processor", string gpu = "NVIDIA GeForce RTX 5080", bool laptop = false, ulong ramGb = 32, bool? ssd = true, int build = 26100, string edition = "Professional") => new()
     {
-        Build = 26100, EditionId = "Professional", Cpu = cpu, CpuVendor = cpu.Contains("Intel") ? "GenuineIntel" : "AuthenticAMD",
+        Build = build, EditionId = edition, Cpu = cpu, CpuVendor = cpu.Contains("Intel") ? "GenuineIntel" : "AuthenticAMD",
         Gpus = new() { gpu }, IsLaptop = laptop, RamKb = ramGb * 1024 * 1024, SystemDriveIsSsd = ssd, EdgeInstalled = true, BraveInstalled = true,
     };
 
@@ -218,6 +219,28 @@ static class Program
         Notes.Add($"{ran} apply/undo runs completed");
     }
 
+    /// <summary>A switch that became part of another one: undoing the new one must still put back what the old one saved.</summary>
+    static void MergedSettings(List<Tweak> all)
+    {
+        foreach (var old in Catalog.Retired.Where(Runnable))
+            Safely($"{old.Id} merged", () =>
+            {
+                Sandbox.Prepare(old, true);
+                var before = Sandbox.Snapshot();
+                new TweakEngine().Apply(old);
+                var engine = new TweakEngine();
+                var saved = engine.HasBackup(old);
+                engine.AdoptRetired(Catalog.Retired, all);
+                if (engine.HasBackup(old)) { Notes.Add($"{old.Id}: nothing took over its saved original"); return; }
+                engine = new TweakEngine();
+                var heirs = all.Where(engine.HasBackup).ToList();
+                Check(!saved || heirs.Count > 0, $"{old.Id}: its saved original was lost");
+                foreach (var t in heirs) engine.Revert(t);
+                var diff = Sandbox.Difference(before, Sandbox.Snapshot());
+                Check(diff is null, $"{old.Id}: undo after the merge isn't exact: {diff}");
+            });
+    }
+
     static void RollBack(List<Tweak> all)
     {
         foreach (var t in all.Where(t => Runnable(t) && Undoable(t)))
@@ -348,10 +371,40 @@ static class Program
         var refused = false;
         try { new StateStore().SetOriginal("x/0", "y"); } catch (IOException) { refused = true; }
         Check(refused, "a setting would be changed although its original couldn't be saved");
+
+        // an antivirus has the undo file open for a moment: wait for it, never fall back to the older copy
+        Sandbox.Reset();
+        s = new StateStore();
+        s.SetOriginal("a/0", "one");
+        s.SetOriginal("a/1", "two");
+        var held = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.None);
+        Task.Delay(300).ContinueWith(_ => held.Dispose());
+        s = new StateStore();
+        Check(s.LoadProblem == null && s.Get("a/1") == "two", "an undo file that is open elsewhere is taken for a damaged one");
+
+        // the power goes while saving: whatever was half-written, the last complete undo data is still there
+        File.WriteAllText(file + ".tmp", "{ \"a/0\": \"on");
+        Check(new StateStore().Get("a/1") == "two", "a half-written save spoils the undo data");
+        File.Move(file, file + ".bak", true);   // cut off between the two halves of the swap
+        Check(new StateStore().Get("a/1") == "two", "a save cut off half way loses the undo data");
+
+        // a full or blocked disk: the file that was there stays as it was
+        var kept = Path.Combine(Log.Dir, "kept.txt");
+        SafeFile.Write(kept, "old");
+        Directory.CreateDirectory(kept + ".tmp");
+        var failed = false;
+        try { SafeFile.Write(kept, "new"); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { failed = true; }
+        Check(failed && File.ReadAllText(kept) == "old", "a file that couldn't be saved was damaged");
+        Directory.Delete(kept + ".tmp");
+        SafeFile.Write(kept, "new");
+        Check(File.ReadAllText(kept) == "new" && !File.Exists(kept + ".tmp"), "a safe save doesn't work");
     }
 
     static void ActionRules()
     {
+        foreach (var tool in new[] { "powershell.exe", "reg.exe", "dism.exe", "icacls.exe", "cmd.exe", "explorer.exe", "powercfg.exe", "bcdedit.exe", "shutdown.exe" })
+            Check(Path.IsPathFullyQualified(Shell.SystemTool(tool)) && File.Exists(Shell.SystemTool(tool)), $"{tool} would be looked for in the app's own folder");
+        Check(Shell.SystemTool(@"C:\x\a.exe") == @"C:\x\a.exe" && Shell.SystemTool("ms-settings:display") == "ms-settings:display", "a full path or a link is changed");
         // pages hidden in Settings share one value
         Sandbox.Reset();
         var home = new SettingsPageAction(RegistryHive.LocalMachine, "home");
@@ -431,6 +484,7 @@ static class Program
         Pc(), Pc("AMD Ryzen 9 9950X3D"), Pc("AMD Ryzen 9 7945HX3D", laptop: true), Pc("AMD Ryzen 7 7700X", "AMD Radeon RX 7800 XT"),
         Pc("Intel(R) Core(TM) Ultra 9 285K", "Intel(R) Arc(TM) B580"), Pc("Intel(R) Core(TM) i7-12700H", "NVIDIA GeForce RTX 4060 Laptop GPU", laptop: true),
         Pc("Intel(R) Core(TM) i3-8100", "Intel(R) UHD Graphics 630", ramGb: 8, ssd: false), Pc("AMD Ryzen 5 3500U", "AMD Radeon(TM) Graphics", laptop: true, ramGb: 8),
+        Pc(build: 19045), Pc(build: 19045, edition: "Core"), Pc(build: 22631, edition: "Core"), Pc(build: 26200, edition: "Core"),
     };
 
     static void Hardware(List<Tweak> all)
@@ -440,6 +494,13 @@ static class Program
         Check(Pc("Intel(R) Core(TM) i7").IsIntelCpu && Pc().IsAmdCpu, "the processor maker isn't recognised");
         Check(Pc(ramGb: 8).IsLowRam && !Pc(ramGb: 16).IsLowRam && !Pc(ramGb: 32).IsLowRam, "low memory isn't recognised");
         Check(Pc().HasNvidiaGpu && Pc(gpu: "AMD Radeon RX 9070 XT").HasAmdDiscreteGpu && Pc(gpu: "Intel(R) Arc(TM) B580").HasIntelArcGpu, "graphics cards aren't recognised");
+
+        Check(Pc(edition: "Core").IsHome && !Pc().IsHome && !Pc(build: 19045).IsWindows11 && Pc(build: 22631).IsWindows11, "the Windows version or edition isn't recognised");
+        // a setting that doesn't suit a PC always says why
+        foreach (var pc in Pcs())
+            foreach (var t in all)
+                if (Recommended.Judge(t, pc) is { Fit: Fit.Caution or Fit.Unavailable } verdict)
+                    Check(!string.IsNullOrWhiteSpace(verdict.Note), $"{t.Id}: held back on {pc.Cpu}, build {pc.Build}, {pc.EditionId}, without saying why");
 
         foreach (var pc in Pcs())
         {
