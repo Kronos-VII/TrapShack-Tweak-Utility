@@ -80,7 +80,7 @@ public partial class MainWindow
     {
         _closeConfirmed = true;
         StopSensors();
-        MonitorPanel.Shutdown();
+        _monitorPage?.Shutdown();
         Close();
     }
 }

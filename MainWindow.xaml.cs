@@ -36,6 +36,7 @@ public partial class MainWindow : Window, IPageHost
 
     public MainWindow()
     {
+        StartClock.Reached("window fields");
         InitializeComponent();
         _xamlAfter = SinceStart();
         ThemeWheel.Source = ColorWheelIcon.Create();
@@ -51,6 +52,7 @@ public partial class MainWindow : Window, IPageHost
         DiskCleanup.Finished += cleanupDone;
         Closed += (_, _) => DiskCleanup.Finished -= cleanupDone;
         BuildNav();
+        StartClock.Reached("sidebar");
         _effectsReady = false;
         Fx.On = _settings.LiveEffects;
         EffectsCheck.IsChecked = _settings.LiveEffects;
@@ -62,13 +64,8 @@ public partial class MainWindow : Window, IPageHost
         Wheel.State = _hsv; ValueBar.State = _hsv;
         Wheel.Picking += OnAccentPicking; ValueBar.Picking += OnAccentPicking;
         Wheel.Picked += OnAccentPicked; ValueBar.Picked += OnAccentPicked;
-        AppsPanel.Init(this);
-        DebloatAppsPanel.Init(this);
-        CleanerPanel.Init(this);
-        RestorePanel.Init(this);
         Apply.SetConsole(_settings.ShowConsole);
         Apply.ConsoleToggled += on => { _settings.ShowConsole = on; _settings.Save(); };
-        AppsPanel.ScanFinished += () => { if (HomePanel.Visibility == Visibility.Visible) RefreshHome(); };
         PageCrumb.MouseLeftButtonUp += (_, _) => { if (_page?.Section == PageDefs.Optimizations) SelectNav("hub"); };
         _builtAfter = SinceStart();
     }
@@ -82,12 +79,6 @@ public partial class MainWindow : Window, IPageHost
         var clock = Stopwatch.StartNew();
         var shownAfter = SinceStart();
         // Home's "can be freed" figure: the last result shows at once; a fresh scan runs first thing once the window is up.
-        CleanerPanel.Measured += total =>
-        {
-            HomeCleanSize.Text = CleanScan.Format(total);
-            HomeCleanText.Text = total > 0 ? "Temporary files and caches the PC Cleaner found. Nothing is deleted until you press Clean." : "Nothing to clean right now.";
-            _settings.LastCleanBytes = total; _settings.LastCleanAt = DateTime.Now; _settings.Save();
-        };
         if (_settings.LastCleanBytes >= 0)
         {
             HomeCleanSize.Text = CleanScan.Format(_settings.LastCleanBytes);
@@ -111,7 +102,10 @@ public partial class MainWindow : Window, IPageHost
             // and re-read them quietly once the window is up.
             probeCached = _settings.ProbeKey == _sys.ProbeKeyNow;
             if (probeCached) _sys.UseCachedProbe(_settings.ProbeSsd, _settings.ProbeRecall, _settings.ProbeGpus);
-            await Task.Run(() => Parallel.Invoke(() => { if (!probeCached) _sys.ProbeSlow(); }, Caches.RefreshTasks, Caches.RefreshAppx));
+            await Task.Run(() => Parallel.Invoke(
+                () => { if (!probeCached) StartClock.Time("hardware details", () => _sys.ProbeSlow()); },
+                () => StartClock.Time("task list", Caches.RefreshTasks),
+                () => StartClock.Time("app list", Caches.RefreshAppx)));
             if (!probeCached) SaveProbe(); Step("apps and tasks");
 
             SetSplash($"Choosing settings for your {_sys.CpuBrand} processor and {GpuBrand}…", 0.74);
@@ -149,14 +143,13 @@ public partial class MainWindow : Window, IPageHost
         StartSilentRecheck();
         PreloadSystemInfo();
         _ = BackgroundStartAsync(probeCached);
-        UtilitiesPanel.Init(this, _sys.IsLaptop);
         ShowSidebarPc();
         FindImproved();
         UpdateImproved();
         UpdatePutBack();
         Navigate("home");
         FadeOutSplash();
-        Log.Quiet($"Opened: code started after {App.CodeStartedAfter} ms, page layouts loaded after {_xamlAfter} ms, window built after {_builtAfter} ms, shown after {shownAfter} ms, ready after {SinceStart()} ms ({steps}probe {(probeCached ? "cached" : "read")}); graphics tier {RenderCapability.Tier >> 16}; slowest checks: " +
+        Log.Quiet($"Opened: code started after {App.CodeStartedAfter} ms, page layouts loaded after {_xamlAfter} ms, window built after {_builtAfter} ms, shown after {shownAfter} ms, ready after {SinceStart()} ms ({steps}probe {(probeCached ? "cached" : "read")}); graphics tier {RenderCapability.Tier >> 16}; parts: {StartClock.Report()}; slowest checks: " +
             string.Join(", ", slowChecks.OrderByDescending(x => x.Ms).Take(8).Select(x => $"{x.Id} {x.Ms} ms")));
 
         CheckReady.TrySetResult();
@@ -203,12 +196,7 @@ public partial class MainWindow : Window, IPageHost
         RefreshViews();
     }
 
-    /// <summary>Milliseconds since the program was started, for the "Opened" line in the log.</summary>
-    static long SinceStart()
-    {
-        try { return (long)(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds; }
-        catch { return -1; }
-    }
+    static long SinceStart() => StartClock.SinceStart();
 
     void SetSplash(string text, double progress)
     {
@@ -245,9 +233,10 @@ public partial class MainWindow : Window, IPageHost
                     SaveProbe();
                     if (HardwareLine != before) ShowSidebarPc();
                 });
-            await One(MonitorPanel.Preload);
-            await One(StartupPanel.LoadAsync);
-            await One(RestorePanel.LoadAsync);
+            await One(() => MonitorPanel.Preload());
+            await One(() => StartupPanel.LoadAsync());
+            await One(() => RestorePanel.LoadAsync());
+            await One(BuildRemainingPagesAsync);
             // the driver check asks Microsoft and AMD online, so it goes last
             await Task.Delay(2000);
             DriversPanel.Prefetch();
@@ -493,7 +482,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Shows one panel and hides the others.</summary>
     void ShowPanel(UIElement panel)
     {
-        foreach (UIElement p in new UIElement[] { HomePanel, SystemPanel, MonitorPanel, SearchPanel, HubPanel, TweakPanel, SettingsPanel, AppsPanel, DebloatAppsPanel, CleanerPanel, UtilitiesPanel, StartupPanel, RestorePanel, DriversPanel })
+        foreach (var p in new UIElement[] { HomePanel, SystemPanel, SearchPanel, HubPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()))
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         panel.BeginAnimation(OpacityProperty, null);   // pages switch instantly; the cards inside do a short rise
     }
@@ -864,11 +853,11 @@ public partial class MainWindow : Window, IPageHost
     void OnWindowKeyDown(object sender, KeyEventArgs e)
     {
         if (e.Key != Key.F || (Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
-        if (AppsPanel.Visibility == Visibility.Visible) { AppsPanel.FocusSearch(); e.Handled = true; return; }
-        if (DebloatAppsPanel.Visibility == Visibility.Visible) { DebloatAppsPanel.FocusSearch(); e.Handled = true; return; }
-        if (CleanerPanel.Visibility == Visibility.Visible) { CleanerPanel.FocusSearch(); e.Handled = true; return; }
-        if (StartupPanel.Visibility == Visibility.Visible) { StartupPanel.FocusSearch(); e.Handled = true; return; }
-        if (UtilitiesPanel.Visibility == Visibility.Visible) { UtilitiesPanel.FocusSearch(); e.Handled = true; return; }
+        if (_appsPage is { Visibility: Visibility.Visible } apps) { apps.FocusSearch(); e.Handled = true; return; }
+        if (_debloatAppsPage is { Visibility: Visibility.Visible } winApps) { winApps.FocusSearch(); e.Handled = true; return; }
+        if (_cleanerPage is { Visibility: Visibility.Visible } cleaner) { cleaner.FocusSearch(); e.Handled = true; return; }
+        if (_startupPage is { Visibility: Visibility.Visible } startup) { startup.FocusSearch(); e.Handled = true; return; }
+        if (_utilitiesPage is { Visibility: Visibility.Visible } utilities) { utilities.FocusSearch(); e.Handled = true; return; }
         TextBox? box = TweakPanel.Visibility == Visibility.Visible ? SearchBox
                      : SearchPanel.Visibility == Visibility.Visible ? SearchAllBox : null;
         if (box == null) return;
@@ -1163,7 +1152,7 @@ public partial class MainWindow : Window, IPageHost
     /// </summary>
     bool DriversInstalling()
     {
-        if (!DriversPanel.IsInstalling) return false;
+        if (_driversPage is not { IsInstalling: true }) return false;
         Dialogs.Info(this, "Drivers are installing", "Wait until the Drivers page has finished installing, then try again.");
         return true;
     }
@@ -1705,7 +1694,7 @@ public partial class MainWindow : Window, IPageHost
     void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         // a driver install is never cut off: Windows could be left with a half-installed driver
-        if (DriversPanel.IsInstalling)
+        if (_driversPage is { IsInstalling: true })
         {
             e.Cancel = true;
             Dialogs.Info(this, "Drivers are installing", "TrapShack can close once the driver install has finished. It only takes a few minutes.");
@@ -1718,13 +1707,13 @@ public partial class MainWindow : Window, IPageHost
             Dialogs.Info(this, "TrapShack is still working", "TrapShack can close once it has finished changing settings. To stop early, press Stop in the progress panel.");
             return;
         }
-        if (_closeConfirmed || !(_busy || CleanerPanel.Busy)) return;
+        if (_closeConfirmed || !(_busy || _cleanerPage is { Busy: true })) return;
         if (!Dialogs.Confirm(this, "TrapShack is still working",
                 "Changes are still being applied. Closing now could leave a setting half-done.\n\nWait until it finishes, or close anyway?",
                 "Close anyway", "Wait"))
         { e.Cancel = true; return; }
         StopSensors();
-        MonitorPanel.Shutdown();
+        _monitorPage?.Shutdown();
     }
 
     // =============================================================================================
@@ -1928,8 +1917,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Reads hardware details and starts the sensors quietly after startup, so System info opens instantly.</summary>
     void PreloadSystemInfo()
     {
-        _infoTask ??= Task.Run(() => HardwareInfo.Collect(_sys));
-        MonitorPanel.Init(_sys);   // the sensors themselves start a few seconds later (BackgroundStartAsync)
+        _infoTask ??= Task.Run(() => HardwareInfo.Collect(_sys));   // the sensors start a few seconds later (BackgroundStartAsync)
     }
 
     async void ShowSystem()
@@ -2094,7 +2082,7 @@ public partial class MainWindow : Window, IPageHost
         await InstallUpdateAsync();
     }
 
-    void StopSensors() => MonitorPanel.Hide();
+    void StopSensors() => _monitorPage?.Hide();
 
     readonly HsvState _hsv = new();
 

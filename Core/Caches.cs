@@ -97,6 +97,15 @@ public static class Caches
         try
         {
             var provisioned = ProvisionedViaRegistry();
+            // asking Windows directly takes milliseconds; PowerShell is the fallback (and gives the same list)
+            if (provisioned != null && Shell.DryRunner == null && AppxList.Read() is { } direct)
+            {
+                var folders = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                foreach (var (name, home) in direct) if (home.Length > 0) folders[name] = home;
+                var all = direct.Select(p => p.Name).Concat(provisioned).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                lock (Gate) { _appx = all; _appxHome = folders; AppxValid = true; }
+                return;
+            }
             var r = Shell.PowerShell(
                 "Get-AppxPackage -AllUsers | ForEach-Object { 'I|' + $_.Name + '|' + $_.InstallLocation }" +
                 (provisioned == null ? "\nGet-AppxProvisionedPackage -Online | ForEach-Object { 'P|' + $_.DisplayName }" : ""));

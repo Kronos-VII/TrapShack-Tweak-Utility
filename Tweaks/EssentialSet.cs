@@ -46,13 +46,14 @@ public static partial class Catalog
         }
     }
 
-    /// <summary>Asked through PowerShell, so the answer is kept for a few minutes (see SlowCheck).</summary>
+    /// <summary>It can take a while to ask, so the answer is kept for a few minutes (see SlowCheck).</summary>
     static int? DefenderSampleConsent() => SlowCheck.Get<int?>("defender.samples", ReadDefenderSampleConsent);
 
     static int? ReadDefenderSampleConsent()
     {
         try
         {
+            if (Shell.DryRunner == null && WindowsAnswers.DefenderSamples(out var direct)) return direct;
             var r = Shell.PowerShell("(Get-MpPreference -ErrorAction Stop).SubmitSamplesConsent", 30_000);
             return r.ExitCode == 0 && int.TryParse(r.Output.Trim(), out var n) ? n : null;
         }

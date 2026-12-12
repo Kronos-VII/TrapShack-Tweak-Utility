@@ -46,7 +46,7 @@ public partial class MainWindow
 
             if (_updateOffered == info.Tag) return;   // already asked about this one while the app has been open
             // wait for a quiet moment: no batch running, no other dialog open
-            while (_busy || DriversPanel.IsInstalling || OwnedWindows.Count > 0 || BusyOverlay.Visibility == Visibility.Visible)
+            while (_busy || _driversPage is { IsInstalling: true } || OwnedWindows.Count > 0 || BusyOverlay.Visibility == Visibility.Visible)
                 await Task.Delay(2000);
             _updateOffered = info.Tag;
             Log.Info("Update available: " + info.Tag);

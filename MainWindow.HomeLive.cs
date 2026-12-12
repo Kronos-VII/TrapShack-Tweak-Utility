@@ -48,11 +48,12 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized) return;
         // while another window is in front (a game, say), the figures update every 10 seconds instead of every 2
         if (!IsActive && ++_liveSkip % 5 != 0) return;
-        var r = await MonitorPanel.ReadOnceAsync();
+        if (_monitorPage == null) return;   // the sensors start a few seconds after the window
+        var r = await _monitorPage.ReadOnceAsync();
         if (!HomePanel.IsVisible) return;
         if (r == null)
         {
-            if (MonitorPanel.SensorsFailed)
+            if (_monitorPage.SensorsFailed)
             {
                 _liveTimer.Stop();
                 LiveCpuSub.Text = LiveGpuSub.Text = "Sensors unavailable on this PC";

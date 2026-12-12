@@ -142,16 +142,19 @@ public static partial class Catalog
     }
 
     static bool ReservedStorageOff() => SlowCheck.Get("reserved-storage.off", () =>
-        Shell.PowerShell("(Get-WindowsReservedStorageState).ReservedStorageState", 60_000).Output.Trim().Equals("Disabled", StringComparison.OrdinalIgnoreCase));
+        (Shell.DryRunner == null ? WindowsAnswers.ReservedStorageOn() : null) is { } on ? !on : Shell.PowerShell("(Get-WindowsReservedStorageState).ReservedStorageState", 60_000).Output.Trim().Equals("Disabled", StringComparison.OrdinalIgnoreCase));
 
     static bool BitLockerOff() => SlowCheck.Get("bitlocker.off", () => BitLockerState() is "off" or "decrypting" or "none");
 
     /// <summary>
-    /// Asks Windows the few questions that need PowerShell (several seconds each) all at once, so the answers are ready
+    /// Asks Windows the few questions that can take a while (seconds each when only PowerShell can answer) all at once, so the answers are ready
     /// by the time the app reads what is already applied. Only reads; the answers are the same ones the checks give.
     /// </summary>
     public static void WarmSlowChecks() =>
-        Parallel.Invoke(() => ReservedStorageOff(), () => BitLockerOff(), () => DefenderSampleConsent());
+        Parallel.Invoke(
+            () => StartClock.Time("reserved storage", () => ReservedStorageOff()),
+            () => StartClock.Time("BitLocker", () => BitLockerOff()),
+            () => StartClock.Time("Defender samples", () => DefenderSampleConsent()));
 
     /// <summary>The system drive's BitLocker volume, through the WMI class every Windows edition has (device encryption included).</summary>
     const string BitLockerVolume =
@@ -161,6 +164,7 @@ public static partial class Catalog
     /// <summary>"none" (no BitLocker here), "off" (fully decrypted), "decrypting", or "on" (encrypted, encrypting or paused).</summary>
     static string BitLockerState()
     {
+        if (Shell.DryRunner == null && WindowsAnswers.BitLocker() is { } direct) return direct;
         var r = Shell.PowerShell(BitLockerVolume +
             "if (-not $v) { 'none'; exit 0 }" +
             "$c = (Invoke-CimMethod -InputObject $v -MethodName GetConversionStatus).ConversionStatus;" +
