@@ -17,6 +17,10 @@ public static class WorkArea
     {
         var src = HwndSource.FromHwnd(new WindowInteropHelper(w).Handle);
         src?.AddHook(WndProc);
+        // Windows 11 rounds the corners itself, smooth and with its usual shadow, and squares them again when the window is
+        // maximised or snapped. Windows 10 doesn't know this value and keeps its own square look.
+        var round = 2;
+        try { DwmSetWindowAttribute(new WindowInteropHelper(w).Handle, 33, ref round, sizeof(int)); } catch (Exception ex) { TrapShack.Core.Log.Error("Rounded corners: " + ex.Message); }
     }
 
     static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -45,6 +49,7 @@ public static class WorkArea
     [StructLayout(LayoutKind.Sequential)]
     struct MONITORINFO { public int cbSize; public RECT rcMonitor, rcWork; public uint dwFlags; }
 
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);
     [DllImport("user32.dll")] static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO info);
 }

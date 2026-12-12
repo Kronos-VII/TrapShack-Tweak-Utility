@@ -111,7 +111,7 @@ public sealed class DriverOffer
     /// <summary>The device's current third-party driver package (oemNN.inf), backed up before installing.</summary>
     public string InfToBackup { get; set; } = "";
     /// <summary>The Windows Update object (COM). Only touched on background threads.</summary>
-    public object? WuUpdate { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore] public object? WuUpdate { get; set; }
     public string WuUpdateId { get; set; } = "";
     public string DownloadUrl { get; set; } = "";
     /// <summary>What the maker says about this driver, and a link to its notes (https only).</summary>
@@ -174,7 +174,7 @@ public sealed class ScanResult
 {
     public PcProfile Pc { get; set; } = new();
     public List<DriverOffer> Offers { get; set; } = new();
-    public List<MakerTool> Tools { get; set; } = new();
+    [System.Text.Json.Serialization.JsonIgnore] public List<MakerTool> Tools { get; set; } = new();
     public List<DeviceInfo> UpToDate { get; set; } = new();
     /// <summary>Things worth knowing (a policy blocking Windows Update drivers, no internet, a restart pending...).</summary>
     public List<string> Notes { get; set; } = new();
@@ -184,4 +184,43 @@ public sealed class ScanResult
     /// <summary>The policy was lifted for this scan (so installs must lift it too).</summary>
     public bool PolicyLifted { get; set; }
     public DateTime ScannedAt { get; set; } = DateTime.Now;
+}
+
+/// <summary>
+/// The last scan, kept between runs so the Drivers page opens with it instead of scanning again. It is only for showing:
+/// nothing is ever installed from it (the page scans again first), and the maker apps are looked up fresh.
+/// </summary>
+public static class LastScan
+{
+    static string FilePath => Path.Combine(Log.Dir, "Drivers", "last-scan.json");
+    static readonly System.Text.Json.JsonSerializerOptions Options = new() { IgnoreReadOnlyProperties = true };
+
+    public static string ToJson(ScanResult r) => System.Text.Json.JsonSerializer.Serialize(r, Options);
+    public static ScanResult? FromJson(string json) => System.Text.Json.JsonSerializer.Deserialize<ScanResult>(json, Options);
+
+    public static void Save(ScanResult r)
+    {
+        if (!r.WindowsUpdateOk || r.PolicyBlocked) return;   // half a scan isn't worth remembering
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
+            SafeFile.Write(FilePath, ToJson(r));
+        }
+        catch (Exception ex) { Log.Error("[Drivers] Couldn't save the last scan: " + ex.Message); }
+    }
+
+    public static ScanResult? Load()
+    {
+        try
+        {
+            if (!File.Exists(FilePath)) return null;
+            var r = FromJson(SafeFile.Read(FilePath));
+            // another Windows build has other drivers, so an old list would be wrong
+            if (r == null || !r.Pc.WindowsBuild.StartsWith(Environment.OSVersion.Version.Build.ToString())) return null;
+            AppFinder.Prime();
+            r.Tools = DriverScanner.MakerTools(r.Pc);
+            return r;
+        }
+        catch (Exception ex) { Log.Error("[Drivers] Couldn't read the last scan: " + ex.Message); return null; }
+    }
 }

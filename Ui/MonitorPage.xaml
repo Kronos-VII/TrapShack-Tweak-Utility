@@ -14,7 +14,7 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:MonitorDeviceVM}">
-            <Border Style="{StaticResource GlassCard}" CornerRadius="26" Padding="24,22,24,18"
+            <Border Style="{StaticResource GlassCard}" Padding="24,22,24,18"
                     ui:Fx.Glow="True">
                 <StackPanel>
                     <!-- device -->
@@ -94,7 +94,7 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="36,8,36,20">
+        <StackPanel Grid.Row="0" Margin="36,8,36,24">
             <TextBlock Text="MY PC" Style="{StaticResource AccentEyebrow}"/>
             <TextBlock Text="Temperatures" Style="{StaticResource PageTitleText}"/>
             <TextBlock x:Name="Note" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"

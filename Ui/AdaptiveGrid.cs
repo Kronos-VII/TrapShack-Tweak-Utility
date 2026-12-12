@@ -26,6 +26,19 @@ public sealed class AdaptiveGrid : Panel
         nameof(RowHeight), typeof(double), typeof(AdaptiveGrid),
         new FrameworkPropertyMetadata(0.0, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
 
+    public static readonly DependencyProperty FillLastProperty = DependencyProperty.Register(
+        nameof(FillLast), typeof(bool), typeof(AdaptiveGrid),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
+
+    /// <summary>In a list of rows: an odd last one runs across the whole width, so a list never ends in an empty hole.</summary>
+    public bool FillLast { get => (bool)GetValue(FillLastProperty); set => SetValue(FillLastProperty, value); }
+
+    /// <summary>Set on everything in the bottom row, so a row can leave out the line under it.</summary>
+    public static readonly DependencyProperty LastRowProperty = DependencyProperty.RegisterAttached(
+        "LastRow", typeof(bool), typeof(AdaptiveGrid), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+    public static bool GetLastRow(DependencyObject o) => (bool)o.GetValue(LastRowProperty);
+    public static void SetLastRow(DependencyObject o, bool value) => o.SetValue(LastRowProperty, value);
+
     /// <summary>How many columns to aim for.</summary>
     public int Columns { get => (int)GetValue(ColumnsProperty); set => SetValue(ColumnsProperty, value); }
 
@@ -55,7 +68,7 @@ public sealed class AdaptiveGrid : Panel
         for (var i = 0; i < total; i += cols)
         {
             var n = Math.Min(cols, total - i);
-            var across = RowHeight > 0 ? cols : n;
+            var across = RowHeight > 0 && !FillLast ? cols : n;
             yield return (i, n, Math.Max(0, (width - Gap * (across - 1)) / across));
         }
     }
@@ -112,7 +125,10 @@ public sealed class AdaptiveGrid : Panel
         {
             var (start, n, cell) = rows[k];
             for (var j = 0; j < n; j++)
+            {
+                if (RowHeight > 0) SetLastRow(visible[start + j], k == rows.Count - 1);
                 visible[start + j].Arrange(new Rect(j * (cell + Gap), y, cell, heights[k]));
+            }
             y += heights[k] + Gap;
         }
         return finalSize;

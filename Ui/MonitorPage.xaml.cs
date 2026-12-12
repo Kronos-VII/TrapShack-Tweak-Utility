@@ -75,7 +75,7 @@ public sealed class MonitorDeviceVM : Notify
 
 /// <summary>
 /// Live temperatures and load: one card per device, each with its figure, a minute of history and the details.
-/// Sensors start quietly at app startup, and only update while this page is open.
+/// Sensors start with the app, and only update while this page is open.
 /// </summary>
 public partial class MonitorPage : UserControl
 {
@@ -105,8 +105,8 @@ public partial class MonitorPage : UserControl
 
     async Task StartAsync()
     {
-        _sensors = new Sensors();
-        _failed = !await Task.Run(() => _sensors.Start());
+        _sensors = await Sensors.StartEarly();
+        _failed = _sensors.Problem != null;
     }
 
     public async void Show()
@@ -131,8 +131,7 @@ public partial class MonitorPage : UserControl
     /// <summary>One reading for Home's live cards. Returns null while the sensors start, or if they can't.</summary>
     public async Task<List<SensorReading>?> ReadOnceAsync()
     {
-        if (_start == null) return null;   // the app starts the sensors a few seconds after opening; never earlier
-        await _start;
+        await Preload();
         if (_failed || _sensors == null || _busy) return null;
         _busy = true;
         try { return await Task.Run(() => _sensors.Read()); }

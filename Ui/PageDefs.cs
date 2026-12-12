@@ -18,7 +18,7 @@ public static class PageDefs
         new("winapps", "Debloat apps", "Remove the apps Windows came with. Each one is labelled, and the ones Windows needs are locked.", "\uE7B8", Debloat),
         new("apps", "Apps", "Install game launchers, the runtimes games need, and everyday apps.", "\uE71D", Debloat),
 
-        // Optimizations hub, in this order.
+        // Optimize, in this order.
         new("gaming", "Gaming & Performance", "Low-risk changes for a snappier PC, matched to your hardware.", "\uE7FC", Optimizations),
         new("privacy", "Privacy & Security", "Telemetry, Windows AI, app permissions and security options.", "\uE72E", Optimizations),
         new("notifications", "Notifications", "Which Windows notifications and nags you see.", "\uE7E7", Optimizations),
@@ -30,9 +30,9 @@ public static class PageDefs
 
     /// <summary>Every Optimizations area on one page: the areas are listed on the left, gaming first, updates last.</summary>
     public static readonly PageDef OptimizationsPage = new("optimizations", "Optimizations",
-        "Every optimization in one place. Picks for this PC are marked Recommended.", "\uE945", Optimizations);
+        "Make Windows faster, quieter and more private. Pick a list on the left.", "\uE945", Optimizations);
 
-    /// <summary>The order of the areas: the tabs, the overview and search results.</summary>
+    /// <summary>The order of the areas: the list on the left and the search results.</summary>
     public static readonly string[] AreaOrder = { "gaming", "privacy", "notifications", "power", "sound", "updates", "customize" };
 
     public static PageDef Get(string key) => key == OptimizationsPage.Key ? OptimizationsPage : All.First(p => p.Key == key);

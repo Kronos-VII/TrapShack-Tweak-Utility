@@ -72,13 +72,15 @@ public partial class MainWindow : Window, IPageHost
 
     async void OnLoaded(object sender, RoutedEventArgs e)
     {
+        _ = Sensors.StartEarly();   // beside the checks below, so Home opens with temperatures
         var clock = Stopwatch.StartNew();
         var shownAfter = SinceStart();
         // Home's "can be freed" figure: the last result shows at once; a fresh scan runs first thing once the window is up.
         if (_settings.LastCleanBytes >= 0)
         {
             SetFigure(HomeCleanSize, HomeCleanUnit, CleanScan.Format(_settings.LastCleanBytes));
-            HomeCleanText.Text = "from the last scan, checking again";
+            HomeCleanText.Text = "Caches and temporary files";
+            Highlight(HomeCleanGo, _settings.LastCleanBytes > 0);
         }
         // the splash glow pulses until the app is ready (started here, in code, so it can be stopped for good)
         if (Fx.On)
@@ -221,7 +223,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>
     /// Work that isn't needed to show the app, done once the window is up, one job at a time so the first seconds stay
     /// smooth: PC Cleaner's quick look (Home's "can be freed"), the installed-apps scan, the slow hardware re-check (when
-    /// cached), the temperature sensors, then the lists of the My PC pages. Opening a page earlier simply starts its own
+    /// cached), then the lists of the My PC pages. Opening a page earlier simply starts its own
     /// job straight away. Everything here only reads.
     /// </summary>
     async Task BackgroundStartAsync(bool probeCached)
@@ -231,11 +233,12 @@ public partial class MainWindow : Window, IPageHost
         {
             try { await Task.WhenAny(job(), Task.Delay(TimeSpan.FromSeconds(maxSeconds))); }
             catch (Exception ex) { Log.Error("Background start: " + ex.Message); }
-            await Task.Delay(400);   // a short breath between jobs
+            await Task.Delay(150);   // a short breath between jobs
         }
         try
         {
-            await Task.Delay(1200);
+            await Task.Delay(400);
+            _ = DriversPanel;   // shows what the last check found, at once
             await One(QuietCleanerScanAsync, 30);
             await One(() => AppsPanel.ScanAsync());
             if (probeCached)
@@ -246,12 +249,11 @@ public partial class MainWindow : Window, IPageHost
                     SaveProbe();
                     if (HardwareLine != before) ShowStatusPc();
                 });
-            await One(() => MonitorPanel.Preload());
             await One(() => StartupPanel.LoadAsync());
             await One(() => RestorePanel.LoadAsync());
             await One(BuildRemainingPagesAsync);
             // the driver check asks Microsoft and AMD online, so it goes last
-            await Task.Delay(2000);
+            await Task.Delay(500);
             DriversPanel.Prefetch();
         }
         catch (Exception ex) { Log.Error("Background start: " + ex.Message); }
@@ -277,7 +279,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Shown once, the first time the app runs.</summary>
     async Task ShowWelcomeAsync()
     {
-        var pending = _vms.Count(v => v.V.Fit == Fit.Recommended && !v.IsOn);
+        var pending = _vms.Count(v => InHomeSet(v) && !v.T.OneShot && !v.IsOn);   // the same count as Home's
         var locked = _vms.Count(v => v.V.Fit == Fit.Unavailable && !v.IsOn);
         var gpu = _sys.Gpus.Count > 0 ? string.Join(" + ", _sys.Gpus.Take(2)) : "Graphics not detected";
 
@@ -303,6 +305,7 @@ public partial class MainWindow : Window, IPageHost
     const string ResetKey = "app.reset/";            // how many times Windows switched it back after TrapShack set it
     const string ResetNotedKey = "app.reset-noted/"; // the current switch-back has been counted
     const string KeepWindowsKey = "app.keep-windows/";// you pressed "Keep as is" for it
+    const string CantKey = "app.cant/";               // this PC did not take it when it was applied (on which Windows build)
     const string RanKey = "app.ran/";                 // when a one-time action last ran
 
     /// <summary>
@@ -316,9 +319,31 @@ public partial class MainWindow : Window, IPageHost
         if (v.Fit != Fit.Recommended) return v;
         if (_engine.State.Has(KeepWindowsKey + t.Id))
             return Verdict.Opt("You chose to keep Windows' own setting here, so Apply recommended leaves it out. You can still switch it on.");
+        if (_engine.State.Get(CantKey + t.Id) == WindowsBuild)
+            return Verdict.Opt("This PC didn't take this setting when it was applied, so Apply recommended leaves it out. You can still try its switch, and it is offered again after a big Windows update.");
         if (int.TryParse(_engine.State.Get(ResetKey + t.Id), out var resets) && resets >= 2)
             return Verdict.Opt("Windows switches this back by itself on this PC, so Apply recommended leaves it out. You can still switch it on.");
         return v;
+    }
+
+    static string WindowsBuild => Environment.OSVersion.Version.Build.ToString();
+
+    /// <summary>
+    /// After an apply: settings this PC refused, or that read as off again once everything was done, stop counting as
+    /// recommended here. Home then says everything is on when everything this PC can take is on.
+    /// </summary>
+    int LeaveOutWhatThisPcCant(IEnumerable<TweakVM> tried)
+    {
+        if (!Privileges.IsAdmin) return 0;   // then it isn't the PC that refused
+        var refused = tried.Where(v => !v.T.OneShot && !v.IsOn && v.V.Fit == Fit.Recommended).ToList();
+        foreach (var v in refused)
+        {
+            _engine.State.Set(CantKey + v.T.Id, WindowsBuild);
+            _engine.State.Remove(SeenOnKey + v.T.Id);
+            v.SetVerdict(Judge(v.T));
+            Log.Info($"Left out from now on: {v.T.Title}. This PC did not take it.");
+        }
+        return refused.Count;
     }
 
     /// <summary>True when a one-time action (Disk Cleanup, temporary files) has run here before. Apply recommended then leaves it alone.</summary>
@@ -373,7 +398,7 @@ public partial class MainWindow : Window, IPageHost
     void OnStatusPcClick(object sender, RoutedEventArgs e) => SelectNav("system");
 
     /// <summary>A section of the top menu: its pill, its row of tabs, and the page it opens on.</summary>
-    sealed record NavSection(RadioButton Pill, string Main, FrameworkElement Tabs);
+    sealed record NavSection(RadioButton Pill, string Main, FrameworkElement? Tabs);
     readonly List<NavSection> _sections = new();
     readonly Dictionary<string, NavSection> _sectionOf = new();
     readonly Dictionary<UIElement, TabSlot?> _slots = new();
@@ -387,7 +412,10 @@ public partial class MainWindow : Window, IPageHost
             rb.PreviewMouseLeftButtonDown += OnNavReclick;
         }
         Section(TopDebloat, ("debloat", "Windows settings"), ("winapps", "Debloat apps"));
-        Section(TopOptimize, new[] { ("hub", "Overview") }.Concat(PageDefs.AreaOrder.Select(a => (a, PageDefs.Get(a).Title))).ToArray());
+        // Optimize is one page: its areas are the list on the left, so it has no tabs
+        var optimize = new NavSection(TopOptimize, "optimize", null);
+        _sections.Add(optimize);
+        foreach (var key in PageDefs.AreaOrder.Append("optimize")) _sectionOf[key] = optimize;
         Section(TopMyPc, ("cleaner", "PC Cleaner"), ("drivers", "Drivers"), ("startup", "Startup apps"), ("temps", "Temperatures"), ("system", "System info"));
         Section(TopTools, ("utilities", "Utilities"), ("restore", "Restore points"));
 
@@ -421,7 +449,7 @@ public partial class MainWindow : Window, IPageHost
     {
         if (!_loaded || sender is not RadioButton rb || rb.IsChecked != true || !_navKeys.TryGetValue(rb, out var key)) return;
         if (key == "settings") ShowSettingsSection(SettingsSections[0].Key);
-        else if (key is "hub" or "debloat") Navigate(key);
+        else if (key == "debloat") Navigate(key);
     }
 
     void OnNavChecked(object sender, RoutedEventArgs e)
@@ -432,7 +460,7 @@ public partial class MainWindow : Window, IPageHost
 
     void SelectNav(string key)
     {
-        if (!_navByKey.TryGetValue(key, out var rb)) return;
+        if (!_navByKey.TryGetValue(key, out var rb)) { if (_sectionOf.ContainsKey(key)) Navigate(key); return; }   // Optimize and its areas
         if (rb.IsChecked == true) Navigate(key);
         else rb.IsChecked = true;
     }
@@ -473,7 +501,8 @@ public partial class MainWindow : Window, IPageHost
     {
         var w = ShellGrid.ActualWidth;
         foreach (RadioButton pill in TopNav.Children) pill.Padding = new Thickness(w < 1120 ? 12 : 19, 0, w < 1120 ? 12 : 19, 0);
-        Resources["HomePad"] = new Thickness(w < 1200 ? 16 : 28, 0, w < 1200 ? 14 : 28, 0);
+        Resources["HomePad"] = w < 1200 ? new Thickness(16) : new Thickness(24, 20, 24, 20);
+        Resources["HomeRow"] = w < 1200 ? 212.0 : 232.0;
         FitPageSearch();
     }
 
@@ -483,10 +512,10 @@ public partial class MainWindow : Window, IPageHost
         if (Stage.IsVisible) Backdrop.StageTop = Math.Round(Stage.TranslatePoint(new Point(0, HomePanel.VerticalOffset), ShellGrid).Y);
     }, DispatcherPriority.Loaded);
 
-    /// <summary>In a small window the page's search box is a small button until it is used; then it opens over the tabs.</summary>
+    /// <summary>In a small window the page's search box is a small button until it is used; then it opens to its full width.</summary>
     void FitPageSearch()
     {
-        var small = ShellGrid.ActualWidth < 1400 && IsOptimizations && !SearchBox.IsKeyboardFocusWithin && SearchBox.Text.Length == 0;
+        var small = ShellGrid.ActualWidth < 1180 && !SearchBox.IsKeyboardFocusWithin && SearchBox.Text.Length == 0;
         PageSearch.Width = small ? 42 : 236;
         SearchHint.Visibility = small || SearchBox.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
     }
@@ -538,15 +567,10 @@ public partial class MainWindow : Window, IPageHost
         if (((FrameworkElement)sender).Tag is string key) SelectNav(key);
     }
 
-    void OnHubRowClick(object sender, RoutedEventArgs e)
-    {
-        if (((FrameworkElement)sender).Tag is string key) SelectNav(key);
-    }
-
     /// <summary>Shows one panel and hides the others.</summary>
     void ShowPanel(UIElement panel)
     {
-        foreach (var p in new UIElement[] { HomePanel, SystemPanel, SearchPanel, HubPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()))
+        foreach (var p in new UIElement[] { HomePanel, SystemPanel, SearchPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()))
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         PlaceTabs(panel);
         ShowLight();
@@ -573,7 +597,7 @@ public partial class MainWindow : Window, IPageHost
             case "startup": ShowPanel(StartupPanel); _ = StartupPanel.LoadAsync(); break;
             case "restore": ShowPanel(RestorePanel); _ = RestorePanel.LoadAsync(); break;
             case "search": ShowPanel(SearchPanel); RunGlobalSearch(); _ = Dispatcher.BeginInvoke(() => SearchAllBox.Focus(), DispatcherPriority.Input); break;
-            case "hub": _page = PageDefs.OptimizationsPage; _cat = null; ShowPanel(HubPanel); HubPanel.ScrollToTop(); RefreshHub(); break;
+            case "optimize": ShowTweakPage(PageDefs.OptimizationsPage, _area); break;
             default:
                 var pd = PageDefs.Get(key);
                 if (pd.Section == PageDefs.Optimizations) ShowTweakPage(PageDefs.OptimizationsPage, key);
@@ -582,55 +606,27 @@ public partial class MainWindow : Window, IPageHost
         }
     }
 
-    /// <summary>A page of settings: Debloat (its categories on the left), or one Optimize area (its groups, full width).</summary>
+    string _area = PageDefs.AreaOrder[0];   // the Optimize area last open
+
+    /// <summary>A page of settings: Debloat or Optimize, with its categories on the left and the chosen one beside them.</summary>
     void ShowTweakPage(PageDef page, string? area = null)
     {
         _page = page;
         ShowPanel(TweakPanel);
-        var shown = area != null ? PageDefs.Get(area) : page;
-        PageCrumb.Text = area != null ? "OPTIMIZE" : "DEBLOAT";
-        PageTitle.Text = area != null ? shown.Title : "Windows settings";
-        PageSubtitle.Text = shown.Subtitle;
-        PageSubtitle.ToolTip = shown.Subtitle;
-        RailPane.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
-        RailCol.Width = new GridLength(area != null ? 0 : 232);
-        RailGap.Width = new GridLength(area != null ? 0 : 24);
+        PageCrumb.Text = area != null ? "PERFORMANCE" : "DEBLOAT";
+        PageTitle.Text = area != null ? "Optimize" : "Windows settings";
+        PageSubtitle.ToolTip = PageSubtitle.Text = page.Subtitle;
+        PageTabs.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
+        PageApplyBtn.ToolTip = area != null ? "Turns on what is recommended for this PC on every list here except Customization, which has its own button"
+                                            : "Turns on what is recommended for this PC on this page";
         _cat = area;
+        if (area != null) _area = area;
         SearchBox.Text = "";
         TweakScroll.ScrollToTop();
         FitPageSearch();
 
         ApplyPageView();
         UpdatePageProgress();
-    }
-
-    /// <summary>The Optimize overview: every area with how many of its recommended settings are on.</summary>
-    void RefreshHub()
-    {
-        HubBlurb.Text = "Pick an area. The number shows how many of its recommended settings are on.";
-        var rows = new List<HubRow>();
-        foreach (var p in PageDefs.AreaOrder.Select(PageDefs.Get))
-        {
-            var items = _vms.Where(v => v.PageKey == p.Key).ToList();
-            if (items.Count == 0) continue;
-            var st = Stats(items);
-            var on = st.Total - st.Default;
-            var groups = string.Join(", ", items.Select(v => v.Group).Distinct());
-            rows.Add(st.RecTotal > 0
-                ? new HubRow(p.Key, p.Title, groups, p.Glyph, st.RecDone.ToString(), $" of {st.RecTotal} on", $"Recommended settings that are on. {on} of all {st.Total} here are on.", (double)st.RecDone / st.RecTotal)
-                : new HubRow(p.Key, p.Title, groups, p.Glyph, on.ToString(), $" of {st.Total} on", "Nothing here is recommended for everyone: pick what you like.", st.Total == 0 ? 0 : (double)on / st.Total));
-        }
-        // the first area (Gaming & Performance) is the big card on the left; the others fill a 3 x 2 grid beside it
-        var featured = rows.Count >= 4 ? rows[0] : null;
-        HubFeatured.Content = featured;
-        HubFeatured.Visibility = featured != null ? Visibility.Visible : Visibility.Collapsed;
-        HubFeaturedCol.Width = featured != null ? new GridLength(1.15, GridUnitType.Star) : new GridLength(0);
-        HubGapCol.Width = featured != null ? new GridLength(14) : new GridLength(0);
-        HubList.ItemsSource = featured != null ? rows.Skip(1).ToList() : rows;
-        // the same settings the button beside it applies: every area except Customization
-        var s = Stats(_vms.Where(CurrentScope() ?? (_ => false)).ToList());
-        HubSummary.Text = s.RecTotal == 0 ? "" : $"{s.RecDone} of {s.RecTotal} on";
-        HubApplyBtn.IsEnabled = s.RecDone < s.RecTotal;
     }
 
     void OnSearchAllChanged(object sender, TextChangedEventArgs e) => RunGlobalSearch();
@@ -815,12 +811,34 @@ public partial class MainWindow : Window, IPageHost
                     var rows = BuildRows(cat.Items.Where(v => v.Group == g), _ => true, "");
                     if (rows.Count > 0) groups.Add(new PaneGroup(g, rows.Count.ToString(), names.Count > 1, rows));
                 }
+                groups = Tidy(groups);
             }
             else groups.Add(new PaneGroup(cat.Title, "", false, BuildRows(cat.Items, _ => true, "")));
         }
         ShowRows(_searching ? null : $"{_page?.Key}|{_cat}", groups);
         PanelEmpty.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateCategoryHeader();
+    }
+
+    /// <summary>
+    /// Keeps an area easy to read: what this PC doesn't have goes to the end under its own heading, and groups with a single
+    /// setting share one list instead of a panel each. Nothing is left out.
+    /// </summary>
+    static List<PaneGroup> Tidy(List<PaneGroup> groups)
+    {
+        static bool Missing(object row) => row is TweakVM { FitKind: nameof(Fit.Unavailable) };
+        var missing = groups.SelectMany(g => g.Rows).Where(Missing).ToList();
+        var kept = groups.Select(g => g.Rows.Where(r => !Missing(r)).ToList() is var rows ? g with { Rows = rows, Count = rows.Count.ToString() } : g)
+                         .Where(g => g.Rows.Count > 0).ToList();
+        var single = kept.Where(g => g.Rows.Count == 1).ToList();
+        if (single.Count > 1)
+        {
+            kept.RemoveAll(single.Contains);
+            var rows = single.SelectMany(g => g.Rows).ToList();
+            kept.Add(new PaneGroup(kept.Count == 0 ? "Settings" : "More settings", rows.Count.ToString(), true, rows));
+        }
+        if (missing.Count > 0) kept.Add(new PaneGroup("Not on this PC", missing.Count.ToString(), true, missing));
+        return kept;
     }
 
     // Each category's rows are built once and kept (hidden while another category shows), so going back to a page is
@@ -859,8 +877,6 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_page == null) return;
         var q = SearchBox.Text.Trim();
-        // an Optimize area has its name at the top of the page already; Debloat shows the category you picked
-        CatHeader.Visibility = _searching || !IsOptimizations ? Visibility.Visible : Visibility.Collapsed;
         if (_searching)
         {
             CatGlyph.Text = "\uE721";
@@ -904,6 +920,7 @@ public partial class MainWindow : Window, IPageHost
         if (((FrameworkElement)sender).DataContext is not RailItem r) return;
         if (r.Key == _cat && !_searching) return;
         _cat = r.Key;
+        if (IsOptimizations) _area = r.Key;
         if (_searching) SearchBox.Text = "";   // re-runs the view
         else ApplyPageView();
         TweakScroll.ScrollToTop();
@@ -981,14 +998,15 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_page == null) return;
         var items = PageItems(_page);
-        var st = Stats(items);
+        // Customization is taste: it is never counted against the page unless it is the area that is open
+        var st = Stats(IsOptimizations && _cat != "customize" ? items.Where(PageScope()).ToList() : items);
 
         StatRec.Text = st.RecTotal > 0 ? $"{st.RecDone} of {st.RecTotal}" : "none here";
         StatDef.Text = st.Default.ToString();
         StatCustom.Text = st.Custom.ToString();
 
         // beside the button: the page you are on
-        var here = Stats(_vms.Where(CurrentScope() ?? (_ => false)).ToList());
+        var here = Stats(_vms.Where(PageScope()).ToList());
         PageCount.Text = $"{here.Total - here.Default} of {here.Total} on";
         PageApplyBtn.IsEnabled = here.RecDone < here.RecTotal;
     }
@@ -1002,7 +1020,6 @@ public partial class MainWindow : Window, IPageHost
             IEnumerable<TweakVM> set = key switch
             {
                 "home" or "system" or "temps" or "search" or "settings" or "apps" or "winapps" or "cleaner" or "utilities" or "startup" or "restore" or "drivers" => Enumerable.Empty<TweakVM>(),
-                "hub" => _vms.Where(v => PageDefs.Get(v.PageKey).Section == PageDefs.Optimizations),
                 _ => _vms.Where(v => v.PageKey == key),
             };
             var n = set.Count(v => v.IsOn && !v.T.OneShot && v.T.ChoiceGroup == null);
@@ -1015,8 +1032,7 @@ public partial class MainWindow : Window, IPageHost
         UpdateNavCounts();
         UpdateImproved();
         UpdatePutBack();
-        if (_open == "hub") RefreshHub();
-        else if (_page != null) { UpdatePageProgress(); RefreshListPage(); }
+        if (_page != null) { UpdatePageProgress(); RefreshListPage(); }
         else RefreshHome();
         ShowIdleStatus();
     }
@@ -1089,6 +1105,7 @@ public partial class MainWindow : Window, IPageHost
             var seenKey = SeenOnKey + v.T.Id;
             if (v.IsOn)
             {
+                if (_engine.State.Has(CantKey + v.T.Id)) { _engine.State.Remove(CantKey + v.T.Id); v.SetVerdict(Judge(v.T)); }   // it works after all (after a restart, say)
                 if (!_engine.State.Has(seenKey) && _engine.HasBackup(v.T)) newlySeen.Add(seenKey);
                 _engine.State.Remove(ResetNotedKey + v.T.Id);
                 continue;
@@ -1170,6 +1187,7 @@ public partial class MainWindow : Window, IPageHost
             : $"All {recommended.Count} recommended settings are on  \u00b7  undo anytime";
         HomeLine.Value = recommended.Count == 0 ? 0 : (double)done / recommended.Count;
         ApplyAllButton.IsEnabled = pending > 0;
+        ApplyAllButton.Content = pending == 0 && recommended.Count > 0 ? "All applied" : "Apply recommended";
         ShowStorageChip();
         ShowHomeDrivers();
         ShowHomeStartup();
@@ -1382,7 +1400,14 @@ public partial class MainWindow : Window, IPageHost
     // Batches: apply recommended / undo
     // =============================================================================================
 
-    /// <summary>What "this page" means for the Quick actions menu.</summary>
+    /// <summary>What the button at the top of the page applies: all of Debloat, or all of Optimize. Customization is a matter of taste, so it only has its own button.</summary>
+    Func<TweakVM, bool> PageScope()
+    {
+        if (IsOptimizations) return v => PageDefs.Get(v.PageKey).Section == PageDefs.Optimizations && v.PageKey != "customize";
+        var key = _page?.Key; return v => v.PageKey == key;
+    }
+
+    /// <summary>What the Quick actions menu works on: the Optimize area that is open, or the whole Debloat page.</summary>
     Func<TweakVM, bool>? CurrentScope()
     {
         if (_page != null)
@@ -1391,8 +1416,7 @@ public partial class MainWindow : Window, IPageHost
             if (IsOptimizations)
             {
                 var area = _cat;
-                // "all areas" leaves Customization alone: it has its own Apply recommended and Undo
-                return area != null ? v => v.PageKey == area : v => PageDefs.Get(v.PageKey).Section == PageDefs.Optimizations && v.PageKey != "customize";
+                return v => v.PageKey == area;
             }
             var key = _page.Key; return v => v.PageKey == key;
         }
@@ -1421,7 +1445,7 @@ public partial class MainWindow : Window, IPageHost
         var st = Stats(items);
         var changed = items.Count(v => v.IsOn);
 
-        QuickScope.Text = (_page != null ? _page.Title : "All Optimizations").ToUpperInvariant();
+        QuickScope.Text = (IsOptimizations && _cat != null ? PageDefs.Get(_cat).Title : _page?.Title ?? "").ToUpperInvariant();
 
         var allRec = st.RecTotal > 0 && st.RecDone == st.RecTotal;
         QuickApplyCount.Text = st.RecTotal == 0 ? "none" : allRec ? "all on" : $"{st.RecDone}/{st.RecTotal}";
@@ -1461,8 +1485,9 @@ public partial class MainWindow : Window, IPageHost
         await Task.Yield();
         try { await CleanerPanel.ScanAsync(); }
         catch (Exception ex) { Log.Error("Background cleaner scan failed: " + ex.Message); }
-        if (HomeCleanSize.Text == "…") { HomeCleanSize.Text = "—"; HomeCleanText.Text = "open it and press Scan to see"; }
+        if (HomeCleanSize.Text == "…") { HomeCleanSize.Text = "—"; HomeCleanText.Text = "Open it and press Scan to see"; }
     }
+    void OnApplyWholePage(object sender, RoutedEventArgs e) => _ = ApplyRecommendedAsync(PageScope());
     void OnApplyPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = ApplyRecommendedAsync(CurrentScope()); }
     void OnUndoPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = UndoAsync(CurrentScope(), toDefaults: true); }
     void OnUndoAll(object sender, RoutedEventArgs e) => _ = UndoAsync(null, toDefaults: false);
@@ -1594,15 +1619,21 @@ public partial class MainWindow : Window, IPageHost
         }
 
         var cancelled = Apply.CancelRequested && ran < todo.Count;
+        // once everything is done, read it all back again: one setting can undo part of another
+        var tried = todo.Take(ran).Where(v => !v.T.OneShot).ToList();
+        var now = await Task.Run(() => tried.AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(v => { try { return _engine.IsApplied(v.T); } catch { return v.IsOn; } }).ToList());
+        for (var i = 0; i < tried.Count; i++) if (tried[i].IsOn != now[i]) tried[i].SetOn(now[i]);
+        var leftOut = LeaveOutWhatThisPcCant(tried);
         foreach (var v in cantUse) Log.Info($"Left out: {v.T.Title}. {v.V.Note ?? "Not on this PC"}");   // the console shows why
         var note = $"{good} changed" + (failed > 0 ? $", {failed} didn't work" : "") + (cancelled ? $", {todo.Count - ran} not reached" : "") +
                    (already > 0 ? $", {already} {(already == 1 ? "was" : "were")} already on" : "") + (cantUse.Count > 0 ? $", {cantUse.Count} can't be used on this PC" : "") + ".";
         if (failed > 0) note += "\n" + string.Join("\n", problems.Take(3)) + (problems.Count > 3 ? $"\n…and {problems.Count - 3} more, listed in the console." : "");
-        else note += cancelled ? "\nWhat was already applied stays on." : "\nEvery change was read back from Windows.";
+        if (leftOut > 0) note += $"\n{(leftOut == 1 ? "That one doesn't" : $"{leftOut} settings don't")} work on this PC, so Apply recommended leaves {(leftOut == 1 ? "it" : "them")} out from now on.";
+        if (failed == 0 && leftOut == 0) note += cancelled ? "\nWhat was already applied stays on." : "\nEvery change was read back from Windows.";
         if (good > 0) _engine.State.Set(LastAppliedKey, DateTime.Now.ToString("o"));
         if (decrypting) note += "\nBitLocker: your drive is being decrypted in the background. Keep using the PC; it can take an hour or more.";
 
-        Apply.Finish(cancelled ? "Stopped early" : failed > 0 ? "Some settings need attention" : "All settings applied",
+        Apply.Finish(cancelled ? "Stopped early" : failed > 0 && leftOut < failed ? "Some settings need attention" : failed > 0 ? "Everything this PC can use is on" : "All settings applied",
             note.Trim(), good, failed, autoClose: !cancelled && failed == 0 && !decrypting);
         await Apply.WaitClosedAsync();
         _busy = false;

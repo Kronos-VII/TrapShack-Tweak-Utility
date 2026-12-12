@@ -179,6 +179,14 @@ static class CleanerChecks
 
     public static void Drivers(Action<bool, string> check)
     {
+        // the last scan survives being saved and read back, without the live objects that can't be
+        var kept = LastScan.FromJson(LastScan.ToJson(new ScanResult
+        {
+            Pc = new PcProfile { BoardModel = "X870E", Gpus = { "GPU" } }, WindowsUpdateOk = true, ScannedAt = new DateTime(2026, 1, 2),
+            Offers = { new DriverOffer { Id = "one", DeviceName = "Audio", NewVersion = "2.0", WuUpdate = new object() } },
+        }));
+        check(kept is { WindowsUpdateOk: true } && kept.ScannedAt == new DateTime(2026, 1, 2) && kept.Pc.BoardModel == "X870E" && kept.Pc.Gpus.Count == 1
+              && kept.Offers is [{ Id: "one", NewVersion: "2.0", WuUpdate: null }], "a saved driver scan doesn't come back the same");
         foreach (var (name, pass) in DriverSelfCheck.RuleChecks()) check(pass, "drivers: " + name);
     }
 }

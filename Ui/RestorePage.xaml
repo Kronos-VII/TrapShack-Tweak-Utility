@@ -36,7 +36,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
         <!-- header: title left, the main action right -->
-        <Grid Grid.Row="0" Margin="36,8,36,20">
+        <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
                 <TextBlock Text="TOOLS" Style="{StaticResource AccentEyebrow}"/>
@@ -59,7 +59,7 @@
         </Grid>
 
         <Grid Grid.Row="1" Margin="36,0,22,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="244"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
             <ScrollViewer Margin="0,0,-16,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,16,24">
@@ -116,15 +116,15 @@
                     </Border>
                     <ui:Shimmer x:Name="Loading" Rows="4" Columns="1" ToolTip="Looking for restore points…"/>
                     <ui:EmptyNote x:Name="Empty" Glyph="&#xE81C;" Visibility="Collapsed"/>
-                    <Border Padding="6,8">
+                    <Border>
                         <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource GlassCard}">
+                            <Style TargetType="Border" BasedOn="{StaticResource ListPanel}">
                                 <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=Points}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                             </Style>
                         </Border.Style>
                         <ItemsControl x:Name="Points">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" MinItemWidth="400" Gap="0" RowHeight="62"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" MinItemWidth="400" Gap="0" RowHeight="68" FillLast="True"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </Border>

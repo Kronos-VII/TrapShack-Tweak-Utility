@@ -10,58 +10,12 @@
         Loaded="OnLoaded" StateChanged="OnStateChanged" PreviewKeyDown="OnWindowKeyDown">
 
     <WindowChrome.WindowChrome>
-        <WindowChrome CaptionHeight="78" ResizeBorderThickness="6" GlassFrameThickness="0"
+        <WindowChrome CaptionHeight="78" ResizeBorderThickness="6" GlassFrameThickness="1"
                       CornerRadius="0" UseAeroCaptionButtons="False"/>
     </WindowChrome.WindowChrome>
 
     <Window.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
-
-        <!-- one area on the Optimize overview: the count of recommended settings that are on, and a thin line -->
-        <DataTemplate x:Key="HubCard" DataType="{x:Type ui:HubRow}">
-            <Button Tag="{Binding Key}" Click="OnHubRowClick" Style="{StaticResource CardButton}" Padding="20,18,20,18" MinHeight="212" AutomationProperties.Name="{Binding Title}">
-                <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="15" FontWeight="Bold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Grid.Column="2" Text="&#x2192;" FontSize="14" FontWeight="Bold" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center"/>
-                    </Grid>
-                    <TextBlock Grid.Row="1" Text="{Binding Groups}" FontSize="12.5" Foreground="{DynamicResource FaintBrush}"
-                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="36" LineHeight="17" Margin="0,10,0,0"/>
-                    <TextBlock Grid.Row="3" Style="{StaticResource BigNumber}" FontSize="32" LineHeight="38" Margin="0,10,0,0"><Run Text="{Binding Big, Mode=OneWay}"/><Run Text="{Binding BigUnit, Mode=OneWay}" FontFamily="{StaticResource AppFont}" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource FaintBrush}"/></TextBlock>
-                    <ProgressBar Grid.Row="4" Style="{StaticResource ThinBar}" Height="4" Value="{Binding RecFill, Mode=OneWay}" Margin="0,8,0,0" ToolTip="{Binding Detail}"/>
-                </Grid>
-            </Button>
-        </DataTemplate>
-
-        <!-- the big card on the Optimize overview -->
-        <DataTemplate x:Key="HubFeaturedCard" DataType="{x:Type ui:HubRow}">
-            <Button Tag="{Binding Key}" Click="OnHubRowClick" Cursor="Hand" Foreground="{DynamicResource TextBrush}" FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Title}">
-                <Button.Template>
-                    <ControlTemplate TargetType="Button">
-                        <Grid>
-                            <Border Style="{StaticResource GlassPanel}" CornerRadius="26"/>
-                            <Border x:Name="Hov" CornerRadius="26" Background="{DynamicResource Ink_0DFFFFFF}" Opacity="0"/>
-                            <ContentPresenter Margin="26,26,26,24"/>
-                        </Grid>
-                        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hov" Property="Opacity" Value="1"/></Trigger></ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Button.Template>
-                <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="28" Foreground="{DynamicResource AccentHotBrush}"/>
-                    <TextBlock Grid.Row="1" Text="{Binding Title}" FontFamily="{StaticResource DisplayFont}" TextOptions.TextFormattingMode="Ideal" FontSize="22" FontWeight="ExtraBold" TextWrapping="Wrap" Margin="0,14,0,0"/>
-                    <TextBlock Grid.Row="2" Text="{Binding Groups}" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="92" LineHeight="18" Margin="0,8,0,0"/>
-                    <StackPanel Grid.Row="4" Margin="0,18,0,0">
-                        <TextBlock Style="{StaticResource BigNumber}" FontSize="52" LineHeight="58"><Run Text="{Binding Big, Mode=OneWay}"/><Run Text="{Binding BigUnit, Mode=OneWay}" FontFamily="{StaticResource AppFont}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource FaintBrush}"/></TextBlock>
-                        <TextBlock Text="{Binding Detail}" FontSize="12.5" Foreground="{DynamicResource FaintBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
-                        <ProgressBar Style="{StaticResource ThinBar}" Height="5" Margin="0,14,0,0" Value="{Binding RecFill, Mode=OneWay}"/>
-                    </StackPanel>
-                </Grid>
-            </Button>
-        </DataTemplate>
 
         <!-- ============ DEBLOAT PAGE: one compact row per setting inside a category card ============ -->
         <!-- ============ LIST PAGES: the shared parts (category list, header, 64 px rows) ============ -->
@@ -113,66 +67,58 @@
             </Border>
         </DataTemplate>
 
-        <!-- a setting: name, what it does, its switch (or Run), and one quiet status line -->
-        <Style x:Key="TileShell" TargetType="Border" BasedOn="{StaticResource RowShell}">
-            <Setter Property="Height" Value="128"/>
-            <Setter Property="CornerRadius" Value="20"/>
-            <Setter Property="Padding" Value="18,14,16,12"/>
+        <!-- a setting: its name and label, what it does, and its switch (or Run) on the right -->
+        <Style x:Key="SettingShell" TargetType="Border" BasedOn="{StaticResource ListRow}">
+            <Setter Property="Height" Value="88"/>
         </Style>
         <DataTemplate x:Key="SettingRow" DataType="{x:Type ui:TweakVM}">
-            <Border Style="{StaticResource TileShell}" ui:Fx.Glow="True">
+            <Border Style="{StaticResource SettingShell}">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock x:Name="Ttl" Text="{Binding Title}" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="19" MaxHeight="38"
-                                   Margin="0,1,10,0" Foreground="{DynamicResource TextBrush}" ToolTip="{Binding Title}"/>
-                        <ToggleButton x:Name="InfoBtn" Grid.Column="1" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="What this does" Margin="0,0,8,0" VerticalAlignment="Top"/>
-                        <Popup Grid.Column="1" IsOpen="{Binding IsChecked, ElementName=InfoBtn, Mode=TwoWay}" PlacementTarget="{Binding ElementName=InfoBtn}"
-                               Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4">
-                            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource InfoPopupBody}"/>
-                        </Popup>
-                        <Grid Grid.Column="2" VerticalAlignment="Top">
-                            <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title}"
-                                          Visibility="{Binding IsSwitch, Converter={StaticResource B2V}}" Click="OnSwitchClick"/>
-                            <Button Style="{StaticResource MiniButton}" Content="Run" MinWidth="58" IsEnabled="{Binding CanToggle}"
-                                    Visibility="{Binding IsOneShot, Converter={StaticResource B2V}}" Click="OnRunNowClick"/>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="58"/></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Ttl" Text="{Binding Title}" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" MaxHeight="36"
+                                       Foreground="{DynamicResource TextBrush}" ToolTip="{Binding Title}"/>
+                            <Border Grid.Column="1" Style="{StaticResource RowLabel}" VerticalAlignment="Top" Margin="10,0,0,0">
+                                <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="Bold"/>
+                            </Border>
                         </Grid>
-                    </Grid>
-                    <TextBlock x:Name="Sum" Grid.Row="1" Text="{Binding Summary}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                               LineHeight="17" MaxHeight="35" VerticalAlignment="Top" Margin="0,4,4,0" ToolTip="{Binding Summary}"/>
-                    <Grid Grid.Row="2">
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <Ellipse x:Name="Dot" Width="6" Height="6" Fill="{DynamicResource Ink_FF4A4A56}" VerticalAlignment="Center" Margin="0,1,8,0"/>
-                        <TextBlock x:Name="State" Grid.Column="1" Text="{Binding StateLine, Mode=OneWay}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" TextTrimming="CharacterEllipsis"
-                                   VerticalAlignment="Center" ToolTip="{Binding StateTip, Mode=OneWay}"/>
-                        <Border Grid.Column="2" Style="{StaticResource RowLabel}">
-                            <TextBlock Text="{Binding Label}" FontSize="11" FontWeight="Bold"/>
-                        </Border>
+                        <TextBlock x:Name="Sum" Text="{Binding Summary}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   LineHeight="17" MaxHeight="34" Margin="0,3,0,0" ToolTip="{Binding Summary}"/>
+                    </StackPanel>
+                    <ToggleButton x:Name="InfoBtn" Grid.Column="1" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="What this does" Margin="0,0,14,0" VerticalAlignment="Center"/>
+                    <Popup Grid.Column="1" IsOpen="{Binding IsChecked, ElementName=InfoBtn, Mode=TwoWay}" PlacementTarget="{Binding ElementName=InfoBtn}"
+                           Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4">
+                        <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource InfoPopupBody}"/>
+                    </Popup>
+                    <Grid Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title}"
+                                      ToolTip="{Binding StateTip, Mode=OneWay}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding IsSwitch, Converter={StaticResource B2V}}" Click="OnSwitchClick"/>
+                        <Button Style="{StaticResource MiniButton}" Content="Run" MinWidth="58" IsEnabled="{Binding CanToggle}"
+                                Visibility="{Binding IsOneShot, Converter={StaticResource B2V}}" Click="OnRunNowClick"/>
                     </Grid>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsOn}" Value="True">
-                    <Setter TargetName="Dot" Property="Fill" Value="{DynamicResource AccentHotBrush}"/>
-                    <Setter TargetName="State" Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-                </DataTrigger>
                 <DataTrigger Binding="{Binding FitKind}" Value="Unavailable">
                     <Setter TargetName="Ttl" Property="Opacity" Value="0.5"/>
-                    <Setter TargetName="Sum" Property="Opacity" Value="0.5"/>
+                    <Setter TargetName="Sum" Property="Text" Value="{Binding StateLine, Mode=OneWay}"/>
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
-        <!-- a choice: the same tile, with the picker under the name -->
+        <!-- a choice: the same row, with the picker where the switch would be -->
         <DataTemplate x:Key="ChoiceRow" DataType="{x:Type ui:ChoiceVM}">
-            <Border Style="{StaticResource TileShell}" ui:Fx.Glow="True">
+            <Border Style="{StaticResource SettingShell}">
                 <Grid>
-                    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
-                    <TextBlock Grid.Row="1" Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="17" MaxHeight="35" Margin="0,4,0,4"
-                               ToolTip="{Binding Sub}"/>
-                    <ToggleButton x:Name="Drop" Grid.Row="2" IsEnabled="{Binding CanPick}" Cursor="Hand" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <StackPanel VerticalAlignment="Center" Margin="0,0,14,0">
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="18" MaxHeight="36" ToolTip="{Binding Title}"/>
+                        <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" LineHeight="17" MaxHeight="34" Margin="0,3,0,0"
+                                   ToolTip="{Binding Sub}"/>
+                    </StackPanel>
+                    <ToggleButton x:Name="Drop" Grid.Column="1" Width="190" VerticalAlignment="Center" IsEnabled="{Binding CanPick}" Cursor="Hand" ToolTip="{Binding Tip}" AutomationProperties.Name="{Binding Title}">
                         <ToggleButton.Template>
                             <ControlTemplate TargetType="ToggleButton">
                                 <Border x:Name="Bd" Height="34" Background="{DynamicResource Ink_0DFFFFFF}" BorderBrush="{DynamicResource Ink_1CFFFFFF}" BorderThickness="1" CornerRadius="12" Padding="13,0">
@@ -191,7 +137,7 @@
                             </ControlTemplate>
                         </ToggleButton.Template>
                     </ToggleButton>
-                    <Popup Grid.Row="2" IsOpen="{Binding IsChecked, ElementName=Drop, Mode=TwoWay}" PlacementTarget="{Binding ElementName=Drop}"
+                    <Popup Grid.Column="1" IsOpen="{Binding IsChecked, ElementName=Drop, Mode=TwoWay}" PlacementTarget="{Binding ElementName=Drop}"
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4"
                            MinWidth="{Binding ActualWidth, ElementName=Drop}">
                         <Border Background="{DynamicResource PopupFillBrush}" BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="1" CornerRadius="14" Padding="6">
@@ -258,7 +204,7 @@
                     <StackPanel x:Name="TopNav" Orientation="Horizontal">
                         <RadioButton x:Name="NavHome" Style="{StaticResource TopPill}" Content="Home" GroupName="top" IsChecked="True" Checked="OnNavChecked"/>
                         <RadioButton x:Name="TopDebloat" Style="{StaticResource TopPill}" Content="Debloat" GroupName="top" Tag="debloat" Click="OnSectionClick"/>
-                        <RadioButton x:Name="TopOptimize" Style="{StaticResource TopPill}" Content="Optimize" GroupName="top" Tag="hub" Click="OnSectionClick"/>
+                        <RadioButton x:Name="TopOptimize" Style="{StaticResource TopPill}" Content="Optimize" GroupName="top" Tag="optimize" Click="OnSectionClick"/>
                         <RadioButton x:Name="NavApps" Style="{StaticResource TopPill}" Content="Apps" GroupName="top" Checked="OnNavChecked"/>
                         <RadioButton x:Name="TopMyPc" Style="{StaticResource TopPill}" Content="My PC" GroupName="top" Tag="cleaner" Click="OnSectionClick"/>
                         <RadioButton x:Name="TopTools" Style="{StaticResource TopPill}" Content="Tools" GroupName="top" Tag="utilities" Click="OnSectionClick"/>
@@ -287,14 +233,14 @@
             <Grid x:Name="SettingsPanel" Grid.Row="1" Visibility="Collapsed">
                 <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-                <StackPanel Grid.Row="0" Margin="36,8,36,20">
+                <StackPanel Grid.Row="0" Margin="36,8,36,24">
                     <TextBlock Text="APP" Style="{StaticResource AccentEyebrow}"/>
                     <TextBlock Text="Settings" Style="{StaticResource PageTitleText}"/>
                     <TextBlock Text="How TrapShack looks and behaves. Everything here is remembered." FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"/>
                 </StackPanel>
 
                 <Grid Grid.Row="1" Margin="36,0,22,0">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="244"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                     <StackPanel>
                         <TextBlock Text="SECTIONS" Style="{StaticResource RailLabel}"/>
                         <ItemsControl x:Name="SettingsRail">
@@ -322,7 +268,7 @@
                         </Grid>
                     </Border>
                     <StackPanel x:Name="SetAppearance">
-                    <Border Style="{StaticResource GlassCard}" CornerRadius="24" Padding="26,22">
+                    <Border Style="{StaticResource GlassCard}" Padding="26,22">
                         <StackPanel>
                             <TextBlock Text="Accent colour" Style="{StaticResource CardTitle}"/>
                             <TextBlock Text="Drag around the wheel for any colour you like. The whole app changes as you drag."
@@ -350,7 +296,7 @@
                             </Grid>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource GlassCard}" CornerRadius="24" Padding="24,20" Margin="0,14,0,0">
+                    <Border Style="{StaticResource GlassCard}" Padding="24,20" Margin="0,14,0,0">
                         <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -378,7 +324,7 @@
 
                     </StackPanel>
                     <StackPanel x:Name="SetProfiles" Visibility="Collapsed">
-                    <Border Style="{StaticResource GlassCard}" CornerRadius="24" Padding="24,20">
+                    <Border Style="{StaticResource GlassCard}" Padding="24,20">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,16,0">
@@ -395,7 +341,7 @@
 
                     </StackPanel>
                     <StackPanel x:Name="SetSafety" Visibility="Collapsed">
-                    <Border Style="{StaticResource GlassCard}" CornerRadius="24" Padding="24,20">
+                    <Border Style="{StaticResource GlassCard}" Padding="24,20">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel Margin="0,0,20,0">
@@ -409,7 +355,7 @@
 
                     </StackPanel>
                     <StackPanel x:Name="SetUpdates" Visibility="Collapsed">
-                    <Border Style="{StaticResource GlassCard}" CornerRadius="24" Padding="24,20">
+                    <Border Style="{StaticResource GlassCard}" Padding="24,20">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -435,7 +381,7 @@
                             <ProgressBar x:Name="UpdBar" Style="{StaticResource ThinBar}" Height="3" Margin="0,18,0,0" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource GlassCard}" CornerRadius="24" Padding="24,20" Margin="0,14,0,0">
+                    <Border Style="{StaticResource GlassCard}" Padding="24,20" Margin="0,14,0,0">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -453,7 +399,7 @@
                             </Grid>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource GlassCard}" CornerRadius="24" Padding="24,20" Margin="0,14,0,0">
+                    <Border Style="{StaticResource GlassCard}" Padding="24,20" Margin="0,14,0,0">
                         <StackPanel>
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -495,7 +441,7 @@
                             <ui:AccentLogo ui:HomeStage.Slot="logo"/>
 
                             <Grid ui:HomeStage.Slot="cpu">
-                                <Border Style="{StaticResource GlassShadow}" CornerRadius="20"/>
+                                <Border Style="{StaticResource GlassShadow}" CornerRadius="22"/>
                                 <Border Style="{StaticResource GlassCard}" Padding="18,15,18,16">
                                     <StackPanel>
                                         <TextBlock Text="PROCESSOR" Style="{StaticResource Eyebrow}"/>
@@ -511,7 +457,7 @@
                                 </Border>
                             </Grid>
                             <Grid ui:HomeStage.Slot="gpu">
-                                <Border Style="{StaticResource GlassShadow}" CornerRadius="20"/>
+                                <Border Style="{StaticResource GlassShadow}" CornerRadius="22"/>
                                 <Border Style="{StaticResource GlassCard}" Padding="18,15,18,16">
                                     <StackPanel>
                                         <TextBlock Text="GRAPHICS" Style="{StaticResource Eyebrow}"/>
@@ -527,8 +473,8 @@
                                 </Border>
                             </Grid>
                             <Grid ui:HomeStage.Slot="ram">
-                                <Border Style="{StaticResource GlassShadow}" CornerRadius="20"/>
-                                <Border Style="{StaticResource GlassCard}" Padding="18,15,18,18">
+                                <Border Style="{StaticResource GlassShadow}" CornerRadius="22"/>
+                                <Border Style="{StaticResource GlassCard}" Padding="18,15,18,16">
                                     <StackPanel>
                                         <TextBlock Text="MEMORY" Style="{StaticResource Eyebrow}"/>
                                         <Grid Margin="0,4,0,0">
@@ -538,20 +484,20 @@
                                             </StackPanel>
                                             <TextBlock x:Name="LiveRamSub" Text="Reading…" FontSize="12" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,0,5"/>
                                         </Grid>
-                                        <ProgressBar x:Name="LiveRamBar" Style="{StaticResource ThinBar}" Height="6" Margin="0,12,0,0"/>
+                                        <ProgressBar x:Name="LiveRamBar" Style="{StaticResource ThinBar}" Height="6" Margin="0,20,0,7"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
                             <Grid x:Name="ChipDisk" ui:HomeStage.Slot="disk" Visibility="Collapsed">
-                                <Border Style="{StaticResource GlassShadow}" CornerRadius="20"/>
-                                <Border Style="{StaticResource GlassCard}" Padding="18,15,18,18">
+                                <Border Style="{StaticResource GlassShadow}" CornerRadius="22"/>
+                                <Border Style="{StaticResource GlassCard}" Padding="18,15,18,16">
                                     <StackPanel>
                                         <TextBlock Text="STORAGE" Style="{StaticResource Eyebrow}"/>
                                         <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
                                             <TextBlock x:Name="LiveDiskValue" Text="—" Style="{StaticResource BigNumber}"/>
                                             <TextBlock x:Name="LiveDiskUnit" Text="GB free" Style="{StaticResource NumberUnit}" Margin="4,5,0,0"/>
                                         </StackPanel>
-                                        <ProgressBar x:Name="LiveDiskBar" Style="{StaticResource ThinBar}" Height="6" Margin="0,12,0,0"/>
+                                        <ProgressBar x:Name="LiveDiskBar" Style="{StaticResource ThinBar}" Height="6" Margin="0,20,0,7"/>
                                     </StackPanel>
                                 </Border>
                             </Grid>
@@ -590,30 +536,28 @@
                             </Border>
                         </StackPanel>
 
-                        <!-- the one panel: recommended settings, then the three everyday jobs -->
-                        <Grid Grid.Row="2" Height="218">
-                            <Border Style="{StaticResource GlassShadow}" CornerRadius="30"/>
-                            <Border Style="{StaticResource GlassPanel}" Padding="8,28,8,26">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="1.7*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Rectangle Grid.Column="1" Style="{StaticResource RuleV}"/>
-                                    <Rectangle Grid.Column="3" Style="{StaticResource RuleV}"/>
-                                    <Rectangle Grid.Column="5" Style="{StaticResource RuleV}"/>
-
-                                    <Grid Margin="{DynamicResource HomePad}">
+                        <!-- recommended settings, then the three everyday jobs, each on its own card -->
+                        <Grid Grid.Row="2" Height="{DynamicResource HomeRow}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="1.75*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/><ColumnDefinition Width="14"/>
+                                <ColumnDefinition Width="*"/><ColumnDefinition Width="14"/><ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid>
+                                <Border Style="{StaticResource GlassShadow}" CornerRadius="22"/>
+                                <Border Style="{StaticResource GlassPanel}" CornerRadius="22" Padding="{DynamicResource HomePad}">
+                                    <Grid>
                                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                        <TextBlock Text="RECOMMENDED" Style="{StaticResource Eyebrow}" VerticalAlignment="Center"/>
-                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,-3,0,-3">
-                                            <Button Style="{StaticResource QuietLink}" Content="Restore point" ToolTip="Create a Windows restore point now" Click="OnRestorePoint"/>
-                                            <Button Style="{StaticResource QuietLink}" Content="Undo all" Margin="16,0,0,0" Click="OnRestoreEverything"
-                                                    ToolTip="Puts everything TrapShack changed back the way it was"/>
-                                        </StackPanel>
-                                        <TextBlock Grid.Row="1" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="ExtraBold" TextTrimming="CharacterEllipsis"
-                                                   TextOptions.TextFormattingMode="Ideal" Margin="0,9,0,0"><Run x:Name="HomeReady" Foreground="{DynamicResource AccentHotBrush}"/><Run x:Name="HomeTitle" Text="Recommended settings"/></TextBlock>
-                                        <TextBlock x:Name="HomeText" Grid.Row="2" FontSize="13" Foreground="{DynamicResource FaintBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                                        <Grid Height="38">
+                                            <TextBlock Text="Recommended" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <Button Style="{StaticResource QuietLink}" Content="Restore point" ToolTip="Create a Windows restore point now" Click="OnRestorePoint"/>
+                                                <Button Style="{StaticResource QuietLink}" Content="Undo all" Margin="16,0,0,0" Click="OnRestoreEverything"
+                                                        ToolTip="Puts everything TrapShack changed back the way it was"/>
+                                            </StackPanel>
+                                        </Grid>
+                                        <TextBlock Grid.Row="1" FontFamily="{StaticResource DisplayFont}" FontSize="32" FontWeight="ExtraBold" TextTrimming="CharacterEllipsis"
+                                                   TextOptions.TextFormattingMode="Ideal" Margin="0,11,0,0"><Run x:Name="HomeReady" Foreground="{DynamicResource AccentHotBrush}"/><Run x:Name="HomeTitle" Text="Recommended settings"/></TextBlock>
+                                        <TextBlock x:Name="HomeText" Grid.Row="2" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
                                         <Grid Grid.Row="4">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                             <ui:GlowLine x:Name="HomeLine" VerticalAlignment="Center" Margin="0,0,24,0"/>
@@ -621,41 +565,77 @@
                                                     ToolTip="Applies everything recommended for this PC"/>
                                         </Grid>
                                     </Grid>
-
-                                    <Grid Grid.Column="2" Margin="{DynamicResource HomePad}">
-                                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                        <TextBlock Text="PC CLEANER" Style="{StaticResource Eyebrow}"/>
-                                        <TextBlock Grid.Row="1" Style="{StaticResource BigNumber}" Margin="0,6,0,0"><Run x:Name="HomeCleanSize" Text="…"/><Run x:Name="HomeCleanUnit" FontFamily="{StaticResource AppFont}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource FaintBrush}"/></TextBlock>
-                                        <TextBlock x:Name="HomeCleanText" Grid.Row="2" Text="checking caches and temporary files" FontSize="13" Foreground="{DynamicResource FaintBrush}"
-                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,6"/>
-                                        <Button Grid.Row="3" Style="{StaticResource TextLink}" Content="Clean now" Click="OnHomeClean" ToolTip="Opens the PC Cleaner"/>
-                                    </Grid>
-
-                                    <Grid Grid.Column="4" Margin="{DynamicResource HomePad}">
+                                </Border>
+                            </Grid>
+                            <Grid Grid.Column="2">
+                                <Border Style="{StaticResource GlassShadow}" CornerRadius="22"/>
+                                <Button Style="{StaticResource CardButton}" Padding="{DynamicResource HomePad}" Click="OnHomeClean" AutomationProperties.Name="PC Cleaner">
+                                    <Grid>
                                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
                                         <StackPanel Orientation="Horizontal">
-                                            <TextBlock Text="DRIVERS" Style="{StaticResource Eyebrow}"/>
-                                            <Grid x:Name="HomeDrvDot" Margin="3,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
-                                                <Ellipse Width="16" Height="16" Margin="-5"><Ellipse.Fill><RadialGradientBrush><GradientStop Color="{DynamicResource AccentColor}" Offset="0"/><GradientStop Color="{DynamicResource AccentHazeFadeColor}" Offset="1"/></RadialGradientBrush></Ellipse.Fill></Ellipse>
-                                                <Ellipse Width="6" Height="6" Fill="{DynamicResource AccentHotBrush}"/>
-                                            </Grid>
+                                            <Border Style="{StaticResource IconPill}" Width="38" Height="38" CornerRadius="13" Margin="0,0,12,0">
+                                                <TextBlock Text="&#xEA99;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="PC Cleaner" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
                                         </StackPanel>
-                                        <TextBlock Grid.Row="1" Style="{StaticResource BigNumber}" Margin="0,6,0,0"><Run x:Name="HomeDrvCount" Text="—"/><Run x:Name="HomeDrvUnit" FontFamily="{StaticResource AppFont}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource FaintBrush}"/></TextBlock>
-                                        <TextBlock x:Name="HomeDrvText" Grid.Row="2" Text="checked quietly after startup" FontSize="13" Foreground="{DynamicResource FaintBrush}"
-                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,6"/>
-                                        <Button Grid.Row="3" Style="{StaticResource TextLink}" Content="Review" Tag="drivers" Click="OnHomeJump" ToolTip="Opens Drivers"/>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource BigNumber}" Margin="0,11,0,0"><Run x:Name="HomeCleanSize" Text="…"/><Run x:Name="HomeCleanUnit" FontFamily="{StaticResource AppFont}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/></TextBlock>
+                                        <TextBlock x:Name="HomeCleanText" Grid.Row="2" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,6"/>
+                                        <Border x:Name="HomeCleanGo" Grid.Row="3" Height="36" CornerRadius="13" BorderThickness="1" Background="{DynamicResource Ink_0DFFFFFF}" BorderBrush="{DynamicResource Ink_1CFFFFFF}">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock Text="Clean now" FontSize="13" FontWeight="Bold"/>
+                                                <TextBlock Text="&#x2192;" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="7,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
                                     </Grid>
-
-                                    <Grid Grid.Column="6" Margin="{DynamicResource HomePad}">
+                                </Button>
+                            </Grid>
+                            <Grid Grid.Column="4">
+                                <Border Style="{StaticResource GlassShadow}" CornerRadius="22"/>
+                                <Button Style="{StaticResource CardButton}" Padding="{DynamicResource HomePad}" Click="OnHomeJump" Tag="drivers" AutomationProperties.Name="Drivers">
+                                    <Grid>
                                         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                        <TextBlock Text="STARTUP" Style="{StaticResource Eyebrow}"/>
-                                        <TextBlock Grid.Row="1" Style="{StaticResource BigNumber}" Margin="0,6,0,0"><Run x:Name="HomeBootTime" Text="—"/><Run x:Name="HomeBootUnit" FontFamily="{StaticResource AppFont}" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource FaintBrush}"/></TextBlock>
-                                        <TextBlock x:Name="HomeBootText" Grid.Row="2" Text="reading what starts with Windows" FontSize="13" Foreground="{DynamicResource FaintBrush}"
-                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,6"/>
-                                        <Button Grid.Row="3" Style="{StaticResource TextLink}" Content="Manage" Tag="startup" Click="OnHomeJump" ToolTip="Opens Startup apps"/>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Style="{StaticResource IconPill}" Width="38" Height="38" CornerRadius="13" Margin="0,0,12,0">
+                                                <TextBlock Text="&#xE950;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="Drivers" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource BigNumber}" Margin="0,11,0,0"><Run x:Name="HomeDrvCount" Text="—"/><Run x:Name="HomeDrvUnit" FontFamily="{StaticResource AppFont}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/></TextBlock>
+                                        <TextBlock x:Name="HomeDrvText" Grid.Row="2" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,6"/>
+                                        <Border x:Name="HomeDrvGo" Grid.Row="3" Height="36" CornerRadius="13" BorderThickness="1" Background="{DynamicResource Ink_0DFFFFFF}" BorderBrush="{DynamicResource Ink_1CFFFFFF}">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock x:Name="HomeDrvGoText" Text="Open Drivers" FontSize="13" FontWeight="Bold"/>
+                                                <TextBlock Text="&#x2192;" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="7,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
                                     </Grid>
-                                </Grid>
-                            </Border>
+                                </Button>
+                            </Grid>
+                            <Grid Grid.Column="6">
+                                <Border Style="{StaticResource GlassShadow}" CornerRadius="22"/>
+                                <Button Style="{StaticResource CardButton}" Padding="{DynamicResource HomePad}" Click="OnHomeJump" Tag="startup" AutomationProperties.Name="Startup">
+                                    <Grid>
+                                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                                        <StackPanel Orientation="Horizontal">
+                                            <Border Style="{StaticResource IconPill}" Width="38" Height="38" CornerRadius="13" Margin="0,0,12,0">
+                                                <TextBlock Text="&#xE7E8;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            </Border>
+                                            <TextBlock Text="Startup" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <TextBlock Grid.Row="1" Style="{StaticResource BigNumber}" Margin="0,11,0,0"><Run x:Name="HomeBootTime" Text="—"/><Run x:Name="HomeBootUnit" FontFamily="{StaticResource AppFont}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource MutedBrush}"/></TextBlock>
+                                        <TextBlock x:Name="HomeBootText" Grid.Row="2" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}"
+                                                   TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,2,0,6"/>
+                                        <Border x:Name="HomeBootGo" Grid.Row="3" Height="36" CornerRadius="13" BorderThickness="1" Background="{DynamicResource Ink_0DFFFFFF}" BorderBrush="{DynamicResource Ink_1CFFFFFF}">
+                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                <TextBlock Text="Manage" FontSize="13" FontWeight="Bold"/>
+                                                <TextBlock Text="&#x2192;" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="7,0,0,0"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </Grid>
+                                </Button>
+                            </Grid>
                         </Grid>
                     </Grid>
                 </Grid>
@@ -688,66 +668,24 @@
                                     <Style TargetType="GroupItem">
                                         <Setter Property="Template">
                                             <Setter.Value>
-                                                <ControlTemplate TargetType="GroupItem"><StackPanel><ContentPresenter/><ItemsPresenter/></StackPanel></ControlTemplate>
+                                                <ControlTemplate TargetType="GroupItem"><StackPanel Margin="0,0,0,8"><ContentPresenter/><Border Style="{StaticResource ListPanel}"><ItemsPresenter/></Border></StackPanel></ControlTemplate>
                                             </Setter.Value>
                                         </Setter>
                                     </Style>
                                 </GroupStyle.ContainerStyle>
                                 <GroupStyle.HeaderTemplate>
                                     <DataTemplate>
-                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" Margin="2,16,0,12"/>
+                                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="Bold" Margin="4,14,0,12"/>
                                     </DataTemplate>
                                 </GroupStyle.HeaderTemplate>
                             </GroupStyle>
                         </ItemsControl.GroupStyle>
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="290" Gap="12" RowHeight="128"/></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="400" Gap="0" RowHeight="88" FillLast="True"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                 </ScrollViewer>
             </Grid>
-
-            <!-- ============ OPTIMIZE: OVERVIEW ============ -->
-            <ScrollViewer x:Name="HubPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
-                          HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed" Focusable="False">
-                <StackPanel Margin="36,8,36,20">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel Margin="0,0,24,0">
-                            <TextBlock Text="OPTIMIZE" Style="{StaticResource AccentEyebrow}"/>
-                            <TextBlock Style="{StaticResource PageTitleText}" Text="Overview"/>
-                            <TextBlock x:Name="HubBlurb" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
-                            <TextBlock x:Name="HubSummary" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
-                            <Button AutomationProperties.Name="Quick actions" Style="{StaticResource GhostButton}" Height="42" Padding="18,0" FontSize="13" Click="OnQuickActions">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock Text="Quick actions"/>
-                                    <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="9,4,0,0" Foreground="{DynamicResource MutedBrush}"/>
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="HubApplyBtn" Style="{StaticResource PrimaryButton}" Height="42" Padding="22,0" FontSize="13.5" Margin="12,0,0,0" Content="Apply recommended" Click="OnApplyPage"
-                                    ToolTip="Every area except Customization, which has its own button"/>
-                        </StackPanel>
-                    </Grid>
-                    <ui:TabSlot Margin="0,18,0,20"/>
-
-                    <!-- one featured card on the left, the other areas in a 3 x 2 grid beside it -->
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition x:Name="HubFeaturedCol" Width="1.15*"/>
-                            <ColumnDefinition x:Name="HubGapCol" Width="14"/>
-                            <ColumnDefinition Width="3*"/>
-                        </Grid.ColumnDefinitions>
-                        <ContentControl x:Name="HubFeatured" ContentTemplate="{StaticResource HubFeaturedCard}" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False"/>
-                        <ItemsControl x:Name="HubList" Grid.Column="2" ItemTemplate="{StaticResource HubCard}" Focusable="False">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="200" Gap="14"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </Grid>
-                </StackPanel>
-            </ScrollViewer>
 
             <!-- ============ SYSTEM INFO PAGE: compact, meant to fit without scrolling ============ -->
             <ScrollViewer x:Name="SystemPanel" Grid.Row="1" VerticalScrollBarVisibility="Auto"
@@ -774,7 +712,7 @@
                     <ui:TabSlot Margin="0,18,0,0"/>
 
                     <!-- PC header: one slim strip -->
-                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="26" Padding="26,18,24,18" Margin="0,20,0,0">
+                    <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="22" Padding="26,18,24,18" Margin="0,20,0,0">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <Grid Width="96" Height="96" Margin="0,0,24,0" VerticalAlignment="Center">
@@ -811,7 +749,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="290" Gap="14"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="24" Padding="24,20,24,14"
+                                <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="22" Padding="24,20,24,14"
                                         ui:Fx.Glow="True">
                                     <StackPanel>
                                         <Grid>
@@ -855,8 +793,8 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- header: section, title and one line on the left; the count, search and the page's actions on the right; tabs under it -->
-                <StackPanel Grid.Row="0" Margin="36,8,36,18">
+                <!-- header: section, title and one line on the left; the count, search and the page's actions on the right; Debloat's tabs under it -->
+                <StackPanel Grid.Row="0" Margin="36,8,36,24">
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
@@ -866,33 +804,30 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
                             <TextBlock x:Name="PageCount" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center" Margin="0,0,18,0"/>
-                            <Button Style="{StaticResource GhostButton}" Height="42" Padding="18,0" FontSize="13" Click="OnQuickActions" AutomationProperties.Name="Quick actions">
-                                <StackPanel Orientation="Horizontal">
-                                    <TextBlock x:Name="QuickBtnText" Text="Quick actions"/>
-                                    <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="9,4,0,0" Foreground="{DynamicResource MutedBrush}"/>
-                                </StackPanel>
-                            </Button>
-                            <Button x:Name="PageApplyBtn" Style="{StaticResource PrimaryButton}" Height="42" Padding="22,0" FontSize="13.5" Margin="12,0,0,0" Content="Apply recommended" Click="OnApplyPage"
-                                    ToolTip="Turns on what is recommended for this PC on this page"/>
-                        </StackPanel>
-                    </Grid>
-                    <Grid Margin="0,18,0,0">
-                        <ui:TabSlot Margin="0,0,54,0"/>
-                        <Grid x:Name="PageSearch" Width="236" HorizontalAlignment="Right" VerticalAlignment="Center">
+                        <Grid x:Name="PageSearch" Width="236" VerticalAlignment="Center" Margin="0,0,12,0">
                             <Border CornerRadius="14" Background="{DynamicResource CardBrush}"/>
-                            <TextBox x:Name="SearchBox" TextChanged="OnSearchChanged" IsKeyboardFocusWithinChanged="OnPageSearchFocus" Height="40" Padding="38,0,12,0" VerticalContentAlignment="Center" FontSize="13" AutomationProperties.Name="Search this page"
+                            <TextBox x:Name="SearchBox" TextChanged="OnSearchChanged" IsKeyboardFocusWithinChanged="OnPageSearchFocus" Height="42" Padding="38,0,12,0" VerticalContentAlignment="Center" FontSize="13" AutomationProperties.Name="Search this page"
                                      Background="{DynamicResource Ink_0DFFFFFF}" Foreground="{DynamicResource TextBrush}" BorderBrush="{DynamicResource Ink_1CFFFFFF}"
                                      CaretBrush="{DynamicResource AccentHotBrush}"/>
                             <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" IsHitTestVisible="False" Foreground="{DynamicResource FaintBrush}" Margin="15,0,0,0" VerticalAlignment="Center"/>
                             <TextBlock x:Name="SearchHint" Text="Search this page   Ctrl+F" IsHitTestVisible="False" FontSize="13" TextTrimming="CharacterEllipsis"
                                        Foreground="{DynamicResource FaintBrush}" Margin="38,0,8,0" VerticalAlignment="Center"/>
                         </Grid>
+                            <Button Style="{StaticResource GhostButton}" Height="42" Padding="18,0" FontSize="13" Click="OnQuickActions" AutomationProperties.Name="Quick actions">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock x:Name="QuickBtnText" Text="Quick actions"/>
+                                    <TextBlock Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="9,4,0,0" Foreground="{DynamicResource MutedBrush}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button x:Name="PageApplyBtn" Style="{StaticResource PrimaryButton}" Height="42" Padding="22,0" FontSize="13.5" Margin="12,0,0,0" Content="Apply recommended" Click="OnApplyWholePage"/>
+                        </StackPanel>
                     </Grid>
+                    <ui:TabSlot x:Name="PageTabs" Margin="0,18,0,0"/>
                 </StackPanel>
 
                 <Grid Grid.Row="1" Margin="36,0,22,0">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition x:Name="RailCol" Width="232"/>
+                        <ColumnDefinition x:Name="RailCol" Width="244"/>
                         <ColumnDefinition x:Name="RailGap" Width="24"/>
                         <ColumnDefinition Width="*"/>
                     </Grid.ColumnDefinitions>
@@ -930,14 +865,16 @@
                     <!-- the chosen category -->
                     <ScrollViewer x:Name="TweakScroll" SizeChanged="OnTweakPaneResized" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="0,0,14,24">
-                            <Border x:Name="CatHeader" Padding="4,0,0,0" Margin="0,0,0,16">
+                            <Border x:Name="CatHeader" Style="{StaticResource PaneHead}">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock x:Name="CatGlyph" FontFamily="{StaticResource IconFont}" FontSize="22" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" Margin="0,0,16,0"/>
+                                    <Border Style="{StaticResource IconPill}">
+                                        <TextBlock x:Name="CatGlyph" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="CatTitle" FontFamily="{StaticResource DisplayFont}" TextOptions.TextFormattingMode="Ideal" FontSize="20" FontWeight="ExtraBold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="CatTitle" Style="{StaticResource PaneTitle}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock x:Name="CatDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"
                                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                     </StackPanel>
@@ -953,23 +890,25 @@
                             </Border>
 
                             <ui:EmptyNote x:Name="PanelEmpty" Glyph="&#xE721;" Text="Nothing matches that. Try another word." Visibility="Collapsed"/>
-                            <!-- every row the same height, two even columns; an odd last row stays one column wide -->
+                            <!-- one panel per group; every row the same height, and an odd last one runs right across -->
                             <ItemsControl x:Name="TweakList">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <StackPanel Margin="0,0,0,20">
+                                        <StackPanel Margin="0,0,0,24">
                                             <!-- a small heading when an area holds several groups -->
-                                            <Grid Margin="2,0,0,10" Visibility="{Binding ShowTitle, Converter={StaticResource B2V}}">
+                                            <Grid Margin="4,0,0,12" Visibility="{Binding ShowTitle, Converter={StaticResource B2V}}">
                                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                                 <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold"/>
                                                 <TextBlock Grid.Column="1" Text="{Binding Count}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource FaintBrush}" Margin="9,2,0,0"/>
                                                 <Rectangle Grid.Column="2" Style="{StaticResource RuleH}" VerticalAlignment="Center" Margin="16,2,0,0"/>
                                             </Grid>
+                                            <Border Style="{StaticResource ListPanel}">
                                             <ItemsControl ItemsSource="{Binding Rows}" ItemTemplateSelector="{StaticResource RowSel}">
                                                 <ItemsControl.ItemsPanel>
-                                                    <ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="290" Gap="12" RowHeight="128"/></ItemsPanelTemplate>
+                                                    <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="400" Gap="0" RowHeight="88" FillLast="True"/></ItemsPanelTemplate>
                                                 </ItemsControl.ItemsPanel>
                                             </ItemsControl>
+                                            </Border>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>

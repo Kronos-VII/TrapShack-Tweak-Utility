@@ -53,7 +53,8 @@ public partial class MainWindow
     void ShowCleanSize(long total)
     {
         SetFigure(HomeCleanSize, HomeCleanUnit, CleanScan.Format(total));
-        HomeCleanText.Text = total > 0 ? "caches and temporary files" : "nothing to clean right now";
+        HomeCleanText.Text = total > 0 ? "Caches and temporary files" : "Nothing to clean right now";
+        Highlight(HomeCleanGo, total > 0);
         _settings.LastCleanBytes = total; _settings.LastCleanAt = DateTime.Now; _settings.Save();
     }
 
@@ -65,22 +66,40 @@ public partial class MainWindow
         unit.Text = at > 0 ? "\u00a0\u00a0" + text[(at + 1)..] : "";
     }
 
-    /// <summary>The Drivers figure on Home. The check runs quietly a little after startup; until then there is nothing to show.</summary>
+    /// <summary>The Drivers figure on Home: what the last check found, at once, then the quiet check's answer.</summary>
     void ShowHomeDrivers()
     {
         var n = _driversPage?.UpdateCount;
+        if (n is { } fresh && fresh != _settings.LastDriverCount && !CheckMode) { _settings.LastDriverCount = fresh; _settings.Save(); }
+        if (n == null && _settings.LastDriverCount >= 0) n = _settings.LastDriverCount;
+        var scanning = _driversPage?.Scanning == true;
         SetFigure(HomeDrvCount, HomeDrvUnit, n == null ? "\u2014" : n == 1 ? "1 update" : $"{n} updates");
-        HomeDrvText.Text = n == null ? "checked quietly after startup" : n == 0 ? "your drivers are up to date" : "newer drivers for this PC";
-        HomeDrvDot.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        HomeDrvText.Text = scanning ? "Scanning for new drivers now" : n == null ? "Not checked yet" : n == 0 ? "Your drivers are up to date" : "Newer drivers for this PC";
+        HomeDrvGoText.Text = n > 0 ? "Review updates" : n == null ? "Scan now" : "Open Drivers";
+        Highlight(HomeDrvGo, n > 0);
     }
 
     /// <summary>The Startup figure on Home: the time the programs that open with Windows added to the last start.</summary>
     void ShowHomeStartup()
     {
-        if (_startupPage?.Added is not { } a) return;
-        SetFigure(HomeBootTime, HomeBootUnit, a.Ms >= 1000 ? $"{a.Ms / 1000.0:0.0} s\u00a0added" : a.Ms > 0 ? $"{a.Ms} ms\u00a0added" : "0 s\u00a0added");
+        if (_startupPage?.Added is { } now && !CheckMode && (now.Ms, now.Slow, now.On) != (_settings.LastBootMs, _settings.LastBootSlow, _settings.LastBootOn))
+        {
+            (_settings.LastBootMs, _settings.LastBootSlow, _settings.LastBootOn) = (now.Ms, now.Slow, now.On);
+            _settings.Save();
+        }
+        var a = _startupPage?.Added ?? (_settings.LastBootMs, _settings.LastBootSlow, _settings.LastBootOn);
+        if (a.Ms < 0) return;
+        SetFigure(HomeBootTime, HomeBootUnit, a.Ms >= 1000 ? $"{a.Ms / 1000.0:0.0} s" : $"{a.Ms} ms");
         HomeBootText.Text = a.Slow > 0 ? (a.Slow == 1 ? "1 app slows" : $"{a.Slow} apps slow") + " down startup"
-                          : a.On == 0 ? "nothing starts with Windows" : (a.On == 1 ? "1 app starts" : $"{a.On} apps start") + " with Windows";
+                          : a.On == 0 ? "Nothing starts with Windows" : "Added by " + Words.Count(a.On, "app");
+        Highlight(HomeBootGo, a.Slow > 0);
+    }
+
+    /// <summary>The button on a Home card lights up when there is something to do there.</summary>
+    static void Highlight(System.Windows.Controls.Border button, bool on)
+    {
+        button.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, on ? "AccentPillBrush" : "Ink_0DFFFFFF");
+        button.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, on ? "AccentEdgeBrush" : "Ink_1CFFFFFF");
     }
 
     /// <summary>The Storage chip: free space on the drive Windows is on. Hidden if it can't be read.</summary>

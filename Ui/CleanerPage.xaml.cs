@@ -23,15 +23,18 @@ public sealed class CleanRuleVM : Notify
     public CleanScan? Scan
     {
         get => _scan;
-        set { _scan = value; _left = 0; Raise(nameof(SizeText)); Raise(nameof(HasFound)); Raise(nameof(Sub)); }
+        set { _scan = value; if (value != null) _last = -1; _left = 0; Raise(nameof(SizeText)); Raise(nameof(HasFound)); Raise(nameof(Sub)); }
     }
+    long _last = -1;
+    /// <summary>What this rule found the last time the app ran, shown until this run's scan gets to it. -1 = nothing to show.</summary>
+    public long Last { get => _last; set { _last = value; RaiseSize(); } }
     int _left;
     /// <summary>Things the last clean couldn't delete because a program was using them.</summary>
     public int Left { get => _left; set { _left = value; Raise(nameof(SizeText)); Raise(nameof(Sub)); } }
-    public long Bytes => _scan?.Bytes ?? 0;
+    public long Bytes => _scan?.Bytes ?? Math.Max(0, _last);
     public bool HasFound => _scan is { Count: > 0 };
     public bool Scanned => _scan != null;
-    public string SizeText => _busy ? "…" : _scan == null ? "" : _left > 0 ? "In use" : _scan.Count == 0 ? "Clean" : _scan.Bytes > 0 ? CleanScan.Format(_scan.Bytes) : Words.Count(_scan.Count, "item");
+    public string SizeText => _scan == null && _last > 0 ? CleanScan.Format(_last) : _busy ? "…" : _scan == null ? "" : _left > 0 ? "In use" : _scan.Count == 0 ? "Clean" : _scan.Bytes > 0 ? CleanScan.Format(_scan.Bytes) : Words.Count(_scan.Count, "item");
 
     /// <summary>The line under the name: what the scan found.</summary>
     public string Sub
@@ -75,8 +78,26 @@ public sealed class CleanCategoryVM : Notify
     public int Ticked => Rules.Count(r => r.Checked);
 
     /// <summary>The figure on the right of the list entry: the size found, or how many rules before a scan.</summary>
-    public string CountText => !Scanned ? $"{Rules.Count}" : Rules.All(r => !r.HasFound) && Rules.Any(r => r.Left > 0) ? "In use" : HasFound ? (Bytes > 0 ? CleanScan.Format(Bytes) : Words.Count(Rules.Where(r => r.Checked).Sum(r => r.Scan?.Count ?? 0), "item")) : "Clean";
+    public string CountText => !Scanned ? Bytes > 0 ? CleanScan.Format(Bytes) : $"{Rules.Count}" : Rules.All(r => !r.HasFound) && Rules.Any(r => r.Left > 0) ? "In use" : HasFound ? (Bytes > 0 ? CleanScan.Format(Bytes) : Words.Count(Rules.Where(r => r.Checked).Sum(r => r.Scan?.Count ?? 0), "item")) : "Clean";
     public void Refresh() { Raise(nameof(CountText)); }
+}
+
+/// <summary>What each rule found last time (sizes only), so the page opens with figures while it checks again.</summary>
+static class CleanMemory
+{
+    static string FilePath => System.IO.Path.Combine(Log.Dir, "cleaner-last.json");
+
+    public static Dictionary<string, long>? Load()
+    {
+        try { return System.IO.File.Exists(FilePath) ? System.Text.Json.JsonSerializer.Deserialize<Dictionary<string, long>>(SafeFile.Read(FilePath)) : null; }
+        catch (Exception ex) { Log.Error("Last cleaner figures: " + ex.Message); return null; }
+    }
+
+    public static void Save(Dictionary<string, long> found)
+    {
+        try { SafeFile.Write(FilePath, System.Text.Json.JsonSerializer.Serialize(found)); }
+        catch (Exception ex) { Log.Error("Last cleaner figures: " + ex.Message); }
+    }
 }
 
 /// <summary>
@@ -130,6 +151,9 @@ public partial class CleanerPage : UserControl
                     var owner = cat;
                     r.Changed = () => { owner.Refresh(); UpdateHeader(); UpdatePaneHeader(); };
                 }
+            var last = TrapShack.MainWindow.CheckMode ? null : await Task.Run(CleanMemory.Load);
+            if (last != null)
+                foreach (var r in _all.SelectMany(c => c.Rules)) if (last.TryGetValue(r.Rule.Name, out var bytes)) r.Last = bytes;
             _loaded = true;
         }
         catch (Exception ex) { Log.Error("Cleaner rules failed to load: " + ex.Message); StateLine.Text = "The cleaning rules could not be read: " + ex.Message; }
@@ -158,7 +182,7 @@ public partial class CleanerPage : UserControl
         // before a scan: the natural order; after: biggest first, programs with nothing to clean tucked away
         var ordered = _scanned
             ? _all.OrderByDescending(c => c.HasFound).ThenByDescending(c => c.Bytes).ThenBy(c => c.Order).ToList()
-            : _all.OrderBy(c => c.Order).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            : _all.OrderByDescending(c => c.Bytes).ThenBy(c => c.Order).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
         var main = _scanned ? ordered.Where(c => c.HasFound).ToList() : ordered;
         var empty = _scanned ? ordered.Where(c => !c.HasFound).ToList() : new List<CleanCategoryVM>();
         if (_scanned && main.Count == 0) { main = ordered; empty = new(); }   // a clean PC still lists its programs
@@ -207,11 +231,13 @@ public partial class CleanerPage : UserControl
         if (q.Length > 0)
         {
             PaneTitle.Text = $"Results for “{q}”";
-            PaneSub.Text = "";
+            PaneSub.Text = "Across every program and area";
+            PaneGlyph.Text = "\uE721";
             TickAll.Visibility = Visibility.Collapsed;
             return;
         }
         var cat = _all.FirstOrDefault(c => c.Name == _sel);
+        PaneGlyph.Text = cat?.Glyph ?? "\uE74D";
         TickAll.Visibility = cat != null ? Visibility.Visible : Visibility.Collapsed;
         if (cat == null) { PaneTitle.Text = _loaded ? "Nothing found" : ""; PaneSub.Text = ""; return; }
         PaneTitle.Text = cat.Name;
@@ -281,7 +307,8 @@ public partial class CleanerPage : UserControl
         var found = Ticked.Where(r => r.HasFound).ToList();
         if (!_scanned)
         {
-            ShowSize("");
+            var before = Ticked.Sum(r => r.Bytes);
+            ShowSize(before > 0 ? CleanScan.Format(before) : "");
             StateRest.Text = _loaded ? "Ready to scan" : "Getting ready…";
             StateLine.Text = _loaded ? $"{_all.Count} programs and areas found on this PC. Press Scan to see how much space can be freed." + LastCleaned : "Finding the programs on this PC…";
             CleanText.Text = "Clean";
@@ -308,6 +335,12 @@ public partial class CleanerPage : UserControl
     // ------------------------------------------------------------------------------------------ scan
     /// <summary>Raised after a scan or clean finishes, with the size that can still be freed.</summary>
     public event Action<long>? Measured;
+    void Remember()
+    {
+        if (TrapShack.MainWindow.CheckMode) return;
+        var found = _all.SelectMany(c => c.Rules).Where(r => r.Scanned && r.Bytes > 0).GroupBy(r => r.Rule.Name).ToDictionary(g => g.Key, g => g.First().Bytes);
+        _ = Task.Run(() => CleanMemory.Save(found));
+    }
     public bool Busy => _working;
     public bool Scanned => _scanned;
 
@@ -333,10 +366,12 @@ public partial class CleanerPage : UserControl
         Begin("Scanning");
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
-        foreach (var r in _all.SelectMany(c => c.Rules)) r.Scan = null;
+        foreach (var r in _all.SelectMany(c => c.Rules)) { var was = r.Bytes; r.Scan = null; r.Last = was > 0 ? was : -1; }
         foreach (var r in queue) r.IsBusy = true;
         var done = 0;
         long total = 0;
+        var shown = Ticked.Sum(r => r.Bytes);   // the last figures stay up while they are checked again
+        if (shown > 0) { ShowSize(CleanScan.Format(shown)); StateRest.Text = "Checking again"; }
         try
         {
             var results = new System.Collections.Concurrent.ConcurrentDictionary<CleanRuleVM, CleanScan>();
@@ -344,8 +379,7 @@ public partial class CleanerPage : UserControl
             {
                 p.Rule.IsBusy = false; p.Rule.Scan = p.Res;
                 done++; if (p.Rule.Checked) total += p.Res.Bytes;
-                ShowSize(CleanScan.Format(total));
-                StateRest.Text = "Found so far";
+                if (shown <= 0) { ShowSize(CleanScan.Format(total)); StateRest.Text = "Found so far"; }
                 StateLine.Text = $"Checked {done} of {queue.Count}: {p.Rule.Name}";
                 WorkBar.Value = (double)done / queue.Count;
                 foreach (var c in _all) if (c.Rules.Contains(p.Rule)) c.Refresh();
@@ -356,6 +390,7 @@ public partial class CleanerPage : UserControl
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);   // let the last reports land
             _scanned = true;
             Measured?.Invoke(Ticked.Sum(r => r.Bytes));
+            Remember();
         }
         catch (OperationCanceledException)
         {
@@ -370,6 +405,7 @@ public partial class CleanerPage : UserControl
         finally
         {
             foreach (var r in queue) if (r.IsBusy) { r.IsBusy = false; r.RaiseSize(); }
+            if (_scanned) foreach (var r in _all.SelectMany(c => c.Rules)) if (!r.Scanned) r.Last = -1;   // only this run's figures count now
             End();
         }
     }
@@ -444,6 +480,7 @@ public partial class CleanerPage : UserControl
             if (count > 0) { _host.Cfg.CleanedAt = DateTime.Now; _host.Cfg.CleanedBytes = freed; _host.Cfg.Save(); }
             End();
             StateLine.Text = StateLineAfter;
+            Remember();
             Measured?.Invoke(Ticked.Sum(r => r.Bytes));
         }
     }

@@ -33,6 +33,11 @@ public sealed class Settings
     /// <summary>What the last cleaner scan found, so Home can show it the moment the app opens.</summary>
     public long LastCleanBytes { get; set; } = -1;
     public DateTime? LastCleanAt { get; set; }
+    /// <summary>The same for Home's Drivers and Startup figures. -1 = never read yet.</summary>
+    public int LastDriverCount { get; set; } = -1;
+    public int LastBootMs { get; set; } = -1;
+    public int LastBootSlow { get; set; }
+    public int LastBootOn { get; set; }
     /// <summary>When PC Cleaner last deleted something, and how much it freed.</summary>
     public DateTime? CleanedAt { get; set; }
     public long CleanedBytes { get; set; }

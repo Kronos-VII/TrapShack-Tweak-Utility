@@ -14,7 +14,7 @@ public partial class DriversPage : UserControl
     List<OfferVM> _allOffers = new();
     bool _showIgnoredOffers;
     ScanResult? _result;
-    bool _scanning, _loadedOnce, _showIgnored;
+    bool _scanning, _showIgnored;
     TaskCompletionSource<bool>? _decision;
     bool _rebootWanted, _installedAny;
 
@@ -25,6 +25,7 @@ public partial class DriversPage : UserControl
     {
         InitializeComponent();
         OffersList.ItemsSource = _offers;
+        if (!TrapShack.MainWindow.CheckMode) _cached = LoadLastAsync();
     }
 
     // The page may be built (hidden) before anyone opens it, so it waits until it's actually shown.
@@ -40,11 +41,32 @@ public partial class DriversPage : UserControl
         if (IsVisible) StartFirstScan();
     }
 
-    void StartFirstScan()
+    /// <summary>The page opens with what the last check found. It only scans by itself when there is nothing to show, or when that is days old.</summary>
+    async void StartFirstScan()
     {
-        if (_loadedOnce || TrapShack.MainWindow.CheckMode) return;   // the app's page check only looks at the page
-        _loadedOnce = true;
-        _ = ScanAsync(_prefetch);   // uses the quiet scan from startup when there is one, so the page is ready at once
+        if (_opening || TrapShack.MainWindow.CheckMode) return;   // the app's page check only looks at the page
+        _opening = true;
+        try
+        {
+            await (_cached ??= LoadLastAsync());
+            if (!IsVisible) return;
+            if (_result == null || (DateTime.Now - _result.ScannedAt).TotalDays > 3) await ScanAsync(_result == null ? _prefetch : null);
+            else ShowChecked();
+        }
+        finally { _opening = false; }
+    }
+
+    bool _opening;
+    /// <summary>What is showing came from an earlier run. Installing scans again first.</summary>
+    bool _fromLast;
+    Task? _cached;
+
+    async Task LoadLastAsync()
+    {
+        var last = await Task.Run(LastScan.Load);
+        if (last == null || _result != null || _scanning) return;
+        Show(last);
+        _fromLast = true;
     }
 
     void OnScan(object sender, RoutedEventArgs e) => _ = ScanAsync();
@@ -52,16 +74,40 @@ public partial class DriversPage : UserControl
     Task<ScanResult>? _prefetch;
 
     /// <summary>
-    /// The quiet scan the app starts a little after it opens, so the page is ready when you get to it. It only reads:
-    /// it never touches the "no drivers from Windows Update" setting (if that's on, opening the page does the full check).
+    /// The quiet check the app makes a little after it opens, so what the page shows is current without anyone waiting. It
+    /// only reads: it never touches the "no drivers from Windows Update" setting. With that on it can't ask Microsoft, so
+    /// the last full scan stays.
     /// </summary>
     public void Prefetch()
     {
-        if (_prefetch != null || _loadedOnce || _scanning || IsInstalling || TrapShack.MainWindow.CheckMode) return;
+        if (_prefetch != null || _scanning || IsInstalling || TrapShack.MainWindow.CheckMode) return;
+        if (_result != null && !_fromLast) return;
         _prefetch = Task.Run(() => DriverScanner.ScanAsync(_ => { }, CancellationToken.None, liftPolicy: false));
-        _ = CountWhenReady(_prefetch);
+        _ = TakeQuietlyAsync(_prefetch);
     }
 
+    async Task TakeQuietlyAsync(Task<ScanResult> quiet)
+    {
+        try
+        {
+            var res = await quiet;
+            await (_cached ??= LoadLastAsync());
+            if (_scanning || IsInstalling || _result != null && !_fromLast) return;
+            if (res.PolicyBlocked || !res.WindowsUpdateOk) return;
+            Keep(res);
+        }
+        catch (Exception ex) { Log.Error("[Drivers] Quiet check: " + ex.Message); }
+    }
+
+    /// <summary>Shows a fresh scan and remembers it. Drivers you had unticked stay unticked.</summary>
+    void Keep(ScanResult res)
+    {
+        var off = _offers.Where(o => !o.IsSelected).Select(o => o.Offer.Id).ToHashSet();
+        Show(res);
+        _fromLast = false;
+        foreach (var o in _offers) if (off.Contains(o.Offer.Id)) o.IsSelected = false;
+        _ = Task.Run(() => LastScan.Save(res));
+    }
 
     // ------------------------------------------------------------------------------------------ scan
     async Task ScanAsync(Task<ScanResult>? ready = null)
@@ -70,25 +116,29 @@ public partial class DriversPage : UserControl
         _scanning = true;
         ScanButton.IsEnabled = false;
         InstallButton.IsEnabled = false;
-        ShowStatus(ready != null && !ready.IsCompleted ? "Finishing the scan" : "Starting the scan");
+        ScanText.Text = "Scanning…";
+        EmptyState.Visibility = Visibility.Collapsed;
+        ShowStatus("Reading your hardware");
+        Counted?.Invoke();
         try
         {
             ScanResult? res = null;
             if (ready != null)
             {
+                ShowStatus("Checking Microsoft's driver catalog");
                 try { res = await ready; }
                 catch (Exception ex) { Log.Error("[Drivers] Background scan failed, scanning again: " + ex.Message); }
-                // the quiet scan leaves Microsoft's drivers out when that setting is on, and goes stale after a while
+                // the quiet check leaves Microsoft's drivers out when that setting is on
                 if (res != null && (res.PolicyBlocked || (DateTime.Now - res.ScannedAt).TotalMinutes > 30)) res = null;
             }
-            _prefetch = null;
-            res ??= await DriverScanner.ScanAsync(s => Dispatcher.InvokeAsync(() => ShowStatus(s)), CancellationToken.None);
-            Show(res);
+            res ??= await DriverScanner.ScanAsync(s => Dispatcher.InvokeAsync(() => { if (_scanning) ShowStatus(s); }), CancellationToken.None);
+            Keep(res);
         }
         catch (Exception ex)
         {
             Log.Error("[Drivers] Scan failed: " + ex);
             NotesList.ItemsSource = new[] { "The scan couldn't finish: " + ex.Message + " Try Scan again. If it keeps happening, restart the PC and scan once more." };
+            if (_result == null) EmptyState.Visibility = Visibility.Visible;
         }
         finally
         {
@@ -97,20 +147,22 @@ public partial class DriversPage : UserControl
             ScanText.Text = "Scan again";
             HideStatus();
             UpdateSelection();
+            ShowChecked();
+            Counted?.Invoke();
         }
     }
 
-    /// <summary>Home's figure, ready before the page is opened.</summary>
-    async Task CountWhenReady(Task<ScanResult> scan)
+    public bool Scanning => _scanning;
+
+    /// <summary>"Just now", "3 hours ago": when what is showing was found.</summary>
+    void ShowChecked()
     {
-        try
-        {
-            var found = (await scan).Offers.Count(o => !DriverPrefs.Ignored.Contains(o.IgnoreKey));
-            if (_loadedOnce) return;   // the page has been opened since and counts for itself
-            UpdateCount = found;
-            Counted?.Invoke();
-        }
-        catch (Exception ex) { Log.Error("Driver count: " + ex.Message); }
+        if (_result == null) return;
+        var ago = DateTime.Now - _result.ScannedAt;
+        CheckedValue.Text = ago.TotalMinutes < 2 ? "Just now" : ago.TotalMinutes < 60 ? $"{(int)ago.TotalMinutes} min ago"
+                          : ago.TotalHours < 24 ? Words.Count((int)ago.TotalHours, "hour") + " ago" : Words.Count((int)ago.TotalDays, "day") + " ago";
+        CheckedValue.ToolTip = Words.Day(_result.ScannedAt);
+        ScanText.Text = "Scan again";
     }
 
     void Show(ScanResult res)
@@ -156,6 +208,7 @@ public partial class DriversPage : UserControl
 
         EmptyState.Visibility = Visibility.Collapsed;
         Results.Visibility = Visibility.Visible;
+        ShowChecked();
         AllGoodSub.Text = res.WindowsUpdateOk
             ? "Microsoft and AMD have nothing newer for this PC right now."
             : "Microsoft's catalog couldn't be checked this time (see the note above).";
@@ -180,7 +233,7 @@ public partial class DriversPage : UserControl
         var n = _offers.Count(o => o.IsSelected);
         InstallText.Text = n > 0 ? $"Install selected ({n})" : "Install selected";
         InstallButton.IsEnabled = n > 0 && !_scanning && !IsInstalling;
-        SelectedText.Text = _result == null ? "Press Scan to start"
+        SelectedText.Text = _result == null ? _scanning ? "Scanning for new drivers" : "No scan yet"
             : _offers.Count == 0 ? "Nothing to install"
             : $"{n} of {_offers.Count} selected";
         if (_offers.Count > 0) SelectAll.IsChecked = n == _offers.Count ? true : n == 0 ? false : (bool?)null;
@@ -308,6 +361,16 @@ public partial class DriversPage : UserControl
     {
         var picked = _offers.Where(o => o.IsSelected).ToList();
         if (picked.Count == 0 || _result == null || IsInstalling) return;
+        if (_fromLast)
+        {
+            // the list is from an earlier run: check it first, then install what is still on offer
+            var want = picked.Select(o => o.Offer.Id).ToHashSet();
+            await ScanAsync();
+            if (_fromLast || _result == null) return;   // the scan couldn't finish, and the page says why
+            foreach (var o in _offers) o.IsSelected = want.Contains(o.Offer.Id);
+            picked = _offers.Where(o => o.IsSelected).ToList();
+            if (picked.Count == 0) return;
+        }
 
         IsInstalling = true;
         InstallButton.IsEnabled = false;
@@ -386,6 +449,8 @@ public partial class DriversPage : UserControl
                 // already installed, just waiting for the restart: not offered a second time
                 _allOffers.RemoveAll(v => results.Any(r => r.Ok && ReferenceEquals(r.Offer, v.Offer)));
                 RefreshOffers();
+                _result.Offers.RemoveAll(o => results.Any(r => r.Ok && ReferenceEquals(r.Offer, o)));
+                LastScan.Save(_result);   // the next start doesn't offer them again
                 AllGoodSub.Text = "Restart your PC to finish the drivers you just installed.";
             }
             InstallHistory.Save(results.Where(r => r.Ok).Select(r => r.Offer));
@@ -468,6 +533,11 @@ public partial class DriversPage : UserControl
     void ShowStatus(string text)
     {
         StatusText.Text = text + "…";
+        // the four parts of a scan; asking Microsoft takes by far the longest, so the bar keeps moving through it
+        var (from, to, seconds) = text.StartsWith("Reading") ? (0.03, 0.15, 4.0) : text.StartsWith("Checking") ? (0.15, 0.82, 45.0)
+                                : text.StartsWith("Comparing") ? (0.84, 0.9, 2.0) : (0.9, 0.98, 4.0);
+        ScanBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty,
+            new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
         if (StatusRow.Visibility == Visibility.Visible) return;
         StatusRow.Visibility = Visibility.Visible;
         SpinnerTurn.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty,
@@ -478,5 +548,13 @@ public partial class DriversPage : UserControl
     {
         StatusRow.Visibility = Visibility.Collapsed;
         SpinnerTurn.BeginAnimation(System.Windows.Media.RotateTransform.AngleProperty, null);
+        ScanBar.BeginAnimation(System.Windows.Controls.Primitives.RangeBase.ValueProperty, null);
+    }
+
+    /// <summary>The scanning panel for the pictures of this page; nothing is scanned.</summary>
+    internal void ShowScanExample(bool on)
+    {
+        if (on) { EmptyState.Visibility = Visibility.Collapsed; ScanText.Text = "Scanning\u2026"; ShowStatus("Checking Microsoft's driver catalog"); }
+        else { HideStatus(); ScanText.Text = "Scan"; }
     }
 }

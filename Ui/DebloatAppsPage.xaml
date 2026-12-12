@@ -51,7 +51,7 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:WinAppVM}">
-            <Border Style="{StaticResource WinTile}" MouseLeftButtonUp="OnRowClick" ui:Fx.Glow="True" ToolTip="{Binding Tip}">
+            <Border Style="{StaticResource WinTile}" MouseLeftButtonUp="OnRowClick" ToolTip="{Binding Tip}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
@@ -104,7 +104,7 @@
         </Grid.RowDefinitions>
 
         <!-- header: title left, search right -->
-        <Grid Grid.Row="0" Margin="36,8,36,20">
+        <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
                 <TextBlock Text="DEBLOAT" Style="{StaticResource AccentEyebrow}"/>
@@ -131,7 +131,7 @@
         </Grid>
 
         <Grid Grid.Row="1" Margin="36,0,22,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="244"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
             <ScrollViewer Margin="0,0,-16,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,16,24">
@@ -173,11 +173,18 @@
                     </Border>
                     <ui:Shimmer x:Name="Loading" ToolTip="Looking at what's installed…"/>
                     <ui:EmptyNote x:Name="Empty" Glyph="&#xE73E;" Visibility="Collapsed"/>
+                    <Border>
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource ListPanel}">
+                                <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=Tiles}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                            </Style>
+                        </Border.Style>
                     <ItemsControl x:Name="Tiles">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="380" Gap="12" RowHeight="72"/></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="380" Gap="0" RowHeight="68" FillLast="True"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                    </Border>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

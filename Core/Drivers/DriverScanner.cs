@@ -16,6 +16,11 @@ public static class DriverScanner
         "Display", "Firmware", "MidiEndpoint", "NetService", "NetClient", "NetTrans",
     };
 
+    /// <summary>The makers' own apps and pages for this PC's graphics, chipset, board and gear.</summary>
+    public static List<MakerTool> MakerTools(PcProfile pc) =>
+        VendorCatalog.Graphics(pc).Concat(VendorCatalog.Chipset(pc)).Concat(VendorCatalog.Motherboard(pc)).Concat(VendorCatalog.BrandPc(pc))
+                     .Concat(VendorCatalog.PeripheralTools(pc)).OrderBy(t => t.Kind).ToList();
+
     /// <param name="liftPolicy">If the "no drivers from Windows Update" policy is on, it's lifted quietly only while Microsoft is asked, then restored.</param>
     public static async Task<ScanResult> ScanAsync(Action<string> status, CancellationToken ct, bool liftPolicy = true)
     {
@@ -88,15 +93,7 @@ public static class DriverScanner
         }
 
         status("Finding your maker apps");
-        await Task.Run(() =>
-        {
-            res.Tools.AddRange(VendorCatalog.Graphics(pc));
-            res.Tools.AddRange(VendorCatalog.Chipset(pc));
-            res.Tools.AddRange(VendorCatalog.Motherboard(pc));
-            res.Tools.AddRange(VendorCatalog.BrandPc(pc));
-            res.Tools.AddRange(VendorCatalog.PeripheralTools(pc));
-        }, ct);
-        res.Tools = res.Tools.OrderBy(t => t.Kind).ToList();
+        res.Tools = await Task.Run(() => MakerTools(pc), ct);
 
         var offered = res.Offers.Select(o => o.Id).ToHashSet();
         res.UpToDate.AddRange(pc.Devices

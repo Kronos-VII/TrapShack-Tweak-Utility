@@ -110,7 +110,7 @@ static class Pictures
     {
         Directory.CreateDirectory(into);
         foreach (var small in new[] { true, false })
-        foreach (var (part, page) in new[] { ("picked", "apps"), ("loading", "startup"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
+        foreach (var (part, page) in new[] { ("picked", "apps"), ("loading", "startup"), ("scanning", "drivers"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
         {
             w.Width = small ? 980 : 1440; w.Height = small ? 640 : 900;
             w.CheckOpen(page);

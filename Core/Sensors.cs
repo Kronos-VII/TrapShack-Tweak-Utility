@@ -15,6 +15,16 @@ public sealed class Sensors : IDisposable
     /// <summary>The graphics cards the sensors found, in the same order as "GPU 1", "GPU 2".</summary>
     public List<string> GpuNames { get; private set; } = new();
 
+    static Task<Sensors>? _early;
+
+    /// <summary>Starts the sensors (it takes a moment) and takes one reading, so the first figures are there when a page asks.</summary>
+    public static Task<Sensors> StartEarly() => _early ??= Task.Run(() =>
+    {
+        var s = new Sensors();
+        if (s.Start()) s.Read();
+        return s;
+    });
+
     public bool Start()
     {
         try
@@ -87,17 +97,21 @@ public sealed class Sensors : IDisposable
         }
         catch (Exception ex) { Log.Error("Sensor read failed: " + ex.Message); }
 
+        if (Ram() is { } ram) list.Add(ram);
+        return list;
+    }
+
+    /// <summary>Memory in use, straight from Windows, so it is there at once.</summary>
+    public static SensorReading? Ram()
+    {
         // physical memory, the same figure Task Manager and the System info page show (GiB, as Windows counts it)
         var mem = new MEMORYSTATUSEX { dwLength = (uint)System.Runtime.InteropServices.Marshal.SizeOf<MEMORYSTATUSEX>() };
-        if (GlobalMemoryStatusEx(ref mem) && mem.ullTotalPhys > 0)
-        {
-            const double gib = 1024.0 * 1024 * 1024;
-            var total = mem.ullTotalPhys / gib;
-            var used = (mem.ullTotalPhys - mem.ullAvailPhys) / gib;
-            var pct = used / total * 100;
-            list.Add(new("RAM used", $"{used:0.0} / {total:0.0} GB", pct >= 90, pct));
-        }
-        return list;
+        if (!GlobalMemoryStatusEx(ref mem) || mem.ullTotalPhys == 0) return null;
+        const double gib = 1024.0 * 1024 * 1024;
+        var total = mem.ullTotalPhys / gib;
+        var used = (mem.ullTotalPhys - mem.ullAvailPhys) / gib;
+        var pct = used / total * 100;
+        return new("RAM used", $"{used:0.0} / {total:0.0} GB", pct >= 90, pct);
     }
 
     [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]

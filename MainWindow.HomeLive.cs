@@ -35,15 +35,14 @@ public partial class MainWindow
         if (WindowState == WindowState.Minimized) return;
         // while another window is in front (a game, say), the figures update every 10 seconds instead of every 2
         if (!IsActive && ++_liveSkip % 5 != 0) return;
-        if (_monitorPage == null) return;   // the sensors start a few seconds after the window
-        var r = await _monitorPage.ReadOnceAsync();
+        ShowRam(Sensors.Ram());   // Windows knows this at once; the temperatures follow as soon as the sensors are up
+        var r = await MonitorPanel.ReadOnceAsync();
         if (!HomePanel.IsVisible) return;
         if (r == null)
         {
-            if (_monitorPage.SensorsFailed)
+            if (MonitorPanel.SensorsFailed)
             {
-                _liveTimer.Stop();
-                LiveCpuSub.Text = LiveGpuSub.Text = LiveRamSub.Text = "Sensors unavailable";
+                LiveCpuSub.Text = LiveGpuSub.Text = "Sensors unavailable";
             }
             return;
         }
@@ -56,9 +55,9 @@ public partial class MainWindow
             "This processor did not report a temperature (it needs the optional PawnIO driver, see Temperatures).");
         ShowDevice("GPU", LiveGpuValue, LiveGpuUnit, LiveGpuSub, LiveGpuGraph, "No temperature reported");
 
-        var ram = r.FirstOrDefault(x => x.Label == "RAM used");
-        if (ram != null)
+        void ShowRam(SensorReading? ram)
         {
+            if (ram == null) return;
             LiveRamValue.Text = ram.Pct >= 0 ? $"{ram.Pct:0}" : "—";
             LiveRamUnit.Visibility = ram.Pct >= 0 ? Visibility.Visible : Visibility.Collapsed;
             LiveRamSub.Text = ram.Value;
@@ -70,11 +69,13 @@ public partial class MainWindow
         {
             var t = Find(device, "temperature");
             var load = Find(device, "load");
-            value.Text = t != null ? t.Value.Replace(" °C", "") : "—";
-            unit.Visibility = t != null ? Visibility.Visible : Visibility.Collapsed;
+            // the temperature is the big figure; on a PC that doesn't report one, the load takes its place
+            value.Text = t != null ? t.Value.Replace(" °C", "") : load != null ? load.Value.Replace(" %", "") : "—";
+            unit.Text = t != null ? "°C" : "%";
+            unit.Visibility = t != null || load != null ? Visibility.Visible : Visibility.Collapsed;
             value.ToolTip = t == null ? noTemp : null;
             Warn(value, t?.Hot == true);
-            sub.Text = load != null ? $"{load.Value.Replace(" %", "%")} load" : t == null ? "Not reported" : "";
+            sub.Text = load != null && t == null ? "load" : load != null ? $"{load.Value.Replace(" %", "%")} load" : t == null ? "Not reported" : "";
             // the line follows the temperature; without one, the load
             if (t != null && double.TryParse(value.Text, out var c)) graph.Add(c);
             else if (load?.Pct >= 0) graph.Add(load.Pct);

@@ -5,9 +5,9 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
 
-        <!-- one utility: the same 64 px row as every list page, with its Run / Open button where a switch would be -->
+        <!-- one utility: the same row as every list page, with its Run / Open button where a switch would be -->
         <DataTemplate DataType="{x:Type ui:UtilVM}">
-            <Border x:Name="Row" Style="{StaticResource RowShell}" ui:Fx.Glow="True" ToolTip="{Binding Desc}">
+            <Border x:Name="Row" Style="{StaticResource ListRow}" ToolTip="{Binding Desc}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
@@ -39,7 +39,7 @@
 
         <!-- a Windows tool shortcut: the same row, with Open -->
         <DataTemplate DataType="{x:Type ui:WinToolVM}">
-            <Border Style="{StaticResource RowShell}" ui:Fx.Glow="True" ToolTip="{Binding Target}">
+            <Border Style="{StaticResource ListRow}" ToolTip="{Binding Target}">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
@@ -70,7 +70,7 @@
         </Grid.RowDefinitions>
 
         <!-- header: title left, search right -->
-        <Grid Grid.Row="0" Margin="36,8,36,20">
+        <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
                 <TextBlock Text="TOOLS" Style="{StaticResource AccentEyebrow}"/>
@@ -87,7 +87,7 @@
         </Grid>
 
         <Grid Grid.Row="1" Margin="36,0,22,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="232"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="244"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
             <ScrollViewer Margin="0,0,-16,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,16,24">
@@ -118,11 +118,18 @@
                         </Grid>
                     </Border>
                     <ui:EmptyNote x:Name="NoMatch" Glyph="&#xE721;" Text="Nothing matches that." Visibility="Collapsed"/>
+                    <Border>
+                        <Border.Style>
+                            <Style TargetType="Border" BasedOn="{StaticResource ListPanel}">
+                                <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=Rows}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                            </Style>
+                        </Border.Style>
                     <ItemsControl x:Name="Rows">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="380" Gap="12" RowHeight="72"/></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" MinItemWidth="380" Gap="0" RowHeight="68" FillLast="True"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
+                    </Border>
                     <TextBlock FontSize="12" Foreground="{DynamicResource FaintBrush}" Margin="2,14,0,0" TextWrapping="Wrap"
                                Text="Every tool is Windows' own, run with its documented options. Nothing is downloaded."/>
                 </StackPanel>

@@ -26,7 +26,6 @@ public partial class MainWindow
         yield return ("home", "Home");
         yield return ("search", "Search settings");
         yield return ("debloat", "Debloat");
-        yield return ("hub", "Optimize");
         foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimize - " + PageDefs.Get(key).Title);
         yield return ("winapps", "Debloat apps");
         yield return ("apps", "Apps");
@@ -57,6 +56,7 @@ public partial class MainWindow
     internal void CheckFloat(string? part)
     {
         Apply.Visibility = RestartBar.Visibility = BusyOverlay.Visibility = Splash.Visibility = DriversPanel.Overlay.Visibility = Visibility.Collapsed;
+        DriversPanel.ShowScanExample(false);
         Splash.BeginAnimation(OpacityProperty, null);
         RestartBar.BeginAnimation(OpacityProperty, null);
         switch (part)
@@ -66,6 +66,7 @@ public partial class MainWindow
                 AppsPanel.PickSub.Text = "EA app, Ubisoft Connect, Rockstar Games Launcher"; AppsPanel.InstallBtn.Content = "Install 3"; break;
             case "loading": StartupPanel.Loading.Visibility = Visibility.Visible; StartupPanel.Tiles.ItemsSource = null; break;
             case "drivers": DriversPanel.ShowExample(); break;
+            case "scanning": DriversPanel.ShowScanExample(true); break;
             case "splash": SetSplash("Reading what is already applied…", 0.7); Splash.Visibility = Visibility.Visible; break;
             case "apply":
                 Apply.Begin("Applying 42 recommended settings", new[] { ("Turn off background recording", ""), ("Turn off tips", "") }, true);

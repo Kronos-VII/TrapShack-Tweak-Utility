@@ -133,7 +133,7 @@
         <Setter Property="Background" Value="{DynamicResource CardFillBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="CornerRadius" Value="20"/>
+        <Setter Property="CornerRadius" Value="22"/>
     </Style>
     <Style x:Key="GlassShadow" TargetType="Border">
         <Setter Property="Background" Value="{DynamicResource BgBrush}"/>
@@ -171,7 +171,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Border x:Name="Pill" Margin="2" CornerRadius="4" Background="{DynamicResource Ink_FF34343E}"/>
+                    <Border x:Name="Pill" Margin="4,2,3,2" CornerRadius="2.5" Background="{DynamicResource Ink_FF34343E}"/>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Ink_FF4C4C58}"/>
@@ -187,6 +187,7 @@
 
     <Style TargetType="ScrollBar">
         <Setter Property="Width" Value="12"/>
+        <Setter Property="MinWidth" Value="0"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Template">
             <Setter.Value>
@@ -425,7 +426,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Border x:Name="Bd" Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}"
-                            BorderThickness="1" CornerRadius="20" Padding="{TemplateBinding Padding}">
+                            BorderThickness="1" CornerRadius="22" Padding="{TemplateBinding Padding}">
                         <ContentPresenter/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -901,20 +902,26 @@
         <Setter Property="BorderBrush" Value="{DynamicResource Ink_1CFFFFFF}"/>
     </Style>
     <!-- a row inside a glass panel: a line that fades at both ends instead of a box -->
+    <!-- the one panel every list sits in: its rows run edge to edge inside it -->
+    <Style x:Key="ListPanel" TargetType="Border" BasedOn="{StaticResource GlassCard}">
+        <Setter Property="Padding" Value="8"/>
+    </Style>
     <Style x:Key="ListRow" TargetType="Border">
-        <Setter Property="Height" Value="62"/>
-        <Setter Property="Margin" Value="8,0"/>
-        <Setter Property="Padding" Value="8,0"/>
-        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="Height" Value="68"/>
+        <Setter Property="Margin" Value="6,0"/>
+        <Setter Property="Padding" Value="12,0"/>
+        <Setter Property="CornerRadius" Value="14"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="BorderBrush" Value="{DynamicResource FadeRuleH}"/>
         <Setter Property="BorderThickness" Value="0,0,0,1"/>
         <Style.Triggers>
+            <!-- no line under the last row: the panel ends there -->
+            <Trigger Property="ui:AdaptiveGrid.LastRow" Value="True"><Setter Property="BorderBrush" Value="Transparent"/></Trigger>
             <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource Ink_0DFFFFFF}"/></Trigger>
         </Style.Triggers>
     </Style>
     <!-- an app with a tick box -->
-    <Style x:Key="AppTile" TargetType="Border" BasedOn="{StaticResource RowShell}">
+    <Style x:Key="AppTile" TargetType="Border" BasedOn="{StaticResource ListRow}">
         <Setter Property="Cursor" Value="Hand"/>
         <Style.Triggers>
             <DataTrigger Binding="{Binding Selected, FallbackValue=False}" Value="True">
