@@ -11,6 +11,15 @@ static class CleanerChecks
 {
     public static void Files(Action<bool, string> check)
     {
+        // event logs stay unticked, and Disk Cleanup leaves the ways back alone
+        var rules = CleanerEngine.LoadBundledRules();
+        check(rules.Any(r => r.EventLogs), "no rule is marked as event logs");
+        foreach (var r in rules.Where(r => r.StartsUnticked)) check(!new TrapShack.Ui.CleanRuleVM(r).Checked, $"{r.Name} starts ticked");
+        check(rules.Count(r => r.EventLogs) < 5, "too many rules are marked as event logs");
+        check(!DiskCleanup.Script.Contains("ResetBase", StringComparison.OrdinalIgnoreCase), "Disk Cleanup would make installed updates permanent");
+        foreach (var kept in new[] { "DownloadsFolder", "Previous Installations", "Temporary Setup Files", "Windows ESD installation files" })
+            check(DiskCleanup.Script.Contains($"'{kept}'"), $"Disk Cleanup doesn't keep {kept}");
+
         var root = Path.Combine(Path.GetTempPath(), "trapshack-cleaner-" + Guid.NewGuid().ToString("N"));
         string P(string rel) => Path.Combine(root, rel);
         void Make(string rel) { Directory.CreateDirectory(Path.GetDirectoryName(P(rel))!); File.WriteAllText(P(rel), "x"); }

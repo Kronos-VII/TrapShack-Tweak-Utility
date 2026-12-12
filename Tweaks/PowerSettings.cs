@@ -1,5 +1,4 @@
 using TrapShack.Core;
-using Microsoft.Win32;
 
 namespace TrapShack.Tweaks;
 

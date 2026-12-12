@@ -155,14 +155,14 @@ public static partial class Catalog
             "One-time cleanup of drive C: and old Windows Update files.",
             Sometimes,
             L(new CustomAction(
-                "Disk Cleanup, then Windows Update component cleanup (DISM /StartComponentCleanup /ResetBase), silently in the background (one-time, cannot be undone)",
+                "Disk Cleanup, then Windows Update component cleanup (DISM /StartComponentCleanup), silently in the background (one-time, cannot be undone)",
                 isApplied: () => false,
                 apply: () => DiskCleanup.StartInBackground())),
-            detail: "Runs Disk Cleanup silently in the background (everything it offers except your Downloads folder), then removes superseded Windows Update components. " +
+            detail: "Runs Disk Cleanup silently in the background then removes old versions of Windows Update files. " +
                     "No windows open and you can keep using the PC; it can take 10 to 40 minutes and finishes even if you close TrapShack. " +
-                    "This cannot be undone: afterwards you can no longer uninstall the Windows updates installed so far, or go back to a previous version of Windows.",
-            confirm: "Disk Cleanup runs silently in the background and then removes old Windows Update files. Your Downloads folder is never touched. " +
-                     "It can take 10 to 40 minutes and cannot be undone: you will no longer be able to uninstall updates installed so far, or go back to a previous version of Windows."));
+                    "Never touched: your Downloads folder, and the files Windows needs to go back to its previous version, for Reset this PC and to uninstall the updates you have now. What it deletes can't be brought back.",
+            confirm: "Disk Cleanup runs silently in the background and then removes old Windows Update files. Your Downloads folder and the files for going back to your previous Windows version are never touched. " +
+                     "It can take 10 to 40 minutes, and what it deletes can't be brought back."));
 
         yield return Once(Mk("extra.delete-temp", Category.Debloat, Essential,
             "Delete temporary files",

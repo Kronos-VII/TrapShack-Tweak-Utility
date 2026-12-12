@@ -6,7 +6,6 @@ using System.Windows.Controls;
 
 namespace TrapShack.Ui;
 
-public enum StepResult { Done, Warn, Failed }
 
 /// <summary>
 /// The panel that slides up at the bottom of the window while changes are applied or undone: a live percentage and bar,
@@ -70,7 +69,7 @@ public partial class ProgressDock : UserControl
 
     // ---------------------------------------------------------------- lifecycle
 
-    public void Begin(string heading, string title, IReadOnlyList<(string Name, string Detail)> steps, bool canCancel)
+    public void Begin(string title, IReadOnlyList<(string Name, string Detail)> steps, bool canCancel)
     {
         _version++;
         _closed = new TaskCompletionSource();
@@ -81,6 +80,8 @@ public partial class ProgressDock : UserControl
 
         TitleText.Text = title;
         SubText.Text = _count > 0 ? "Getting ready…" : "";
+        SubText.TextWrapping = TextWrapping.NoWrap;
+        SubText.ToolTip = null;
         PercentText.Text = "0%";
         Bar.Value = 0;
         Spin.Visibility = Visibility.Visible;
@@ -111,7 +112,7 @@ public partial class ProgressDock : UserControl
         Retarget();
     }
 
-    public void EndStep(int i, StepResult result, string? tag = null)
+    public void EndStep(int i)
     {
         _doneCount = Math.Max(_doneCount, i + 1);
         if (_running == i) { _running = -1; _stepFrac = 0; }
@@ -130,7 +131,7 @@ public partial class ProgressDock : UserControl
         Retarget();
     }
 
-    public void Finish(string pill, string heading, string note, int verified, int needRestart, int failed, bool autoClose)
+    public void Finish(string heading, string note, int verified, int failed, bool autoClose)
     {
         ConsoleTerm.SetState(failed > 0 ? TermState.Failed : TermState.Done, heading);
         _finished = true;
@@ -138,7 +139,9 @@ public partial class ProgressDock : UserControl
         var bad = failed > 0;
         _target = bad && verified == 0 ? Math.Max(_target, 1) : 100;
         TitleText.Text = heading;
-        SubText.Text = note.Replace('\n', ' ');
+        SubText.Text = note;
+        SubText.TextWrapping = TextWrapping.Wrap;   // the result may need a few lines: what changed, what didn't and why
+        SubText.ToolTip = note;
         SpinRot.BeginAnimation(RotateTransform.AngleProperty, null);
         Spin.Visibility = Visibility.Collapsed;
         Glyph.Text = bad ? "" : "";
@@ -167,7 +170,7 @@ public partial class ProgressDock : UserControl
         if (_finished)
         {
             PercentText.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
-            if (_autoClose && DateTime.Now - _finishedAt > TimeSpan.FromSeconds(5)) Hide();
+            if (_autoClose && DateTime.Now - _finishedAt > TimeSpan.FromSeconds(8)) Hide();
         }
     }
 

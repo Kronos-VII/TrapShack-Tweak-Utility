@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -322,7 +321,7 @@ public partial class AppsPage : UserControl
         UpdateStats();
 
         var dock = _host.Dock;
-        dock.Begin("Installing", queue.Count == 1 ? $"Installing {queue[0].Name}" : $"Installing {queue.Count} apps",
+        dock.Begin(queue.Count == 1 ? $"Installing {queue[0].Name}" : $"Installing {queue.Count} apps",
             queue.Select(a => (a.Name, a.Package)).ToList(), true);
 
         using var cts = new CancellationTokenSource();
@@ -347,13 +346,13 @@ public partial class AppsPage : UserControl
                 {
                     ok++; a.Phase = ""; a.Failed = false;
                     a.Installed = true;            // also un-ticks it
-                    dock.EndStep(i, StepResult.Done);
+                    dock.EndStep(i);
                 }
-                else if (res.Cancelled) { stopped++; a.Phase = ""; dock.EndStep(i, StepResult.Warn); }
+                else if (res.Cancelled) { stopped++; a.Phase = ""; dock.EndStep(i); }
                 else
                 {
                     bad++; a.Failed = true; a.Phase = "Didn't install. Tap Retry.";
-                    dock.EndStep(i, StepResult.Failed);
+                    dock.EndStep(i);
                 }
             }
         }
@@ -368,7 +367,7 @@ public partial class AppsPage : UserControl
         var note = bad == 0 && stopped == 0 ? "Everything installed."
             : bad > 0 ? $"{ok} installed, {bad} didn't. They stay picked so you can retry."
             : $"{ok} installed, the rest were stopped.";
-        dock.Finish("", ok > 0 && bad == 0 ? "Done" : bad > 0 ? "Finished with problems" : "Stopped", note, ok, 0, bad, bad == 0);
+        dock.Finish(ok > 0 && bad == 0 ? "Done" : bad > 0 ? "Finished with problems" : "Stopped", note, ok, bad, bad == 0);
 
         SavePicks();
         UpdateSectionCounters();
@@ -407,16 +406,16 @@ public partial class AppsPage : UserControl
 
         _working = true; _host.Busy = true; a.Busy = true; a.Phase = "Removing…";
         var dock = _host.Dock;
-        dock.Begin("Removing", $"Removing {a.Name}", new List<(string, string)> { (a.Name, a.Package) }, false);
+        dock.Begin($"Removing {a.Name}", new List<(string, string)> { (a.Name, a.Package) }, false);
         dock.StartStep(0, a.Name);
         InstallResult res;
         try { res = await WingetService.UninstallAsync(a.Def, new Progress<DlProgress>(p => dock.SetStepProgress(p.Phase == "Installing" ? 0.6 : 0.1, "Removing…")), CancellationToken.None); }
         catch (Exception ex) { res = new InstallResult(false, ex.Message); }
         a.Busy = false; a.Phase = "";
-        if (res.Ok) { a.Installed = false; dock.EndStep(0, StepResult.Done); }
-        else { a.Failed = true; a.Phase = "Couldn't remove it"; dock.EndStep(0, StepResult.Failed); }
+        if (res.Ok) { a.Installed = false; dock.EndStep(0); }
+        else { a.Failed = true; a.Phase = "Couldn't remove it"; dock.EndStep(0); }
         _working = false; _host.Busy = false;
-        dock.Finish("", res.Ok ? "Removed" : "Couldn't remove it", res.Ok ? $"{a.Name} was removed." : res.Message, res.Ok ? 1 : 0, 0, res.Ok ? 0 : 1, res.Ok);
+        dock.Finish(res.Ok ? "Removed" : "Couldn't remove it", res.Ok ? $"{a.Name} was removed." : res.Message, res.Ok ? 1 : 0, res.Ok ? 0 : 1, res.Ok);
         UpdateSectionCounters(); UpdateStats(); ScanFinished?.Invoke();
     }
 }

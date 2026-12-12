@@ -7,8 +7,8 @@
 
 <p align="center"><img src="docs/app-preview.png" alt="TrapShack Tweak Utility: Optimizations, Debloat and PC Cleaner pages" width="100%"></p>
 
-A native Windows 10/11 tweak and debloat utility (WPF, .NET 10). Black and red theme, sidebar pages, every setting is a toggle with a
-proper restore, and everything recommended is chosen from what it detects on your PC.
+A native Windows 10/11 tweak and debloat utility (WPF, .NET 10). Dark glass look with a red accent you can change, a menu along the top, every setting is a switch
+with a proper restore, and everything recommended is chosen from what it detects on your PC.
 
 ## Build
 Unzip into an empty folder and double-click `build.bat`. It checks for the .NET 10 SDK (offers to install it), restores packages
@@ -27,21 +27,23 @@ The logo is a black O11-style gaming PC with glowing fans under a lightning bolt
 Windows size: the full logo at 256, 128, 64 and 48 px, and just the PC at 32, 24 and 16 px so it stays clear in the taskbar.
 Inside the app the logo follows the accent colour: `Ui/AccentLogo.cs` draws `Assets/Brand/logo-base.png` (everything that never
 changes colour) and paints `logo-accent.png` (where the accent goes, and how strongly, glow included) with the live accent.
-The `-small` pair is the PC on its own, used in the sidebar and on System info.
+The `-small` pair is the PC on its own, used in the menu bar and on System info.
 
 ## Layout
 ```
-Assets/    icon (app.ico), logo.png, app logos (AppLogos), cleaner rules (Cleaner), brand marks (Brand: the logo layers, github.png)
+Assets/    icon (app.ico), app logos (AppLogos), cleaner rules (Cleaner), brand marks (Brand: the logo layers, github.png), typeface (Fonts: Manrope, SIL Open Font License)
 docs/      images for this README and GitHub: social-preview.png (banner), trapshack-preview.gif/.mp4 (a short tour), app-preview.png (real page screenshots); not built into the app
 Core/      engine: actions, apply/revert, backups (state.json), hardware detection, live sensors
-Theme/     colours, buttons, tooltips
+Theme/     colours, buttons, cards, switches, tooltips (nothing outside it sets its own colours, apart from app tiles)
 Tweaks/    every setting, by area (edit or add settings here)
-Ui/        page list (PageDefs.cs), what "recommended" means (Recommended.cs), view models
+Ui/        page list (PageDefs.cs), what "recommended" means (Recommended.cs), the words search understands (SettingSearch.cs), pages and view models
+tests/     the dry-run tests and the layout pictures; not built into the app
 ```
 
 ## Pages
-* **Home** (a small start page), **System info** (hardware details), **Temperatures** (live CPU, GPU and memory with a minute of history) and **Search settings**.
-* **List pages** (Debloat, Optimizations, Apps, Debloat apps, PC Cleaner, Utilities, Startup apps, Restore points, Settings): the categories are listed on the left with their counts; the chosen category's settings show on the right as 64 px rows in two columns. Search looks through every category. Optimizations is one page: its areas are listed gaming first, updates last; Debloat lists Gaming first and Windows AI and Windows Update last.
+* The menu along the top: **Home**, **Debloat**, **Optimize**, **Apps**, **My PC** (PC Cleaner, Drivers, Startup apps, Temperatures, System info) and **Tools** (Utilities, Restore points), with search (Ctrl+F) and Settings on the right. The line at the bottom shows when settings were last applied and this PC's hardware; clicking the hardware opens System info.
+* **Search** understands everyday words ("fps", "ads", "wifi", "popups") as well as names. Edit `Ui/SettingSearch.cs` to add more.
+* **List pages** (Debloat, Optimizations, Apps, Debloat apps, PC Cleaner, Utilities, Startup apps, Restore points, Settings): the categories are listed on the left with their counts; the chosen category's settings show on the right. Search looks through every category. Optimizations is one page: its areas are listed gaming first, updates last; Debloat lists Gaming first and Windows AI and Windows Update last.
 * **Utilities**: Windows' own repair tools (DISM then SFC, Windows Update reset, network fixes, drive optimise, Xbox and audio fixes, reports) run in a pop-up terminal that only opens while a tool runs, plus shortcuts to Windows tools. Edit `Core/UtilityCatalog.cs` to add more.
 * **PC Cleaner**: scans for temporary files and caches with the safe winapp2.ini rules, then cleans what you keep ticked (see Assets/Cleaner/LICENSES.txt).
   A scan reads each folder once (names, sizes and dates together); only files written in the last 24 hours are checked
@@ -50,7 +52,6 @@ Ui/        page list (PageDefs.cs), what "recommended" means (Recommended.cs), v
 * **BitLocker**: on desktops, Apply recommended (Home and Debloat) decrypts the system drive in the background and stops
   Windows encrypting it again by itself. Laptops keep encryption (Caution, never automatic); virtual machines are optional.
   A drive whose BitLocker is only paused still counts as encrypted.
-* The colour-wheel button at the top right opens Settings > Appearance. The sidebar shows Windows and the CPU and graphics makers it detected (for example "AMD CPU · NVIDIA GPU").
 * **Settings** has a colour wheel for the accent colour (the whole app recolours as you drag), a **Light theme** switch (soft grey, the terminal stays dark),
   and **Profiles**: *Save profile* writes the settings that are on to a `.tsprofile` file; *Load profile* applies that file on another PC
   (restore point first, settings that don't suit that PC are skipped).
@@ -67,12 +68,12 @@ Ui/        page list (PageDefs.cs), what "recommended" means (Recommended.cs), v
   lists what TrapShack needs (nothing to install; winget only for the Apps page; PawnIO only for CPU temperatures).
 * **Utilities → DNS**: switch every connected adapter to Cloudflare, Google or Quad9 (IPv4 and IPv6), back to Automatic, or time each server from this PC.
 * **Debloat**: one page of category cards (privacy, Windows AI, Start menu, taskbar, File Explorer, system ...) with switches and drop-downs, plus **Debloat apps** and **Apps**. Edit `Tweaks/DebloatLayout.cs` to change the cards.
-* **Optimizations**: a hub page that opens Gaming & Performance, Privacy & Security, Notifications, Power, Sound, Update and Customization.
-Clicking the page you're already on in the sidebar takes you back to its start (Optimizations and Debloat to their first section, Settings to Appearance).
+* **Optimize**: one page with Gaming & Performance, Privacy & Security, Notifications, Power, Sound, Update and Customization.
+Clicking the page you're already on in the menu takes you back to its start (Optimizations and Debloat to their first section, Settings to Appearance).
 Edit `Ui/PageDefs.cs` to rename, reorder or move pages.
 
 ## Apply recommended, Undo, Revert
-Each page and hub has a **Quick actions** menu: *Apply recommended settings* and *Revert all to Windows defaults*. A bulk Apply makes one
+Each page has a **Quick actions** menu: *Apply recommended settings* and *Revert all to Windows defaults*. A bulk Apply makes one
 restore point at the start (if Windows skips it, the apply window's log says so and the registry backup and undo file still protect you), saves a `.reg` backup, is all-or-nothing per setting, and survives restarts (settings are written to the registry, services and tasks).
 
 * **Home** applies everything recommended for this PC in one go: the standard debloat set of the two debloat sources, plus every
@@ -88,7 +89,8 @@ restore point at the start (if Windows skips it, the apply window's log says so 
 * Never applied automatically (Caution): security features such as VBS, Memory integrity, UAC, Smart App Control, the PowerShell
   execution policy, automatic maintenance and lock-screen locking, and anything that doesn't suit the hardware (laptop, HDD, CPU/GPU maker).
 * Disk Cleanup and temporary files are one-time actions: in Apply recommended they run after every setting, Disk Cleanup last and
-  silently in the background, and Apply recommended only runs them the first time. The same goes for its restore point.
+  silently in the background (it keeps the Downloads folder and what Windows needs to go back to its previous version, for
+  Reset this PC and to uninstall current updates), and Apply recommended only runs them the first time. The same goes for its restore point.
   Their own buttons always work.
 * If Windows switches a setting back by itself twice, or you press *Keep as is* on the Home card, that setting is no longer part of
   Apply recommended on this PC (it can still be switched on by hand), so it never keeps coming back.
@@ -140,13 +142,14 @@ small card listing them, with *Turn back on* and *Keep as is*. It never pops up,
 ## PC Cleaner and shader caches
 GPU and game shader caches (NVIDIA, AMD, Intel, DirectX, Steam's shader pre-cache and games' own shader folders) are
 listed as their own rules and are **not ticked by default**: deleting them makes games rebuild their shaders, which
-stutters for a while. They are still measured, so you can see their size and tick them when you want them gone.
+stutters for a while. Windows' event logs aren't ticked either: they're small, and they show why a PC crashed. Both are
+still measured, so you can see their size and tick them when you want them gone.
 
 ## Dry-run tests
 `dotnet run --project tests/DryRun -c Release` applies and undoes every setting against a pretend registry and pretend
 Windows commands. Nothing on the PC changes and it needs no administrator rights.
-`dotnet run --project tests/DryRun -- --pictures <folder>` opens every page at 100%, 125% and 150% scaling, in the dark and
-light themes with three accent colours, and looks for anything cut off.
+`dotnet run --project tests/DryRun -- --pictures <folder>` opens every page at nine window sizes and scalings (100% to 200%), in the
+dark and light themes with three accent colours, and looks for anything cut off and any control a screen reader couldn't name.
 
 ## Testing everything
 **Test everything.bat** (stays on your PC, never pushed) is the one test. Double-click it and leave its window open:

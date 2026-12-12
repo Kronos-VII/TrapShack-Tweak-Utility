@@ -1,11 +1,9 @@
 using TrapShack.Core;
-using Microsoft.Win32;
 
 namespace TrapShack.Tweaks;
 
 public static partial class Catalog
 {
-    const string Apps = "Bundled apps";
     const string Clutter = "OneDrive";
 
     static IEnumerable<Tweak> Debloat()

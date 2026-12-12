@@ -2,7 +2,7 @@ using TrapShack.Core;
 
 namespace TrapShack.Ui;
 
-/// <summary>One page in the sidebar. Edit this list to rename, reorder or move pages.</summary>
+/// <summary>One page in the menu. Edit this list to rename, reorder or move pages.</summary>
 public sealed record PageDef(string Key, string Title, string Subtitle, string Glyph, string Section);
 
 public static class PageDefs
@@ -10,7 +10,7 @@ public static class PageDefs
     public const string Debloat = "DEBLOAT";
     public const string Optimizations = "OPTIMIZATIONS";
 
-    // Order here is the order in the sidebar and on the Optimizations hub.
+    // Order here is the order in the menu and on the Optimize page.
     // Glyphs are Segoe Fluent Icons / Segoe MDL2 Assets code points.
     public static readonly List<PageDef> All = new()
     {
@@ -32,8 +32,8 @@ public static class PageDefs
     public static readonly PageDef OptimizationsPage = new("optimizations", "Optimizations",
         "Every optimization in one place. Picks for this PC are marked Recommended.", "\uE945", Optimizations);
 
-    /// <summary>The order of the areas in that list.</summary>
-    public static readonly string[] AreaOrder = { "gaming", "privacy", "power", "sound", "notifications", "customize", "updates" };
+    /// <summary>The order of the areas: the tabs, the overview and search results.</summary>
+    public static readonly string[] AreaOrder = { "gaming", "privacy", "notifications", "power", "sound", "updates", "customize" };
 
     public static PageDef Get(string key) => key == OptimizationsPage.Key ? OptimizationsPage : All.First(p => p.Key == key);
 

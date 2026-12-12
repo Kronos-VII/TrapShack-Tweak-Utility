@@ -58,6 +58,7 @@ public partial class RestorePage : UserControl
         _building = true; Rail.ItemsSource = null; Rail.ItemsSource = _rail; _building = false;
         var shown = _points.Where(p => In(_view, p)).ToList();
         Points.ItemsSource = shown;
+        Loading.Visibility = Visibility.Collapsed;
         Empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = !_on ? "System Restore is off, so Windows keeps no restore points. Turn it on to make one."
                    : _points.Count == 0 ? "No restore points yet. Create one before making big changes."
@@ -73,12 +74,18 @@ public partial class RestorePage : UserControl
     }
     public void Init(IPageHost host) => _host = host;
 
+    /// <summary>When the newest restore point was made, for the status line.</summary>
+    public DateTime? Newest { get; private set; }
+    public event Action? ListRead;
+
     public async Task LoadAsync()
     {
         ShowRegBackups();
         var (on, points) = await Task.Run(() => (RestorePoints.IsEnabled(), RestorePoints.List()));
         _points = points.Select(p => new RestoreVM(p)).ToList();
         _on = on;
+        Newest = points.Count > 0 && points[0].Created != DateTime.MinValue ? points[0].Created.ToLocalTime() : null;
+        ListRead?.Invoke();
         Show();
         StatOn.Text = on ? "On" : "Off";
         StatOn.Foreground = (System.Windows.Media.Brush)FindResource(on ? "GreenBrush" : "AmberBrush");

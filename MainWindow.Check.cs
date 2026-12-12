@@ -20,14 +20,14 @@ public partial class MainWindow
     /// <summary>Done once the window has finished its startup scan and shows Home.</summary>
     internal readonly TaskCompletionSource CheckReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    /// <summary>Every page, in sidebar order, with the name used in the report and the picture's file name.</summary>
+    /// <summary>Every page, in menu order, with the name used in the report and the picture's file name.</summary>
     internal static IEnumerable<(string Key, string Name)> CheckPages()
     {
         yield return ("home", "Home");
         yield return ("search", "Search settings");
         yield return ("debloat", "Debloat");
-        yield return ("hub", "Optimizations");
-        foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimizations - " + PageDefs.Get(key).Title);
+        yield return ("hub", "Optimize");
+        foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimize - " + PageDefs.Get(key).Title);
         yield return ("winapps", "Debloat apps");
         yield return ("apps", "Apps");
         yield return ("cleaner", "PC Cleaner");
@@ -40,7 +40,7 @@ public partial class MainWindow
         foreach (var s in SettingsSections) yield return ("settings:" + s.Key, "Settings - " + s.Key);
     }
 
-    /// <summary>Opens a page the same way clicking it in the sidebar does.</summary>
+    /// <summary>Opens a page the same way clicking it in the menu does.</summary>
     internal void CheckOpen(string key)
     {
         if (key.StartsWith("settings:"))
@@ -49,14 +49,38 @@ public partial class MainWindow
             ShowSettingsSection(key["settings:".Length..]);
             return;
         }
-        if (_navByKey.TryGetValue(key, out var rb))
-        {
-            if (rb.IsChecked == true) Navigate(key);   // already selected (Home at start)
-            else rb.IsChecked = true;
-        }
-        else if (PageDefs.AreaOrder.Contains(key)) SelectNav(key);
-        else Navigate(key);                            // Search has no sidebar button of its own
+        SelectNav(key);
         if (key == "search") SearchAllBox.Text = "power";   // shows that search finds settings across every page
+    }
+
+    /// <summary>Shows one of the parts that float over a page, with example text, for the pictures. Nothing is run.</summary>
+    internal void CheckFloat(string? part)
+    {
+        Apply.Visibility = RestartBar.Visibility = BusyOverlay.Visibility = Splash.Visibility = DriversPanel.Overlay.Visibility = Visibility.Collapsed;
+        Splash.BeginAnimation(OpacityProperty, null);
+        RestartBar.BeginAnimation(OpacityProperty, null);
+        switch (part)
+        {
+            case "picked":
+                AppsPanel.PickBar.Visibility = Visibility.Visible; AppsPanel.PickText.Text = "3 apps picked";
+                AppsPanel.PickSub.Text = "EA app, Ubisoft Connect, Rockstar Games Launcher"; AppsPanel.InstallBtn.Content = "Install 3"; break;
+            case "loading": StartupPanel.Loading.Visibility = Visibility.Visible; StartupPanel.Tiles.ItemsSource = null; break;
+            case "drivers": DriversPanel.ShowExample(); break;
+            case "splash": SetSplash("Reading what is already applied…", 0.7); Splash.Visibility = Visibility.Visible; break;
+            case "apply":
+                Apply.Begin("Applying 42 recommended settings", new[] { ("Turn off background recording", ""), ("Turn off tips", "") }, true);
+                Apply.SetConsole(true); Apply.StartStep(0); Apply.SetStepProgress(0.8, null); break;
+            case "apply done": Apply.Finish("42 settings applied", "42 changed, 121 were already on, 14 can't be used on this PC.\nEvery change was read back from Windows.", 42, 0, false); Apply.Visibility = Visibility.Visible; break;
+            case "restart":
+                Apply.SetConsole(false);
+                RestartTitle.Text = "Restart to finish"; RestartSub.Text = "3 settings need a restart."; RestartNowBtn.IsEnabled = true;
+                RestartBar.Opacity = 1; RestartBar.Visibility = Visibility.Visible; break;
+            case "busy": BusyText.Text = "Creating a restore point"; BusySlide.X = 90; BusyOverlay.Visibility = Visibility.Visible; break;
+            case "install":
+                DriversPanel.PanelTitle.Text = "Installing drivers"; DriversPanel.PanelText.Text = "Keep the app open until this is done.";
+                DriversPanel.StageText.Text = "Downloading: Realtek Audio"; DriversPanel.PercentText.Text = "38%"; DriversPanel.Bar.Value = 0.38;
+                DriversPanel.Overlay.Visibility = Visibility.Visible; break;
+        }
     }
 
     /// <summary>A picture of the whole window as it is now.</summary>

@@ -33,7 +33,11 @@ public sealed class MonitorDeviceVM : Notify
     List<MonitorStat> _stats = new();
     PointCollection _line = new();
 
-    public string Headline { get => _head; private set => Set(ref _head, value); }
+    public string Headline { get => _head; private set { if (Set(ref _head, value)) { Raise(nameof(Big)); Raise(nameof(Unit)); } } }
+    /// <summary>The figure, and the quieter part beside it: "52" and "°C", "15.1" and "/ 31.6 GB", or a dash when there is no reading.</summary>
+    public string Big => HasFigure ? _head[.._head.IndexOf(' ')] : "—";
+    public string Unit => HasFigure ? _head[(_head.IndexOf(' ') + 1)..] : _head.Contains(' ') ? "no reading" : "";
+    bool HasFigure => _head.Length > 0 && char.IsDigit(_head[0]) && _head.Contains(' ');
     /// <summary>"ok", "warm", "hot" or "none": decides the colour of the big figure and the chip.</summary>
     public string Level { get => _level; private set => Set(ref _level, value); }
     public string LevelText { get => _levelText; private set => Set(ref _levelText, value); }
@@ -43,7 +47,7 @@ public sealed class MonitorDeviceVM : Notify
     public PointCollection Line { get => _line; private set => Set(ref _line, value); }
 
     /// <summary>Takes this device's readings from one sensor pass.</summary>
-    public void Update(double? graphValue, string headline, string level, List<MonitorStat> stats, bool hotIsCpu)
+    public void Update(double? graphValue, string headline, string level, List<MonitorStat> stats)
     {
         Headline = headline;
         Level = level;
@@ -111,6 +115,7 @@ public partial class MonitorPage : UserControl
         if (!IsVisible) return;
         if (_failed)
         {
+            Loading.Visibility = Visibility.Collapsed;
             Note.Text = "Live sensors could not start on this PC (" + (_sensors?.Problem ?? "unknown reason") + ").";
             return;
         }
@@ -166,6 +171,7 @@ public partial class MonitorPage : UserControl
 
     void Apply(List<SensorReading> readings)
     {
+        Loading.Visibility = Visibility.Collapsed;
         var count = _devices.Count;
         static string Kind(string label) => label[(label.LastIndexOf(' ') + 1)..];
         static string Cap(string w) => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..];
@@ -181,7 +187,7 @@ public partial class MonitorPage : UserControl
                 var pct = used.Pct >= 0 ? used.Pct : (double?)null;
                 var lvl = pct is null ? "none" : pct >= 90 ? "hot" : pct >= 75 ? "warm" : "ok";
                 dev.Update(pct, used.Value.Replace(" GB", "") + " GB", lvl,
-                    new List<MonitorStat> { new("In use", pct is null ? "–" : $"{pct:0} %") }, false);
+                    new List<MonitorStat> { new("In use", pct is null ? "–" : $"{pct:0} %") });
                 continue;
             }
             var isCpu = g.Key == "CPU";
@@ -198,7 +204,7 @@ public partial class MonitorPage : UserControl
             var hot = isCpu ? 85 : 83;
             var level = t is null ? "none" : t >= hot ? "hot" : t >= hot - 15 ? "warm" : "ok";
             var stats = rows.Where(r => r != temp).Select(r => new MonitorStat(Cap(Kind(r.Label)), r.Value)).ToList();
-            device.Update(t, t is null ? "No reading" : $"{t:0} °C", level, stats, isCpu);
+            device.Update(t, t is null ? "No reading" : $"{t:0} °C", level, stats);
         }
 
         if (_devices.Count != count)

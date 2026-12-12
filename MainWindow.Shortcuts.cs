@@ -113,8 +113,8 @@ public partial class MainWindow
             (RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\PawnIO") ? true : (bool?)null,
                 "PawnIO driver (optional)",
                 RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\PawnIO")
-                    ? "Found. CPU temperatures can be read on the Monitor page."
-                    : "Not installed. Only needed for CPU temperatures on the Monitor page; everything else works without it. Get it from pawnio.eu."),
+                    ? "Found. CPU temperatures can be read on the Temperatures page."
+                    : "Not installed. Only needed for CPU temperatures on the Temperatures page; everything else works without it. Get it from pawnio.eu."),
             (true, "Game runtimes", "Not needed by TrapShack. Games use them: Visual C++, DirectX and .NET are on the Apps page under runtimes, installed only when you choose them."),
         });
         NeedsList.Children.Clear();

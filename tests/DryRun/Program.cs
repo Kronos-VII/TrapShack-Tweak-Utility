@@ -110,6 +110,11 @@ static class Program
         var ids = all.Select(t => t.Id).ToHashSet();
         foreach (var id in expected) Check(ids.Contains(id), $"{id} has disappeared from the app");
         foreach (var dup in all.GroupBy(t => t.Id).Where(g => g.Count() > 1)) Check(false, $"two settings are called {dup.Key}");
+        // everyday words find something, and a short word isn't matched inside another one
+        var searchable = all.Select(x => new TrapShack.Ui.TweakVM(x, Verdict.Rec())).ToList();
+        foreach (var word in TrapShack.Ui.SettingSearch.EverydayWords) Check(searchable.Any(v => TrapShack.Ui.SettingSearch.Hit(v, word)), $"searching for \"{word}\" finds nothing");
+        Check(!searchable.Any(v => TrapShack.Ui.SettingSearch.Hit(v, "qqzz")), "a search for nonsense finds something");
+
         foreach (var t in all)
         {
             Check(t.Title.Length > 0 && t.Summary.Length > 0, $"{t.Id} has no title or description");

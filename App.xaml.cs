@@ -9,7 +9,7 @@ namespace TrapShack;
 
 public partial class App : Application
 {
-    static Mutex? _singleInstance;
+    static Mutex? _singleInstance;   // held for as long as the app runs, so a second copy can tell
 
     /// <summary>The layout test opens the windows itself. Always false in the app.</summary>
     internal static bool LayoutTest;
@@ -49,8 +49,8 @@ public partial class App : Application
         _singleInstance = new Mutex(true, @"Global\TrapShackTweakUtility", out var isFirst);
         if (!isFirst)
         {
-            MessageBox.Show("TrapShack Tweak Utility is already running.", "TrapShack Tweak Utility",
-                MessageBoxButton.OK, MessageBoxImage.Information);
+            new Ui.DialogWindow("Already running", "TrapShack Tweak Utility is already open. Look for it on the taskbar.", "OK", null)
+                { WindowStartupLocation = WindowStartupLocation.CenterScreen, ShowInTaskbar = true }.ShowDialog();
             Shutdown();
             return;
         }
@@ -72,7 +72,7 @@ public partial class App : Application
                 st.AccentRedUpdated = true;
                 st.Save();
             }
-            if (TrapShack.Ui.AccentTheme.TryParse(st.Accent, out var accent)) TrapShack.Ui.AccentTheme.Apply(accent);
+            TrapShack.Ui.AccentTheme.Apply(TrapShack.Ui.AccentTheme.TryParse(st.Accent, out var accent) ? accent : TrapShack.Ui.AccentTheme.Current);
         }
         catch (Exception ex) { TrapShack.Core.Log.Error("Could not apply saved accent: " + ex.Message); }
 

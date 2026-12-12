@@ -1,7 +1,5 @@
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Media;
-using System.Windows.Media.Effects;
 using System.Windows.Threading;
 using TrapShack.Core;
 
@@ -15,7 +13,7 @@ namespace TrapShack;
 public partial class MainWindow
 {
     readonly DispatcherTimer _liveTimer = new() { Interval = TimeSpan.FromSeconds(2) };
-    bool _liveHooked, _homeAllDone;
+    bool _liveHooked;
     int _liveSkip;
 
     void HookHomeLive()
@@ -25,22 +23,11 @@ public partial class MainWindow
         _liveTimer.Tick += async (_, _) => await LiveTickAsync();
         HomePanel.IsVisibleChanged += async (_, _) =>
         {
-            if (HomePanel.IsVisible) { PaintHomeRingGlow(); await LiveTickAsync(); _liveTimer.Start(); }
+            if (HomePanel.IsVisible) { await LiveTickAsync(); _liveTimer.Start(); }
             else _liveTimer.Stop();
         };
         if (HomePanel.IsVisible) { _ = LiveTickAsync(); _liveTimer.Start(); }
     }
-
-    /// <summary>The ring's soft glow matches its arc: green when everything is on, the accent otherwise.</summary>
-    void PaintHomeRingGlow()
-    {
-        if (HomeRing.Effect is not DropShadowEffect fx) return;
-        if (fx.IsFrozen) { fx = fx.Clone(); HomeRing.Effect = fx; }
-        fx.Color = _homeAllDone ? ThemeGreen : Ui.AccentTheme.Current;
-    }
-
-    /// <summary>The theme's own green (it differs between dark and light).</summary>
-    Color ThemeGreen => (TryFindResource("GreenBrush") as SolidColorBrush)?.Color ?? Colors.Green;
 
     async Task LiveTickAsync()
     {
@@ -56,7 +43,7 @@ public partial class MainWindow
             if (_monitorPage.SensorsFailed)
             {
                 _liveTimer.Stop();
-                LiveCpuSub.Text = LiveGpuSub.Text = "Sensors unavailable on this PC";
+                LiveCpuSub.Text = LiveGpuSub.Text = LiveRamSub.Text = "Sensors unavailable";
             }
             return;
         }
@@ -65,28 +52,32 @@ public partial class MainWindow
             r.FirstOrDefault(x => x.Label == $"{device} {kind}")
             ?? (device == "GPU" ? r.FirstOrDefault(x => x.Label.StartsWith("GPU 1 ") && x.Label.EndsWith(" " + kind)) : null);
 
-        ShowDevice("CPU", LiveCpuValue, LiveCpuSub, LiveCpuBar,
+        ShowDevice("CPU", LiveCpuValue, LiveCpuUnit, LiveCpuSub, LiveCpuGraph,
             "This processor did not report a temperature (it needs the optional PawnIO driver, see Temperatures).");
-        ShowDevice("GPU", LiveGpuValue, LiveGpuSub, LiveGpuBar, "No temperature reported");
+        ShowDevice("GPU", LiveGpuValue, LiveGpuUnit, LiveGpuSub, LiveGpuGraph, "No temperature reported");
 
         var ram = r.FirstOrDefault(x => x.Label == "RAM used");
         if (ram != null)
         {
-            LiveRamValue.Text = ram.Pct >= 0 ? $"{ram.Pct:0}%" : "–";
-            LiveRamSub.Text = ram.Value + " in use";
+            LiveRamValue.Text = ram.Pct >= 0 ? $"{ram.Pct:0}" : "—";
+            LiveRamUnit.Visibility = ram.Pct >= 0 ? Visibility.Visible : Visibility.Collapsed;
+            LiveRamSub.Text = ram.Value;
             LiveRamBar.Value = Math.Clamp(ram.Pct / 100, 0, 1);
             Warn(LiveRamValue, ram.Hot);
         }
 
-        void ShowDevice(string device, TextBlock value, TextBlock sub, ProgressBar bar, string noTemp)
+        void ShowDevice(string device, TextBlock value, TextBlock unit, TextBlock sub, Ui.LiveGraph graph, string noTemp)
         {
             var t = Find(device, "temperature");
             var load = Find(device, "load");
-            value.Text = t != null ? t.Value.Replace(" °C", "°C") : "–";
+            value.Text = t != null ? t.Value.Replace(" °C", "") : "—";
+            unit.Visibility = t != null ? Visibility.Visible : Visibility.Collapsed;
             value.ToolTip = t == null ? noTemp : null;
             Warn(value, t?.Hot == true);
-            sub.Text = load != null ? $"Load {load.Value.Replace(" %", "%")}" : t == null ? "No temperature reported" : "";
-            bar.Value = load?.Pct >= 0 ? Math.Clamp(load.Pct / 100, 0, 1) : 0;
+            sub.Text = load != null ? $"{load.Value.Replace(" %", "%")} load" : t == null ? "Not reported" : "";
+            // the line follows the temperature; without one, the load
+            if (t != null && double.TryParse(value.Text, out var c)) graph.Add(c);
+            else if (load?.Pct >= 0) graph.Add(load.Pct);
         }
 
         void Warn(TextBlock tb, bool hot) => tb.SetResourceReference(TextBlock.ForegroundProperty, hot ? "AmberBrush" : "TextBrush");

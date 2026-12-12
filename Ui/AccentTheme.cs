@@ -104,9 +104,7 @@ public static class AccentTheme
         var light = ThemeMode.IsLight;
         // on the light theme, accent text is a shade darker so it stays readable on grey
         var hot = light ? Mix(c, Colors.Black, 0.82) : Brighter(c);
-        var page = light ? ThemeMode.Map(Color.FromRgb(0x0B, 0x0B, 0x0E)) : Color.FromRgb(0x0B, 0x0B, 0x0E);
-        var side = light ? ThemeMode.Map(Color.FromRgb(0x08, 0x08, 0x0A)) : Color.FromRgb(0x08, 0x08, 0x0A);
-        var card = light ? ThemeMode.Map(Color.FromRgb(0x14, 0x14, 0x18)) : Color.FromRgb(0x14, 0x14, 0x18);
+        var page = light ? ThemeMode.Map(Color.FromRgb(0x05, 0x05, 0x07)) : Color.FromRgb(0x05, 0x05, 0x07);
 
         Put(res, "AccentColor", c);
         Put(res, "AccentHotColor", hot);
@@ -115,44 +113,53 @@ public static class AccentTheme
         // the terminal is dark in both themes, so its accent is always the bright version
         Put(res, "TermAccentColor", Lighten(c, 0.28));
         Brush(res, "TermAccentBrush", Lighten(c, 0.28));
+        Put(res, "TermDeepColor", Mix(c, Color.FromRgb(0x09, 0x09, 0x0C), 0.14));
         Brush(res, "AccentSoftBrush", Color.FromArgb(0x33, c.R, c.G, c.B));
         Brush(res, "AccentEdgeBrush", Color.FromArgb(0x66, c.R, c.G, c.B));
 
         // Dark tints of the accent: page glow, selected rows, borders of popups and hovered cards.
-        Put(res, "AccentDeepColor", Mix(c, page, 0.07));
-        Put(res, "AccentDeeperColor", Mix(c, page, 0.05));
-        Put(res, "AccentGlowColor", Color.FromArgb(light ? (byte)0x0A : (byte)0x12, c.R, c.G, c.B));
         Put(res, "AccentGlowFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
         Put(res, "AccentHazeColor", Color.FromArgb(light ? (byte)0x0B : (byte)0x16, c.R, c.G, c.B));
         Put(res, "AccentHazeFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
-        Brush(res, "AccentWashBrush", Mix(c, side, 0.12));
-        Brush(res, "AccentCardWashBrush", Mix(c, card, 0.10));
         Brush(res, "AccentPanelBorderBrush", Mix(c, page, 0.30));
         Brush(res, "AccentHoverBorderBrush", Mix(c, page, 0.45));
 
         // Text and ticks that sit ON the accent: white, unless the accent is so light that white would vanish.
         Brush(res, "OnAccentBrush", Lum(c) > 0.62 ? Color.FromRgb(0x10, 0x10, 0x14) : Colors.White);
 
-        res["LogoBrush"] = new LinearGradientBrush(hot, Mix(c, Colors.Black, 0.7), new Point(0, 0), new Point(1, 1));
-
-        // ---- the modern finish: lit card edges, soft card surfaces, glossy buttons, accent pills, the active menu item
-        var cardC = (res["CardBrush"] as SolidColorBrush)?.Color ?? card;
-        var edgeC = (res["BorderBrushSoft"] as SolidColorBrush)?.Color ?? Color.FromRgb(0x24, 0x24, 0x2B);
-        Gradient(res, "CardFillBrush", new Point(0, 0), new Point(0, 1),
-            (light ? Mix(Colors.White, cardC, 0.35) : Mix(Colors.White, cardC, 0.025), 0),
-            (light ? cardC : Mix(Colors.Black, cardC, 0.16), 1));
-        // a thin border that glows faintly in the accent at the top-left and fades to the normal edge
-        Gradient(res, "CardEdgeBrush", new Point(0, 0), new Point(0.7, 1),
-            (Color.FromArgb(light ? (byte)0x70 : (byte)0x66, c.R, c.G, c.B), 0),
-            (light ? edgeC : Mix(Colors.White, edgeC, 0.06), 0.38),
-            (edgeC, 1));
-        Gradient(res, "PrimaryFillBrush", new Point(0, 0), new Point(0, 1), (Lighten(c, 0.10), 0), (Mix(c, Colors.Black, 0.88), 1));
-        Brush(res, "PrimaryEdgeBrush", Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF));
-        Brush(res, "AccentPillBrush", Color.FromArgb(0x1F, c.R, c.G, c.B));
-        Brush(res, "AccentPillEdgeBrush", Color.FromArgb(0x3A, c.R, c.G, c.B));
-        Gradient(res, "NavActiveBrush", new Point(0, 0), new Point(1, 0),
-            (Color.FromArgb(light ? (byte)0x30 : (byte)0x2A, c.R, c.G, c.B), 0), (Color.FromArgb(0x05, c.R, c.G, c.B), 1));
-        Brush(res, "NavActiveEdgeBrush", Color.FromArgb(0x2E, c.R, c.G, c.B));
+        // ---- the glass finish: lit edges, see-through surfaces, glossy accent buttons and bars
+        static Color W(double a) => Color.FromArgb((byte)(a * 255), 0xFF, 0xFF, 0xFF);
+        static Color K(double a) => Color.FromArgb((byte)(a * 255), 0x10, 0x10, 0x18);
+        Color Acc(double a) => Color.FromArgb((byte)(a * 255), c.R, c.G, c.B);
+        res["ShadowStrength"] = light ? 0.28 : 1.0;   // a grey page needs far less shadow than a black one
+        // the light falls from the top left; the far corner picks up the accent
+        Point from = new(0, 0), to = new(1, 1);
+        if (light)
+        {
+            Gradient(res, "GlassFillBrush", from, to, (W(0.80), 0), (W(0.52), 0.32), (W(0.44), 0.62), (Acc(0.26), 1));
+            Gradient(res, "GlassEdgeBrush", from, to, (W(0.95), 0), (K(0.10), 0.4), (K(0.09), 0.66), (Acc(0.45), 1));
+            Gradient(res, "CardFillBrush", from, to, (W(0.74), 0), (W(0.52), 0.45), (W(0.46), 1));
+            Gradient(res, "CardEdgeBrush", from, to, (W(0.95), 0), (K(0.11), 0.5), (Acc(0.38), 1));
+            Gradient(res, "CardHoverFillBrush", from, to, (W(0.92), 0), (W(0.72), 0.5), (W(0.62), 1));
+            Gradient(res, "PopupFillBrush", new Point(0, 0), new Point(0, 1), (Color.FromRgb(0xF1, 0xF1, 0xF3), 0), (Color.FromRgb(0xE6, 0xE6, 0xEA), 1));
+        }
+        else
+        {
+            Gradient(res, "GlassFillBrush", from, to, (W(0.26), 0), (W(0.08), 0.32), (W(0.04), 0.62), (Acc(0.46), 1));
+            Gradient(res, "GlassEdgeBrush", from, to, (W(0.30), 0), (W(0.09), 0.4), (W(0.07), 0.66), (Acc(0.40), 1));
+            Gradient(res, "CardFillBrush", from, to, (W(0.125), 0), (W(0.066), 0.35), (W(0.042), 0.7), (Acc(0.11), 1));
+            Gradient(res, "CardEdgeBrush", from, to, (W(0.22), 0), (W(0.07), 0.5), (Acc(0.35), 1));
+            Gradient(res, "CardHoverFillBrush", from, to, (W(0.17), 0), (W(0.10), 0.4), (W(0.075), 0.7), (Acc(0.17), 1));
+            Gradient(res, "PopupFillBrush", new Point(0, 0), new Point(0, 1), (Color.FromRgb(0x1C, 0x1C, 0x21), 0), (Color.FromRgb(0x11, 0x11, 0x15), 1));
+        }
+        Color Line(double a) => light ? K(a * 1.3) : W(a);
+        Gradient(res, "FadeRuleV", new Point(0, 0), new Point(0, 1), (Line(0), 0), (Line(0.12), 0.5), (Line(0), 1));
+        Gradient(res, "FadeRuleH", new Point(0, 0), new Point(1, 0), (Line(0), 0), (Line(0.12), 0.5), (Line(0), 1));
+        Gradient(res, "PrimaryFillBrush", new Point(0, 0), new Point(0, 1), (Brighter(c), 0), (Mix(c, Colors.Black, 0.92), 0.55), (Mix(c, Colors.Black, 0.80), 1));
+        Gradient(res, "AccentBarBrush", new Point(0, 0), new Point(1, 0), (Mix(c, Colors.Black, light ? 0.85 : 0.65), 0), (Brighter(c), 1));
+        Brush(res, "PrimaryEdgeBrush", W(0.22));
+        Brush(res, "AccentPillBrush", Acc(0.12));
+        Brush(res, "AccentPillEdgeBrush", Acc(0.23));
     }
 
     static void Gradient(ResourceDictionary res, string key, Point start, Point end, params (Color Color, double Offset)[] stops)

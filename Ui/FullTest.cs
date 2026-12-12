@@ -330,6 +330,8 @@ public static class FullTest
                 $"{rules.Count} rules loaded, {scans.Count} apply here, {scans.Count(s => s.Count > 0)} found something, {CleanScan.Format(scans.Sum(s => s.Bytes))} in all" +
                 (bad.Count > 0 ? "\n" + string.Join("\n", bad.Take(10)) : "")));
             Add(new(F, "PC Cleaner: shader caches start unticked", shaderOn == 0 ? "PASS" : "FAIL", $"{shader} shader-cache rules, {shaderOn} ticked by default"));
+            var logs = rules.Where(r => r.EventLogs).ToList();
+            Add(new(F, "PC Cleaner: event logs start unticked", logs.Count > 0 && !logs.Any(r => new CleanRuleVM(r).Checked) ? "PASS" : "FAIL", string.Join(", ", logs.Select(r => r.Name))));
         });
         Step("PC Cleaner clean", () =>
         {
@@ -412,7 +414,7 @@ public static class FullTest
             {
                 var missing = new[] { "cleanmgr.exe", "dism.exe" }.Where(f => FindProgram(f) == null).ToList();
                 Add(new(O, dc.Title, missing.Count == 0 ? "SKIP" : "FAIL", missing.Count == 0
-                    ? "not run here: after Disk Cleanup it runs DISM /StartComponentCleanup /ResetBase in the background, the same 10 to 40 minute Windows clean-up as \"Clean up old update files\", which the Sandbox's Windows can't finish. Both programs are present."
+                    ? "not run here: after Disk Cleanup it runs DISM /StartComponentCleanup in the background, the same 10 to 40 minute Windows clean-up as \"Clean up old update files\", which the Sandbox's Windows can't finish. Both programs are present."
                     : "program not found: " + string.Join(", ", missing)));
             });
         foreach (var id in new[] { "extra.delete-temp" })
@@ -477,12 +479,29 @@ public static class FullTest
                 string? said = null;
                 void Heard(string m) => said = m;
                 DiskCleanup.Finished += Heard;
+                // stand-ins for what an upgrade leaves behind: they must still be here afterwards
+                var keep = new[] { @"C:\Windows.old\Windows\keep.txt", @"C:\$Windows.~BT\Sources\keep.txt" };
+                foreach (var f in keep) { Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, "x"); }
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 try
                 {
                     cleanup.Actions[0].Apply();
                     var returned = clock.Elapsed;
-                    while (said == null && clock.Elapsed < TimeSpan.FromMinutes(15)) Thread.Sleep(2000);
+                    // what Disk Cleanup was really told to clean, read while it runs
+                    var ticked = new HashSet<string>();
+                    while (said == null && clock.Elapsed < TimeSpan.FromMinutes(15))
+                    {
+                        using (var caches = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(DiskCleanup.CachesKey))
+                            foreach (var name in caches?.GetSubKeyNames() ?? Array.Empty<string>())
+                                using (var k = caches!.OpenSubKey(name))
+                                    if (k?.GetValue(DiskCleanup.FlagName) is int and 2) ticked.Add(name);
+                        Thread.Sleep(200);
+                    }
+                    var wrong = ticked.Intersect(DiskCleanup.Kept, StringComparer.OrdinalIgnoreCase).ToList();
+                    var lost = keep.Where(f => !File.Exists(f)).ToList();
+                    Add(new("Hard-to-test settings, for real", "Disk Cleanup keeps the files for going back and for Reset this PC",
+                        ticked.Count > 5 && wrong.Count == 0 && lost.Count == 0 ? "PASS" : "FAIL",
+                        $"{ticked.Count} clean-ups ticked; ticked but shouldn't be: {(wrong.Count == 0 ? "none" : string.Join(", ", wrong))}; deleted but shouldn't be: {(lost.Count == 0 ? "none" : string.Join(", ", lost))}"));
                     Add(new("Hard-to-test settings, for real", cleanup.Title, returned < TimeSpan.FromSeconds(20) ? "PASS" : "FAIL",
                         $"handed control back after {Took(returned)}; " + (said != null ? $"{said} (after {Took(clock.Elapsed)})" : "still running in the background after 15 minutes")));
                 }
@@ -778,7 +797,7 @@ public static class FullTest
                 }
                 var shader = scans.Where(s => s.Rule.ShaderCache).Sum(s => s.Bytes);
                 return (bad.Count == 0 ? "PASS" : "FAIL",
-                    $"{scans.Count} of {rules.Count} rules apply here; {CleanScan.Format(scans.Where(s => !s.Rule.ShaderCache).Sum(s => s.Bytes))} ticked by default, " +
+                    $"{scans.Count} of {rules.Count} rules apply here; {CleanScan.Format(scans.Where(s => !s.Rule.StartsUnticked).Sum(s => s.Bytes))} ticked by default, " +
                     $"{CleanScan.Format(shader)} in shader caches (unticked). Nothing was deleted." + (bad.Count > 0 ? "\n" + string.Join("\n", bad.Take(10)) : ""));
             });
             progress?.Invoke(7, total, "Checking installed apps, winget and shortcuts");

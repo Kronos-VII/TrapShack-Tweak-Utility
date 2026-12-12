@@ -17,7 +17,7 @@ public partial class DebloatAppsPage : UserControl
 
     public void Init(IPageHost host) => _host = host;
 
-    /// <summary>Counts for the Home page and the sidebar.</summary>
+    /// <summary>Counts for the Home page and the menu.</summary>
     public int Found => _all.Count(a => !a.Removed);
 
     public void FocusSearch() => Search.Focus();
@@ -184,7 +184,7 @@ public partial class DebloatAppsPage : UserControl
     void UpdateStats()
     {
         var live = _all.Where(a => !a.Removed).ToList();
-        StatFound.Text = _loaded ? $"{live.Count} apps" : "Checking…";
+        StatFound.Text = _loaded ? Words.Count(live.Count, "app") : "Checking…";
         var p = Picked;
         PickBar.Visibility = p.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PickText.Text = $"{p.Count} app{(p.Count == 1 ? "" : "s")} picked";
@@ -228,7 +228,7 @@ public partial class DebloatAppsPage : UserControl
         UpdateStats();
 
         var dock = _host.Dock;
-        dock.Begin("Removing", queue.Count == 1 ? $"Removing {queue[0].Name}" : $"Removing {queue.Count} apps",
+        dock.Begin(queue.Count == 1 ? $"Removing {queue[0].Name}" : $"Removing {queue.Count} apps",
             queue.Select(a => (a.Name, a.Def.Appx.Split('|')[0])).ToList(), true);
 
         int ok = 0, bad = 0;
@@ -249,14 +249,14 @@ public partial class DebloatAppsPage : UserControl
                     catch (Exception ex) { Log.Error("Removing " + a.Name + " failed: " + ex.Message); return false; }
                 });
                 a.Busy = false;
-                if (removed) { ok++; a.Removed = true; dock.EndStep(i, StepResult.Done); }
-                else { bad++; dock.EndStep(i, StepResult.Failed); }
+                if (removed) { ok++; a.Removed = true; dock.EndStep(i); }
+                else { bad++; dock.EndStep(i); }
             }
         }
         finally { foreach (var a in queue) a.Busy = false; _working = false; _host.Busy = false; }
 
         var note = bad == 0 ? "Removed." : $"{ok} removed, {bad} couldn't be removed. Windows may be using them.";
-        dock.Finish("", bad == 0 ? "Done" : "Finished with problems", note, ok, 0, bad, bad == 0);
+        dock.Finish(bad == 0 ? "Done" : "Finished with problems", note, ok, bad, bad == 0);
         Refresh();
         if (ok > 0) _host.SuggestRestart("Restart recommended after removing Windows apps, so everything is cleaned up.");
     }

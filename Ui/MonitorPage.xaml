@@ -14,21 +14,21 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:MonitorDeviceVM}">
-            <Border Background="{DynamicResource CardFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="18,16,18,14"
+            <Border Style="{StaticResource GlassCard}" CornerRadius="26" Padding="24,22,24,18"
                     ui:Fx.Glow="True">
                 <StackPanel>
                     <!-- device -->
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <Border Width="40" Height="40" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0" VerticalAlignment="Center">
+                        <Border Style="{StaticResource IconPill}">
                             <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                            <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
                             <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Name}"/>
                         </StackPanel>
-                        <Border Grid.Column="2" CornerRadius="6" Padding="8,2" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1F1F26}">
+                        <Border Grid.Column="2" CornerRadius="8" Padding="8,2" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1F1F26}">
                             <Border.Style>
                                 <Style TargetType="Border">
                                     <Style.Triggers>
@@ -43,16 +43,31 @@
                     <!-- the figure -->
                     <Grid Margin="0,18,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <TextBlock TextOptions.TextFormattingMode="Ideal" Text="{Binding Headline}" FontSize="40" FontWeight="Bold" Style="{StaticResource LevelText}"/>
-                        <TextBlock Grid.Column="1" Text="{Binding Peak}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" Margin="0,0,0,8"/>
+                        <!-- shrinks a little on narrow cards, so a long figure is never cut -->
+                        <Viewbox Height="72" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Text="{Binding Big}" FontSize="64" LineHeight="70">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource BigNumber}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding Level}" Value="warm"><Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger>
+                                                <DataTrigger Binding="{Binding Level}" Value="hot"><Setter Property="Foreground" Value="{DynamicResource HotBrush}"/></DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Unit}" Style="{StaticResource NumberUnit}" FontSize="20" VerticalAlignment="Bottom" Margin="8,0,0,9"/>
+                            </StackPanel>
+                        </Viewbox>
+                        <TextBlock Grid.Column="1" Text="{Binding Peak}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" Margin="10,0,0,11"/>
                     </Grid>
 
                     <!-- a minute of history -->
                     <TextBlock Text="{Binding GraphLabel}" FontSize="11" Foreground="{DynamicResource FaintBrush}" Margin="0,10,0,6"/>
-                    <Border Height="80" CornerRadius="8" Background="{DynamicResource Ink_FF101014}" ClipToBounds="True">
+                    <Border Height="96" ClipToBounds="True">
                         <Grid>
-                            <Rectangle Height="1" Fill="{DynamicResource Ink_FF1E1E25}" VerticalAlignment="Center"/>
-                            <ui:HistoryGraph Points="{Binding Line}" Stroke="{DynamicResource AccentBrush}"/>
+                            <Rectangle Style="{StaticResource RuleH}" VerticalAlignment="Bottom"/>
+                            <ui:HistoryGraph Points="{Binding Line}" Stroke="{DynamicResource AccentHotBrush}"/>
                         </Grid>
                     </Border>
 
@@ -79,18 +94,20 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="34,4,34,20">
-            <TextBlock Text="MY PC" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
-            <TextBlock TextOptions.TextFormattingMode="Ideal" Text="Temperatures" FontSize="26" FontWeight="SemiBold"/>
-            <TextBlock x:Name="Note" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"
+        <StackPanel Grid.Row="0" Margin="36,8,36,20">
+            <TextBlock Text="MY PC" Style="{StaticResource AccentEyebrow}"/>
+            <TextBlock Text="Temperatures" Style="{StaticResource PageTitleText}"/>
+            <TextBlock x:Name="Note" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                        Text="Starting the sensors…"/>
+                <ui:TabSlot Margin="0,18,0,0"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="34,0,34,24">
+            <StackPanel Margin="36,0,36,24">
+                <ui:Shimmer x:Name="Loading" Rows="1" Columns="3" RowHeight="330" MinItemWidth="320" ToolTip="Starting the sensors…"/>
                 <ItemsControl x:Name="Cards">
                     <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="320" Gap="14"/></ItemsPanelTemplate>
+                        <ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="320" Gap="16"/></ItemsPanelTemplate>
                     </ItemsControl.ItemsPanel>
                 </ItemsControl>
                 <TextBlock FontSize="12" Foreground="{DynamicResource FaintBrush}" Margin="2,16,0,0" TextWrapping="Wrap"

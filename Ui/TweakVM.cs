@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Text;
 using TrapShack.Core;
 
 namespace TrapShack.Ui;
@@ -53,6 +52,13 @@ public sealed class TweakVM : INotifyPropertyChanged
     public static Func<Tweak, bool> HasBackup { get; set; } = _ => false;
 
     public string StatusNote => TweakEngine.StatusText(V.Fit != Fit.Unavailable, T.OneShot, _isOn, HasBackup(T));
+
+    /// <summary>The tile's bottom line: on or off, whether it can be undone, or why it can't be used here.</summary>
+    public string StateLine =>
+        T.OneShot ? V.Fit == Fit.Unavailable ? V.Note ?? "Not on this PC" : "Runs once, when you press Run"
+        : _isOn ? HasBackup(T) ? "On  \u00b7  can be undone" : "On"
+        : V.Fit == Fit.Unavailable ? V.Note ?? "Not on this PC" : "Off";
+    public string StateTip => HasNote ? StatusNote + "\n" + Note : StatusNote;
 
     public bool IsOn => _isOn;
 
@@ -112,7 +118,7 @@ public sealed class TweakVM : INotifyPropertyChanged
     {
         _isOn = on;
         // Always raise, even if the value is unchanged, so a ToggleButton the user clicked snaps back to the real state.
-        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(StatusNote) })
+        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
             Raise(name);
     }
 

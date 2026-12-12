@@ -7,12 +7,10 @@
             <TranslateTransform x:Name="Slide" Y="28"/>
         </Grid.RenderTransform>
         <!-- the shadow is on a layer of its own, so the text above it stays sharp -->
-        <Border Background="{DynamicResource Ink_FF131317}" CornerRadius="14">
-            <Border.Effect><DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.55" Color="Black"/></Border.Effect>
-        </Border>
-        <Border Background="{DynamicResource Ink_FF131317}" BorderBrush="{DynamicResource Ink_FF34343D}" BorderThickness="1" CornerRadius="14">
+        <Border Style="{StaticResource GlassShadow}" CornerRadius="24"/>
+        <Border Style="{StaticResource FloatPanel}">
             <StackPanel>
-                <Grid Margin="16,13,14,12">
+                <Grid Margin="22,16,16,14">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="*"/>
@@ -30,31 +28,31 @@
                     </Grid>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
-                        <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="SubText" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
+                        <TextBlock x:Name="TitleText" Style="{StaticResource CardTitle}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="SubText" MaxHeight="112" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                                    Margin="0,2,0,0"/>
                     </StackPanel>
 
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="ConsoleBtn" Style="{StaticResource GhostButton}" FontSize="12" Padding="9,3" Margin="0,0,10,0"
+                        <Button AutomationProperties.Name="{Binding Text, ElementName=ConsoleBtnText}" Style="{StaticResource GhostButton}" FontSize="12" Padding="12,6" Margin="0,0,12,0"
                                 Click="OnToggleConsole" ToolTip="Show the commands TrapShack is running">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="&#xE756;" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="0,1,6,0" Foreground="{DynamicResource AccentHotBrush}"/>
+                                <TextBlock Text="&#xE756;" FontFamily="{StaticResource IconFont}" FontSize="11" VerticalAlignment="Center" Margin="0,0,6,0" Foreground="{DynamicResource AccentHotBrush}"/>
                                 <TextBlock x:Name="ConsoleBtnText" Text="Console"/>
                             </StackPanel>
                         </Button>
-                        <TextBlock x:Name="PercentText" FontSize="13" FontWeight="SemiBold" MinWidth="40" TextAlignment="Right"
+                        <TextBlock x:Name="PercentText" FontSize="18" FontWeight="ExtraBold" FontFamily="{StaticResource DisplayFont}" Typography.NumeralAlignment="Tabular" MinWidth="52" TextAlignment="Right"
                                    Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                     </StackPanel>
 
                     <Button x:Name="CancelBtn" Grid.Column="3" Style="{StaticResource GhostButton}" Content="Stop" FontSize="13"
-                            Margin="12,0,0,0" Padding="14,6" Click="OnCancel" Visibility="Collapsed"/>
+                            Margin="12,0,0,0" Padding="14,0" Height="38" VerticalAlignment="Center" Click="OnCancel" Visibility="Collapsed"/>
                     <Button x:Name="CloseBtn" Grid.Column="3" Style="{StaticResource GhostButton}" Content="Close" FontSize="13"
-                            Margin="12,0,0,0" Padding="14,6" Click="OnClose" Visibility="Collapsed"/>
+                            Margin="12,0,0,0" Padding="14,0" Height="38" VerticalAlignment="Center" Click="OnClose" Visibility="Collapsed"/>
                 </Grid>
-                <ProgressBar x:Name="Bar" Style="{StaticResource ThinBar}" Height="4" Margin="16,0,16,12" Value="0"/>
+                <ProgressBar x:Name="Bar" Style="{StaticResource ThinBar}" Height="3" Margin="22,0,22,18" Value="0"/>
                 <!-- the console: what is being run, in the app's own colours -->
-                <Border x:Name="ConsoleBox" Visibility="Collapsed" Padding="10,0,10,10">
+                <Border x:Name="ConsoleBox" Visibility="Collapsed" Padding="12,0,12,12">
                     <ui:TerminalView x:Name="ConsoleTerm" Height="210" Compact="True" Title="Console"/>
                 </Border>
             </StackPanel>

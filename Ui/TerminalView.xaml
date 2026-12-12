@@ -69,7 +69,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="#09090C" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="14" ClipToBounds="True">
+    <Border Background="#09090C" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="22" ClipToBounds="True">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -79,10 +79,10 @@
             </Grid.RowDefinitions>
 
             <!-- title bar -->
-            <Border x:Name="TitleBar" Padding="12,9,8,9" MouseLeftButtonDown="OnTitleDown">
+            <Border x:Name="TitleBar" Padding="16,12,12,12" CornerRadius="21,21,0,0" MouseLeftButtonDown="OnTitleDown">
                 <Border.Background>
                     <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="{DynamicResource AccentDeepColor}" Offset="0"/>
+                        <GradientStop Color="{DynamicResource TermDeepColor}" Offset="0"/>
                         <GradientStop Color="#0E0E12" Offset="0.7"/>
                     </LinearGradientBrush>
                 </Border.Background>
@@ -90,12 +90,12 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border Width="28" Height="28" CornerRadius="8" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,10,0">
+                    <Border Width="34" Height="34" CornerRadius="11" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0">
                         <TextBlock Text="&#xE756;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource TermAccentBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="TitleText" Text="TrapShack Terminal" FontSize="13" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="TitleText" Text="TrapShack Terminal" Foreground="{StaticResource TextBrush}" FontSize="14" FontWeight="Bold"/>
                         <TextBlock x:Name="Caption" FontSize="11" Foreground="{StaticResource FaintBrush}" TextTrimming="CharacterEllipsis" Text="Ready"/>
                     </StackPanel>
                     <!-- status pill -->
@@ -107,16 +107,16 @@
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="Buttons" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button x:Name="StopBtn" Style="{StaticResource TermBtn}" ToolTip="Stop" Click="OnStop" Visibility="Collapsed">
+                        <Button AutomationProperties.Name="Stop" x:Name="StopBtn" Style="{StaticResource TermBtn}" ToolTip="Stop" Click="OnStop" Visibility="Collapsed">
                             <TextBlock Text="&#xE71A;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#FF7A85"/>
                         </Button>
-                        <Button Style="{StaticResource TermBtn}" ToolTip="Copy everything" Click="OnCopy">
+                        <Button AutomationProperties.Name="Copy everything" Style="{StaticResource TermBtn}" ToolTip="Copy everything" Click="OnCopy">
                             <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource IconFont}" FontSize="12"/>
                         </Button>
-                        <Button x:Name="ClearBtn" Style="{StaticResource TermBtn}" ToolTip="Clear" Click="OnClear">
+                        <Button AutomationProperties.Name="Clear" x:Name="ClearBtn" Style="{StaticResource TermBtn}" ToolTip="Clear" Click="OnClear">
                             <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12"/>
                         </Button>
-                        <Button x:Name="CloseBtn" Style="{StaticResource TermBtn}" ToolTip="Close" Click="OnCloseClick" Visibility="Collapsed">
+                        <Button AutomationProperties.Name="Close" x:Name="CloseBtn" Style="{StaticResource TermBtn}" ToolTip="Close" Click="OnCloseClick" Visibility="Collapsed">
                             <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="11"/>
                         </Button>
                     </StackPanel>
@@ -152,7 +152,7 @@
             </ItemsControl>
 
             <!-- prompt line -->
-            <Border Grid.Row="3" Padding="14,6,14,9" BorderBrush="#16161C" BorderThickness="0,1,0,0">
+            <Border Grid.Row="3" Padding="18,8,18,12" BorderBrush="#16161C" BorderThickness="0,1,0,0">
                 <StackPanel Orientation="Horizontal">
                     <TextBlock Text="TrapShack" FontFamily="Cascadia Mono, Consolas" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TermAccentBrush}"/>
                     <TextBlock Text=" ❯ " FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource MutedBrush}"/>

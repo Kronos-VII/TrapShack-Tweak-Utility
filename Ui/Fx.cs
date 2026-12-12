@@ -3,7 +3,6 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
-using System.Windows.Shapes;
 
 namespace TrapShack.Ui;
 
@@ -179,18 +178,6 @@ public static class Fx
         var move = thumb.RenderTransform as TranslateTransform;
         if (move == null || move.IsFrozen) { move = new TranslateTransform(); thumb.RenderTransform = move; }
         move.BeginAnimation(TranslateTransform.XProperty,
-            new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(170)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
-    }
-
-    // ---------------------------------------------------------------------------------- haze
-    /// <summary>
-    /// Shows or hides the soft accent glow behind the pages. It no longer drifts: moving it forced the whole page to be
-    /// redrawn every frame, which is what made the app feel laggy.
-    /// </summary>
-    public static void Haze(Canvas haze, bool run)
-    {
-        haze.Visibility = run && Active ? Visibility.Visible : Visibility.Collapsed;
-        foreach (var child in haze.Children.OfType<Ellipse>())
-            if (child.RenderTransform is TranslateTransform tt) { tt.BeginAnimation(TranslateTransform.XProperty, null); tt.BeginAnimation(TranslateTransform.YProperty, null); }
+            new DoubleAnimation(from, 0, TimeSpan.FromMilliseconds(180)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }, FillBehavior = FillBehavior.Stop });
     }
 }

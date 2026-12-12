@@ -15,7 +15,7 @@ public sealed class StateStore
     readonly string _file = Path.Combine(Log.Dir, "state.json");
     readonly object _gate = new();
     static readonly JsonSerializerOptions Pretty = new() { WriteIndented = true };
-    Dictionary<string, string> _data;
+    readonly Dictionary<string, string> _data;
 
     string BackupFile => _file + ".bak";
 

@@ -1,4 +1,3 @@
-using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Net.Http;
@@ -10,7 +9,6 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
-using Microsoft.Win32;
 using TrapShack.Core;
 using TrapShack.Tweaks;
 using TrapShack.Ui;
@@ -39,7 +37,6 @@ public partial class MainWindow : Window, IPageHost
         StartClock.Reached("window fields");
         InitializeComponent();
         _xamlAfter = SinceStart();
-        ThemeWheel.Source = ColorWheelIcon.Create();
         // a small screen, or one scaled to 125% or 150%, can be smaller than the window's usual size: never open bigger than it
         var screen = SystemParameters.WorkArea;
         MinWidth = Math.Min(MinWidth, screen.Width);
@@ -52,21 +49,20 @@ public partial class MainWindow : Window, IPageHost
         DiskCleanup.Finished += cleanupDone;
         Closed += (_, _) => DiskCleanup.Finished -= cleanupDone;
         BuildNav();
-        StartClock.Reached("sidebar");
+        StartClock.Reached("menu");
         _effectsReady = false;
         Fx.On = _settings.LiveEffects;
         EffectsCheck.IsChecked = _settings.LiveEffects;
         LightCheck.IsChecked = _settings.LightTheme;
         if (_settings.LightTheme) TrapShack.Ui.ThemeMode.Apply(true);   // after the window is built, so the terminal keeps its dark look
         _effectsReady = true;
-        Fx.Haze(Haze, _settings.LiveEffects);
+        ShowLight();
         QuickPop.Closed += (_, _) => _quickClosed = DateTime.Now;
         Wheel.State = _hsv; ValueBar.State = _hsv;
         Wheel.Picking += OnAccentPicking; ValueBar.Picking += OnAccentPicking;
         Wheel.Picked += OnAccentPicked; ValueBar.Picked += OnAccentPicked;
         Apply.SetConsole(_settings.ShowConsole);
         Apply.ConsoleToggled += on => { _settings.ShowConsole = on; _settings.Save(); };
-        PageCrumb.MouseLeftButtonUp += (_, _) => { if (_page?.Section == PageDefs.Optimizations) SelectNav("hub"); };
         _builtAfter = SinceStart();
     }
 
@@ -81,11 +77,19 @@ public partial class MainWindow : Window, IPageHost
         // Home's "can be freed" figure: the last result shows at once; a fresh scan runs first thing once the window is up.
         if (_settings.LastCleanBytes >= 0)
         {
-            HomeCleanSize.Text = CleanScan.Format(_settings.LastCleanBytes);
-            HomeCleanText.Text = "From the last scan. Checking again now…";
+            SetFigure(HomeCleanSize, HomeCleanUnit, CleanScan.Format(_settings.LastCleanBytes));
+            HomeCleanText.Text = "from the last scan, checking again";
         }
         // the splash glow pulses until the app is ready (started here, in code, so it can be stopped for good)
-        SplashGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0.06, 0.18, TimeSpan.FromSeconds(1.4)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+        if (Fx.On)
+        {
+            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+            SplashLogo.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(250)) { EasingFunction = ease });
+            var grow = new DoubleAnimation(0.94, 1, TimeSpan.FromMilliseconds(450)) { EasingFunction = ease };
+            SplashScale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
+            SplashScale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
+        }
+        SplashGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0.22, 0.34, TimeSpan.FromSeconds(1.4)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
         var probeCached = false;
         var steps = new System.Text.StringBuilder();
         var slowChecks = new List<(string Id, long Ms)>();   // the slowest checks go into the log, to find what slows startup
@@ -146,7 +150,8 @@ public partial class MainWindow : Window, IPageHost
         StartSilentRecheck();
         PreloadSystemInfo();
         _ = BackgroundStartAsync(probeCached);
-        ShowSidebarPc();
+        ShowStatusPc();
+        ShowIdleStatus();
         FindImproved();
         UpdateImproved();
         UpdatePutBack();
@@ -239,7 +244,7 @@ public partial class MainWindow : Window, IPageHost
                     var before = HardwareLine;
                     await Task.Run(() => _sys.ProbeSlow());
                     SaveProbe();
-                    if (HardwareLine != before) ShowSidebarPc();
+                    if (HardwareLine != before) ShowStatusPc();
                 });
             await One(() => MonitorPanel.Preload());
             await One(() => StartupPanel.LoadAsync());
@@ -330,7 +335,7 @@ public partial class MainWindow : Window, IPageHost
     }
 
     /// <summary>
-    /// The sidebar's hardware line, for any mix: "AMD CPU · NVIDIA GPU", "Intel CPU · AMD GPU", "Intel CPU · Intel Arc GPU".
+    /// The status line's hardware, for any mix: "AMD CPU · NVIDIA GPU", "Intel CPU · AMD GPU", "Intel CPU · Intel Arc GPU".
     /// The dedicated card wins over built-in graphics; a part that can't be identified is left out rather than guessed.
     /// </summary>
     string HardwareLine
@@ -365,62 +370,58 @@ public partial class MainWindow : Window, IPageHost
     // Navigation
     // =============================================================================================
 
-    /// <summary>The sidebar's bottom card: Windows edition on top, detected processor and graphics under it.</summary>
-    void ShowSidebarPc()
-    {
-        SidebarOs.Text = string.IsNullOrWhiteSpace(_sys.OsName) ? "This PC" : _sys.OsName;
-        SidebarHw.Text = HardwareLine;
-        SidebarOs.ToolTip = SidebarOs.Text;
-        SidebarHw.ToolTip = HardwareLine;
-    }
+    void OnStatusPcClick(object sender, RoutedEventArgs e) => SelectNav("system");
 
-    void OnSidebarPcClick(object sender, RoutedEventArgs e) => SelectNav("system");
+    /// <summary>A section of the top menu: its pill, its row of tabs, and the page it opens on.</summary>
+    sealed record NavSection(RadioButton Pill, string Main, FrameworkElement Tabs);
+    readonly List<NavSection> _sections = new();
+    readonly Dictionary<string, NavSection> _sectionOf = new();
+    readonly Dictionary<UIElement, TabSlot?> _slots = new();
+    string _open = "home";   // the page that is showing
 
     void BuildNav()
     {
-        _navKeys[NavHome] = "home"; _navByKey["home"] = NavHome;
-        _navKeys[NavSystem] = "system"; _navByKey["system"] = NavSystem;
-        _navKeys[NavTemps] = "temps"; _navByKey["temps"] = NavTemps;
-        _navKeys[NavSettings] = "settings"; _navByKey["settings"] = NavSettings;
-        foreach (var fixedRb in new[] { NavHome, NavSystem, NavTemps, NavSettings }) fixedRb.PreviewMouseLeftButtonDown += OnNavReclick;
-
-        RadioButton Add(string key, string title, string glyph, bool sub, Panel? into = null)
+        foreach (var (rb, key) in new[] { (NavHome, "home"), (NavApps, "apps"), (NavSearch, "search"), (NavSettings, "settings") })
         {
-            var rb = new RadioButton
-            {
-                Style = (Style)FindResource("NavButton"), Content = title, Tag = glyph, GroupName = "nav",
-                Margin = sub ? new Thickness(16, 0, 0, 0) : new Thickness(0),
-            };
-            rb.Checked += OnNavChecked;
-            rb.PreviewMouseLeftButtonDown += OnNavReclick;
             _navKeys[rb] = key; _navByKey[key] = rb;
-            (into ?? NavHost).Children.Add(rb);
-            return rb;
+            rb.PreviewMouseLeftButtonDown += OnNavReclick;
         }
-        // Home, Debloat, Optimizations (every Optimizations page, Customization included, opens from there), Debloat apps, Apps.
-        PageDef Page(string key) => PageDefs.Get(key);
-        Add("debloat", Page("debloat").Title, Page("debloat").Glyph, false);
-        Add("hub", "Optimizations", "\uE945", false);
-        Add("winapps", Page("winapps").Title, Page("winapps").Glyph, false);
-        Add("apps", Page("apps").Title, Page("apps").Glyph, false);
-        // MY PC (Temperatures and System info sit under these in the sidebar)
-        Add("cleaner", "PC Cleaner", "\uEA99", false, NavMyPc);
-        Add("drivers", "Drivers", "\uE772", false, NavMyPc);
-        Add("startup", "Startup apps", "\uE7E8", false, NavMyPc);
-        // TOOLS
-        Add("utilities", "Utilities", "\uE90F", false, NavTools);
-        Add("restore", "Restore points", "\uE81C", false, NavTools);
+        Section(TopDebloat, ("debloat", "Windows settings"), ("winapps", "Debloat apps"));
+        Section(TopOptimize, new[] { ("hub", "Overview") }.Concat(PageDefs.AreaOrder.Select(a => (a, PageDefs.Get(a).Title))).ToArray());
+        Section(TopMyPc, ("cleaner", "PC Cleaner"), ("drivers", "Drivers"), ("startup", "Startup apps"), ("temps", "Temperatures"), ("system", "System info"));
+        Section(TopTools, ("utilities", "Utilities"), ("restore", "Restore points"));
+
+        void Section(RadioButton pill, params (string Key, string Title)[] pages)
+        {
+            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var tabs = new Border { Child = row, Padding = new Thickness(4), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1) };
+            tabs.SetResourceReference(Border.BackgroundProperty, "CardFillBrush");
+            tabs.SetResourceReference(Border.BorderBrushProperty, "CardEdgeBrush");
+            var section = new NavSection(pill, pages[0].Key, tabs);
+            _sections.Add(section);
+            foreach (var (key, title) in pages)
+            {
+                var rb = new RadioButton { Style = (Style)FindResource("SubTab"), Content = title, GroupName = "tabs" };
+                rb.Checked += OnNavChecked;
+                rb.PreviewMouseLeftButtonDown += OnNavReclick;
+                _navKeys[rb] = key; _navByKey[key] = rb; _sectionOf[key] = section;
+                row.Children.Add(rb);
+            }
+        }
     }
 
-    /// <summary>
-    /// Clicking the page you're already on takes you back to its start: Optimizations and Debloat to their first
-    /// section, Settings to Appearance.
-    /// </summary>
+    /// <summary>A section in the top menu opens on its main page; clicking the open section again goes back there.</summary>
+    void OnSectionClick(object sender, RoutedEventArgs e)
+    {
+        if (_loaded && ((FrameworkElement)sender).Tag is string key) SelectNav(key);
+    }
+
+    /// <summary>Clicking the page you're already on takes you back to its start: Debloat to its first category, Settings to Appearance.</summary>
     void OnNavReclick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (!_loaded || sender is not RadioButton rb || rb.IsChecked != true || !_navKeys.TryGetValue(rb, out var key)) return;
-        if (key == "settings") { ShowSettingsSection(SettingsSections[0].Key); return; }
-        if (key is "hub" or "debloat") Navigate(key);
+        if (key == "settings") ShowSettingsSection(SettingsSections[0].Key);
+        else if (key is "hub" or "debloat") Navigate(key);
     }
 
     void OnNavChecked(object sender, RoutedEventArgs e)
@@ -431,16 +432,73 @@ public partial class MainWindow : Window, IPageHost
 
     void SelectNav(string key)
     {
-        if (_navByKey.TryGetValue(key, out var rb)) { rb.IsChecked = true; return; }
-        // an Optimizations area: open the Optimizations page on it
-        if (PageDefs.All.Any(p => p.Key == key && p.Section == PageDefs.Optimizations))
+        if (!_navByKey.TryGetValue(key, out var rb)) return;
+        if (rb.IsChecked == true) Navigate(key);
+        else rb.IsChecked = true;
+    }
+
+    /// <summary>Lights up the page's own button and its section, and nothing else.</summary>
+    void MarkNav(string key)
+    {
+        var on = _navByKey.GetValueOrDefault(key);
+        foreach (var rb in _navKeys.Keys) if (rb != on && rb.IsChecked == true) rb.IsChecked = false;
+        var section = _sectionOf.GetValueOrDefault(key);
+        foreach (var s in _sections) s.Pill.IsChecked = s == section;
+        if (on != null) on.IsChecked = true;
+    }
+
+    /// <summary>Moves the section's row of tabs under the title of the page that is showing.</summary>
+    void PlaceTabs(UIElement page)
+    {
+        if (!_slots.TryGetValue(page, out var slot)) _slots[page] = slot = FindSlot(page);
+        if (slot == null) return;
+        var tabs = _sectionOf.GetValueOrDefault(_open)?.Tabs;
+        if (ReferenceEquals(slot.Content, tabs)) return;
+        var focused = tabs?.IsKeyboardFocusWithin == true;
+        if (tabs?.Parent is TabSlot from) from.Content = null;
+        slot.Content = tabs;
+        if (focused) Dispatcher.BeginInvoke(() => _navByKey[_open].Focus(), DispatcherPriority.Input);   // keyboard users stay on the tabs
+
+        static TabSlot? FindSlot(DependencyObject at)
         {
-            if (_navByKey["hub"].IsChecked == true) { ShowTweakPage(PageDefs.OptimizationsPage, key); return; }
-            _pendingArea = key; _navByKey["hub"].IsChecked = true; return;
+            if (at is TabSlot s) return s;
+            foreach (var child in LogicalTreeHelper.GetChildren(at).OfType<DependencyObject>())
+                if (FindSlot(child) is { } found) return found;
+            return null;
         }
-        // An Optimizations area page: keep "Optimizations" highlighted and open the page directly.
-        _loaded = false; _navByKey["hub"].IsChecked = true; _loaded = true;
-        Navigate(key);
+    }
+
+    /// <summary>Small windows get a tighter menu and panel, so nothing is cut off.</summary>
+    void OnShellResized(object sender, SizeChangedEventArgs e)
+    {
+        var w = ShellGrid.ActualWidth;
+        foreach (RadioButton pill in TopNav.Children) pill.Padding = new Thickness(w < 1120 ? 12 : 19, 0, w < 1120 ? 12 : 19, 0);
+        Resources["HomePad"] = new Thickness(w < 1200 ? 16 : 28, 0, w < 1200 ? 14 : 28, 0);
+        FitPageSearch();
+    }
+
+    /// <summary>Home's light follows the logo: on a very tall window the stage sits lower down.</summary>
+    void OnStageMoved(object sender, SizeChangedEventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        if (Stage.IsVisible) Backdrop.StageTop = Math.Round(Stage.TranslatePoint(new Point(0, HomePanel.VerticalOffset), ShellGrid).Y);
+    }, DispatcherPriority.Loaded);
+
+    /// <summary>In a small window the page's search box is a small button until it is used; then it opens over the tabs.</summary>
+    void FitPageSearch()
+    {
+        var small = ShellGrid.ActualWidth < 1400 && IsOptimizations && !SearchBox.IsKeyboardFocusWithin && SearchBox.Text.Length == 0;
+        PageSearch.Width = small ? 42 : 236;
+        SearchHint.Visibility = small || SearchBox.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    void OnPageSearchFocus(object sender, DependencyPropertyChangedEventArgs e) => FitPageSearch();
+
+    /// <summary>The soft light behind the pages. Home has its own, with the beam and the floor under the logo.</summary>
+    void ShowLight()
+    {
+        var home = _open == "home";
+        Haze.Visibility = Fx.On && !home ? Visibility.Visible : Visibility.Collapsed;
+        Backdrop.Visibility = Fx.On && home ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ---- Settings: sections on the left, the chosen one on the right ----
@@ -490,11 +548,14 @@ public partial class MainWindow : Window, IPageHost
     {
         foreach (var p in new UIElement[] { HomePanel, SystemPanel, SearchPanel, HubPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()))
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
+        PlaceTabs(panel);
+        ShowLight();
         panel.BeginAnimation(OpacityProperty, null);   // pages switch instantly; the cards inside do a short rise
     }
 
     void Navigate(string key)
     {
+        if (_open != key || _navByKey.GetValueOrDefault(key)?.IsChecked != true) { _open = key; MarkNav(key); }
         UpdateNavCounts();
         StopSensors();
         _page = null;
@@ -511,8 +572,8 @@ public partial class MainWindow : Window, IPageHost
             case "utilities": ShowPanel(UtilitiesPanel); break;
             case "startup": ShowPanel(StartupPanel); _ = StartupPanel.LoadAsync(); break;
             case "restore": ShowPanel(RestorePanel); _ = RestorePanel.LoadAsync(); break;
-            case "search": ShowPanel(SearchPanel); SearchAllBox.Focus(); RunGlobalSearch(); break;
-            case "hub": ShowTweakPage(PageDefs.OptimizationsPage, _pendingArea); _pendingArea = null; break;
+            case "search": ShowPanel(SearchPanel); RunGlobalSearch(); _ = Dispatcher.BeginInvoke(() => SearchAllBox.Focus(), DispatcherPriority.Input); break;
+            case "hub": _page = PageDefs.OptimizationsPage; _cat = null; ShowPanel(HubPanel); HubPanel.ScrollToTop(); RefreshHub(); break;
             default:
                 var pd = PageDefs.Get(key);
                 if (pd.Section == PageDefs.Optimizations) ShowTweakPage(PageDefs.OptimizationsPage, key);
@@ -521,24 +582,55 @@ public partial class MainWindow : Window, IPageHost
         }
     }
 
-    string? _pendingArea;
-
-    void ShowTweakPage(PageDef page, string? startAt = null)
+    /// <summary>A page of settings: Debloat (its categories on the left), or one Optimize area (its groups, full width).</summary>
+    void ShowTweakPage(PageDef page, string? area = null)
     {
         _page = page;
         ShowPanel(TweakPanel);
-        var area = page.Section == PageDefs.Optimizations && page.Key != PageDefs.OptimizationsPage.Key;
-        PageCrumb.Text = area ? "\u2039  Optimizations" : page.Section.ToUpperInvariant();
-        PageCrumb.Cursor = area ? System.Windows.Input.Cursors.Hand : System.Windows.Input.Cursors.Arrow;
-        PageTitle.Text = page.Title;
-        PageSubtitle.Text = page.Subtitle;
-        PageSubtitle.ToolTip = page.Subtitle;
-        _cat = startAt;
+        var shown = area != null ? PageDefs.Get(area) : page;
+        PageCrumb.Text = area != null ? "OPTIMIZE" : "DEBLOAT";
+        PageTitle.Text = area != null ? shown.Title : "Windows settings";
+        PageSubtitle.Text = shown.Subtitle;
+        PageSubtitle.ToolTip = shown.Subtitle;
+        RailPane.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
+        RailCol.Width = new GridLength(area != null ? 0 : 232);
+        RailGap.Width = new GridLength(area != null ? 0 : 24);
+        _cat = area;
         SearchBox.Text = "";
         TweakScroll.ScrollToTop();
+        FitPageSearch();
 
         ApplyPageView();
         UpdatePageProgress();
+    }
+
+    /// <summary>The Optimize overview: every area with how many of its recommended settings are on.</summary>
+    void RefreshHub()
+    {
+        HubBlurb.Text = "Pick an area. The number shows how many of its recommended settings are on.";
+        var rows = new List<HubRow>();
+        foreach (var p in PageDefs.AreaOrder.Select(PageDefs.Get))
+        {
+            var items = _vms.Where(v => v.PageKey == p.Key).ToList();
+            if (items.Count == 0) continue;
+            var st = Stats(items);
+            var on = st.Total - st.Default;
+            var groups = string.Join(", ", items.Select(v => v.Group).Distinct());
+            rows.Add(st.RecTotal > 0
+                ? new HubRow(p.Key, p.Title, groups, p.Glyph, st.RecDone.ToString(), $" of {st.RecTotal} on", $"Recommended settings that are on. {on} of all {st.Total} here are on.", (double)st.RecDone / st.RecTotal)
+                : new HubRow(p.Key, p.Title, groups, p.Glyph, on.ToString(), $" of {st.Total} on", "Nothing here is recommended for everyone: pick what you like.", st.Total == 0 ? 0 : (double)on / st.Total));
+        }
+        // the first area (Gaming & Performance) is the big card on the left; the others fill a 3 x 2 grid beside it
+        var featured = rows.Count >= 4 ? rows[0] : null;
+        HubFeatured.Content = featured;
+        HubFeatured.Visibility = featured != null ? Visibility.Visible : Visibility.Collapsed;
+        HubFeaturedCol.Width = featured != null ? new GridLength(1.15, GridUnitType.Star) : new GridLength(0);
+        HubGapCol.Width = featured != null ? new GridLength(14) : new GridLength(0);
+        HubList.ItemsSource = featured != null ? rows.Skip(1).ToList() : rows;
+        // the same settings the button beside it applies: every area except Customization
+        var s = Stats(_vms.Where(CurrentScope() ?? (_ => false)).ToList());
+        HubSummary.Text = s.RecTotal == 0 ? "" : $"{s.RecDone} of {s.RecTotal} on";
+        HubApplyBtn.IsEnabled = s.RecDone < s.RecTotal;
     }
 
     void OnSearchAllChanged(object sender, TextChangedEventArgs e) => RunGlobalSearch();
@@ -554,12 +646,7 @@ public partial class MainWindow : Window, IPageHost
             SearchAllCount.Text = "Type at least two letters to search every setting in the app.";
             return;
         }
-        var words = q.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var hits = _vms.Where(v => words.All(w =>
-                v.Title.Contains(w, StringComparison.OrdinalIgnoreCase) ||
-                v.Summary.Contains(w, StringComparison.OrdinalIgnoreCase) ||
-                (v.T.Detail ?? "").Contains(w, StringComparison.OrdinalIgnoreCase)))
-            .OrderBy(v => v.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ? 0 : 1).Take(80).ToList();
+        var hits = _vms.Select(v => (Vm: v, Rank: SettingSearch.Rank(v, q))).Where(x => x.Rank < 4).OrderBy(x => x.Rank).Select(x => x.Vm).Take(80).ToList();
         SearchAllCount.Text = hits.Count == 0 ? "Nothing matches that." : $"{hits.Count} setting{(hits.Count == 1 ? "" : "s")} found";
         var view = new ListCollectionView(hits);
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(TweakVM.PageTitle)));
@@ -568,7 +655,8 @@ public partial class MainWindow : Window, IPageHost
 
     void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
-        SearchHint.Visibility = SearchBox.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (_page == null) return;
+        FitPageSearch();
         ApplyPageView();
     }
 
@@ -704,9 +792,7 @@ public partial class MainWindow : Window, IPageHost
         RailList.ItemsSource = _rail;
         RailLabel.Text = _rail.Count == 1 ? "1 CATEGORY" : $"{_rail.Count} CATEGORIES";
 
-        bool Hit(TweakVM t) => q.Length == 0 ||
-            t.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Summary.Contains(q, StringComparison.OrdinalIgnoreCase) ||
-            (t.T.Detail ?? "").Contains(q, StringComparison.OrdinalIgnoreCase) || (t.T.ChoiceGroup ?? "").Contains(q, StringComparison.OrdinalIgnoreCase);
+        bool Hit(TweakVM t) => SettingSearch.Hit(t, q);
 
         // searching looks through every category of the page; otherwise only the chosen one shows
         var groups = new List<PaneGroup>();
@@ -773,6 +859,8 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_page == null) return;
         var q = SearchBox.Text.Trim();
+        // an Optimize area has its name at the top of the page already; Debloat shows the category you picked
+        CatHeader.Visibility = _searching || !IsOptimizations ? Visibility.Visible : Visibility.Collapsed;
         if (_searching)
         {
             CatGlyph.Text = "\uE721";
@@ -875,10 +963,10 @@ public partial class MainWindow : Window, IPageHost
         if (_utilitiesPage is { Visibility: Visibility.Visible } utilities) { utilities.FocusSearch(); e.Handled = true; return; }
         TextBox? box = TweakPanel.Visibility == Visibility.Visible ? SearchBox
                      : SearchPanel.Visibility == Visibility.Visible ? SearchAllBox : null;
-        if (box == null) return;
+        e.Handled = true;
+        if (box == null) { SelectNav("search"); return; }   // a page without a search of its own: search every setting
         box.Focus();
         box.SelectAll();
-        e.Handled = true;
     }
 
     static (int RecDone, int RecTotal, int Default, int Custom, int Total) Stats(List<TweakVM> items)
@@ -898,9 +986,14 @@ public partial class MainWindow : Window, IPageHost
         StatRec.Text = st.RecTotal > 0 ? $"{st.RecDone} of {st.RecTotal}" : "none here";
         StatDef.Text = st.Default.ToString();
         StatCustom.Text = st.Custom.ToString();
+
+        // beside the button: the page you are on
+        var here = Stats(_vms.Where(CurrentScope() ?? (_ => false)).ToList());
+        PageCount.Text = $"{here.Total - here.Default} of {here.Total} on";
+        PageApplyBtn.IsEnabled = here.RecDone < here.RecTotal;
     }
 
-    /// <summary>Red number beside a sidebar page: how many of its settings are switched on.</summary>
+    /// <summary>The small count on a tab: how many of its settings are switched on.</summary>
     void UpdateNavCounts()
     {
         if (_vms == null || _vms.Count == 0) return;
@@ -922,8 +1015,10 @@ public partial class MainWindow : Window, IPageHost
         UpdateNavCounts();
         UpdateImproved();
         UpdatePutBack();
-        if (_page != null) { UpdatePageProgress(); RefreshListPage(); }
+        if (_open == "hub") RefreshHub();
+        else if (_page != null) { UpdatePageProgress(); RefreshListPage(); }
         else RefreshHome();
+        ShowIdleStatus();
     }
 
     // =============================================================================================
@@ -1052,45 +1147,37 @@ public partial class MainWindow : Window, IPageHost
         RefreshViews();
     }
 
-    /// <summary>The Home page is deliberately small: who this PC is, how far the recommended set has got, and the two actions.</summary>
+    /// <summary>Home: who this PC is, how far the recommended set has got, and what the cleaner, drivers and startup pages found.</summary>
     void RefreshHome()
     {
         var recommended = _vms.Where(v => InHomeSet(v) && !v.T.OneShot).ToList();
         var done = recommended.Count(v => v.IsOn);
         var pending = recommended.Count - done;
 
-        HomeChips.ItemsSource = new[] { _sys.OsName, _sys.Cpu, _sys.Gpus.Count > 0 ? _sys.Gpus[0] : "", _sys.RamGb > 0 ? $"{Math.Round(_sys.RamGb)} GB RAM" : "" }
-            .Where(x => !string.IsNullOrWhiteSpace(x)).ToList();
-        HomeTitle.Text = recommended.Count == 0 ? "Recommended settings"
-                       : pending == 0 ? "All recommended settings applied" : "Recommended settings";
-        var share = recommended.Count == 0 ? 0 : (double)done / recommended.Count;
-        HomeRing.Value = share;
-        HomePct.Text = recommended.Count == 0 ? "–" : $"{Math.Floor(share * 100):0}%";
-        HomeCountPill.Visibility = recommended.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
-        HomeCount.Text = pending == 0 ? $"\u2713  {done} / {recommended.Count} on" : $"{done} / {recommended.Count} on";
-        _homeAllDone = pending == 0 && recommended.Count > 0;
-        PaintHomeRingGlow();
-        // all done: the ring and pill turn green; otherwise they follow the accent
-        if (pending == 0 && recommended.Count > 0)
+        var gaming = _sys.HasNvidiaGpu || _sys.HasAmdDiscreteGpu || _sys.HasIntelArcGpu;
+        HomeName.Text = _sys.IsVirtualMachine ? "Virtual machine" : (gaming, _sys.IsLaptop) switch
         {
-            HomeRing.SetResourceReference(Ui.ProgressRing.FillProperty, "GreenBrush");
-            HomeCount.SetResourceReference(TextBlock.ForegroundProperty, "GreenBrush");
-            var green = ThemeGreen;
-            HomeCountPill.Background = new SolidColorBrush(Color.FromArgb(0x1F, green.R, green.G, green.B));
-            HomeCountPill.BorderBrush = new SolidColorBrush(Color.FromArgb(0x3A, green.R, green.G, green.B));
-        }
-        else
-        {
-            HomeRing.SetResourceReference(Ui.ProgressRing.FillProperty, "AccentBrush");
-            HomeCount.SetResourceReference(TextBlock.ForegroundProperty, "AccentHotBrush");
-            HomeCountPill.SetResourceReference(Border.BackgroundProperty, "AccentPillBrush");
-            HomeCountPill.SetResourceReference(Border.BorderBrushProperty, "AccentPillEdgeBrush");
-        }
-        HomeText.Text = pending > 0
-            ? $"{(pending == 1 ? "1 setting is" : pending + " settings are")} ready for this PC. Nothing is changed until you press the button, and every change can be switched off again."
-            : "Everything TrapShack recommends for this PC is already on. You can still browse every page on the left.";
+            (true, true) => "Gaming laptop", (true, false) => "Gaming desktop", (false, true) => "Laptop", _ => "Desktop PC",
+        };
+        HomeSpecs.Text = string.Join("  \u00b7  ", new[] { _sys.OsName, ShortPart(_sys.Cpu), ShortPart(_sys.Gpus.FirstOrDefault() ?? ""), _sys.RamGb > 0 ? $"{Math.Round(_sys.RamGb)} GB" : "", _sys.Storage }
+            .Where(x => !string.IsNullOrWhiteSpace(x)));
+        HomeSpecs.ToolTip = HomeSpecs.Text;
+
+        HomeReady.Text = pending > 0 ? pending.ToString() : "";
+        HomeTitle.Text = recommended.Count == 0 ? "Recommended settings" : pending == 0 ? "Everything is on" : pending == 1 ? " setting ready" : " settings ready";
+        HomeText.Text = recommended.Count == 0 ? "Nothing is recommended for this PC"
+            : pending > 0 ? $"{done} of {recommended.Count} on  \u00b7  backed up first, undo anytime"
+            : $"All {recommended.Count} recommended settings are on  \u00b7  undo anytime";
+        HomeLine.Value = recommended.Count == 0 ? 0 : (double)done / recommended.Count;
         ApplyAllButton.IsEnabled = pending > 0;
+        ShowStorageChip();
+        ShowHomeDrivers();
+        ShowHomeStartup();
     }
+
+    /// <summary>"AMD Ryzen 7 9800X3D 8-Core Processor" is shown as "AMD Ryzen 7 9800X3D".</summary>
+    static string ShortPart(string name) => System.Text.RegularExpressions.Regex.Replace(
+        System.Text.RegularExpressions.Regex.Replace(name, @"\((R|TM|C)\)|\bCPU\b|@.*$|\b\d+-Core\b|\bProcessor\b|\bwith Radeon.*$", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase), @"\s+", " ").Trim();
 
     // =============================================================================================
     // One switch
@@ -1374,7 +1461,7 @@ public partial class MainWindow : Window, IPageHost
         await Task.Yield();
         try { await CleanerPanel.ScanAsync(); }
         catch (Exception ex) { Log.Error("Background cleaner scan failed: " + ex.Message); }
-        if (HomeCleanSize.Text == "…") { HomeCleanSize.Text = "?"; HomeCleanText.Text = "Open the PC Cleaner and press Scan to see it."; }
+        if (HomeCleanSize.Text == "…") { HomeCleanSize.Text = "—"; HomeCleanText.Text = "open it and press Scan to see"; }
     }
     void OnApplyPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = ApplyRecommendedAsync(CurrentScope()); }
     void OnUndoPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = UndoAsync(CurrentScope(), toDefaults: true); }
@@ -1403,6 +1490,11 @@ public partial class MainWindow : Window, IPageHost
             return;
         }
 
+        // for the result at the end: what was left as it is, and why
+        var already = profile != null ? profile.Count(v => v.IsOn) : RecommendedSet(scope).Count(v => v.IsOn);
+        var cantUse = profile != null ? new List<TweakVM>()
+            : _vms.Where(v => v.V.Fit == Fit.Unavailable && !v.IsOn && (scope != null ? scope(v) : v.PageKey != "customize")).ToList();
+
         var lines = string.Join("\n", todo.Take(14).Select(v => "•  " + v.T.Title));
         if (todo.Count > 14) lines += $"\n…and {todo.Count - 14} more";
 
@@ -1427,7 +1519,7 @@ public partial class MainWindow : Window, IPageHost
             ? "Your drive is decrypted in the background. The PC stays usable; it can take an hour or more."
             : v.T.Summary)));
         var firstRow = steps.Count - todo.Count;
-        Apply.Begin("Applying", putBack ? "Turning your settings back on" : "Applying recommended settings", steps, true);
+        Apply.Begin(putBack ? "Turning your settings back on" : "Applying recommended settings", steps, true);
 
         // no backup, no changes: the registry backup has to succeed
         Apply.StartStep(0);
@@ -1438,13 +1530,13 @@ public partial class MainWindow : Window, IPageHost
         });
         if (backupError != null)
         {
-            Apply.EndStep(0, StepResult.Failed);
+            Apply.EndStep(0);
             Apply.Dismiss();
             _busy = false;
             Dialogs.Info(this, "Nothing was changed", "The registry backup couldn't be saved, so TrapShack stopped before changing anything.\n\n" + backupError);
             return;
         }
-        Apply.EndStep(0, StepResult.Done, "Saved");
+        Apply.EndStep(0);
 
         // Windows may refuse a restore point. The registry backup and the undo file still protect everything, so this never asks.
         if (bulk)
@@ -1455,10 +1547,10 @@ public partial class MainWindow : Window, IPageHost
             var (ok, message) = await Task.Run(() => RestorePoint.Create(turnOn: true));
             // the console in the apply window shows this
             Log.Info(ok ? "Restore point created" : "Windows skipped the restore point. The registry backup and the undo file still protect you. (" + message + ")");
-            Apply.EndStep(1, ok ? StepResult.Done : StepResult.Warn, ok ? "Created" : "Skipped by Windows");
+            Apply.EndStep(1);
         }
 
-        int good = 0, restart = 0, failed = 0, ran = 0;
+        int good = 0, failed = 0, ran = 0;
         var decrypting = false;
         var problems = new List<string>();
         for (var i = 0; i < todo.Count; i++)
@@ -1474,7 +1566,7 @@ public partial class MainWindow : Window, IPageHost
             {
                 failed++;
                 problems.Add($"{vm.T.Title}: {error}");
-                Apply.EndStep(row, StepResult.Failed);
+                Apply.EndStep(row);
                 continue;
             }
 
@@ -1488,30 +1580,30 @@ public partial class MainWindow : Window, IPageHost
             if (verified)
             {
                 good++;
-                if (vm.T.RestartRequired || vm.T.SignOutRequired) { restart++; _restartIds.Add(vm.T.Id); }
-                var bg = vm.T.Id == DiskCleanupId;
-                cleanupStarted |= bg;
+                if (vm.T.RestartRequired || vm.T.SignOutRequired) _restartIds.Add(vm.T.Id);
+                cleanupStarted |= vm.T.Id == DiskCleanupId;
                 decrypting |= vm.T.Id == "clean.bitlocker";
-                Apply.EndStep(row, StepResult.Done, bg ? "Running in the background" : vm.T.OneShot ? "Done" : null);
+                Apply.EndStep(row);
             }
             else
             {
                 failed++;
                 problems.Add($"{vm.T.Title}: Windows still reports the old value");
-                Apply.EndStep(row, StepResult.Warn);
+                Apply.EndStep(row);
             }
         }
 
         var cancelled = Apply.CancelRequested && ran < todo.Count;
-        var note = cancelled ? $"Stopped after {ran} of {todo.Count}. Everything already applied stays applied. "
-                 : "";
-        if (failed > 0) note += "Problems: " + string.Join("; ", problems.Take(2)) + (problems.Count > 2 ? $" and {problems.Count - 2} more. Details are in the log." : ".");
-        if (note.Length == 0) note = "Everything was applied and read back from Windows.";
-        if (decrypting) note += " BitLocker: your drive is being decrypted in the background. Keep using the PC; it can take an hour or more.";
+        foreach (var v in cantUse) Log.Info($"Left out: {v.T.Title}. {v.V.Note ?? "Not on this PC"}");   // the console shows why
+        var note = $"{good} changed" + (failed > 0 ? $", {failed} didn't work" : "") + (cancelled ? $", {todo.Count - ran} not reached" : "") +
+                   (already > 0 ? $", {already} {(already == 1 ? "was" : "were")} already on" : "") + (cantUse.Count > 0 ? $", {cantUse.Count} can't be used on this PC" : "") + ".";
+        if (failed > 0) note += "\n" + string.Join("\n", problems.Take(3)) + (problems.Count > 3 ? $"\n…and {problems.Count - 3} more, listed in the console." : "");
+        else note += cancelled ? "\nWhat was already applied stays on." : "\nEvery change was read back from Windows.";
+        if (good > 0) _engine.State.Set(LastAppliedKey, DateTime.Now.ToString("o"));
+        if (decrypting) note += "\nBitLocker: your drive is being decrypted in the background. Keep using the PC; it can take an hour or more.";
 
-        Apply.Finish(cancelled ? "Stopped" : failed > 0 ? "Finished with problems" : "Complete",
-            cancelled ? "Stopped early" : failed > 0 ? "Some settings need attention" : "All settings applied",
-            note.Trim(), good, restart, failed, autoClose: !cancelled && failed == 0 && !decrypting);
+        Apply.Finish(cancelled ? "Stopped early" : failed > 0 ? "Some settings need attention" : "All settings applied",
+            note.Trim(), good, failed, autoClose: !cancelled && failed == 0 && !decrypting);
         await Apply.WaitClosedAsync();
         _busy = false;
         RefreshViews();
@@ -1520,6 +1612,7 @@ public partial class MainWindow : Window, IPageHost
         QueueRestartPrompt();
     }
 
+    const string LastAppliedKey = "app.last-applied";
     const string DiskCleanupId = "extra.disk-cleanup";
 
     /// <summary>LeftAsItWas: the setting was already like this before TrapShack, so undoing it rightly changes nothing.</summary>
@@ -1573,10 +1666,10 @@ public partial class MainWindow : Window, IPageHost
 
         HideRestartBar();
         _busy = true;
-        Apply.Begin("Restoring", toDefaults ? "Back to Windows defaults" : "Undoing your changes",
+        Apply.Begin(toDefaults ? "Back to Windows defaults" : "Undoing your changes",
             todo.Select(v => (v.T.Title, v.T.Summary)).ToList(), true);
 
-        int restored = 0, failed = 0, ranCount = 0, restartCount = 0;
+        int restored = 0, failed = 0, ranCount = 0;
         var problems = new List<string>();
         for (var i = 0; i < todo.Count; i++)
         {
@@ -1592,29 +1685,28 @@ public partial class MainWindow : Window, IPageHost
             if (error == null && (!isOn || leftAsItWas))
             {
                 restored++;
-                if (vm.T.RestartRequired || vm.T.SignOutRequired) { restartCount++; _restartIds.Add(vm.T.Id); }
-                Apply.EndStep(i, StepResult.Done);
+                if (vm.T.RestartRequired || vm.T.SignOutRequired) _restartIds.Add(vm.T.Id);
+                Apply.EndStep(i);
             }
             else
             {
                 failed++;
                 problems.Add($"{vm.T.Title}: {error ?? "Windows still reports the changed value"}");
-                Apply.EndStep(i, error == null ? StepResult.Warn : StepResult.Failed);
+                Apply.EndStep(i);
             }
         }
 
         var stopped = Apply.CancelRequested && ranCount < todo.Count;
-        var note = stopped ? $"Stopped after {ranCount} of {todo.Count}. " : "";
-        if (failed > 0) note += "Problems: " + string.Join("; ", problems.Take(2)) + (problems.Count > 2 ? $" and {problems.Count - 2} more." : ".");
-        if (note.Length == 0) note = "Everything was restored and read back from Windows.";
+        var note = $"{restored} put back" + (failed > 0 ? $", {failed} didn't work" : "") + (stopped ? $", {todo.Count - ranCount} not reached" : "") + ".";
+        if (failed > 0) note += "\n" + string.Join("\n", problems.Take(3)) + (problems.Count > 3 ? $"\n…and {problems.Count - 3} more, listed in the console." : "");
+        else if (!stopped) note += "\nEverything was read back from Windows.";
 
-        Apply.Finish(stopped ? "Stopped" : failed > 0 ? "Finished with problems" : "Complete",
-            stopped ? "Stopped early" : failed > 0 ? "Some settings could not be restored" : "Restored",
-            note.Trim(), restored, restartCount, failed, autoClose: !stopped && failed == 0);
+        Apply.Finish(stopped ? "Stopped early" : failed > 0 ? "Some settings could not be restored" : "Restored",
+            note.Trim(), restored, failed, autoClose: !stopped && failed == 0);
         await Apply.WaitClosedAsync();
         _busy = false;
         RefreshViews();
-        SetStatus($"Restored {restored} settings");
+        SetStatus($"Restored {Words.Count(restored, "setting")}");
         QueueRestartPrompt();
     }
 
@@ -1659,23 +1751,33 @@ public partial class MainWindow : Window, IPageHost
     }
     DispatcherTimer? _statusTimer;
 
-    /// <summary>A short message at the bottom of the window (what was just applied). It disappears by itself after a few seconds.</summary>
+    /// <summary>A short message in the status line (what was just applied). After a few seconds the line goes back to what can be undone.</summary>
     void SetStatus(string text)
     {
-        StatusText.Text = text;
-        StatusBar.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
-        _statusTimer ??= new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
-        _statusTimer.Tick -= OnStatusTimeout;
-        _statusTimer.Tick += OnStatusTimeout;
+        if (_statusTimer == null)
+        {
+            _statusTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(6) };
+            _statusTimer.Tick += (_, _) => { _statusTimer.Stop(); ShowIdleStatus(); };
+        }
         _statusTimer.Stop(); _statusTimer.Start();
+        StatusText.Text = text;
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
     }
 
-    void OnStatusTimeout(object? sender, EventArgs e)
+    /// <summary>The quiet status line: whether the originals are saved, and the newest restore point.</summary>
+    void ShowIdleStatus()
     {
-        _statusTimer?.Stop();
-        StatusText.Text = "";
-        StatusBar.Visibility = Visibility.Collapsed;
+        if (_statusTimer?.IsEnabled == true || _vms.Count == 0) return;   // a message is still showing
+        var saved = _vms.Any(v => _engine.HasBackup(v.T));
+        var parts = new List<string> { !saved ? "Nothing changed yet" : DateTime.TryParse(_engine.State.Get(LastAppliedKey), null, System.Globalization.DateTimeStyles.RoundtripKind, out var last) ? "Last applied " + Words.Day(last) : "Backed up" };
+        if (_restorePage?.Newest is DateTime made) parts.Add("restore point " + Words.Day(made));
+        parts.Add(saved ? "undo ready" : "everything can be undone");
+        StatusText.Text = string.Join("  \u00b7  ", parts);
+        StatusText.SetResourceReference(TextBlock.ForegroundProperty, "FaintBrush");
     }
+
+    /// <summary>The right end of the status line: the detected processor and graphics. Clicking it opens System info.</summary>
+    void ShowStatusPc() => StatusPc.Content = HardwareLine == _sys.DeviceType ? HardwareLine : $"{HardwareLine.Replace(" · ", "  ·  ")}  ·  {_sys.DeviceType}";
 
     void OnMinimize(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
 
@@ -1838,13 +1940,13 @@ public partial class MainWindow : Window, IPageHost
 
         HideRestartBar();
         _busy = true;
-        Apply.Begin("Restore point", "Creating a restore point",
+        Apply.Begin("Creating a restore point",
             new List<(string, string)> { ("Windows is saving a rollback point", "Windows System Restore") }, false);
         Apply.StartStep(0);
         var (ok, message) = await Task.Run(() => RestorePoint.Create(turnOn: true));
-        Apply.EndStep(0, ok ? StepResult.Done : StepResult.Warn);
-        if (ok) Apply.Finish("Complete", "Restore point created", "Windows saved a rollback point.", 1, 0, 0, autoClose: true);
-        else Apply.Finish("Skipped", "No restore point", "Windows couldn't create one: " + message, 0, 0, 1, autoClose: false);
+        Apply.EndStep(0);
+        if (ok) Apply.Finish("Restore point created", "Windows saved a rollback point.", 1, 0, autoClose: true);
+        else Apply.Finish("No restore point", "Windows couldn't create one: " + message, 0, 1, autoClose: false);
         _busy = false;
         return true;
     }
@@ -1857,7 +1959,7 @@ public partial class MainWindow : Window, IPageHost
         var on = EffectsCheck.IsChecked == true;
         _settings.LiveEffects = on; _settings.Save();
         Fx.On = on;
-        Fx.Haze(Haze, on);
+        ShowLight();
     }
 
     // =============================================================================================
@@ -1879,7 +1981,7 @@ public partial class MainWindow : Window, IPageHost
                 App = "TrapShack Tweak Utility", Made = DateTime.Now.ToString("yyyy-MM-dd HH:mm"), PcName = Environment.MachineName, On = on,
             }, new System.Text.Json.JsonSerializerOptions { WriteIndented = true });
             System.IO.File.WriteAllText(dlg.FileName, json);
-            ProfileStatus.Text = $"Saved {on.Count} settings to {System.IO.Path.GetFileName(dlg.FileName)}.";
+            ProfileStatus.Text = $"Saved {Words.Count(on.Count, "setting")} to {System.IO.Path.GetFileName(dlg.FileName)}.";
         }
         catch (Exception ex) { Dialogs.Info(this, "Couldn't save the profile", ex.Message); }
     }
@@ -1923,7 +2025,9 @@ public partial class MainWindow : Window, IPageHost
     {
         var max = WindowState == WindowState.Maximized;
         RootGrid.Margin = max ? new Thickness(7) : new Thickness(0);
-        MaxButton.Content = max ? "" : "";
+        MaxIcon.Data = Geometry.Parse(max ? "M1.5,3.5 H8.5 V10.5 H1.5 Z M3.5,3.5 V1.5 H10.5 V8.5 H8.5" : "M1.5,1.5 H10.5 V10.5 H1.5 Z");
+        MaxButton.ToolTip = max ? "Restore" : "Maximize";
+        System.Windows.Automation.AutomationProperties.SetName(MaxButton, (string)MaxButton.ToolTip);
     }
 
     // =============================================================================================
@@ -2126,6 +2230,7 @@ public partial class MainWindow : Window, IPageHost
                 BorderBrush = (Brush)FindResource(selected ? "TextBrush" : "BorderBrushSoft"),
                 Template = SwatchTemplate(),
             };
+            System.Windows.Automation.AutomationProperties.SetName(b, name);
             b.Click += (_, _) => SetAccent(hex);
             SwatchRow.Children.Add(b);
         }
@@ -2179,12 +2284,6 @@ public partial class MainWindow : Window, IPageHost
         _settings.Save();
         BuildSwatches();
         AccentHexNote.Text = "Saved. This colour will be used next time too.";
-    }
-
-    void OnThemeClick(object sender, RoutedEventArgs e)
-    {
-        SelectNav("settings");
-        ShowSettingsSection("Appearance");
     }
 
     void ShowRestorePointSetting() =>

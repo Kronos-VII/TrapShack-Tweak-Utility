@@ -6,10 +6,11 @@ namespace TrapShack.Core;
 /// Runs Disk Cleanup and Windows' update-file cleanup in the background, with no windows and at low priority, so
 /// nothing waits for it: Apply recommended carries on and the app stays usable.
 ///
-/// It is the same pair the standard debloat set runs (Disk Cleanup, then DISM /StartComponentCleanup /ResetBase).
+/// It is the same pair the standard debloat set runs (Disk Cleanup, then DISM /StartComponentCleanup), but without
+/// DISM's /ResetBase, which would make every installed update permanent.
 /// Disk Cleanup is started with its own silent mode (/sagerun, Microsoft's documented way to run it unattended)
 /// instead of /VERYLOWDISK, which shows a window and a dialog at the end. Every cleanup Windows offers is ticked for
-/// that run except the Downloads folder, which is never touched; the ticks are removed again when it finishes.
+/// that run except the ones in <see cref="Kept"/>; the ticks are removed again when it finishes.
 ///
 /// Everything runs in one hidden PowerShell process, so it finishes properly even if the app is closed meanwhile.
 /// </summary>
@@ -33,15 +34,30 @@ public static class DiskCleanup
         }
     }
 
-    const string Script = @"
+    /// <summary>
+    /// Disk Cleanup's own names for what is never ticked: the Downloads folder, and what Windows needs to go back to the
+    /// previous version (Windows.old and $Windows.~BT), for "Reset this PC", and files an upgrade couldn't move over.
+    /// </summary>
+    internal static readonly string[] Kept =
+    {
+        "DownloadsFolder", "Previous Installations", "Temporary Setup Files", "Windows ESD installation files", "Upgrade Discarded Files",
+    };
+
+    internal const string CachesKey = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches";
+    internal const string FlagName = "StateFlags6501";
+
+    // ticks left behind by a run that was cut off (a power cut, say) are removed first, so a kept item can never be ticked
+    internal static readonly string Script = @"
 $ErrorActionPreference = 'SilentlyContinue'
-$caches = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\VolumeCaches'
-$flag = 'StateFlags" + "6501" + @"'
-Get-ChildItem $caches | Where-Object { $_.PSChildName -ne 'DownloadsFolder' } | ForEach-Object {
+$caches = 'HKLM:\" + CachesKey + @"'
+$flag = '" + FlagName + @"'
+$keep = @('" + string.Join("','", Kept) + @"')
+Get-ChildItem $caches | ForEach-Object { Remove-ItemProperty -Path $_.PSPath -Name $flag -ErrorAction SilentlyContinue }
+Get-ChildItem $caches | Where-Object { $keep -notcontains $_.PSChildName } | ForEach-Object {
     New-ItemProperty -Path $_.PSPath -Name $flag -Value 2 -PropertyType DWord -Force | Out-Null }
 Start-Process -FilePath ""$env:SystemRoot\System32\cleanmgr.exe"" -ArgumentList '/sagerun:" + "6501" + @"' -WindowStyle Hidden -Wait
 Get-ChildItem $caches | ForEach-Object { Remove-ItemProperty -Path $_.PSPath -Name $flag -ErrorAction SilentlyContinue }
-& ""$env:SystemRoot\System32\Dism.exe"" /Online /Cleanup-Image /StartComponentCleanup /ResetBase /Quiet /NoRestart | Out-Null
+& ""$env:SystemRoot\System32\Dism.exe"" /Online /Cleanup-Image /StartComponentCleanup /Quiet /NoRestart | Out-Null
 exit $LASTEXITCODE
 ";
 

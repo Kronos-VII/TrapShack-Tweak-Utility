@@ -1,13 +1,10 @@
 using TrapShack.Core;
-using Microsoft.Win32;
 
 namespace TrapShack.Tweaks;
 
 /// <summary>Optimization settings that are personal preferences or situational. None is applied by "Apply recommended".</summary>
 public static partial class Catalog
 {
-    const string DiagPol = @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\DataCollection";
-
     static IEnumerable<Tweak> MoreOptions()
     {
         yield return Mk("more.search-highlights", Category.Privacy, TrackingFeedback,

@@ -20,13 +20,13 @@ static class Pictures
     static readonly (string Name, double W, double H, double Scale)[] Sizes =
     {
         ("100", 1920, 1032, 1.0), ("125", 1536, 824, 1.25), ("150", 1280, 680, 1.5), ("smallest", 980, 640, 1.0),
-        ("window", 1220, 800, 1.0), ("1440p 125", 2048, 1104, 1.25), ("4K 150", 2560, 1392, 1.5), ("4K 200", 1920, 1032, 2.0),
+        ("design", 1440, 900, 1.0), ("window", 1220, 800, 1.0), ("1440p 125", 2048, 1104, 1.25), ("4K 150", 2560, 1392, 1.5), ("4K 200", 1920, 1032, 2.0),
     };
 
     // a quick look while working on the visuals: a few pages in two looks (--quick)
     static bool _quick;
     static readonly string[] QuickPages = Environment.GetEnvironmentVariable("TS_PAGES")?.Split(',') ?? new[] { "home", "gaming", "debloat", "temps", "drivers", "settings:Appearance" };
-    static readonly string[] QuickSizes = { "window", "100", "150", "4K 150", "smallest" };
+    static readonly string[] QuickSizes = Environment.GetEnvironmentVariable("TS_SIZES")?.Split(',') ?? new[] { "design", "window", "100", "150", "4K 150", "smallest" };
 
     static readonly (string Name, bool Light, string Accent)[] Looks =
     {
@@ -94,8 +94,47 @@ static class Pictures
                 }
             }
         }
+        if (!_quick || QuickPages.Contains("floats"))
+            foreach (var (look, light, accent) in Looks.Take(2))
+            {
+                Ui.ThemeMode.Apply(light);
+                Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
+                await Floats(w, Path.Combine(folder, look), look, problems);
+            }
         Console.WriteLine("Slowest pages to open: " + string.Join(", ", slowest.OrderByDescending(x => x.Ms).Take(10).Select(x => $"{x.Name} {x.Ms:0} ms")));
         w.CheckClose();
+    }
+
+    /// <summary>The splash, the apply panel, the questions and the terminal, with example text.</summary>
+    static async Task Floats(MainWindow w, string into, string look, SortedSet<string> problems)
+    {
+        Directory.CreateDirectory(into);
+        foreach (var small in new[] { true, false })
+        foreach (var (part, page) in new[] { ("picked", "apps"), ("loading", "startup"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
+        {
+            w.Width = small ? 980 : 1440; w.Height = small ? 640 : 900;
+            w.CheckOpen(page);
+            w.CheckFloat(part);
+            await Task.Delay(1500);
+            if (part == "loading") { w.CheckFloat(part); await Task.Delay(400); }   // the page filled its list in the meantime
+            Look((FrameworkElement)w.Content, (FrameworkElement)w.Content, $"{part} {(small ? "smallest " : "")}{look}", problems);
+            Picture((FrameworkElement)w.Content, 1, Path.Combine(into, $"Z {part}{(small ? " smallest" : "")}.png"));
+        }
+        w.CheckFloat(null);
+        var ask = new Ui.DialogWindow("Create a restore point first?", "Windows can then go back to exactly how it was. It takes about half a minute.\n\nTrapShack also saves the original value of everything it changes.", "Create and continue", "Continue without");
+        var term = new Ui.TerminalWindow();
+        term.Term.Command("sfc /scannow"); term.Term.Note("Windows checks its own files."); term.Term.Line("Verification 42% complete.", false, TermKind.Output);
+        term.Term.SetState(Ui.TermState.Running, "Repair Windows files");
+        foreach (var (win, name) in new (Window, string)[] { (ask, "question"), (term, "terminal") })
+        {
+            win.WindowStartupLocation = WindowStartupLocation.Manual; win.Left = -8000; win.Top = 0; win.ShowActivated = false;
+            win.Show();
+            await Task.Delay(500);
+            Look((FrameworkElement)win.Content, (FrameworkElement)win.Content, $"{name} {look}", problems);
+            Picture((FrameworkElement)win.Content, 1, Path.Combine(into, $"Z {name}.png"));
+            term.Term.SetState(Ui.TermState.Done);
+            win.Close();
+        }
     }
 
     /// <summary>Finds elements Windows had to cut because their place is too small.</summary>
@@ -107,6 +146,13 @@ static class Pictures
             if (child is UIElement { IsVisible: false } or UIElement { Opacity: 0 }) continue;
             if (child is FrameworkElement f)
             {
+                // what a screen reader says for it: never nothing, an icon's code, or a class name
+                if (f is ButtonBase { IsEnabled: true } and not RepeatButton or TextBox { IsReadOnly: false })
+                {
+                    var said = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(f)?.GetName() ?? "";
+                    if (!said.Any(char.IsLetter) || said.Any(c => c >= '\uE000' && c <= '\uF8FF') || said.Contains("TrapShack.") || said.Contains("System."))
+                        problems.Add($"NO NAME {where.Split('@')[0].Trim()}: {f.GetType().Name} {f.Name} {f.ToolTip as string} in {(f.DataContext?.GetType().Name)}");
+                }
                 var text = f switch
                 {
                     TextBlock { TextTrimming: TextTrimming.None } t => t.Text,

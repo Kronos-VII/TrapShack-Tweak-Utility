@@ -37,6 +37,10 @@ public sealed class CleanRule
     /// stutters for a while, so they are only cleaned when you tick them yourself.
     /// </summary>
     public bool ShaderCache { get; set; }
+    /// <summary>Windows' event logs. Not ticked by default: they are small, and they show why a PC crashed.</summary>
+    public bool EventLogs { get; set; }
+    /// <summary>Left unticked until you tick it yourself. Still measured, so you can see how big it is.</summary>
+    public bool StartsUnticked => ShaderCache || EventLogs;
 }
 
 /// <summary>What one rule found during a scan.</summary>
@@ -82,7 +86,9 @@ public static class CleanerEngine
         using var s = asm.GetManifestResourceStream(name)!;
         using var r = new StreamReader(s);
         // only the safe set: on by default and no warning (the bundled file is already trimmed; this keeps it that way)
-        return SplitShaderCaches(CleanSafety.Filter(Parse(r.ReadToEnd()).Where(e => e.Default && e.Warning == null).ToList()));
+        var rules = SplitShaderCaches(CleanSafety.Filter(Parse(r.ReadToEnd()).Where(e => e.Default && e.Warning == null).ToList()));
+        foreach (var rule in rules) rule.EventLogs = rule.FileKeys.Any(k => k.Path.Contains(@"\winevt\", StringComparison.OrdinalIgnoreCase));
+        return rules;
     }
 
     // The folders where graphics drivers, DirectX, Steam and games keep compiled shaders. Browser "shader-cache"

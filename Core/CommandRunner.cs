@@ -53,7 +53,7 @@ public static class CommandRunner
             var errTask = Pump(p.StandardError, onLine, TermKind.Error);
             try { await p.WaitForExitAsync(token); }
             catch (OperationCanceledException) { }
-            try { await Task.WhenAll(outTask, errTask).WaitAsync(TimeSpan.FromSeconds(3)); } catch { }
+            try { await Task.WhenAll(outTask, errTask).WaitAsync(TimeSpan.FromSeconds(3), CancellationToken.None); } catch { }
             if (token.IsCancellationRequested) return -2;
             return p.ExitCode;
         }

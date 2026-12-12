@@ -20,9 +20,6 @@ public sealed class Settings
     /// <summary>True once the one-time "create a restore point first?" question has been answered.</summary>
     public bool RestorePointAsked { get; set; }
 
-    /// <summary>Sections the user folded up, as "page|section" keys.</summary>
-    public List<string> ClosedSections { get; set; } = new();
-
     /// <summary>Apps ticked on the Apps page, kept between runs. Installed apps are dropped from it.</summary>
     public List<string> AppPicks { get; set; } = new();
 
@@ -36,6 +33,9 @@ public sealed class Settings
     /// <summary>What the last cleaner scan found, so Home can show it the moment the app opens.</summary>
     public long LastCleanBytes { get; set; } = -1;
     public DateTime? LastCleanAt { get; set; }
+    /// <summary>When PC Cleaner last deleted something, and how much it freed.</summary>
+    public DateTime? CleanedAt { get; set; }
+    public long CleanedBytes { get; set; }
 
     /// <summary>
     /// The slow hardware checks (drive type, Recall, graphics names) from the last run, and the Windows build they were read on.
@@ -45,9 +45,6 @@ public sealed class Settings
     public bool? ProbeSsd { get; set; }
     public string? ProbeRecall { get; set; }
     public List<string> ProbeGpus { get; set; } = new();
-
-    /// <summary>True once the "missing runtimes" note has been dismissed.</summary>
-    public bool RuntimeNoticeHidden { get; set; }
 
     static string FilePath => Path.Combine(Log.Dir, "settings.json");
 

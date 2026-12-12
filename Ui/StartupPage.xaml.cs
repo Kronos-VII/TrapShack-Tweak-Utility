@@ -22,11 +22,13 @@ public sealed class StartupVM : Notify
     public bool Enabled => E.Enabled;
     bool _busy;
     public bool NotBusy { get => !_busy; set { _busy = !value; Raise(); } }
-    public void Refresh() { Raise(nameof(Enabled)); Raise(nameof(Impact)); Raise(nameof(ImpactLevel)); Raise(nameof(ImpactShort)); }
+    public void Refresh() { Raise(nameof(Enabled)); Raise(nameof(Impact)); Raise(nameof(ImpactLevel)); Raise(nameof(ImpactShort)); Raise(nameof(ImpactFill)); }
 
     public string Impact => E.DelayMs <= 0 ? (E.Enabled ? "No startup delay recorded" : "Off: doesn't start with Windows")
         : $"Slowed startup by {(E.DelayMs >= 1000 ? $"{E.DelayMs / 1000.0:0.#} s" : $"{E.DelayMs} ms")}";
     public string ImpactShort => E.DelayMs <= 0 ? "" : $"+{(E.DelayMs >= 1000 ? $"{E.DelayMs / 1000.0:0.#} s" : $"{E.DelayMs} ms")} at startup";
+    /// <summary>The slim bar next to it: full at five seconds or more.</summary>
+    public double ImpactFill => Math.Clamp(E.DelayMs / 5000.0, 0.04, 1);
     public string ImpactLevel => E.DelayMs >= 1500 ? "high" : E.DelayMs >= 400 ? "medium" : E.DelayMs > 0 ? "low" : "none";
 }
 
@@ -120,9 +122,15 @@ public partial class StartupPage : UserControl
         UpdateChips();
     }
 
+    /// <summary>For Home: the delay the enabled programs added to the last start, how many of them are slow, and how many are on.</summary>
+    public (int Ms, int Slow, int On)? Added { get; private set; }
+    public event Action? Counted;
+
     void UpdateChips()
     {
         var on = _all.Count(v => v.E.Enabled);
+        Added = ((int)_all.Where(v => v.E.Enabled).Sum(v => (long)Math.Max(0, v.E.DelayMs)), _all.Count(v => v.E.Enabled && v.E.DelayMs >= 400), on);
+        Counted?.Invoke();
         StatBoot.Text = _bootText;
         StatOn.Text = $"{on} of {_all.Count}";
         foreach (var r in _rail) r.Count = _all.Count(x => In(r.Key, x)).ToString();

@@ -10,7 +10,7 @@ namespace TrapShack.Ui;
 /// The TrapShack logo, coloured by the current accent. It is drawn in two layers: the parts that never change colour
 /// (black case, chrome, glass) and a mask of where the accent goes and how strongly (fans, LED edges, bolt, the dose,
 /// the glow). The mask is painted with the live AccentBrush, so the logo follows every accent and theme change at once.
-/// <see cref="Small"/> picks the case-only version, which stays clear in small spots.
+/// <see cref="Small"/> picks the version made for small spots.
 /// </summary>
 public sealed class AccentLogo : Grid
 {
@@ -48,10 +48,14 @@ public sealed class AccentLogo : Grid
         Children.Add(accent);
     }
 
+    // read once and shared by every logo in the app (splash, menu, Home and its reflection, System info)
+    static readonly Dictionary<string, ImageSource> Images = new();
+
     static ImageSource Load(string file)
     {
+        if (Images.TryGetValue(file, out var have)) return have;
         var img = new BitmapImage(new Uri($"pack://application:,,,/Assets/Brand/{file}"));
         img.Freeze();
-        return img;
+        return Images[file] = img;
     }
 }

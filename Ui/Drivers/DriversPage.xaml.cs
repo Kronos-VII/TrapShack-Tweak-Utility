@@ -59,6 +59,7 @@ public partial class DriversPage : UserControl
     {
         if (_prefetch != null || _loadedOnce || _scanning || IsInstalling || TrapShack.MainWindow.CheckMode) return;
         _prefetch = Task.Run(() => DriverScanner.ScanAsync(_ => { }, CancellationToken.None, liftPolicy: false));
+        _ = CountWhenReady(_prefetch);
     }
 
 
@@ -97,6 +98,19 @@ public partial class DriversPage : UserControl
             HideStatus();
             UpdateSelection();
         }
+    }
+
+    /// <summary>Home's figure, ready before the page is opened.</summary>
+    async Task CountWhenReady(Task<ScanResult> scan)
+    {
+        try
+        {
+            var found = (await scan).Offers.Count(o => !DriverPrefs.Ignored.Contains(o.IgnoreKey));
+            if (_loadedOnce) return;   // the page has been opened since and counts for itself
+            UpdateCount = found;
+            Counted?.Invoke();
+        }
+        catch (Exception ex) { Log.Error("Driver count: " + ex.Message); }
     }
 
     void Show(ScanResult res)
@@ -174,6 +188,10 @@ public partial class DriversPage : UserControl
 
     // ------------------------------------------------------------------------------------------ driver updates
     /// <summary>Splits the offers into the list and the ones you chose to ignore.</summary>
+    /// <summary>How many driver updates are waiting (ignored ones left out), or null before the first check. Home shows it.</summary>
+    public int? UpdateCount { get; private set; }
+    public event Action? Counted;
+
     void RefreshOffers()
     {
         foreach (var o in _offers) o.PropertyChanged -= OnOfferChanged;
@@ -191,6 +209,8 @@ public partial class DriversPage : UserControl
         ShowIgnoredOffers.Content = _showIgnoredOffers ? "Hide ignored" : $"Ignored ({ignored.Count})";
         IgnoredOffersBox.Visibility = _showIgnoredOffers ? Visibility.Visible : Visibility.Collapsed;
 
+        UpdateCount = _offers.Count;
+        Counted?.Invoke();
         OfferCount.Text = _offers.Count > 0 ? _offers.Count.ToString() : "";
         AllGood.Visibility = _offers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         SelectAll.Visibility = _offers.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -397,6 +417,20 @@ public partial class DriversPage : UserControl
             // a fresh scan shows what changed; after a restart-needed install the list refreshes on the next start instead
             if (_installedAny && !_rebootWanted) _ = ScanAsync(); else UpdateSelection();
         }
+    }
+
+    /// <summary>Example rows for the pictures of this page; nothing is scanned or installed.</summary>
+    internal void ShowExample()
+    {
+        EmptyState.Visibility = Visibility.Collapsed; Results.Visibility = Visibility.Visible;
+        foreach (var part in new FrameworkElement[] { SecChipset, SecBoard, SecPeripherals }) part.Visibility = Visibility.Collapsed;
+        _offers.Clear();
+        _offers.Add(new OfferVM(new DriverOffer { DeviceName = "Realtek High Definition Audio", Category = "Audio", Provider = "Realtek", SizeBytes = 42_000_000, CurrentVersion = "6.0.9618.1",
+            NewVersion = "6.0.9743.1", CurrentDate = new DateTime(2024, 2, 1), NewDate = new DateTime(2025, 6, 1), VerifiedBy = "Microsoft verified", Description = "Example notes from the maker." }) { ShowInfo = true });
+        _offers.Add(new OfferVM(new DriverOffer { DeviceName = "Intel(R) Wi-Fi 6E AX211 160MHz", Category = "Network", Provider = "Intel", SizeBytes = 18_000_000, CurrentVersion = "22.200.0.6",
+            NewVersion = "23.60.1.2", CurrentDate = new DateTime(2023, 1, 1), NewDate = new DateTime(2025, 3, 1), VerifiedBy = "Microsoft verified" }));
+        OfferCount.Text = "2";
+        UpdateSelection();
     }
 
     void OpenPanel(string title, string text)
