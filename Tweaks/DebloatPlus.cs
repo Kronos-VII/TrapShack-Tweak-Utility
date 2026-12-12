@@ -64,8 +64,7 @@ public static partial class Catalog
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsAI", @"DisableClickToDo", 1, RegistryValueKind.DWord, null))),
         Mk("rd.ai-service", Category.Debloat, "", @"Windows AI service off", @"Turns off the Windows AI Fabric service, which runs Windows' AI features in the background.",
             s => s.Build >= 22621 ? Verdict.Rec() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
-                new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc", @"Start", 4, RegistryValueKind.DWord, 2,
-                    applicable: () => RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\WSAIFabricSvc"))), restart: true),
+                new ServiceAction("WSAIFabricSvc", ServiceAction.Disabled, "auto")), restart: true),
         Mk("rd.paint-ai", Category.Debloat, "", @"AI features in Paint off", @"Turns off Cocreator, generative fill, generative erase and Image Creator in Paint.",
             s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Paint", @"DisableCocreator", 1, RegistryValueKind.DWord, null),

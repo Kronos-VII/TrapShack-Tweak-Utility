@@ -39,14 +39,24 @@ public static partial class Catalog
                     using var b = RegUtil.Base(RegistryHive.CurrentUser);
                     foreach (var key in ClassicMenuKeys)
                     {
+                        if (RegUtil.KeyExists(RegistryHive.CurrentUser, key + @"\InprocServer32")) continue;
                         using var k = b.CreateSubKey(key + @"\InprocServer32", true);
                         k.SetValue("", "", RegistryValueKind.String);
                     }
                 },
-                revert: _ =>
+                // per key: 2 = it was there with its subkey, 1 = only the key itself, 0 = not there. Backups from before this have nothing saved.
+                capture: () => string.Join(",", ClassicMenuKeys.Select(key =>
+                    RegUtil.KeyExists(RegistryHive.CurrentUser, key + @"\InprocServer32") ? 2 : RegUtil.KeyExists(RegistryHive.CurrentUser, key) ? 1 : 0)),
+                revert: saved =>
                 {
                     using var b = RegUtil.Base(RegistryHive.CurrentUser);
-                    foreach (var key in ClassicMenuKeys) b.DeleteSubKeyTree(key, false);
+                    var had = saved?.Split(',') ?? Array.Empty<string>();
+                    for (var i = 0; i < ClassicMenuKeys.Length; i++)
+                    {
+                        var before = i < had.Length ? had[i] : "0";
+                        if (before == "2") continue;
+                        b.DeleteSubKeyTree(ClassicMenuKeys[i] + (before == "1" ? @"\InprocServer32" : ""), false);
+                    }
                 })),
             detail: "The well-known per-user switch for the old menu. Switching it off deletes that key again, so Windows 11's new menu returns.",
             signOut: true);

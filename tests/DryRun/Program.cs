@@ -43,6 +43,7 @@ static class Program
             Section("Apply, apply twice, undo, undo twice", () => ApplyAndUndo(all));
             Section("A failure half way puts everything back", () => RollBack(all));
             Section("Merged settings keep their undo", () => MergedSettings(all));
+            Section("Undo keeps to what TrapShack changed", () => UndoKeepsToItself(all));
             Section("No administrator rights", () => NoAdmin(all));
             Section("Missing services, tasks, apps and power settings", () => Missing(all));
             Section("Undo without a saved original", () => UndoForeign(all));
@@ -231,7 +232,7 @@ static class Program
                 var engine = new TweakEngine();
                 var saved = engine.HasBackup(old);
                 engine.AdoptRetired(Catalog.Retired, all);
-                if (engine.HasBackup(old)) { Notes.Add($"{old.Id}: nothing took over its saved original"); return; }
+                Check(!engine.HasBackup(old), $"{old.Id}: nothing took over its saved original");
                 engine = new TweakEngine();
                 var heirs = all.Where(engine.HasBackup).ToList();
                 Check(!saved || heirs.Count > 0, $"{old.Id}: its saved original was lost");
@@ -239,6 +240,84 @@ static class Program
                 var diff = Sandbox.Difference(before, Sandbox.Snapshot());
                 Check(diff is null, $"{old.Id}: undo after the merge isn't exact: {diff}");
             });
+    }
+
+    /// <summary>Undo only touches what TrapShack changed, also when an update added parts to a setting or merged two of them.</summary>
+    static void UndoKeepsToItself(List<Tweak> all)
+    {
+        static void Put(RegistryAction a, object v)
+        {
+            using var b = RegUtil.Base(a.Hive);
+            using var k = b.CreateSubKey(a.Path);
+            k.SetValue(a.ValueName, v, a.Kind);
+        }
+        static string? Now(RegistryAction a) => RegUtil.Read(a.Hive, a.Path, a.ValueName)?.ToString();
+        Tweak Get(string id) => all.Concat(Catalog.Retired).First(t => t.Id == id);
+
+        Safely("a part added by an update", () =>
+        {
+            var t = Get("perf.startup-delay");
+            Sandbox.Prepare(t, false);
+            var second = (RegistryAction)t.Actions[1];
+            t.Actions[0].Apply();
+            Put(second, 0);
+            var engine = new TweakEngine();
+            engine.State.SetOriginal(t.Id + "/0", "absent");
+            engine.Revert(t);
+            Check(Now(second) == "0", "undoing a setting saved by an older version also changed the part that was added later");
+            Check(Now((RegistryAction)t.Actions[0]) == null, "undoing a setting saved by an older version didn't put its own part back");
+        });
+
+        Safely("two different originals", () =>
+        {
+            var old = Get("cz.explorer-customization-show-drive-letters");
+            Sandbox.Prepare(old, false);
+            var from = (RegistryAction)old.Actions[0];
+            var heir = all.First(t => t.ChoiceGroup == "Drive letters" && t.Actions.OfType<RegistryAction>().Any(a => a.ValueKey == from.ValueKey && a.TargetText == from.TargetText));
+            var key = heir.Id + "/" + heir.Actions.ToList().FindIndex(a => a is RegistryAction r && r.ValueKey == from.ValueKey);
+            var engine = new TweakEngine();
+            engine.State.SetOriginal(old.Id + "/0", "DWord|4");
+            engine.State.SetOriginal(key, "DWord|0");
+            engine.AdoptRetired(Catalog.Retired, all);
+            Check(engine.State.Get(key) == "DWord|0" && engine.State.Get(old.Id + "/0") == "DWord|4", "one of two different originals was thrown away");
+            engine.State.Remove(key);
+            engine.AdoptRetired(Catalog.Retired, all);
+            Check(engine.State.Get(key) == "DWord|4", "the second original didn't get its turn");
+            engine.State.RemovePrefix(heir.Id + "/");
+            engine.State.RemovePrefix(old.Id + "/");
+        });
+
+        Safely("interrupted before the merge", () =>
+        {
+            var engine = new TweakEngine();
+            engine.State.SetOriginal("rd.edge-diagnostics/0", "DWord|1");
+            engine.State.Set(TweakEngine.PendingKey, "rd.edge-diagnostics");
+            engine.AdoptRetired(Catalog.Retired, all);
+            Check(engine.State.Has("rd.edge-diagnostics/0"), "an interrupted setting lost its originals before it could be put back");
+            engine.State.RemovePrefix("rd.edge-diagnostics/");
+            engine.State.Remove(TweakEngine.PendingKey);
+        });
+
+        Safely("classic menu key that was already there", () =>
+        {
+            var t = Get("custom.classic-menu");
+            Sandbox.Prepare(t, false);
+            const string first = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32";
+            using (var b = RegUtil.Base(Microsoft.Win32.RegistryHive.CurrentUser)) using (var k = b.CreateSubKey(first)) k.SetValue("", "");
+            var before = Sandbox.Snapshot();
+            var engine = new TweakEngine();
+            engine.Apply(t);
+            Check(engine.IsApplied(t), "classic menu: not on after applying over an existing key");
+            engine.Revert(t);
+            Check(Sandbox.Difference(before, Sandbox.Snapshot()) is null, "classic menu: undo didn't keep the key that was already there");
+        });
+
+        foreach (var (url, ok) in new[]
+        {
+            ("https://github.com/a/b/releases/download/v1/x.exe", true), ("https://release-assets.githubusercontent.com/x", true),
+            ("http://github.com/x", false), ("https://github.com.example.com/x", false), ("https://evilgithubusercontent.com/x", false),
+        })
+            Check(Updater.IsGitHub(new Uri(url)) == ok, $"update download host rule is wrong for {url}");
     }
 
     static void RollBack(List<Tweak> all)

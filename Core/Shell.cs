@@ -19,7 +19,8 @@ public static class Shell
 
     /// <summary>
     /// The full path of one of Windows' own programs. Given only a name, Windows looks in the app's own folder first, so
-    /// a fake "powershell.exe" in Downloads would run with administrator rights. Anything else is returned as it is.
+    /// a fake "powershell.exe" in Downloads would run with administrator rights. Paths and settings links
+    /// are returned as they are; a name Windows doesn't have fails instead of being searched for.
     /// </summary>
     public static string SystemTool(string file)
     {
@@ -27,7 +28,7 @@ public static class Shell
         var system = Environment.SystemDirectory;
         foreach (var dir in new[] { system, Path.Combine(system, "WindowsPowerShell", "v1.0"), Path.Combine(system, "wbem"), Environment.GetFolderPath(Environment.SpecialFolder.Windows) })
             if (File.Exists(Path.Combine(dir, file))) return Path.Combine(dir, file);
-        return file;
+        throw new FileNotFoundException($"{file} isn't part of this Windows.", file);
     }
 
     static Result Run(string file, string args, int timeoutMs, bool echo)

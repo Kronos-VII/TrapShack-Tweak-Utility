@@ -80,7 +80,7 @@ public static class EdgeOps
 
     public static void Reinstall()
     {
-        var r = Shell.Run("winget.exe",
+        var r = Shell.Run(WingetService.Exe ?? throw new InvalidOperationException("Windows Package Manager isn't on this PC. Download Edge from microsoft.com/edge."),
             "install --id Microsoft.Edge --exact --silent --accept-package-agreements --accept-source-agreements", 600_000);
         if (!r.Ok)
             throw new InvalidOperationException(

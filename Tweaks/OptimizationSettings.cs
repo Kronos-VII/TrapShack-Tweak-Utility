@@ -267,11 +267,11 @@ public static partial class Catalog
             detail: "Sharing itself keeps working. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-get-started", Category.Privacy, "Ads & promotional content",
-            "Stop the Get Started app opening at sign-in",
-            "The Get Started app no longer opens by itself after a new account signs in.",
+            "Turn off the Get Started app",
+            "Windows' Get Started app is switched off, so it doesn't open after a new account signs in.",
             s => s.Build >= 22000 ? Verdict.Rec() : Verdict.No("The Get Started app is part of Windows 11."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent", "DisableGetStarted", 1, RegistryValueKind.DWord, null)),
-            detail: "Applies the Windows policy for it. You can still open the app yourself. Recommended for most PCs.");
+            detail: "Applies the Windows policy that switches the app off. Restore brings it back. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-subscribed-content", Category.Privacy, "Ads & promotional content",
             "Turn off subscribed promotional content",

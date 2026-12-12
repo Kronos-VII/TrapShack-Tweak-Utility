@@ -56,9 +56,14 @@ public static partial class Catalog
             }
     }
 
-    /// <summary>The builds that have the newest Start menu, taskbar and Explorer options (24H2 and later).</summary>
+    /// <summary>
+    /// The newest Start menu, taskbar and Explorer options arrived with the August 2026 update (26100.9278 / 26200.9278).
+    /// Windows switches them on PC by PC, which can't be read, so the note says so.
+    /// </summary>
     static Func<SystemInfo, Verdict> Newest(Func<Verdict>? ok = null) =>
-        s => s.Build >= 26100 ? ok?.Invoke() ?? Verdict.Opt() : Verdict.No("Needs Windows 11 24H2 or newer, fully updated.");
+        s => s.Build >= 26300 || (s.Build >= 26100 && s.Ubr >= 9278)
+            ? ok?.Invoke() ?? Verdict.Opt("New in Windows 11. Microsoft turns it on PC by PC, so it may do nothing until yours has it.")
+            : Verdict.No("Needs Windows 11 24H2 or newer with the August 2026 update.");
 
     static Func<SystemInfo, Verdict> On11(Func<Verdict>? ok = null) => s => W11(s, ok?.Invoke() ?? Verdict.Opt());
 
@@ -101,7 +106,7 @@ public static partial class Catalog
             "The clock also shows seconds. Uses a little more power.", Sometimes, L(CU(Adv, "ShowSecondsInSystemClock", 1)));
         yield return Mk("cz.taskbar-all-desktops", Category.Customize, TaskbarGroup, "Taskbar shows windows from every desktop",
             "Windows on your other virtual desktops show on the taskbar too.",
-            s => s.Build >= 26300 ? Verdict.Opt() : Verdict.No("Needs a newer version of Windows 11."), L(CU(Adv, "VirtualDesktopTaskbarFilter", 0)));
+            Sometimes, L(CU(Adv, "VirtualDesktopTaskbarFilter", 0)));
 
         // ---------------------------------------------------------------- Colours and desktop
         yield return Mk("cz.accent-start-taskbar", Category.Customize, "Desktop", "Accent colour on Start and the taskbar",
@@ -143,7 +148,7 @@ public static partial class Catalog
             "New app windows open filling the screen.", Newest(), L(CU(@"Software\Microsoft\Accessibility", "MaximizeWindowsByDefault", 1)));
         yield return Mk("cz.alt-tab-all-desktops", Category.Customize, windows, "Alt+Tab shows windows from every desktop",
             "Windows on your other virtual desktops show in Alt+Tab too.",
-            s => s.Build >= 26300 ? Verdict.Opt() : Verdict.No("Needs a newer version of Windows 11."), L(CU(Adv, "VirtualDesktopAltTabFilter", 0)));
+            Sometimes, L(CU(Adv, "VirtualDesktopAltTabFilter", 0)));
         yield return Mk("cz.clipboard-history", Category.Customize, InputGroup, "Clipboard history",
             "Keeps a list of what you copied. Open it with the Windows key + V.", Sometimes, L(CU(@"Software\Microsoft\Clipboard", "EnableClipboardHistory", 1)));
     }

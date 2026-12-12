@@ -14,11 +14,14 @@ public sealed record UpdateInfo(Version Latest, string Tag, string DownloadUrl, 
 /// <summary>Checks GitHub releases for a newer TrapShack Tweak Utility.exe and puts it in place.</summary>
 public static class Updater
 {
-    static readonly HttpClient Http = Make();
+    static readonly HttpClient Http = Make(followRedirects: true);
 
-    static HttpClient Make()
+    /// <summary>For the download itself: every hop is checked before it is followed.</summary>
+    static readonly HttpClient Download = Make(followRedirects: false);
+
+    static HttpClient Make(bool followRedirects)
     {
-        var c = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        var c = new HttpClient(new HttpClientHandler { AllowAutoRedirect = followRedirects }) { Timeout = TimeSpan.FromMinutes(10) };
         c.DefaultRequestHeaders.UserAgent.ParseAdd("TrapShack-Updater");
         c.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
         return c;
@@ -93,12 +96,10 @@ public static class Updater
         // the new version runs with administrator rights, so without a fingerprint to check it against it isn't installed
         if (info.Sha256 is not { Length: 64 })
             throw new InvalidOperationException("GitHub didn't give a fingerprint for this release, so it can't be checked and wasn't installed. Try again later, or download it from the GitHub page.");
-        if (!Uri.TryCreate(info.DownloadUrl, UriKind.Absolute, out var from) || from.Scheme != Uri.UriSchemeHttps || !from.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("The release points to a download outside GitHub, so it wasn't installed.");
         var dir = UpdateDir;
         Privileges.SecureFolder(dir);
         var file = Path.Combine(dir, "TrapShackTweakUtility.new.exe");
-        using var resp = await Http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead);
+        using var resp = await FromGitHubAsync(info.DownloadUrl);
         resp.EnsureSuccessStatusCode();
         var total = resp.Content.Headers.ContentLength ?? 0;
         await using (var src = await resp.Content.ReadAsStreamAsync())
@@ -124,6 +125,24 @@ public static class Updater
             throw new InvalidOperationException("The download didn't match GitHub's fingerprint, so it wasn't installed. Nothing was changed; try again.");
         }
         return file;
+    }
+
+    /// <summary>GitHub itself, or the storage its release files are served from.</summary>
+    internal static bool IsGitHub(Uri u) => u.IsAbsoluteUri && u.Scheme == Uri.UriSchemeHttps && u.IsDefaultPort
+        && (u.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase) || u.Host.EndsWith(".githubusercontent.com", StringComparison.OrdinalIgnoreCase));
+
+    static async Task<HttpResponseMessage> FromGitHubAsync(string url)
+    {
+        Uri.TryCreate(url, UriKind.Absolute, out var at);
+        for (var hop = 0; hop < 6; hop++)
+        {
+            if (at == null || !IsGitHub(at)) throw new InvalidOperationException("The release points to a download outside GitHub, so it wasn't installed.");
+            var resp = await Download.GetAsync(at, HttpCompletionOption.ResponseHeadersRead);
+            if ((int)resp.StatusCode is not (301 or 302 or 303 or 307 or 308) || resp.Headers.Location is not { } next) return resp;
+            resp.Dispose();
+            at = new Uri(at, next);
+        }
+        throw new InvalidOperationException("GitHub kept sending the download somewhere else. Nothing was changed; try again later.");
     }
 
     static string Fingerprint(string file)

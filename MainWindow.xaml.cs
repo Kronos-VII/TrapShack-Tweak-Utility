@@ -110,7 +110,9 @@ public partial class MainWindow : Window, IPageHost
 
             SetSplash($"Choosing settings for your {_sys.CpuBrand} processor and {GpuBrand}…", 0.74);
             var tweaks = await Task.Run(() => Catalog.Build());
-            if (!CheckMode) _engine.AdoptRetired(Catalog.Retired, tweaks);
+            if (!CheckMode)
+                try { _engine.AdoptRetired(Catalog.Retired, tweaks); }
+                catch (Exception ex) { Log.Error("Moving merged settings' originals: " + ex.Message); }   // still saved where they were; tried again next start
             _vms = tweaks.Select(t => new TweakVM(t, Judge(t))).ToList(); Step("settings list");
 
             TweakVM.HasBackup = _engine.HasBackup;
@@ -184,16 +186,18 @@ public partial class MainWindow : Window, IPageHost
         var id = _engine.State.Get(TweakEngine.PendingKey);
         if (string.IsNullOrEmpty(id)) return;
         var vm = _vms.FirstOrDefault(v => v.T.Id == id);
-        if (vm == null) { _engine.State.Remove(TweakEngine.PendingKey); return; }
+        var tweak = vm?.T ?? Catalog.Retired.FirstOrDefault(t => t.Id == id);   // it may have been merged into another one since
+        if (tweak == null) { _engine.State.Remove(TweakEngine.PendingKey); return; }
         if (!Dialogs.Confirm(this, "A change was interrupted",
-                $"TrapShack was closed while it was applying \u201c{vm.T.Title}\u201d, so it may be only partly applied.\n\n" +
+                $"TrapShack was closed while it was applying \u201c{tweak.Title}\u201d, so it may be only partly applied.\n\n" +
                 "Put it back the way it was? (You can apply it again afterwards.)", "Put it back", "Leave it"))
         {
             _engine.State.Remove(TweakEngine.PendingKey);
             return;
         }
-        var err = await Task.Run(() => { try { _engine.RevertSaved(vm.T); return null; } catch (Exception ex) { return ex.Message; } });
-        vm.SetOn(await Task.Run(() => _engine.IsApplied(vm.T)));
+        var err = await Task.Run(() => { try { _engine.RevertSaved(tweak); return null; } catch (Exception ex) { return ex.Message; } });
+        if (vm != null) vm.SetOn(await Task.Run(() => _engine.IsApplied(vm.T)));
+        else _ = SilentRecheckAsync();
         _engine.State.Remove(TweakEngine.PendingKey);   // only now: closing the app on the question asks again next time
         if (err != null) Log.Error($"Undo of interrupted {id}: {err}");
         else Log.Info($"Interrupted {id} put back");
@@ -803,7 +807,7 @@ public partial class MainWindow : Window, IPageHost
 
     /// <summary>In a small window the count steps aside for the button; the category list still shows it.</summary>
     void FitCategoryHeader() =>
-        CatProgress.Visibility = _catHasSwitches && (TweakScroll.ActualWidth == 0 || TweakScroll.ActualWidth >= 520) ? Visibility.Visible : Visibility.Collapsed;
+        CatProgress.Visibility = _catHasSwitches && !_searching && (TweakScroll.ActualWidth == 0 || TweakScroll.ActualWidth >= 520) ? Visibility.Visible : Visibility.Collapsed;
 
     void OnTweakPaneResized(object sender, SizeChangedEventArgs e) => FitCategoryHeader();
 
@@ -1416,7 +1420,6 @@ public partial class MainWindow : Window, IPageHost
 
         HideRestartBar();
         _busy = true;
-        if (!_settings.RestorePointAsked) { _settings.RestorePointAsked = true; _settings.Save(); }   // this run makes one itself
         var steps = new List<(string, string)> { ("Save a registry backup", "A .reg file of every value about to change") };
         if (bulk) steps.Add(("Create a restore point", "Windows System Restore"));
         // still to apply means BitLocker really is encrypting this drive, so the window says what happens
@@ -1447,6 +1450,8 @@ public partial class MainWindow : Window, IPageHost
         if (bulk)
         {
             Apply.StartStep(1);
+            _settings.RestorePointAsked = true;   // only now: a run that stopped before this point gets another try
+            _settings.Save();
             var (ok, message) = await Task.Run(() => RestorePoint.Create(turnOn: true));
             // the console in the apply window shows this
             Log.Info(ok ? "Restore point created" : "Windows skipped the restore point. The registry backup and the undo file still protect you. (" + message + ")");

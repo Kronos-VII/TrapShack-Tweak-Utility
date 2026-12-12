@@ -118,18 +118,25 @@ public sealed class TweakEngine
     /// </summary>
     public void AdoptRetired(IEnumerable<Tweak> retired, IReadOnlyList<Tweak> live)
     {
+        var pending = State.Get(PendingKey);
         foreach (var old in retired.Where(HasBackup))
         {
+            if (old.Id == pending) continue;   // interrupted half-way: the next question puts it back with its own saved originals
+
             for (var i = 0; i < old.Actions.Count; i++)
             {
-                if (old.Actions[i] is not RegistryAction from || State.Get(Key(old, i)) is not { } saved) continue;
+                if (State.Get(Key(old, i)) is not { } saved) continue;
                 if (saved == AlreadySet) { State.Remove(Key(old, i)); continue; }
                 var moved = false;
                 foreach (var t in live)
                     for (var j = 0; j < t.Actions.Count; j++)
-                        if (t.Actions[j] is RegistryAction to && to.ValueKey == from.ValueKey && to.TargetText == from.TargetText)
+                        if (SameChange(old.Actions[i], t.Actions[j]))
                         {
-                            if (State.Get(Key(t, j)) is null or AlreadySet) State.SetOriginal(Key(t, j), saved);
+                            // "DWord|4" / "disabled": the one that stays was applied second, so it only saw the other one's change
+                            var have = State.Get(Key(t, j));
+                            if (have is null or AlreadySet || (t.Actions[j] is ServiceAction && (have == "DWord|4" || have.StartsWith("disabled|", StringComparison.Ordinal))))
+                                State.SetOriginal(Key(t, j), saved);
+                            else if (have != saved) continue;   // two different originals: both stay, and this one's turn comes once the other is undone
                             moved = true;
                         }
                 if (!moved) continue;
@@ -138,6 +145,13 @@ public sealed class TweakEngine
             }
         }
     }
+
+    static bool SameChange(TweakAction a, TweakAction b) => (a, b) switch
+    {
+        (RegistryAction x, RegistryAction y) => x.ValueKey == y.ValueKey && x.TargetText == y.TargetText,
+        (ServiceAction x, ServiceAction y) => x.ServiceName == y.ServiceName && x.TargetMode == y.TargetMode,
+        _ => false,
+    };
 
     /// <summary>
     /// Saved for a part of a setting that was already in the wanted state when it was applied. Undo leaves such a part
@@ -159,6 +173,9 @@ public sealed class TweakEngine
         var actions = ApplicableActions(t);
         RequireAdmin(actions.Select(x => x.Action));
 
+        // Applying records every part. With records for some parts only, the others were never TrapShack's: they were added
+        // to the setting by an update, or the records came from a switch that was merged into this one.
+        var ours = HasBackup(t);
         var ordinal = 0;
         var restored = 0;
         var leftAlone = 0;
@@ -172,7 +189,7 @@ public sealed class TweakEngine
             try
             {
                 if (saved == AlreadySet) leftAlone++;                          // like this before TrapShack: leave it exactly as it is
-                else if (saved != null || action.IsApplied())                  // without either there is nothing to undo
+                else if (saved != null || (!ours && action.IsApplied()))       // without either there is nothing to undo
                 {
                     action.Revert(string.IsNullOrEmpty(saved) ? null : saved);
                     restored++;
