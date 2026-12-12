@@ -53,6 +53,7 @@ public partial class MainWindow : Window, IPageHost
         _effectsReady = false;
         Fx.On = _settings.LiveEffects;
         EffectsCheck.IsChecked = _settings.LiveEffects;
+        StartAnimationCheck.IsChecked = _settings.StartAnimation;
         LightCheck.IsChecked = _settings.LightTheme;
         if (_settings.LightTheme) TrapShack.Ui.ThemeMode.Apply(true);   // after the window is built, so the terminal keeps its dark look
         _effectsReady = true;
@@ -134,10 +135,13 @@ public partial class MainWindow : Window, IPageHost
                 "\n\nSettings it couldn't read are left alone.");
         }
 
-        SetSplash("Ready", 1.0);
-        // a fast PC still gets to see the PC power up and the ring close; without animations it only must not flash
-        var wait = Moves ? Math.Max(380, 1500 - (int)clock.ElapsedMilliseconds) : 350 - (int)clock.ElapsedMilliseconds;
-        if (wait > 0) await Task.Delay(wait);
+        if (Moves) await FinishSplashAsync();
+        else
+        {
+            SetSplash("Ready", 1.0);
+            var wait = 350 - (int)clock.ElapsedMilliseconds;   // only long enough not to flash on a very fast PC
+            if (wait > 0) await Task.Delay(wait);
+        }
 
         _loaded = true;
         HookHomeLive();
@@ -1967,6 +1971,12 @@ public partial class MainWindow : Window, IPageHost
         _settings.LiveEffects = on; _settings.Save();
         Fx.On = on;
         ShowLight();
+    }
+
+    void OnStartAnimationToggled(object sender, RoutedEventArgs e)
+    {
+        if (!_effectsReady) return;
+        _settings.StartAnimation = StartAnimationCheck.IsChecked == true; _settings.Save();
     }
 
     // =============================================================================================

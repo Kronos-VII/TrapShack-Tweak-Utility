@@ -8,7 +8,7 @@ namespace TrapShack;
 /// <summary>The startup screen: the PC powers up inside a ring that fills as the app gets ready, then becomes Home's own logo.</summary>
 public partial class MainWindow
 {
-    static bool Moves => Fx.On && (!CheckMode || SplashPictures);
+    bool Moves => _settings.StartAnimation && !CheckMode || SplashPictures;
     /// <summary>The picture tool films the startup screen, so there it moves too.</summary>
     internal static bool SplashPictures;
 
@@ -41,6 +41,7 @@ public partial class MainWindow
     internal void PlaySplash()
     {
         if (!Moves) return;
+        _splashShown.Restart();
         SplashLogo.BeginAnimation(OpacityProperty, Along((0, 0), (260, 1)));
         SplashLogo.BeginAnimation(AccentLogo.LightsProperty, Along((0, 0), (300, 0), (350, 0.75), (410, 0.12), (500, 0.9), (560, 0.35), (760, 1)));
         SplashLight.BeginAnimation(OpacityProperty, Along((0, 0), (300, 0), (350, 0.5), (410, 0.1), (500, 0.6), (560, 0.3), (900, 1)));
@@ -57,12 +58,38 @@ public partial class MainWindow
         SplashWordsMove.BeginAnimation(TranslateTransform.YProperty, rise);
     }
 
+    readonly System.Diagnostics.Stopwatch _splashShown = new();
+
+    /// <summary>
+    /// On a fast PC the checks are done before the lights are even on. The ring then takes its time to close, so the startup
+    /// is seen from dark to ready; on a slow PC it closes at once.
+    /// </summary>
+    internal async Task FinishSplashAsync()
+    {
+        const int Shown = 2300, Closing = 340;
+        var left = Shown - (int)_splashShown.ElapsedMilliseconds;
+        if (left > Closing * 2)
+        {
+            SplashStatus.Text = "Getting everything ready";
+            SplashRing.BeginAnimation(PowerRing.ProgressProperty, To(1, left - Closing, Glide));
+            await Task.Delay(left - Closing);
+            SplashStatus.Text = "Ready";
+        }
+        else SetSplash("Ready", 1);
+        await Task.Delay(Closing);
+    }
+
     internal void SetSplash(string text, double progress)
     {
         SplashStatus.Text = text;
         if (!Moves) { SplashRing.Progress = progress; return; }
         SplashStatus.BeginAnimation(OpacityProperty, new DoubleAnimation(0.2, 1, TimeSpan.FromMilliseconds(260)));
-        SplashRing.BeginAnimation(PowerRing.ProgressProperty, To(progress, progress >= 1 ? 340 : 650));
+        if (progress >= 1) { SplashRing.BeginAnimation(PowerRing.ProgressProperty, To(1, 340)); return; }
+        // quickly to this step's place, then on slowly while the step takes its time, so the ring never stands still
+        var fill = new DoubleAnimationUsingKeyFrames();
+        fill.KeyFrames.Add(new EasingDoubleKeyFrame(progress, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(650)), Soft));
+        fill.KeyFrames.Add(new EasingDoubleKeyFrame(Math.Min(progress + 0.2, 0.97), KeyTime.FromTimeSpan(TimeSpan.FromSeconds(6)), Soft));
+        SplashRing.BeginAnimation(PowerRing.ProgressProperty, fill);
     }
 
     /// <summary>The ring bursts outwards, and the logo glides to where Home has it while Home appears behind.</summary>
@@ -70,7 +97,7 @@ public partial class MainWindow
     {
         if (!Moves || !HomeLogo.IsVisible || HomeLogo.ActualWidth < 1)
         {
-            var fade = To(0, Fx.On ? 240 : 1);
+            var fade = To(0, 240);
             fade.Completed += (_, _) => { Splash.Visibility = Visibility.Collapsed; ResetSplash(); };
             Splash.BeginAnimation(OpacityProperty, fade);
             return;

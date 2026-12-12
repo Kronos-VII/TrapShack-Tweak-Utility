@@ -294,11 +294,22 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel>
                                 <TextBlock Text="Animated effects" Style="{StaticResource CardTitle}"/>
-                                <TextBlock Text="The soft light that follows your mouse over cards, cards rising in, and the glow behind the pages. Turn off for a completely still app."
+                                <TextBlock Text="The soft light that follows your mouse over cards, cards rising in, and the glow behind the pages. Turn off for still pages."
                                            FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                             <ToggleButton AutomationProperties.Name="Animated effects" x:Name="EffectsCheck" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="20,0,0,0"
                                           Checked="OnEffectsToggled" Unchecked="OnEffectsToggled"/>
+                        </Grid>
+                        <Rectangle Style="{StaticResource RuleH}" Margin="0,18"/>
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <TextBlock Text="Startup animation" Style="{StaticResource CardTitle}"/>
+                                <TextBlock Text="The PC powering up when TrapShack opens. Turn off to open about two seconds sooner."
+                                           FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <ToggleButton AutomationProperties.Name="Startup animation" x:Name="StartAnimationCheck" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center" Margin="20,0,0,0"
+                                          Checked="OnStartAnimationToggled" Unchecked="OnStartAnimationToggled"/>
                         </Grid>
                         <Rectangle Style="{StaticResource RuleH}" Margin="0,18"/>
                         <Grid>

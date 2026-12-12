@@ -62,7 +62,22 @@ static class Pictures
     static async Task Run(string folder, SortedSet<string> problems)
     {
         var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
-        w.Show();
+        if (_quick && QuickPages.Contains("startscreen"))
+        {
+            // a real start, filmed as it happens
+            MainWindow.SplashPictures = true;
+            w.Width = 1440; w.Height = 900;
+            w.Show();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Directory.CreateDirectory(folder);
+            for (var next = 100; next < 4200; next += 400)
+            {
+                while (clock.ElapsedMilliseconds < next) await Task.Delay(15);
+                Picture((FrameworkElement)w.Content, 0.5, Path.Combine(folder, $"Real start {clock.ElapsedMilliseconds:0000} ms.png"));
+            }
+            MainWindow.SplashPictures = false;
+        }
+        else w.Show();
         if (await Task.WhenAny(w.CheckReady.Task, Task.Delay(TimeSpan.FromMinutes(3))) != w.CheckReady.Task) { problems.Add("the app didn't start"); return; }
         await Task.Delay(9000);   // lists fill in the background
         var slowest = new List<(string Name, double Ms)>();
@@ -120,15 +135,24 @@ static class Pictures
             var root = (FrameworkElement)w.Content;
             void Shot(string at) { Directory.CreateDirectory(Path.Combine(folder, look)); Picture(root, 1, Path.Combine(folder, look, $"Start {at}.png")); }
             ((UIElement)w.FindName("Splash")).Visibility = Visibility.Visible;
+            // a fast PC: the checks are done after a third of a second
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             w.PlaySplash(); w.SetSplash("Detecting your hardware", 0.14);
-            await Task.Delay(250); Shot("1 dark");
-            await Task.Delay(650); w.SetSplash("Reading what is already applied", 0.7);
-            await Task.Delay(900); Shot("2 filling");
-            w.SetSplash("Ready", 1); await Task.Delay(400); Shot("3 ready");
-            w.FadeOutSplash();
-            await Task.Delay(180); Shot("4 moving");
-            await Task.Delay(430); Shot("5 landed");
-            await Task.Delay(1200); Shot("6 home");
+            async Task Run()
+            {
+                await Task.Delay(130); w.SetSplash("Scanning apps, services and scheduled tasks", 0.45);
+                await Task.Delay(200); w.SetSplash("Reading what is already applied", 0.9);
+                await Task.Delay(40); await w.FinishSplashAsync();
+                Console.WriteLine($"Startup screen on a fast PC: {clock.ElapsedMilliseconds} ms before it opens into Home");
+                w.FadeOutSplash();
+            }
+            var run = Run();
+            foreach (var at in new[] { 250, 600, 1000, 1500, 1950, 2200, 2500, 2700, 3400 })
+            {
+                while (clock.ElapsedMilliseconds < at) await Task.Delay(10);
+                Shot($"{clock.ElapsedMilliseconds:0000} ms");
+            }
+            await run;
             MainWindow.SplashPictures = false;
         }
     }
