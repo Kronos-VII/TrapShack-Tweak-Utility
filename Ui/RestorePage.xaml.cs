@@ -75,6 +75,7 @@ public partial class RestorePage : UserControl
 
     public async Task LoadAsync()
     {
+        ShowRegBackups();
         var (on, points) = await Task.Run(() => (RestorePoints.IsEnabled(), RestorePoints.List()));
         _points = points.Select(p => new RestoreVM(p)).ToList();
         _on = on;
@@ -88,6 +89,33 @@ public partial class RestorePage : UserControl
         TurnOnBtn.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
         CreateBtn.IsEnabled = on && !_working;
     }
+
+    // ------------------------------------------------------------------ the .reg backups made before every batch
+    void ShowRegBackups()
+    {
+        var all = RegBackup.List();
+        RegRestoreBtn.IsEnabled = RegFolderBtn.IsEnabled = all.Count > 0;
+        RegLine.Text = all.Count == 0
+            ? "None yet. TrapShack saves one by itself before it applies a group of settings."
+            : $"Newest: {all[0].Made:d MMM yyyy, HH:mm}. {all.Count} saved. Holds every registry value that was about to change.";
+    }
+
+    async void OnRegRestore(object sender, RoutedEventArgs e)
+    {
+        if (_working || _host == null || _host.Busy || RegBackup.List().FirstOrDefault() is not { } newest) return;
+        if (!Dialogs.Confirm(_host.Win, "Restore the newest registry backup?",
+                $"The registry values saved on {newest.Made:d MMM yyyy, HH:mm} go back as they were. To undo everything TrapShack changed, use Restore on the Home page instead.", "Restore", "Cancel"))
+            return;
+        _working = true; _host.Busy = true; RegRestoreBtn.IsEnabled = false;
+        var (ok, msg) = await Task.Run(() => RegBackup.Restore(newest.Path));
+        _working = false; _host.Busy = false;
+        ShowRegBackups();
+        _host.RecheckNow();
+        if (ok) _host.SuggestRestart("Registry backup restored. Restart to finish.");
+        else Dialogs.Info(_host.Win, "Couldn't restore it", msg);
+    }
+
+    void OnRegFolder(object sender, RoutedEventArgs e) => CommandRunner.Open(RegBackup.Folder);
 
     async void OnCreate(object sender, RoutedEventArgs e)
     {

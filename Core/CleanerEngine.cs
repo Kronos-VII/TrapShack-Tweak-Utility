@@ -61,6 +61,9 @@ public sealed class CleanScan
     }
 }
 
+/// <summary>What a clean did: things deleted, space freed, and things left because they're in use.</summary>
+public readonly record struct CleanResult(int Count, long Bytes, int Left);
+
 public static class CleanerEngine
 {
     // ------------------------------------------------------------------------------------------ rules file
@@ -79,7 +82,7 @@ public static class CleanerEngine
         using var s = asm.GetManifestResourceStream(name)!;
         using var r = new StreamReader(s);
         // only the safe set: on by default and no warning (the bundled file is already trimmed; this keeps it that way)
-        return SplitShaderCaches(Parse(r.ReadToEnd()).Where(e => e.Default && e.Warning == null).ToList());
+        return SplitShaderCaches(CleanSafety.Filter(Parse(r.ReadToEnd()).Where(e => e.Default && e.Warning == null).ToList()));
     }
 
     // The folders where graphics drivers, DirectX, Steam and games keep compiled shaders. Browser "shader-cache"
@@ -245,16 +248,18 @@ public static class CleanerEngine
     }
 
     /// <summary>Every real path a rule path points to (wildcards in folder names are walked; %ProgramFiles% also checks the x86 folder).</summary>
-    public static List<string> Resolve(string raw)
+    /// <param name="followLinks">False when the result is going to be cleaned: a linked folder found by a wildcard is left
+    /// alone, because the real files behind it belong to somewhere else.</param>
+    public static List<string> Resolve(string raw, bool followLinks = true)
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        Walk(Expand(raw), set);
+        Walk(Expand(raw), set, followLinks);
         if (raw.Contains("%ProgramFiles%", StringComparison.OrdinalIgnoreCase))
-            Walk(Expand(Regex.Replace(raw, "%ProgramFiles%", "%ProgramFiles(x86)%", RegexOptions.IgnoreCase)), set);
+            Walk(Expand(Regex.Replace(raw, "%ProgramFiles%", "%ProgramFiles(x86)%", RegexOptions.IgnoreCase)), set, followLinks);
         return set.ToList();
     }
 
-    static void Walk(string path, HashSet<string> results)
+    static void Walk(string path, HashSet<string> results, bool followLinks)
     {
         var parts = path.Split('\\', '/');
         var wc = Array.FindIndex(parts, p => p.Contains('*') || p.Contains('?'));
@@ -267,11 +272,21 @@ public static class CleanerEngine
         {
             var hits = rest.Length == 0 ? Directory.GetFileSystemEntries(basePath, parts[wc]) : Directory.GetDirectories(basePath, parts[wc]);
             foreach (var h in hits)
+            {
+                if (!followLinks && IsLink(h)) continue;
                 if (rest.Length == 0) results.Add(h);
-                else Walk(Path.Combine(h, string.Join("\\", rest)), results);
+                else Walk(Path.Combine(h, string.Join("\\", rest)), results, followLinks);
+            }
         }
         catch (UnauthorizedAccessException) { }
         catch (IOException) { }
+    }
+
+    /// <summary>A folder that only points at another folder (junction or symbolic link). Unreadable counts as a link: left alone.</summary>
+    static bool IsLink(string path)
+    {
+        try { var a = File.GetAttributes(path); return (a & FileAttributes.Directory) != 0 && (a & FileAttributes.ReparsePoint) != 0; }
+        catch { return true; }
     }
 
     // ------------------------------------------------------------------------------------------ detection
@@ -337,16 +352,19 @@ public static class CleanerEngine
             {
                 var recurse = fk.Flag != CleanFlag.None;
                 var patterns = fk.Pattern.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-                foreach (var dir in Resolve(fk.Path))
+                foreach (var dir in Resolve(fk.Path, followLinks: false))
                 {
                     if (!Directory.Exists(dir)) continue;
                     var recent = DateTime.UtcNow.AddHours(-RecentHours);
-                    foreach (var (f, size, written) in Files(dir, patterns, excl, recurse, token))
+                    foreach (var (f, size, written, created) in Files(dir, patterns, excl, recurse, token))
                     {
-                        if (IsExcluded(f, excl) || IsProtected(f) || !seen.Add(f)) continue;
+                        if (IsExcluded(f, excl) || IsProtected(f) || CleanSafety.IsKept(f) || !seen.Add(f)) continue;
+                        // something new in a Temp folder can belong to an installer that's still running or waits for a restart
+                        if ((written > recent || created > recent) && CleanSafety.InTemp(f)) continue;
                         // only a recently written file can be held open by a running program; checking every file
                         // was the slow part of a scan, so older ones skip the check (cleaning reports what it really freed)
-                        if (written > recent && !Deletable(f)) continue;
+                        // (Windows' own logs are held open however old they are, so those are always checked)
+                        if ((written > recent || f.Contains(@"\winevt\", StringComparison.OrdinalIgnoreCase)) && !Deletable(f)) continue;
                         res.Files.Add(f);
                         res.Sizes.Add(size);
                         res.Bytes += size;
@@ -360,7 +378,7 @@ public static class CleanerEngine
         {
             try
             {
-                if (RegExcluded(rk.KeyPath, regExcl)) continue;
+                if (RegExcluded(rk.KeyPath, regExcl) || !CleanSafety.RegistryAllowed(rk.KeyPath, rk.ValueName)) continue;
                 var (hive, sub) = SplitHive(rk.KeyPath);
                 using var k = Hive(hive)?.OpenSubKey(sub, false);
                 if (k == null) continue;
@@ -379,11 +397,11 @@ public static class CleanerEngine
     /// Patterns follow the same rules as Windows' own file search. Linked folders (junctions) are never followed,
     /// folders excluded by the rule are never entered, and folders Windows refuses to open are skipped.
     /// </summary>
-    static IEnumerable<(string Path, long Size, DateTime Written)> Files(string root, string[] patterns,
+    static IEnumerable<(string Path, long Size, DateTime Written, DateTime Created)> Files(string root, string[] patterns,
         List<(string Dir, string? Pattern)> excl, bool recurse, CancellationToken token)
     {
         var scanRoot = root.TrimEnd('\\') + "\\";
-        if (excl.Any(r => r.Pattern == null && scanRoot.StartsWith(r.Dir, StringComparison.OrdinalIgnoreCase))) return Array.Empty<(string, long, DateTime)>();
+        if (excl.Any(r => r.Pattern == null && scanRoot.StartsWith(r.Dir, StringComparison.OrdinalIgnoreCase))) return Array.Empty<(string, long, DateTime, DateTime)>();
         var exprs = patterns.Select(FileSystemName.TranslateWin32Expression).ToArray();
         var skipDirs = excl.Where(r => r.Pattern == null).Select(r => r.Dir).ToArray();
         var options = new EnumerationOptions
@@ -393,8 +411,8 @@ public static class CleanerEngine
             AttributesToSkip = 0,          // hidden and system files are cleaned too, as before
             ReturnSpecialDirectories = false,
         };
-        return new FileSystemEnumerable<(string, long, DateTime)>(root,
-            (ref FileSystemEntry e) => (e.ToFullPath(), e.Length, e.LastWriteTimeUtc.UtcDateTime), options)
+        return new FileSystemEnumerable<(string, long, DateTime, DateTime)>(root,
+            (ref FileSystemEntry e) => (e.ToFullPath(), e.Length, e.LastWriteTimeUtc.UtcDateTime, e.CreationTimeUtc.UtcDateTime), options)
         {
             ShouldIncludePredicate = (ref FileSystemEntry e) =>
             {
@@ -419,10 +437,10 @@ public static class CleanerEngine
     /// Deletes what a scan found. Big rules delete several files at once. When several rules are cleaned at the same
     /// time, pass one shared <paramref name="claimed"/> set so a file two rules both found is deleted and counted once.
     /// </summary>
-    public static (int Count, long Bytes) Clean(CleanScan scan, CancellationToken token,
+    public static CleanResult Clean(CleanScan scan, CancellationToken token,
         System.Collections.Concurrent.ConcurrentDictionary<string, byte>? claimed = null)
     {
-        int count = 0; long bytes = 0;
+        int count = 0, left = 0; long bytes = 0;
         var regExcl = RegExclusions(scan.Rule);
         var haveSizes = scan.Sizes.Count == scan.Files.Count;
 
@@ -434,11 +452,12 @@ public static class CleanerEngine
             {
                 var size = haveSizes ? scan.Sizes[i] : new FileInfo(f).Length;
                 if (!File.Exists(f)) return;   // already gone: nothing freed
-                File.Delete(f);
+                if (IsProtected(f) || CleanSafety.IsKept(f)) return;   // checked again right before deleting
+                DeleteFile(f);
                 Interlocked.Increment(ref count);
                 Interlocked.Add(ref bytes, size);
             }
-            catch { }   // in use, read-only or already gone
+            catch { if (File.Exists(f)) Interlocked.Increment(ref left); }   // a running program is using it
         }
 
         if (scan.Files.Count >= 400)
@@ -448,26 +467,39 @@ public static class CleanerEngine
 
         foreach (var (key, value) in scan.Registry)
         {
-            try { if (DeleteReg(key, value, regExcl)) count++; } catch { }
+            if (claimed != null && !claimed.TryAdd($"registry:{key}|{value}", 0)) continue;
+            try { if (DeleteReg(key, value, regExcl)) count++; } catch { left++; }
         }
         foreach (var fk in scan.Rule.FileKeys.Where(k => k.Flag == CleanFlag.RemoveSelf))
-            foreach (var dir in Resolve(fk.Path)) PruneEmpty(dir);
+            foreach (var dir in Resolve(fk.Path, followLinks: false)) PruneEmpty(dir);
         if (scan.Files.Any(f => f.Contains(@"\$Recycle.Bin\", StringComparison.OrdinalIgnoreCase)))
             try { SHUpdateRecycleBinIcon(); } catch { }
-        return (count, bytes);
+        return new(count, bytes, left);
     }
+
+    /// <summary>Deletes a file, read-only ones included. If it can't go, it's left exactly as it was.</summary>
+    static void DeleteFile(string f)
+    {
+        try { File.Delete(f); return; }
+        catch (UnauthorizedAccessException) when (IsReadOnly(f)) { }
+        var before = File.GetAttributes(f);
+        try { File.SetAttributes(f, before & ~FileAttributes.ReadOnly); File.Delete(f); }
+        catch { try { File.SetAttributes(f, before); } catch { } throw; }
+    }
+
+    static bool IsReadOnly(string f) { try { return (File.GetAttributes(f) & FileAttributes.ReadOnly) != 0; } catch { return false; } }
 
     static bool DeleteReg(string keyPath, string? value, List<string> excl)
     {
         var norm = NormReg(keyPath);
-        if (RegExcluded(norm, excl)) return false;
+        if (RegExcluded(norm, excl) || !CleanSafety.RegistryAllowed(keyPath, value)) return false;
         var (hive, sub) = SplitHive(keyPath);
         var root = Hive(hive);
         if (root == null) return false;
         if (value != null)
         {
             using var k = root.OpenSubKey(sub, true);
-            if (k == null) return false;
+            if (k?.GetValue(value) == null) return false;   // already gone
             k.DeleteValue(value, false);
             return true;
         }
@@ -476,8 +508,8 @@ public static class CleanerEngine
         {
             var parent = Path.GetDirectoryName(sub) ?? "";
             using var p = root.OpenSubKey(parent, true);
-            if (p == null) return false;
-            p.DeleteSubKeyTree(Path.GetFileName(sub), false);
+            using (var there = p?.OpenSubKey(Path.GetFileName(sub))) if (there == null) return false;   // already gone
+            p!.DeleteSubKeyTree(Path.GetFileName(sub), false);
             return true;
         }
         using var t = root.OpenSubKey(sub, true);
@@ -504,14 +536,10 @@ public static class CleanerEngine
 
     static void PruneEmpty(string path)
     {
-        if (!Directory.Exists(path)) return;
-        try
-        {
-            foreach (var d in Directory.GetDirectories(path, "*", SearchOption.AllDirectories).OrderByDescending(d => d.Length))
-                if (Directory.GetFileSystemEntries(d).Length == 0) Directory.Delete(d);
-            if (Directory.GetFileSystemEntries(path).Length == 0) Directory.Delete(path);
-        }
-        catch { }
+        // linked folders are never entered or removed; one folder that can't be read doesn't stop the rest
+        if (!Directory.Exists(path) || IsLink(path) || IsProtected(path + "\\")) return;
+        try { foreach (var d in Directory.GetDirectories(path)) PruneEmpty(d); } catch { }
+        try { if (!Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path); } catch { }
     }
 
     // ------------------------------------------------------------------------------------------ helpers
@@ -539,8 +567,11 @@ public static class CleanerEngine
         return false;
     }
 
-    /// <summary>Paths never deleted whatever a rule says: browser extension storage breaks extensions when wiped.</summary>
-    static readonly string[] Protected = { @"\IndexedDB\chrome-extension_" };
+    /// <summary>
+    /// Paths never deleted whatever a rule says: browser extension storage breaks extensions when wiped, and the
+    /// .net folder in Temp is where this app (and others like it) runs from.
+    /// </summary>
+    static readonly string[] Protected = { @"\IndexedDB\chrome-extension_", @"\Temp\.net\" };
     static bool IsProtected(string path) => Protected.Any(s => path.Contains(s, StringComparison.OrdinalIgnoreCase));
 
     static bool RegExcluded(string path, List<string> excl) { var n = NormReg(path); return excl.Any(e => SameOrChild(n, e)); }

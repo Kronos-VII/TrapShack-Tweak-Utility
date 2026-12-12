@@ -15,7 +15,7 @@
         <Style x:Key="IconPill" TargetType="Border">
             <Setter Property="Width" Value="38"/>
             <Setter Property="Height" Value="38"/>
-            <Setter Property="CornerRadius" Value="11"/>
+            <Setter Property="CornerRadius" Value="12"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Background" Value="{DynamicResource AccentPillBrush}"/>
             <Setter Property="BorderBrush" Value="{DynamicResource AccentPillEdgeBrush}"/>
@@ -30,11 +30,11 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
         <Style x:Key="SmallGhost" TargetType="Button" BasedOn="{StaticResource GhostButton}">
-            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="FontSize" Value="13"/>
             <Setter Property="Margin" Value="8,0,0,0"/>
         </Style>
         <Style x:Key="InfoLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="10.5"/>
+            <Setter Property="FontSize" Value="11"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/>
         </Style>
@@ -71,7 +71,7 @@
                     <ControlTemplate TargetType="ToggleButton">
                         <StackPanel Orientation="Horizontal" Background="Transparent">
                             <ContentPresenter VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
-                            <TextBlock x:Name="Car" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="8" Margin="6,1,0,0" VerticalAlignment="Center"
+                            <TextBlock x:Name="Car" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="8" Margin="6,1,0,0" VerticalAlignment="Center"
                                        Foreground="{TemplateBinding Foreground}"/>
                         </StackPanel>
                         <ControlTemplate.Triggers>
@@ -98,8 +98,8 @@
                             <TextBlock Text="{Binding Icon}" Style="{StaticResource Glyph}"/>
                         </Border>
                         <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,14,0">
-                            <TextBlock Text="{Binding Name}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                            <TextBlock Text="{Binding Sub}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                            <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                            <TextBlock Text="{Binding Sub}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
                                        ToolTip="{Binding Sub}"/>
                             <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
                                 <ToggleButton Style="{StaticResource LinkToggle}" IsChecked="{Binding ShowInfo}" Content="What's new"
@@ -110,14 +110,14 @@
                         </StackPanel>
                         <StackPanel Grid.Column="3" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,14,0">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                                <TextBlock Text="{Binding From}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"/>
+                                <TextBlock Text="{Binding From}" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
                                 <TextBlock Text="&#xE72A;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="8,0" VerticalAlignment="Center"
                                            Foreground="{DynamicResource FaintBrush}"/>
-                                <TextBlock Text="{Binding To}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}"/>
+                                <TextBlock Text="{Binding To}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}"/>
                             </StackPanel>
                             <TextBlock Text="{Binding Dates}" FontSize="11" Foreground="{DynamicResource FaintBrush}" HorizontalAlignment="Right" Margin="0,2,0,0"/>
                         </StackPanel>
-                        <Border Grid.Column="4" CornerRadius="7" Padding="8,3" VerticalAlignment="Center" BorderThickness="1"
+                        <Border Grid.Column="4" CornerRadius="8" Padding="8,3" VerticalAlignment="Center" BorderThickness="1"
                                 Background="{DynamicResource Ink_FF12221A}" BorderBrush="{DynamicResource Ink_FF1F4A33}">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource GreenBrush}"
@@ -155,7 +155,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                             <TextBlock Text="{Binding Found}" FontSize="11" Foreground="{DynamicResource FaintBrush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
                         </StackPanel>
                         <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
@@ -178,7 +178,7 @@
             <Setter Property="Margin" Value="2,0,9,0"/>
         </Style>
         <Style x:Key="SecLabel" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontSize" Value="12"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
@@ -196,7 +196,7 @@
                         <TextBlock Text="{Binding Icon}" Style="{StaticResource Glyph}"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Detail}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
@@ -212,7 +212,7 @@
             <Grid Margin="4,0" MinHeight="38">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center">
-                    <TextBlock Text="{Binding Title}" FontSize="12.5"/>
+                    <TextBlock Text="{Binding Title}" FontSize="13"/>
                     <TextBlock Text="{Binding AppName}" FontSize="11" Foreground="{DynamicResource FaintBrush}"/>
                 </StackPanel>
                 <Button Grid.Column="1" Style="{StaticResource LinkButton}" Content="Stop ignoring" Tag="{Binding}" Click="OnUnignore"/>
@@ -225,8 +225,8 @@
                 <TextBlock x:Name="G" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center"
                            Foreground="{DynamicResource GreenBrush}"/>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,6">
-                    <TextBlock Text="{Binding Name}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding Change}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}"/>
+                    <TextBlock Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Change}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
                 </StackPanel>
                 <TextBlock x:Name="S" Grid.Column="2" Text="{Binding Status}" FontSize="12" Foreground="{DynamicResource GreenBrush}" VerticalAlignment="Center" Margin="14,0,0,0"/>
             </Grid>
@@ -246,7 +246,7 @@
             <Grid Margin="4,0,4,0" MinHeight="40">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <StackPanel VerticalAlignment="Center" Margin="0,6">
-                    <TextBlock Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"/>
                     <TextBlock Text="{Binding Sub}" FontSize="11" Foreground="{DynamicResource FaintBrush}" TextTrimming="CharacterEllipsis"/>
                 </StackPanel>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="14,0,0,0">
@@ -262,8 +262,8 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <TextBlock x:Name="G" Text="{Binding StatusGlyph}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center"
                            Foreground="{DynamicResource FaintBrush}"/>
-                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="12,0,0,0"
+                <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="12,0,0,0"
                            MaxWidth="300" TextWrapping="Wrap" TextAlignment="Right" VerticalAlignment="Center"/>
             </Grid>
             <DataTemplate.Triggers>
@@ -280,8 +280,8 @@
         <!-- ============ HEADER ============ -->
         <StackPanel Margin="34,4,34,0">
             <TextBlock Text="MY PC" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,0,3"/>
-            <TextBlock Text="Drivers" FontSize="26" FontWeight="SemiBold"/>
-            <TextBlock FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,20" TextWrapping="Wrap"
+            <TextBlock TextOptions.TextFormattingMode="Ideal" Text="Drivers" FontSize="26" FontWeight="SemiBold"/>
+            <TextBlock FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,20" TextWrapping="Wrap"
                        Text="Only verified drivers that are newer than yours. Graphics, BIOS and peripheral software are left to their makers' own apps."/>
 
             <Border Style="{StaticResource Card}" Padding="18,14">
@@ -320,7 +320,7 @@
                            VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                     <TextBlock.RenderTransform><RotateTransform x:Name="SpinnerTurn"/></TextBlock.RenderTransform>
                 </TextBlock>
-                <TextBlock x:Name="StatusText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                <TextBlock x:Name="StatusText" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
             </StackPanel>
         </StackPanel>
 
@@ -334,7 +334,7 @@
                             <TextBlock Text="&#xEA18;" Style="{StaticResource Glyph}" FontSize="22"/>
                         </Border>
                         <TextBlock Text="Checking every device for verified driver updates" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center"/>
-                        <TextBlock FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
+                        <TextBlock FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
                                    Text="The scan only reads. Nothing is installed until you choose what to install and press Install."/>
                     </StackPanel>
                 </Border>
@@ -348,7 +348,7 @@
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                     <TextBlock Text="&#xE946;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,1,10,0"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding}" FontSize="12.5" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding}" FontSize="13" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}"/>
                                 </Grid>
                             </Border>
                         </DataTemplate>
@@ -392,7 +392,7 @@
                                     <Grid Margin="4,0" MinHeight="38">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <StackPanel VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Name}" FontSize="12.5" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock Text="{Binding Name}" FontSize="13" TextTrimming="CharacterEllipsis"/>
                                             <TextBlock FontSize="11" Foreground="{DynamicResource FaintBrush}">
                                                 <Run Text="{Binding From, Mode=OneWay}"/><Run Text="  →  "/><Run Text="{Binding To, Mode=OneWay}"/>
                                             </TextBlock>
@@ -410,7 +410,7 @@
                                 <TextBlock Text="&#xE73E;" Style="{StaticResource Glyph}" Foreground="{DynamicResource GreenBrush}"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Text="All your drivers are up to date" FontSize="13.5" FontWeight="SemiBold"/>
+                                <TextBlock Text="All your drivers are up to date" FontSize="14" FontWeight="SemiBold"/>
                                 <TextBlock x:Name="AllGoodSub" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"
                                            Text="Microsoft and AMD have nothing newer for this PC right now."/>
                             </StackPanel>
@@ -469,7 +469,7 @@
                         <ToggleButton.Template>
                             <ControlTemplate TargetType="ToggleButton">
                                 <StackPanel Orientation="Horizontal" Background="Transparent">
-                                    <TextBlock x:Name="Car" Text="&#xE70D;" FontFamily="Segoe MDL2 Assets" FontSize="9" Margin="2,0,9,0" VerticalAlignment="Center"
+                                    <TextBlock x:Name="Car" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="9" Margin="2,0,9,0" VerticalAlignment="Center"
                                                Foreground="{DynamicResource FaintBrush}" RenderTransformOrigin="0.5,0.5">
                                         <TextBlock.RenderTransform><RotateTransform Angle="-90"/></TextBlock.RenderTransform>
                                     </TextBlock>
@@ -503,7 +503,7 @@
             <Grid>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="SelectedText" Text="Press Scan to start" FontSize="13" FontWeight="SemiBold"/>
-                    <TextBlock FontSize="11.5" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"
+                    <TextBlock FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"
                                Text="A restore point and a backup of each driver are made first. Nothing restarts without you."/>
                 </StackPanel>
                 <Button x:Name="InstallButton" Style="{StaticResource PrimaryButton}" HorizontalAlignment="Right" Click="OnInstall" IsEnabled="False" MinWidth="190">
@@ -520,13 +520,13 @@
             <Border Style="{StaticResource Card}" Width="600" Padding="26,22" HorizontalAlignment="Center" VerticalAlignment="Center"
                     BorderBrush="{DynamicResource AccentPanelBorderBrush}">
                 <StackPanel>
-                    <TextBlock x:Name="PanelTitle" Text="Installing drivers" FontSize="19" FontWeight="SemiBold"/>
-                    <TextBlock x:Name="PanelText" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                    <TextBlock TextOptions.TextFormattingMode="Ideal" x:Name="PanelTitle" Text="Installing drivers" FontSize="19" FontWeight="SemiBold"/>
+                    <TextBlock x:Name="PanelText" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
 
                     <StackPanel x:Name="ProgressBlock" Margin="0,16,0,0">
                         <Grid>
-                            <TextBlock x:Name="StageText" FontSize="12.5" TextTrimming="CharacterEllipsis" Margin="0,0,60,0"/>
-                            <TextBlock x:Name="PercentText" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Right"/>
+                            <TextBlock x:Name="StageText" FontSize="13" TextTrimming="CharacterEllipsis" Margin="0,0,60,0"/>
+                            <TextBlock x:Name="PercentText" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Right"/>
                         </Grid>
                         <ProgressBar x:Name="Bar" Style="{StaticResource ThinBar}" Margin="0,8,0,0"/>
                     </StackPanel>

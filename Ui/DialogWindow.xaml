@@ -4,7 +4,8 @@
         WindowStyle="None" AllowsTransparency="True" ResizeMode="NoResize" ShowInTaskbar="False"
         SizeToContent="Height" Width="500" MaxHeight="680"
         WindowStartupLocation="CenterOwner" Background="Transparent"
-        FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="{DynamicResource TextBrush}">
+        FontFamily="Segoe UI Variable Text, Segoe UI" Foreground="{DynamicResource TextBrush}"
+        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Border Background="{DynamicResource Ink_FF101014}" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="14"
             MouseLeftButtonDown="OnDrag">
         <Grid Margin="28,26,28,24">
@@ -14,10 +15,10 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <TextBlock x:Name="TitleText" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
+            <TextBlock TextOptions.TextFormattingMode="Ideal" x:Name="TitleText" FontSize="19" FontWeight="SemiBold" TextWrapping="Wrap"/>
 
             <ScrollViewer Grid.Row="1" Margin="0,14,0,22" VerticalScrollBarVisibility="Auto">
-                <TextBlock x:Name="MessageText" FontSize="13.5" LineHeight="21" TextWrapping="Wrap"
+                <TextBlock x:Name="MessageText" FontSize="14" LineHeight="21" TextWrapping="Wrap"
                            Foreground="{DynamicResource Ink_FFC9C9D3}"/>
             </ScrollViewer>
 

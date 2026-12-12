@@ -143,7 +143,7 @@ public static partial class Catalog
             "Turn off the Windows startup sound",
             "Silent boot.",
             Sometimes,
-            L(LM(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI\BootAnimation", "DisableStartupSound", 1, 0),
+            L(LM(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI\BootAnimation", "DisableStartupSound", 1, 1),
               LM(@"SOFTWARE\Microsoft\Windows\CurrentVersion\EditionOverrides", "UserSetting_DisableStartupSound", 1, 0)),
             detail: "Takes effect at the next restart.",
             restart: true);

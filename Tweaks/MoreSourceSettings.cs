@@ -23,7 +23,7 @@ public static partial class Catalog
                 revert: saved =>
                 {
                     if (saved != "off") return;   // it was already on before: leave it on
-                    Shell.PowerShell("Disable-ComputerRestore -Drive \"$env:SystemDrive\\\"", 120_000);
+                    Ps("Disable-ComputerRestore -Drive \"$env:SystemDrive\\\" -ErrorAction Stop");
                 },
                 capture: () => RestorePoints.IsEnabled() ? "on" : "off")),
             detail: "Turns on System Protection for the Windows drive, the same as System Properties > System Protection > Configure > Turn on. " +

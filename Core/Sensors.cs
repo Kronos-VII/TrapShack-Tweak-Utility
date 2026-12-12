@@ -55,7 +55,7 @@ public sealed class Sensors : IDisposable
                 var tag = isCpu ? "CPU" : gpus.Count > 1 ? $"GPU {gpus.IndexOf(hw) + 1}" : "GPU";
 
                 var all = hw.Sensors.Concat(hw.SubHardware.SelectMany(x => x.Sensors)).ToList();
-                var temps = all.Where(x => x.SensorType == SensorType.Temperature && x.Value.HasValue).ToList();
+                var temps = all.Where(x => x.SensorType == SensorType.Temperature && x.Value > 0).ToList();   // 0 means Windows let it read nothing
                 var main = isCpu
                     ? temps.FirstOrDefault(x => x.Name.Contains("Package") || x.Name.Contains("Tctl"))
                       ?? temps.FirstOrDefault(x => x.Name.Contains("Core Max") || x.Name.Contains("Average"))
@@ -73,7 +73,7 @@ public sealed class Sensors : IDisposable
                     : all.FirstOrDefault(x => x.SensorType == SensorType.Clock && x.Name == "GPU Core")?.Value ?? 0;
                 if (clk > 0) list.Add(new($"{tag} clock", $"{clk / 1000.0:0.00} GHz", false));
 
-                var pw = all.FirstOrDefault(x => x.SensorType == SensorType.Power && x.Value.HasValue
+                var pw = all.FirstOrDefault(x => x.SensorType == SensorType.Power && x.Value > 0
                     && (x.Name.Contains("Package") || x.Name == "GPU Package" || x.Name == "GPU Power"));
                 if (pw?.Value != null) list.Add(new($"{tag} power", $"{pw.Value:0} W", false));
 

@@ -16,7 +16,11 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
+
+      # every setting is applied and undone against a pretend registry; nothing on the machine changes
+      - name: Dry-run tests
+        run: dotnet run --project tests/DryRun -c Release
 
       # the same build as build.bat: if this step fails, the code has an error and the log says where
       - name: Build

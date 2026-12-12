@@ -45,12 +45,12 @@ try {
 [pscustomobject]@{
   cpu = [pscustomobject]@{ name=$c.Name.Trim(); cores=$c.NumberOfCores; threads=$c.NumberOfLogicalProcessors; mhz=$c.MaxClockSpeed; l3=$c.L3CacheSize; socket=$c.SocketDesignation }
   gpu = @($g | ForEach-Object { $n = $_.Name; $real = ($vr | Where-Object { $_.name -eq ""$n"".Trim() -and $_.mem -gt 0 } | Select-Object -First 1).mem
-                                $dd = $(try { $_.DriverDate.ToString('yyyy-MM-dd') } catch { '' })
+                                $dd = $(try { $_.DriverDate.ToUniversalTime().ToString('yyyy-MM-dd') } catch { '' })
                                 [pscustomobject]@{ name=$n; driver=$_.DriverVersion; date=$dd; vram=$(if ($real) { $real } else { $_.AdapterRAM }); w=$_.CurrentHorizontalResolution; h=$_.CurrentVerticalResolution; hz=$_.CurrentRefreshRate } })
   boardMaker = ""$($b.Manufacturer)"".Trim()
   board = ""$($b.Product)"".Trim()
   biosVer = ""$($bios.SMBIOSBIOSVersion)"".Trim()
-  biosDate = $(try { $bios.ReleaseDate.ToString('yyyy-MM-dd') } catch { '' })
+  biosDate = $(try { $bios.ReleaseDate.ToUniversalTime().ToString('yyyy-MM-dd') } catch { '' })
   firmware = ""$env:firmware_type""
   ram = @($m | ForEach-Object { [pscustomobject]@{ cap=$_.Capacity; mhz=$_.ConfiguredClockSpeed; maker=""$($_.Manufacturer)"".Trim(); part=""$($_.PartNumber)"".Trim() } })
   slots = $slots

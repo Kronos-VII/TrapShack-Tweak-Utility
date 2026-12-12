@@ -147,21 +147,3 @@ public sealed class ChoiceVM : Notify
         Raise(nameof(CanPick));
     }
 }
-
-/// <summary>One card on the Debloat page: a category with its switches and drop-downs.</summary>
-public sealed class DebloatCategoryVM : Notify
-{
-    public string Title { get; init; } = "";
-    public string Glyph { get; init; } = "";
-    public List<object> Rows { get; init; } = new();
-
-    string _count = "";
-    public string Count { get => _count; private set => Set(ref _count, value); }
-
-    public void Refresh()
-    {
-        foreach (var c in Rows.OfType<ChoiceVM>()) c.Refresh();
-        var switches = Rows.OfType<TweakVM>().Where(v => !v.T.OneShot).ToList();
-        Count = switches.Count == 0 ? "" : $"{switches.Count(v => v.IsOn)}/{switches.Count}";
-    }
-}

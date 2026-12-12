@@ -14,8 +14,8 @@ public enum StepResult { Done, Warn, Failed }
 /// </summary>
 public partial class ProgressDock : UserControl
 {
-    static readonly Brush Ok = new SolidColorBrush(Color.FromRgb(0x3D, 0xDC, 0x84));
-    static readonly Brush Warn = new SolidColorBrush(Color.FromRgb(0xFF, 0xB0, 0x20));
+    Brush Ok => (Brush)FindResource("GreenBrush");
+    Brush Warn => (Brush)FindResource("AmberBrush");
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(30) };
     readonly List<string> _names = new();

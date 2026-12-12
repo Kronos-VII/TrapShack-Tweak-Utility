@@ -42,6 +42,7 @@ public static class OneDriveOps
     {
         var r = Shell.Run(SetupExe(), "/silent", 300_000);
         Log.Info($"OneDrive install exit code {r.ExitCode}");
+        if (!r.Ok && !IsInstalled()) throw new InvalidOperationException("OneDrive could not be reinstalled. Get it from microsoft.com/onedrive.");
     }
 }
 
@@ -125,7 +126,11 @@ public static class PowerPlanOps
     public static void Restore(string? originalGuid)
     {
         var target = string.IsNullOrEmpty(originalGuid) || originalGuid == TrapShackPlan ? Balanced : originalGuid;
-        Shell.Run("powercfg.exe", $"/setactive {target}", 30_000);
-        Shell.Run("powercfg.exe", $"/delete {TrapShackPlan}", 30_000);
+        var set = Shell.Run("powercfg.exe", $"/setactive {target}", 30_000);
+        // the plan that was in use before may have been deleted since: Balanced is always there
+        if (!set.Ok && target != Balanced) set = Shell.Run("powercfg.exe", $"/setactive {Balanced}", 30_000);
+        if (!set.Ok) throw new InvalidOperationException("Could not switch the power plan back: " + (set.Output + set.Error).Trim());
+        if (Shell.Run("powercfg.exe", "/list", 15_000).Output.Contains(TrapShackPlan, StringComparison.OrdinalIgnoreCase))
+            Shell.Run("powercfg.exe", $"/delete {TrapShackPlan}", 30_000);
     }
 }

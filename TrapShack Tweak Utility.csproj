@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
@@ -12,6 +12,9 @@
     <Version>1.5.4</Version>
     <Product>TrapShack Tweak Utility</Product>
     <Company>TrapShack</Company>
+    <Authors>TrapShack</Authors>
+    <Copyright>Copyright © TrapShack</Copyright>
+    <AssemblyTitle>TrapShack Tweak Utility</AssemblyTitle>
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
     <Description>Windows debloat, privacy and performance tweaks with full restore.</Description>
     <!-- startup speed: code is compiled ahead of time (ReadyToRun, set in build.ps1) and the program isn't compressed,
@@ -19,11 +22,17 @@
     <TieredPGO>true</TieredPGO>
     <!-- English only: leaves out the framework's translated error-message files, which keeps the program smaller -->
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <!-- the dry-run tests have their own project in tests\ and must not be compiled into the app -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);tests\**;dist\**</DefaultItemExcludes>
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="TrapShack.DryRunTests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Live CPU/GPU temperatures. Uses the PawnIO driver for CPU sensors; the app works without it. -->
-    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.*" />
+    <PackageReference Include="LibreHardwareMonitorLib" Version="0.9.6" />
   </ItemGroup>
 
   <ItemGroup>

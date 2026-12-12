@@ -12,8 +12,38 @@ public static partial class Catalog
 
     static void ClearExplorerBags()
     {
-        Registry.CurrentUser.DeleteSubKeyTree(ExplorerBags, false);
-        Registry.CurrentUser.DeleteSubKeyTree(ExplorerBagMru, false);
+        using var b = RegUtil.Base(RegistryHive.CurrentUser);
+        b.DeleteSubKeyTree(ExplorerBags, false);
+        b.DeleteSubKeyTree(ExplorerBagMru, false);
+    }
+
+    static string ExplorerBagsFile(string key) =>
+        System.IO.Path.Combine(Log.Dir, $"explorer-views-{System.IO.Path.GetFileName(key)}.reg");
+
+    /// <summary>Exports the folder views before they are cleared. Stops when an existing key couldn't be saved.</summary>
+    static void SaveExplorerBags()
+    {
+        System.IO.Directory.CreateDirectory(Log.Dir);
+        foreach (var key in new[] { ExplorerBags, ExplorerBagMru })
+        {
+            var file = ExplorerBagsFile(key);
+            System.IO.File.Delete(file);
+            if (!RegUtil.KeyExists(RegistryHive.CurrentUser, key)) continue;
+            var r = Shell.Run("reg.exe", $"export \"HKCU\\{key}\" \"{file}\" /y /reg:64", 60_000);
+            if (!r.Ok) throw new InvalidOperationException("Your folder views couldn't be saved, so nothing was changed: " + (r.Error + r.Output).Trim());
+        }
+    }
+
+    static void LoadExplorerBags()
+    {
+        foreach (var key in new[] { ExplorerBags, ExplorerBagMru })
+        {
+            var file = ExplorerBagsFile(key);
+            if (!System.IO.File.Exists(file)) continue;
+            var r = Shell.Run("reg.exe", $"import \"{file}\" /reg:64", 60_000);
+            if (!r.Ok) throw new InvalidOperationException("Your saved folder views couldn't be put back: " + (r.Error + r.Output).Trim());
+            System.IO.File.Delete(file);
+        }
     }
 
     /// <summary>Asked through PowerShell, so the answer is kept for a few minutes (see SlowCheck).</summary>
@@ -76,7 +106,7 @@ public static partial class Catalog
               new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\Privacy", "TailoredExperiencesWithDiagnosticDataEnabled", 0, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Speech_OneCore\\Settings\\OnlineSpeechPrivacy", "HasAccepted", 0, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Input\\TIPC", "Enabled", 0, RegistryValueKind.DWord, 1),
-              new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\InputPersonalization", "RestrictImplicitInkCollection", 1, RegistryValueKind.DWord, null),
+              new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\InputPersonalization", "RestrictImplicitInkCollection", 1, RegistryValueKind.DWord, 0),
               new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\InputPersonalization", "RestrictImplicitTextCollection", 1, RegistryValueKind.DWord, 0),
               new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\InputPersonalization\\TrainedDataStore", "HarvestContacts", 0, RegistryValueKind.DWord, 1),
               new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Personalization\\Settings", "AcceptedPrivacyPolicy", 0, RegistryValueKind.DWord, 1),
@@ -89,8 +119,8 @@ public static partial class Catalog
               new CustomAction(
                 "Windows Defender  →  automatic sample submission turned off (restore sets it back)",
                 isApplied: () => DefenderSampleConsent() == 2,
-                apply: () => { SlowCheck.Forget("defender.samples"); Shell.PowerShell("Set-MpPreference -SubmitSamplesConsent 2 -ErrorAction Stop", 60_000); },
-                revert: saved => { SlowCheck.Forget("defender.samples"); Shell.PowerShell($"Set-MpPreference -SubmitSamplesConsent {(int.TryParse(saved, out var n) ? n : 1)} -ErrorAction Stop", 60_000); },
+                apply: () => { SlowCheck.Forget("defender.samples"); Ps("Set-MpPreference -SubmitSamplesConsent 2 -ErrorAction Stop"); },
+                revert: saved => { SlowCheck.Forget("defender.samples"); Ps($"Set-MpPreference -SubmitSamplesConsent {(int.TryParse(saved, out var n) ? n : 1)} -ErrorAction Stop"); },
                 capture: () => DefenderSampleConsent()?.ToString(),
                 applicable: () => DefenderSampleConsent() != null)),
             detail: "Sets the diagnostic data policy to its lowest level, turns off tailored experiences, advertising ID, feedback prompts, handwriting and typing data collection and Defender automatic sample submission, and disables the telemetry and error reporting services. Windows Update keeps working. Restore removes each setting.");
@@ -100,16 +130,18 @@ public static partial class Catalog
             "Stops Explorer analysing folder contents, which can slow browsing.",
             Sometimes,
             L(new CustomAction(
-                "File Explorer  →  folder view types reset and set to the generic view (restore clears saved folder views)",
+                "File Explorer  →  folder views saved, then set to the generic view (restore brings your saved views back)",
                 isApplied: () => RegUtil.Read(RegistryHive.CurrentUser, ExplorerAllFolders, "FolderType") is string s && s == "NotSpecified",
                 apply: () =>
                 {
+                    SaveExplorerBags();
                     ClearExplorerBags();
-                    using var k = Registry.CurrentUser.CreateSubKey(ExplorerAllFolders);
+                    using var b = RegUtil.Base(RegistryHive.CurrentUser);
+                    using var k = b.CreateSubKey(ExplorerAllFolders);
                     k.SetValue("FolderType", "NotSpecified", RegistryValueKind.String);
                 },
-                revert: _ => ClearExplorerBags())),
-            detail: "Resets Explorer's saved folder views and sets every folder to the generic view. Warning: this also turns off Explorer's automatic grouping, and your per-folder view settings are cleared. Sign out and back in to finish.", signOut: true);
+                revert: _ => { ClearExplorerBags(); LoadExplorerBags(); })),
+            detail: "Resets Explorer's saved folder views and sets every folder to the generic view. Warning: this also turns off Explorer's automatic grouping, and your per-folder view settings are cleared. They are saved first and come back when you switch this off. Sign out and back in to finish.", signOut: true);
 
         yield return Once(Mk("extra.disk-cleanup", Category.Debloat, Essential,
             "Run Disk Cleanup",
@@ -132,7 +164,7 @@ public static partial class Catalog
             L(new CustomAction(
                 "Delete the contents of the user and Windows Temp folders (one-time)",
                 isApplied: () => false,
-                apply: () => Shell.PowerShell("Remove-Item -Path \"$Env:Temp\\*\" -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item -Path \"$Env:SystemRoot\\Temp\\*\" -Recurse -Force -ErrorAction SilentlyContinue", 600_000))),
+                apply: () => Shell.PowerShell("Get-ChildItem -LiteralPath $Env:Temp, \"$Env:SystemRoot\\Temp\" -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '.net' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; exit 0", 600_000))),
             detail: "Deletes the contents of your user Temp folder and the Windows Temp folder. Files that are in use are skipped. This cannot be undone.",
             confirm: "This deletes the contents of your Temp folders. Files in use are skipped. It cannot be undone."));
     }

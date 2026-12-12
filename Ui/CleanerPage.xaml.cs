@@ -24,12 +24,15 @@ public sealed class CleanRuleVM : Notify
     public CleanScan? Scan
     {
         get => _scan;
-        set { _scan = value; Raise(nameof(SizeText)); Raise(nameof(HasFound)); Raise(nameof(Sub)); }
+        set { _scan = value; _left = 0; Raise(nameof(SizeText)); Raise(nameof(HasFound)); Raise(nameof(Sub)); }
     }
+    int _left;
+    /// <summary>Things the last clean couldn't delete because a program was using them.</summary>
+    public int Left { get => _left; set { _left = value; Raise(nameof(SizeText)); Raise(nameof(Sub)); } }
     public long Bytes => _scan?.Bytes ?? 0;
     public bool HasFound => _scan is { Count: > 0 };
     public bool Scanned => _scan != null;
-    public string SizeText => _busy ? "…" : _scan == null ? "" : _scan.Count == 0 ? "Clean" : _scan.Bytes > 0 ? CleanScan.Format(_scan.Bytes) : $"{_scan.Count} items";
+    public string SizeText => _busy ? "…" : _scan == null ? "" : _left > 0 ? "In use" : _scan.Count == 0 ? "Clean" : _scan.Bytes > 0 ? CleanScan.Format(_scan.Bytes) : $"{_scan.Count} items";
 
     /// <summary>The line under the name: what the scan found.</summary>
     public string Sub
@@ -42,6 +45,7 @@ public sealed class CleanRuleVM : Notify
             if (_scan == null) return note ?? "Not scanned yet";
             if (note != null && _scan.Count > 0)
                 return (_scan.Files.Count == 1 ? "1 file" : $"{_scan.Files.Count:N0} files") + "  ·  " + "not ticked by default, games rebuild it";
+            if (_left > 0) return (_left == 1 ? "1 item is" : $"{_left:N0} items are") + " in use and couldn't be deleted";
             if (_scan.Count == 0) return "Nothing to clean";
             var parts = new List<string>();
             if (_scan.Files.Count > 0) parts.Add(_scan.Files.Count == 1 ? "1 file" : $"{_scan.Files.Count:N0} files");
@@ -66,11 +70,11 @@ public sealed class CleanCategoryVM : Notify
 
     public long Bytes => Rules.Where(r => r.Checked).Sum(r => r.Bytes);
     public bool Scanned => Rules.All(r => r.Scanned);
-    public bool HasFound => Rules.Any(r => r.HasFound);
+    public bool HasFound => Rules.Any(r => r.HasFound || r.Left > 0);
     public int Ticked => Rules.Count(r => r.Checked);
 
     /// <summary>The figure on the right of the list entry: the size found, or how many rules before a scan.</summary>
-    public string CountText => !Scanned ? $"{Rules.Count}" : HasFound ? (Bytes > 0 ? CleanScan.Format(Bytes) : $"{Rules.Where(r => r.Checked).Sum(r => r.Scan?.Count ?? 0)} items") : "Clean";
+    public string CountText => !Scanned ? $"{Rules.Count}" : Rules.All(r => !r.HasFound) && Rules.Any(r => r.Left > 0) ? "In use" : HasFound ? (Bytes > 0 ? CleanScan.Format(Bytes) : $"{Rules.Where(r => r.Checked).Sum(r => r.Scan?.Count ?? 0)} items") : "Clean";
     public void Refresh() { Raise(nameof(CountText)); }
 }
 
@@ -166,7 +170,7 @@ public partial class CleanerPage : UserControl
         EmptyList.ItemsSource = empty;
         EmptyList.Visibility = _showEmptyGroups && empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyToggle.Visibility = empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyToggle.Content = (_showEmptyGroups ? "Hide " : "Show ") + (empty.Count == 1 ? "1 program with nothing to clean" : $"{empty.Count} programs with nothing to clean");
+        EmptyToggle.Content = (_showEmptyGroups ? "Hide " : "Show ") + $"{empty.Count} with nothing to clean";
         RailTitle.Text = _scanned ? "WHERE THE SPACE IS" : $"{_all.Count} PROGRAMS AND AREAS";
 
         List<CleanRuleVM> rules;
@@ -183,7 +187,7 @@ public partial class CleanerPage : UserControl
         var hidden = 0;
         if (_scanned && !_showCleanRules && q.Length == 0)
         {
-            var visible = rules.Where(r => r.HasFound || !r.Scanned || r.IsBusy).ToList();
+            var visible = rules.Where(r => r.HasFound || r.Left > 0 || !r.Scanned || r.IsBusy).ToList();
             hidden = rules.Count - visible.Count;
             if (visible.Count > 0) rules = visible; else hidden = 0;   // a group with nothing found still shows its rules
         }
@@ -287,14 +291,14 @@ public partial class CleanerPage : UserControl
         if (found.Count == 0)
         {
             StateSize.Text = "";
-            StateRest.Text = "This PC is already clean";
+            StateRest.Text = Ticked.Any(r => r.Left > 0) ? "Cleaned, except what's in use" : "This PC is already clean";
             StateLine.Text = "Nothing to clean right now. Scan again any time.";
         }
         else
         {
             StateSize.Text = total > 0 ? CleanScan.Format(total) : $"{found.Sum(r => r.Scan!.Count)} items";
             StateRest.Text = " ready to clean";
-            StateLine.Text = $"{found.Sum(r => r.Scan!.Count):N0} items across {programs} program{(programs == 1 ? "" : "s")}  ·  close your browsers first for a full clean";
+            StateLine.Text = $"{found.Sum(r => r.Scan!.Count):N0} items across {programs} program{(programs == 1 ? "" : "s")}  ·  close open programs first for a full clean";
         }
         CleanText.Text = total > 0 ? $"Clean {CleanScan.Format(total)}" : "Clean";
         CleanBtn.IsEnabled = found.Count > 0;
@@ -381,39 +385,50 @@ public partial class CleanerPage : UserControl
         if (!Dialogs.Confirm(_host.Win, "Clean this PC?",
                 $"{files:N0} files ({CleanScan.Format(bytes)})" + (reg > 0 ? $" and {reg:N0} registry items" : "") +
                 $" from {queue.Count} rules will be deleted. Deleted files can't be brought back.\n\n" +
-                "Files that a running program is using are skipped. Close your browsers first for a full clean.", "Clean", "Cancel"))
+                (Running(queue) is { Length: > 0 } open ? $"Open right now: {open}. Close {(open.Contains(" and ") ? "them" : "it")} first for a full clean. Files in use are skipped."
+                    : "Files that a running program is using are skipped."), "Clean", "Cancel"))
             return;
 
         Begin("Cleaning");
         _host.Busy = true;
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
-        int count = 0; long freed = 0; var done = 0;
+        int count = 0, left = 0; long freed = 0; var done = 0; var note = "";
         try
         {
             // several rules at once; a file two rules both found is deleted (and counted) once
             var claimed = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
             foreach (var r in queue) r.IsBusy = true;
             StateLine.Text = $"Cleaning {queue.Count} rules…";
-            var progress = new Progress<(CleanRuleVM R, int C, long B)>(p =>
+            var progress = new Progress<(CleanRuleVM R, CleanResult Res)>(p =>
             {
-                count += p.C; freed += p.B; done++;
-                p.R.IsBusy = false; p.R.Scan = new CleanScan { Rule = p.R.Rule };
+                count += p.Res.Count; freed += p.Res.Bytes; left += p.Res.Left; done++;
+                p.R.IsBusy = false; p.R.Scan = new CleanScan { Rule = p.R.Rule }; p.R.Left = p.Res.Left;
                 StateSize.Text = CleanScan.Format(freed);
                 StateRest.Text = " freed so far";
                 StateLine.Text = $"Cleaned {done} of {queue.Count}: {p.R.Name}";
                 WorkBar.Value = (double)done / queue.Count;
                 foreach (var cat in _all) if (cat.Rules.Contains(p.R)) cat.Refresh();
             });
-            IProgress<(CleanRuleVM, int, long)> report = progress;
+            IProgress<(CleanRuleVM, CleanResult)> report = progress;
             var jobs = queue.Select(r => (Vm: r, Scan: r.Scan!)).ToList();
+            // registry items are saved first; if that fails they stay, and only the files are cleaned
+            if (reg > 0)
+            {
+                try { await Task.Run(() => RegBackup.CreateForCleaner(jobs.SelectMany(j => j.Scan.Registry).ToList()), token); }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    Log.Error("Cleaner registry backup failed: " + ex.Message);
+                    foreach (var j in jobs) j.Scan.Registry.Clear();
+                    note = " Registry items were left alone because they couldn't be backed up.";
+                }
+            }
             await Task.Run(() => Parallel.ForEach(jobs, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 3 }, j =>
             {
-                var (c, b) = CleanerEngine.Clean(j.Scan, token, claimed);
-                report.Report((j.Vm, c, b));
+                report.Report((j.Vm, CleanerEngine.Clean(j.Scan, token, claimed)));
             }), token);
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);   // let the last reports land
-            StateLineAfter = $"Cleaned {CleanScan.Format(freed)}: {count:N0} items removed. Scan again any time.";
+            StateLineAfter = $"Cleaned {CleanScan.Format(freed)}: {count:N0} items removed." + (left > 0 ? $" {left:N0} in use {(left == 1 ? "was" : "were")} skipped." : "") + note + " Scan again any time.";
         }
         catch (OperationCanceledException) { StateLineAfter = $"Stopped. {CleanScan.Format(freed)} freed, {count:N0} items removed before stopping."; }
         catch (Exception ex)
@@ -432,6 +447,26 @@ public partial class CleanerPage : UserControl
     }
 
     string StateLineAfter = "";
+
+    static readonly (string Process, string Name, string Area)[] Known =
+    {
+        ("chrome", "Chrome", "Google Chrome"), ("msedge", "Edge", "Microsoft Edge"), ("brave", "Brave", "Brave"), ("firefox", "Firefox", "Firefox"),
+        ("opera", "Opera", "Opera"), ("vivaldi", "Vivaldi", "Vivaldi"), ("discord", "Discord", "Discord"), ("steam", "Steam", "Steam"), ("spotify", "Spotify", "Spotify"),
+    };
+
+    /// <summary>The open programs these rules would clean, e.g. "Brave and Steam".</summary>
+    static string Running(List<CleanRuleVM> queue)
+    {
+        var names = new List<string>();
+        foreach (var (process, name, area) in Known)
+        {
+            if (!queue.Any(r => r.Rule.Name.StartsWith(area, StringComparison.OrdinalIgnoreCase))) continue;
+            var found = System.Diagnostics.Process.GetProcessesByName(process);
+            if (found.Length > 0) names.Add(name);
+            foreach (var p in found) p.Dispose();
+        }
+        return names.Count < 2 ? string.Concat(names) : string.Join(", ", names.SkipLast(1)) + " and " + names[^1];
+    }
 
     // ------------------------------------------------------------------------------------------ look
     void Begin(string what)

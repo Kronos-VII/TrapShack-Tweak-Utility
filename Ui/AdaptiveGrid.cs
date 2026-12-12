@@ -47,15 +47,16 @@ public sealed class AdaptiveGrid : Panel
     }
 
     /// <summary>
-    /// The cards of one row and how wide each is. A last row that isn't full spreads its cards across the whole width,
-    /// so there is never an empty gap at the end of a row.
+    /// The cards of one row and how wide each is. In a list of rows (<see cref="RowHeight"/> set) every card is one
+    /// column wide, so an odd last one isn't stretched; elsewhere a last row that isn't full spreads across the width.
     /// </summary>
     IEnumerable<(int Start, int Count, double Cell)> Rows(int total, int cols, double width)
     {
         for (var i = 0; i < total; i += cols)
         {
             var n = Math.Min(cols, total - i);
-            yield return (i, n, Math.Max(0, (width - Gap * (n - 1)) / n));
+            var across = RowHeight > 0 ? cols : n;
+            yield return (i, n, Math.Max(0, (width - Gap * (across - 1)) / across));
         }
     }
 

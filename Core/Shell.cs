@@ -12,10 +12,14 @@ public static class Shell
         public bool Ok => ExitCode == 0;
     }
 
+    /// <summary>The dry-run tests answer commands here instead of running them. Always null in the app itself.</summary>
+    internal static Func<string, string, Result>? DryRunner;
+
     public static Result Run(string file, string args, int timeoutMs = 120_000) => Run(file, args, timeoutMs, echo: true);
 
     static Result Run(string file, string args, int timeoutMs, bool echo)
     {
+        if (DryRunner != null) return DryRunner(Path.GetFileName(file), args);
         if (echo) Log.Echo($"> {Path.GetFileName(file)} {(args.Length > 160 ? args[..160] + "…" : args)}");
         var psi = new ProcessStartInfo(file, args)
         {
@@ -37,7 +41,12 @@ public static class Shell
             return new Result(-1, "", "Timed out");
         }
 
-        var result = new Result(p.ExitCode, stdout.Result, stderr.Result);
+        // A program can leave a helper running that still holds its output open (installers do). Waiting for that helper
+        // would hang, so what was printed is collected for a few seconds at most once the program itself has finished.
+        var finished = Task.WaitAll(new Task[] { stdout, stderr }, 5_000);
+        var result = new Result(p.ExitCode,
+            finished || stdout.IsCompletedSuccessfully ? stdout.Result : "",
+            finished || stderr.IsCompletedSuccessfully ? stderr.Result : "");
         EchoOutput(result);
         return result;
     }
@@ -55,29 +64,39 @@ public static class Shell
     /// <summary>Runs a Windows PowerShell 5.1 script (always present on Windows 10/11).</summary>
     public static Result PowerShell(string script, int timeoutMs = 300_000)
     {
+        if (DryRunner != null) return DryRunner("powershell.exe", script);
         var full = "$ProgressPreference='SilentlyContinue'\n" + script;
-        var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(full));
         foreach (var line in script.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(8))
             Log.Echo("PS> " + (line.Trim().Length > 150 ? line.Trim()[..150] + "…" : line.Trim()));
         return Run("powershell.exe",
-            $"-NoProfile -NonInteractive -ExecutionPolicy Bypass -OutputFormat Text -EncodedCommand {encoded}", timeoutMs, echo: false);
+            "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -OutputFormat Text -Command " + Quote(full), timeoutMs, echo: false);
     }
 
+    /// <summary>
+    /// One argument in quotes, the way Windows programs read it. Commands are passed as plain, readable text (never
+    /// encoded), so security programs can see what TrapShack runs instead of having to guess.
+    /// </summary>
+    public static string Quote(string arg) =>
+        "\"" + System.Text.RegularExpressions.Regex.Replace(arg, @"(\\*)(""|\z)", m => m.Groups[1].Value + m.Groups[1].Value + (m.Groups[2].Length > 0 ? "\\\"" : "")) + "\"";
+
     public static void KillProcess(string imageName) =>
-        Run("taskkill.exe", $"/f /im {imageName}", 15_000);
+        Run("taskkill.exe", $"/f /im \"{imageName}\"", 15_000);
 }
 
 public static class Log
 {
     static readonly object Gate = new();
 
-    public static readonly string Dir = Path.Combine(
+    /// <summary>Where the undo backups, settings and log live. Only the dry-run tests point it elsewhere.</summary>
+    public static string Dir { get; internal set; } = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "TrapShack");
 
     public static string FilePath => Path.Combine(Dir, "trapshack.log");
 
     public static void Info(string message) { Write("INFO ", message); Echo(message); }
     public static void Error(string message) { Write("ERROR", message); Echo("! " + message); }
+    /// <summary>Only into the log file, not the in-app console.</summary>
+    public static void Quiet(string message) => Write("INFO ", message);
 
     /// <summary>Lines for the in-app console. Raised on whatever thread wrote them.</summary>
     public static event Action<string>? Console;

@@ -1,3 +1,5 @@
+using System.Security;
+
 namespace TrapShack.Core;
 
 /// <summary>Applies, detects and reverts tweaks. All methods are blocking: call them off the UI thread.</summary>
@@ -6,6 +8,10 @@ public sealed class TweakEngine
     public StateStore State { get; } = new();
 
     static string Key(Tweak t, int index) => $"{t.Id}/{index}";
+
+    /// <summary>The parts of a tweak that apply to this PC, each with its place in the tweak's own list (its undo key).</summary>
+    static List<(TweakAction Action, int Index)> ApplicableActions(Tweak t) =>
+        t.Actions.Select((a, i) => (Action: a, Index: i)).Where(x => x.Action.IsApplicable()).ToList();
 
     /// <summary>
     /// A tweak is "on" when every action that applies to this PC is currently in effect.
@@ -22,55 +28,78 @@ public sealed class TweakEngine
     /// <summary>True when TrapShack itself changed this tweak (so there is a backup to restore from).</summary>
     public bool HasBackup(Tweak t) => State.HasPrefix(t.Id + "/");
 
+    /// <summary>One plain sentence about where a tweak stands, for its details panel.</summary>
+    public static string StatusText(bool available, bool oneShot, bool on, bool saved) =>
+        oneShot ? "Status: a one-time action. It only runs when you press its button."
+        : on ? saved ? "Status: on. Your original setting is saved, so switching it off puts it back."
+                     : "Status: on already, before TrapShack. Switching it off sets Windows' own default."
+        : !available ? "Status: not available on this PC, so it's locked."
+        : saved ? "Status: off. Windows or another program changed it back after TrapShack switched it on."
+        : "Status: off. Nothing has been changed.";
+
     /// <summary>
     /// Applies every action. If anything fails, everything this call already touched is put back,
-    /// so a tweak is never left half-applied.
+    /// so a tweak is never left half-applied. Applying twice is safe: parts already in effect are left alone.
     /// </summary>
     public void Apply(Tweak t, Action<int>? onStep = null)
     {
         Log.Info($"Apply {t.Id}");
-        var touched = new List<(int Index, TweakAction Action)>();
+        var actions = ApplicableActions(t);
+        if (actions.Count == 0) throw new TweakException("This doesn't apply to your PC, so nothing was changed.");
+        RequireAdmin(actions.Select(x => x.Action));
+
+        var touched = new List<int>();
         var ordinal = 0;
         // Written to disk before anything changes and removed when done: if the PC or the app goes down mid-way,
         // the next start knows which setting may be half-applied and offers to put it back.
         State.Set(PendingKey, t.Id);
         try
         {
-            for (var i = 0; i < t.Actions.Count; i++)
+            foreach (var (action, i) in actions)
             {
-                var action = t.Actions[i];
-                if (!action.IsApplicable()) continue;
                 onStep?.Invoke(ordinal++);
-
                 var key = Key(t, i);
-                if (!State.Has(key))
+                if (action.IsApplied())
                 {
-                    // If this part is already in the tweaked state (you set it yourself, Windows ships that way, or
-                    // another setting that shares the value is on), TrapShack doesn't change it, and undoing must not
-                    // change it either. That is remembered as AlreadySet, and Revert leaves the part alone.
-                    State.Set(key, action.IsApplied() ? AlreadySet : (action.Capture() ?? ""));
+                    // Already in the tweaked state (you set it yourself, Windows ships that way, or another setting that
+                    // shares the value is on): TrapShack changes nothing, and undoing must not change it either.
+                    if (!State.Has(key)) State.SetOriginal(key, AlreadySet);
+                    continue;
                 }
-                touched.Add((i, action));
+
+                // A part that was "already set" last time but isn't any more has a new original worth keeping.
+                if (!State.Has(key) || State.Get(key) == AlreadySet) State.SetOriginal(key, action.Capture() ?? "");
+                touched.Add(i);
                 action.Apply();
             }
         }
         catch (Exception ex)
         {
             Log.Error($"Apply {t.Id} failed: {ex.Message}. Rolling back.");
-            for (var n = touched.Count - 1; n >= 0; n--)
-            {
-                var (index, action) = touched[n];
-                try
-                {
-                    var saved = State.Get(Key(t, index));
-                    if (saved != AlreadySet) action.Revert(string.IsNullOrEmpty(saved) ? null : saved);
-                }
-                catch (Exception rex) { Log.Error($"Rollback of {t.Id}/{index} failed: {rex.Message}"); }
-                State.Remove(Key(t, index));
-            }
-            throw;
+            for (var n = touched.Count - 1; n >= 0; n--) TryPutBack(t, touched[n]);
+            // parts that were already set and not touched need no record of a tweak that didn't go through
+            if (touched.Count == 0 || actions.All(x => State.Get(Key(t, x.Index)) is null or AlreadySet)) State.RemovePrefix(t.Id + "/");
+            throw Friendly(ex);
         }
         finally { State.Remove(PendingKey); }
+    }
+
+    /// <summary>Puts one part back to its saved original. The backup is only forgotten once that worked.</summary>
+    bool TryPutBack(Tweak t, int index)
+    {
+        var key = Key(t, index);
+        var saved = State.Get(key);
+        try
+        {
+            if (saved != AlreadySet) t.Actions[index].Revert(string.IsNullOrEmpty(saved) ? null : saved);
+            State.Remove(key);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Log.Error($"Putting back {t.Id}/{index} failed: {ex.Message}");
+            return false;
+        }
     }
 
     /// <summary>
@@ -80,14 +109,7 @@ public sealed class TweakEngine
     public void RevertSaved(Tweak t)
     {
         for (var i = t.Actions.Count - 1; i >= 0; i--)
-        {
-            var key = Key(t, i);
-            if (!State.Has(key)) continue;
-            var saved = State.Get(key);
-            try { if (saved != AlreadySet) t.Actions[i].Revert(string.IsNullOrEmpty(saved) ? null : saved); }
-            catch (Exception ex) { Log.Error($"Putting back {t.Id}/{i} failed: {ex.Message}"); }
-            State.Remove(key);
-        }
+            if (State.Has(Key(t, i))) TryPutBack(t, i);
     }
 
     /// <summary>
@@ -99,26 +121,74 @@ public sealed class TweakEngine
     /// <summary>State key holding the id of a setting that was being applied when the app last stopped.</summary>
     public const string PendingKey = "app.pending-apply";
 
-    /// <summary>Restores the original state. Returns a hint to show the user when manual steps remain.</summary>
+    /// <summary>
+    /// Restores the original state. Safe to call when the tweak was never applied: parts that aren't in effect and have
+    /// no saved original are left alone. A part that fails doesn't stop the others, and keeps its backup for another try.
+    /// Returns a hint to show the user when there's something to know.
+    /// </summary>
     public string? Revert(Tweak t, Action<int>? onStep = null)
     {
         Log.Info($"Revert {t.Id}");
+        var actions = ApplicableActions(t);
+        RequireAdmin(actions.Select(x => x.Action));
+
         var ordinal = 0;
-        for (var i = 0; i < t.Actions.Count; i++)
+        var restored = 0;
+        var leftAlone = 0;
+        var errors = new List<string>();
+        for (var n = actions.Count - 1; n >= 0; n--)   // last change first, the reverse of applying
         {
-            var action = t.Actions[i];
-            if (!action.IsApplicable()) continue;
+            var (action, index) = actions[n];
             onStep?.Invoke(ordinal++);
-
-            var saved = State.Get(Key(t, i));
-            // this part was already like this before TrapShack touched it: leave it exactly as it is
-            if (saved == AlreadySet) continue;
-            action.Revert(string.IsNullOrEmpty(saved) ? null : saved);
+            var key = Key(t, index);
+            var saved = State.Get(key);
+            try
+            {
+                if (saved == AlreadySet) leftAlone++;                          // like this before TrapShack: leave it exactly as it is
+                else if (saved != null || action.IsApplied())                  // without either there is nothing to undo
+                {
+                    action.Revert(string.IsNullOrEmpty(saved) ? null : saved);
+                    restored++;
+                }
+                State.Remove(key);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"Undo {t.Id}/{index} failed: {ex.Message}");
+                errors.Add(Friendly(ex).Message);
+            }
         }
-        State.RemovePrefix(t.Id + "/");
 
-        return t.StoreRestore
-            ? "These apps were removed from Windows itself. To get them back, reinstall them from the Microsoft Store."
-            : null;
+        if (errors.Count > 0)
+            throw new TweakException(errors.Count == actions.Count
+                ? errors[0]
+                : $"{restored} of {actions.Count} changes were put back. The rest failed, and their backups are kept so you can try again: {errors[0]}");
+
+        State.RemovePrefix(t.Id + "/");
+        if (t.StoreRestore) return "These apps were removed from Windows itself. To get them back, reinstall them from the Microsoft Store.";
+        if (restored == 0 && leftAlone > 0)
+            return "This was already set before TrapShack (or by another switch that shares it), so it was left as it is. Switch it off once more to set Windows' default.";
+        return null;
     }
+
+    static void RequireAdmin(IEnumerable<TweakAction> actions)
+    {
+        if (!Privileges.IsAdmin && actions.Any(a => a.NeedsAdmin))
+            throw new TweakException("This needs administrator rights, so nothing was changed. Close TrapShack, right-click it and choose Run as administrator.");
+    }
+
+    /// <summary>Turns Windows' own error into a sentence that says what to do. The original goes to the log.</summary>
+    static TweakException Friendly(Exception ex) => ex switch
+    {
+        TweakException t => t,
+        UnauthorizedAccessException or SecurityException => new TweakException(
+            "Windows refused access. The setting may be protected by Windows, your antivirus or a work policy.", ex),
+        _ => new TweakException(ex.Message, ex),
+    };
+}
+
+/// <summary>An apply or undo that didn't work, with a message meant for the user.</summary>
+public sealed class TweakException : Exception
+{
+    public TweakException(string message, Exception? inner = null) : base(message, inner) { }
 }

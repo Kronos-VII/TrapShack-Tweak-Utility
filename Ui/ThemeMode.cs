@@ -13,7 +13,7 @@ public static class ThemeMode
     static readonly string[] BaseKeys =
     {
         "BgBrush", "SidebarBrush", "CardBrush", "CardHoverBrush", "BorderBrushSoft",
-        "TextBrush", "MutedBrush", "FaintBrush", "AmberBrush", "GreenBrush", "TrackBrush",
+        "TextBrush", "MutedBrush", "FaintBrush", "AmberBrush", "GreenBrush", "HotBrush", "TrackBrush",
     };
 
     static Dictionary<string, Color>? _dark;   // the original (dark) value of every themed key
@@ -27,6 +27,10 @@ public static class ThemeMode
         foreach (var (key, dark) in _dark)
         {
             var c = light ? Map(dark) : dark;
+            // the two quieter text colours: dark enough to read easily on the light greys
+            if (light && key == "MutedBrush") c = Color.FromRgb(0x4E, 0x4E, 0x5A);
+            if (light && key == "FaintBrush") c = Color.FromRgb(0x62, 0x62, 0x6E);
+            if (light && key == "HotBrush") c = Color.FromRgb(0xC8, 0x1E, 0x2A);
             if (key.StartsWith("InkC_")) res[key] = c;
             else { var b = new SolidColorBrush(c); b.Freeze(); res[key] = b; }
         }
@@ -63,6 +67,7 @@ public static class ThemeMode
         double nl;
         if (l < 0.12) nl = 0.82 + l * 0.9;                 // page, sidebar, cards: 0.82 .. 0.93
         else if (l < 0.35) nl = 0.80 - (l - 0.12) * 1.1;   // borders and tracks: a step darker than the cards
+        else if (s > 0.5 && c.A == 255) nl = 0.28;         // green and amber text: dark enough to read on grey
         else nl = Math.Clamp(1.04 - l, 0.08, 0.62);        // text and icons: light becomes dark
         var sat = l < 0.35 ? Math.Min(s, 0.35) : s;
         var o = FromHsl(h, sat, Math.Clamp(nl, 0, 1));

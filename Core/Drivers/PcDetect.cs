@@ -27,7 +27,7 @@ $dev = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.DeviceID -and $_.Pr
     id = ""$($_.DeviceID)""; name = ""$($_.Name)""; cls = ""$($_.PNPClass)""; mfr = ""$($_.Manufacturer)""
     hw = @($_.HardwareID | Where-Object { $_ }); compat = @($_.CompatibleID | Where-Object { $_ }); err = [int]$_.ConfigManagerErrorCode
     ver = $(if ($d) { ""$($d.DriverVersion)"" } else { '' })
-    date = $(if ($d -and $d.DriverDate) { $d.DriverDate.ToString('yyyy-MM-dd', $inv) } else { '' })
+    date = $(if ($d -and $d.DriverDate) { $d.DriverDate.ToUniversalTime().ToString('yyyy-MM-dd', $inv) } else { '' })
     prov = $(if ($d) { ""$($d.DriverProviderName)"" } else { '' })
     inf = $(if ($d) { ""$($d.InfName)"" } else { '' })
   } })
@@ -35,7 +35,7 @@ $dev = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.DeviceID -and $_.Pr
   maker = ""$($cs.Manufacturer)"".Trim(); model = ""$($cs.Model)"".Trim(); family = ""$($cs.SystemFamily)"".Trim(); version = ""$($prod.Version)"".Trim()
   pcType = [int]$cs.PCSystemType; chassis = $chassis; battery = $bat
   boardMaker = ""$($b.Manufacturer)"".Trim(); board = ""$($b.Product)"".Trim()
-  biosVer = ""$($bios.SMBIOSBIOSVersion)"".Trim(); biosDate = $(try { $bios.ReleaseDate.ToString('yyyy-MM-dd', $inv) } catch { '' })
+  biosVer = ""$($bios.SMBIOSBIOSVersion)"".Trim(); biosDate = $(try { $bios.ReleaseDate.ToUniversalTime().ToString('yyyy-MM-dd', $inv) } catch { '' })
   cpu = ""$($cpu.Name)"".Trim(); cpuMaker = ""$($cpu.Manufacturer)"".Trim()
   gpu = $gpu
   os = ""$($os.Caption)"".Replace('Microsoft ', '').Trim(); build = ""$($cv.CurrentBuild).$($cv.UBR)""; display = ""$($cv.DisplayVersion)""

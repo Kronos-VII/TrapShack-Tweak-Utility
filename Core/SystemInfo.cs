@@ -2,7 +2,6 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
-using TrapShack.Tweaks;
 using Microsoft.Win32;
 
 namespace TrapShack.Core;
@@ -10,22 +9,22 @@ namespace TrapShack.Core;
 /// <summary>Everything TrapShack learns about the PC so it can recommend the right tweaks.</summary>
 public sealed class SystemInfo
 {
-    public static SystemInfo Current { get; private set; } = new();
+    public static SystemInfo Current { get; internal set; } = new();
 
     const string NtKey = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
 
-    public string OsName { get; private set; } = "Windows";
-    public string EditionId { get; private set; } = "";
-    public string DisplayVersion { get; private set; } = "";
-    public int Build { get; private set; }
-    public int Ubr { get; private set; }
+    public string OsName { get; internal set; } = "Windows";
+    public string EditionId { get; internal set; } = "";
+    public string DisplayVersion { get; internal set; } = "";
+    public int Build { get; internal set; }
+    public int Ubr { get; internal set; }
 
-    public ulong RamKb { get; private set; }
+    public ulong RamKb { get; internal set; }
     public double RamGb => RamKb / 1024.0 / 1024.0;
-    public string Cpu { get; private set; } = "Unknown CPU";
+    public string Cpu { get; internal set; } = "Unknown CPU";
     /// <summary>"GenuineIntel", "AuthenticAMD", ...</summary>
-    public string CpuVendor { get; private set; } = "";
-    public List<string> Gpus { get; private set; } = new();
+    public string CpuVendor { get; internal set; } = "";
+    public List<string> Gpus { get; internal set; } = new();
 
     public bool IsIntelCpu => CpuVendor.Contains("Intel", StringComparison.OrdinalIgnoreCase);
     public bool IsAmdCpu => CpuVendor.Contains("AMD", StringComparison.OrdinalIgnoreCase);
@@ -33,10 +32,10 @@ public sealed class SystemInfo
     public bool HasX3D => Cpu.Contains("X3D", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Ryzen X3D chips with two core dies (7900X3D, 7950X3D, 9900X3D, 9950X3D): only one die has the 3D V-Cache, and
+    /// Ryzen X3D chips with two core dies (7900X3D, 7950X3D, 9900X3D, 9950X3D and the laptop 7945HX3D, 9955HX3D): only one die has the 3D V-Cache, and
     /// AMD's driver parks the other one while a game runs.
     /// </summary>
-    public bool HasDualCcdX3D => HasX3D && System.Text.RegularExpressions.Regex.IsMatch(Cpu, @"\b[79]9[05]0X3D\b", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+    public bool HasDualCcdX3D => HasX3D && Regex.IsMatch(Cpu, @"\b[79]9[05]0X3D2?\b|\b[79]9[45]5HX3D\b", RegexOptions.IgnoreCase);
     public string CpuBrand => IsIntelCpu ? "Intel" : IsAmdCpu ? "AMD" : "Other";
 
     public bool HasNvidiaGpu => Gpus.Any(g => g.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
@@ -51,24 +50,25 @@ public sealed class SystemInfo
         Regex.IsMatch(g, @"NVIDIA.*\b(RTX|GTX\s*16|GTX\s*10)", RegexOptions.IgnoreCase));
     /// <summary>AMD Radeon RX 5000 series and newer.</summary>
     public bool HasAmdHagsCapable => Gpus.Any(g => Regex.IsMatch(g, @"\bRX\s?([5-9])\d{3}", RegexOptions.IgnoreCase));
-    public bool IsLaptop { get; private set; }
+    public bool IsLaptop { get; internal set; }
+    /// <summary>Less than 16 GB of memory (a 16 GB PC reports a little under 16).</summary>
+    public bool IsLowRam => RamKb > 0 && RamGb < 15;
 
     /// <summary>
     /// The name of an installed or running app that manages process priorities in real time while you play
     /// (Process Lasso, CPUCores), or null. Apply recommended then leaves Game Mode as it is, so the two never pull the
     /// same games in different directions.
     /// </summary>
-    public string? PriorityManager { get; private set; }
-    public bool IsVirtualMachine { get; private set; }
-    public bool DomainJoined { get; private set; }
+    public string? PriorityManager { get; internal set; }
+    public bool IsVirtualMachine { get; internal set; }
+    public bool DomainJoined { get; internal set; }
 
     public bool EdgeInstalled { get; set; }
     public bool BraveInstalled { get; set; }
-    public bool OneDriveInstalled => OneDriveOps.IsInstalled();
-    public bool DocumentsInOneDrive { get; private set; }
+    public bool DocumentsInOneDrive { get; internal set; }
 
     /// <summary>Null until the slow probe has run (or if it could not tell).</summary>
-    public bool? SystemDriveIsSsd { get; private set; }
+    public bool? SystemDriveIsSsd { get; internal set; }
     /// <summary>"Enabled", "Disabled" or null when the Recall feature does not exist on this PC.</summary>
     public string? RecallFeatureState { get; set; }
 
@@ -110,7 +110,7 @@ public sealed class SystemInfo
         var model = RegUtil.ReadString(RegistryHive.LocalMachine, @"HARDWARE\DESCRIPTION\System\BIOS", "SystemProductName") ?? "";
         s.IsVirtualMachine = Regex.IsMatch(maker + " " + model, "virtual|vmware|qemu|kvm|xen|parallels", RegexOptions.IgnoreCase);
 
-        s.IsLaptop = GetSystemPowerStatus(out var power) && power.BatteryFlag != 128 && power.BatteryFlag != 255;
+        s.IsLaptop = DetectLaptop();
 
         var domain = RegUtil.ReadString(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters", "Domain");
         s.DomainJoined = !string.IsNullOrWhiteSpace(domain);
@@ -168,8 +168,39 @@ public sealed class SystemInfo
     {
         SystemDriveIsSsd = ssd;
         RecallFeatureState = recall;
-        Gpus = Gpus.Concat(gpus).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        UseGpuList(gpus);
     }
+
+    /// <summary>
+    /// Windows' device list plus the cards driving a screen right now. It replaces the first quick look at the driver
+    /// keys, because those still name graphics cards that were taken out long ago.
+    /// </summary>
+    void UseGpuList(IEnumerable<string> fromWindows)
+    {
+        var names = fromWindows.ToList();
+        if (names.Count > 0) Gpus = names.Concat(ActiveDisplayAdapters()).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>
+    /// Windows' own idea of what kind of PC this is. The battery alone isn't enough: a desktop on a USB-connected UPS
+    /// reports one too.
+    /// </summary>
+    static bool DetectLaptop()
+    {
+        try
+        {
+            switch (PowerDeterminePlatformRoleEx(2))
+            {
+                case 2 or 8: return true;                        // mobile, slate
+                case 1 or 3 or 4 or 5 or 6 or 7: return false;   // desktop, workstation, servers
+            }
+        }
+        catch { /* fall back to the battery */ }
+        return GetSystemPowerStatus(out var power) && power.BatteryFlag != 128 && power.BatteryFlag != 255;
+    }
+
+    [DllImport("powrprof.dll")]
+    static extern int PowerDeterminePlatformRoleEx(uint version);
 
     /// <summary>Slower checks (PowerShell). Safe to call from a background thread.</summary>
     public void ProbeSlow()
@@ -181,7 +212,10 @@ $disk = $null
 try {
   $letter = $env:SystemDrive.TrimEnd(':')
   $part = Get-Partition -DriveLetter $letter -ErrorAction Stop
-  $disk = (Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.DeviceId -eq [string]$part.DiskNumber } | Select-Object -First 1).MediaType
+  $phys = Get-PhysicalDisk -ErrorAction Stop | Where-Object { $_.DeviceId -eq [string]$part.DiskNumber } | Select-Object -First 1
+  $disk = [string]$phys.MediaType
+  # some drives don't say what they are; everything on the NVMe bus is an SSD
+  if ($disk -ne 'SSD' -and $disk -ne 'HDD' -and [string]$phys.BusType -eq 'NVMe') { $disk = 'SSD' }
 } catch {}
 $recall = $null
 if (" + (Is24H2OrNewer ? "$true" : "$false") + @") {
@@ -198,7 +232,7 @@ try { $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEac
             using var doc = JsonDocument.Parse(json[start..]);
 
             var disk = doc.RootElement.TryGetProperty("disk", out var d) ? d.GetString() : null;
-            SystemDriveIsSsd = disk switch { "SSD" => true, "HDD" => false, _ => null };
+            SystemDriveIsSsd = disk switch { "SSD" or "SCM" => true, "HDD" => false, _ => null };
 
             var recall = doc.RootElement.TryGetProperty("recall", out var rc) ? rc.GetString() : null;
             RecallFeatureState = string.IsNullOrWhiteSpace(recall) ? null : recall;
@@ -210,7 +244,7 @@ try { $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEac
                     .Where(n => !string.IsNullOrWhiteSpace(n) && !n!.Contains("Basic", StringComparison.OrdinalIgnoreCase)
                                 && !n.Contains("Remote", StringComparison.OrdinalIgnoreCase))
                     .Select(n => n!.Trim());
-                Gpus = Gpus.Concat(names).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+                UseGpuList(names);
             }
         }
         catch (Exception ex) { Log.Error("Hardware probe failed: " + ex.Message); }
@@ -239,7 +273,15 @@ try { $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEac
         }
         catch { /* best effort */ }
 
-        // second source: the display adapters Windows is driving right now (works even when the registry keys are locked)
+        // second source: works even when the registry keys are locked
+        list.AddRange(ActiveDisplayAdapters());
+        return list.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+    }
+
+    /// <summary>The display adapters Windows is driving right now.</summary>
+    static List<string> ActiveDisplayAdapters()
+    {
+        var list = new List<string>();
         try
         {
             var dd = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };

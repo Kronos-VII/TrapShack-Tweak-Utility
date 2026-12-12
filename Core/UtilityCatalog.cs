@@ -23,7 +23,7 @@ public sealed record WinTool(string Name, string Glyph, string Target, string? A
 public static class UtilityCatalog
 {
     const string PS = "powershell.exe";
-    static string Ps(string script) => "-NoProfile -NonInteractive -ExecutionPolicy Bypass -Command \"" + script.Replace("\"", "\\\"") + "\"";
+    static string Ps(string script) => "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -Command \"" + script.Replace("\"", "\\\"") + "\"";
 
     public static readonly (string Name, string Glyph, string Blurb)[] Sections =
     {

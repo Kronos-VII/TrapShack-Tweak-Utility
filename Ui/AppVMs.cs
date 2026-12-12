@@ -124,7 +124,6 @@ public sealed class AppCardVM : Notify
     public string Package => Def.Winget;
     public string Group => Def.Group;
     public bool IsDep => Def.Dep;
-    public string ArchLabel => Def.Id.EndsWith("-x64") ? "64-bit" : Def.Id.EndsWith("-x86") ? "32-bit" : "";
 
     public double CardW { get => _cardW; set => Set(ref _cardW, value); }
 
@@ -159,7 +158,6 @@ public sealed class AppCardVM : Notify
     public Visibility ShowInstalled => _installed ? Visibility.Visible : Visibility.Collapsed;
     public Visibility FailedVisible => _failed ? Visibility.Visible : Visibility.Collapsed;
     public bool CanUninstall => _installed && !Def.Dep && !_busy;
-    public Visibility UninstallVisible => Def.Dep ? Visibility.Collapsed : Visibility.Visible;
 
     public bool Matches(string q) =>
         q.Length == 0 || Def.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ||
@@ -314,13 +312,6 @@ public sealed class WinAppVM : Notify
 
     public bool Matches(string q) =>
         q.Length == 0 || Def.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || Def.Desc.Contains(q, StringComparison.OrdinalIgnoreCase);
-}
-
-public sealed class WinSectionVM
-{
-    public string Title { get; init; } = "";
-    public List<WinAppVM> Items { get; init; } = new();
-    public string Counter => Items.Count == 1 ? "1 app" : Items.Count + " apps";
 }
 
 /// <summary>Picks an icon and a colour for each Windows app. The icons are plain Windows icon characters, not logos.</summary>

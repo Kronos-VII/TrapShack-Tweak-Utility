@@ -16,6 +16,7 @@ public partial class MainWindow
 {
     readonly DispatcherTimer _liveTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     bool _liveHooked, _homeAllDone;
+    int _liveSkip;
 
     void HookHomeLive()
     {
@@ -35,14 +36,18 @@ public partial class MainWindow
     {
         if (HomeRing.Effect is not DropShadowEffect fx) return;
         if (fx.IsFrozen) { fx = fx.Clone(); HomeRing.Effect = fx; }
-        fx.Color = _homeAllDone ? Color.FromRgb(0x3D, 0xD6, 0x8C)
-                 : TryFindResource("AccentColor") is Color c ? c : Color.FromRgb(0xE5, 0x21, 0x3B);
+        fx.Color = _homeAllDone ? ThemeGreen : Ui.AccentTheme.Current;
     }
+
+    /// <summary>The theme's own green (it differs between dark and light).</summary>
+    Color ThemeGreen => (TryFindResource("GreenBrush") as SolidColorBrush)?.Color ?? Colors.Green;
 
     async Task LiveTickAsync()
     {
         if (!HomePanel.IsVisible) { _liveTimer.Stop(); return; }
         if (WindowState == WindowState.Minimized) return;
+        // while another window is in front (a game, say), the figures update every 10 seconds instead of every 2
+        if (!IsActive && ++_liveSkip % 5 != 0) return;
         var r = await MonitorPanel.ReadOnceAsync();
         if (!HomePanel.IsVisible) return;
         if (r == null)

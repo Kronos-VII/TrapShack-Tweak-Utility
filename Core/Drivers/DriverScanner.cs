@@ -157,6 +157,8 @@ public static class DriverScanner
     public static DeviceInfo? Match(List<DeviceInfo> devices, string hardwareId)
     {
         if (string.IsNullOrWhiteSpace(hardwareId)) return null;
+        // two of the same device: the one without a driver is the one that needs it
+        devices = devices.OrderBy(d => d.ProblemCode == 28 ? 0 : 1).ToList();
         return devices.FirstOrDefault(d => d.HardwareIds.Any(id => id.Equals(hardwareId, StringComparison.OrdinalIgnoreCase)))
             ?? devices.FirstOrDefault(d => d.CompatibleIds.Any(id => id.Equals(hardwareId, StringComparison.OrdinalIgnoreCase)));
     }

@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Text;
 
 namespace TrapShack.Core;
 
@@ -55,7 +54,7 @@ exit $LASTEXITCODE
         {
             if (Running) { Log.Info("Disk Cleanup is already running; not starting another"); return false; }
             var psi = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -NonInteractive -ExecutionPolicy Bypass -EncodedCommand " + Convert.ToBase64String(Encoding.Unicode.GetBytes(Script)))
+                "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -Command " + Shell.Quote(Script))
             {
                 UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,
             };

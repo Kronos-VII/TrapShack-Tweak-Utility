@@ -151,7 +151,7 @@ public static partial class Catalog
         yield return Mk("opt.gaming-touch-keyboard-service", Category.Performance, "System services",
             "Set Touch Keyboard and Handwriting Panel Service to Disabled",
             "Manages the Windows Input Experience including touch keyboard, pen/stylus input, handwriting panel, emoji panel (Win+.), and Xbox controller…",
-            s => s.IsLaptop ? Verdict.Warn("On a laptop or tablet this can break the touch keyboard, handwriting and the emoji panel (Win+.).") : Verdict.Rec(),
+            s => s.IsLaptop ? Verdict.Warn("On a laptop or tablet this can break the touch keyboard, handwriting and the emoji panel (Win+.).") : Verdict.Warn("Can stop you typing in Start, Search and Store apps on some Windows versions."),
             L(new ServiceAction("TabletInputService", "disabled", "demand")),
             detail: "Manages the Windows Input Experience including touch keyboard, pen/stylus input, handwriting panel, emoji panel (Win+.), and Xbox controller keyboard. Disabling will break all virtual/software keyboard input but is safe on desktop systems without touchscreen, pen, or gamepad. Part of the recommended set. Restore puts the service back to its original startup type.");
 

@@ -292,7 +292,7 @@ public static partial class Catalog
             "Hide most used apps in Start",
             "Your most launched apps no longer appear at the top of All apps.",
             s => !s.IsWindows11 ? Verdict.No("This setting only exists on Windows 11.") : Verdict.Rec(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start", @"ShowFrequentList", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start", @"ShowFrequentList", 0, RegistryValueKind.DWord, 0)),
             detail: "Your most launched apps no longer appear at the top of All apps. About this setting: Display your frequently launched applications at the top of the All Apps list for quick access.");
 
         yield return Mk("cz.start-show-recommended-files", Category.Customize, "Start menu",
@@ -512,7 +512,7 @@ public static partial class Catalog
             "Don't show the full path in the title bar",
             "Explorer windows show only the folder name in the title bar.",
             s => Verdict.Opt(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState", @"FullPath", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState", @"FullPath", 0, RegistryValueKind.DWord, 0)),
             detail: "Explorer windows show only the folder name in the title bar. About this setting: Shows complete directory path in window title instead of folder name only.");
 
         yield return Mk("cz.explorer-customization-hide-empty-drives", Category.Customize, "File Explorer",
@@ -568,7 +568,7 @@ public static partial class Catalog
             "Don't colour encrypted or compressed files",
             "Encrypted (green) and compressed (blue) files use normal colours.",
             s => Verdict.Opt(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ShowEncryptCompressedColor", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ShowEncryptCompressedColor", 0)),
             detail: "Encrypted (green) and compressed (blue) files use normal colours. About this setting: Displays encrypted files in green and compressed files in blue.");
 
         yield return Mk("cz.explorer-customization-popup-descriptions", Category.Customize, "File Explorer",
@@ -687,7 +687,7 @@ public static partial class Catalog
             "Don't expand to the open folder",
             "The navigation pane stops following the folder you're in.",
             s => Verdict.Rec(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"NavPaneExpandToCurrentFolder", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"NavPaneExpandToCurrentFolder", 0)),
             detail: "The navigation pane stops following the folder you're in. About this setting: Automatically expands navigation tree to highlight current folder location.");
 
         yield return Mk("cz.explorer-customization-nav-show-all-folders", Category.Customize, "Navigation pane",
@@ -765,7 +765,7 @@ public static partial class Catalog
             "Turn off AutoPlay",
             "Nothing opens or runs by itself when you plug in a USB drive, disc or SD card.",
             s => Verdict.Opt(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers", @"DisableAutoplay", 1, RegistryValueKind.DWord, null),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\AutoplayHandlers", @"DisableAutoplay", 1, RegistryValueKind.DWord, 0),
               new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer", @"NoDriveTypeAutoRun", 255, RegistryValueKind.DWord, null)),
             detail: "Nothing opens or runs by itself when you plug in a USB drive, disc or SD card. About this setting: Allow Windows to automatically open a dialog or run programs when you insert a USB drive, DVD, or SD card.");
 

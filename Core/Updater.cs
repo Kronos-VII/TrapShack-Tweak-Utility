@@ -3,6 +3,7 @@ using System.IO;
 using System.Net.Http;
 using System.Reflection;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace TrapShack.Core;
 
@@ -10,7 +11,7 @@ namespace TrapShack.Core;
 /// <param name="Sha256">GitHub's SHA-256 fingerprint of the program, in hex, when GitHub gives one.</param>
 public sealed record UpdateInfo(Version Latest, string Tag, string DownloadUrl, string Notes, long Size = 0, string? Sha256 = null);
 
-/// <summary>Checks GitHub releases for a newer TrapShack Tweak Utility.exe and swaps it in with a small helper script.</summary>
+/// <summary>Checks GitHub releases for a newer TrapShack Tweak Utility.exe and puts it in place.</summary>
 public static class Updater
 {
     static readonly HttpClient Http = Make();
@@ -86,11 +87,11 @@ public static class Updater
         return new UpdateInfo(latest, tag, url, notes, size, sha);
     }
 
-    /// <summary>Downloads the new exe next to the running one's temp folder and reports progress 0..1.</summary>
+    /// <summary>Downloads the new exe, checks it against GitHub's fingerprint and reports progress.</summary>
     public static async Task<string> DownloadAsync(UpdateInfo info, IProgress<(long Done, long Total)> progress)
     {
-        var dir = Path.Combine(Path.GetTempPath(), "TrapShackUpdate");
-        Directory.CreateDirectory(dir);
+        var dir = UpdateDir;
+        Privileges.SecureFolder(dir);
         var file = Path.Combine(dir, "TrapShackTweakUtility.new.exe");
         using var resp = await Http.GetAsync(info.DownloadUrl, HttpCompletionOption.ResponseHeadersRead);
         resp.EnsureSuccessStatusCode();
@@ -126,7 +127,13 @@ public static class Updater
         return file;
     }
 
-    /// <summary>Where the updater notes which release it installed (written by the swap helper once the file is replaced).</summary>
+    /// <summary>
+    /// Where an update waits to be installed. Only administrators can write here: the new version starts with administrator
+    /// rights, so a file in the ordinary temp folder could be swapped by another program between download and install.
+    /// </summary>
+    static string UpdateDir => Path.Combine(Log.Dir, "Update");
+
+    /// <summary>Where the updater notes which release it installed.</summary>
     static string InstalledMarker => Path.Combine(Log.Dir, "installed-release.txt");
 
     static string? InstalledRelease()
@@ -154,32 +161,126 @@ public static class Updater
 
     /// <summary>The release notes for people to read: the line about downloading the zip by hand is left out.</summary>
     public static string ReadableNotes(string notes) =>
-        System.Text.RegularExpressions.Regex.Replace(notes ?? "", @"\s*Download \S+\.zip and unzip it.*$", "",
-            System.Text.RegularExpressions.RegexOptions.Singleline).Trim();
+        Regex.Replace(notes ?? "", @"\s*Download \S+\.zip and unzip it.*$", "",
+            RegexOptions.Singleline).Trim();
 
     /// <summary>True when this copy can replace itself (not a development run from the bin folder).</summary>
     public static bool CanSelfUpdate => Environment.ProcessPath is { } p && !p.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Starts a hidden helper that waits for this app to close, replaces the exe, and starts it again. Caller then shuts the app down.</summary>
+    const string InstallArg = "--install-update";
+
+    /// <summary>
+    /// Starts the downloaded program, which puts itself in place once this one has closed (see <see cref="FinishInstall"/>).
+    /// Throws, with nothing changed, when Windows or an antivirus won't start it. Caller then shuts the app down.
+    /// </summary>
     public static void StartSwap(string newFile, string tag)
     {
         var exe = Environment.ProcessPath ?? throw new InvalidOperationException("Cannot find the running program.");
-        if (exe.Contains(@"\bin\", StringComparison.OrdinalIgnoreCase))
+        if (!CanSelfUpdate)
             throw new InvalidOperationException("Updating only works from the finished program in the dist folder, not from a development run.");
-        var safeTag = System.Text.RegularExpressions.Regex.Replace(tag ?? "", @"[^A-Za-z0-9._\-]", "");
-        var bat = Path.Combine(Path.GetTempPath(), "TrapShackUpdate", "swap.bat");
-        File.WriteAllText(bat,
-            "@echo off\r\n" +
-            "set tries=0\r\n" +
-            ":retry\r\n" +
-            "ping -n 3 127.0.0.1 >nul\r\n" +
-            $"move /y \"{newFile}\" \"{exe}\" >nul 2>&1\r\n" +
-            "if errorlevel 1 (\r\n  set /a tries+=1\r\n  if %tries% lss 20 goto retry\r\n  exit /b 1\r\n)\r\n" +
-            // the file is replaced: note which release this is, so it's never offered again
-            $"if not exist \"{Log.Dir}\" mkdir \"{Log.Dir}\"\r\n" +
-            (safeTag.Length > 0 ? $">\"{InstalledMarker}\" echo {safeTag}\r\n" : "") +
-            $"start \"\" \"{exe}\"\r\n" +
-            "(goto) 2>nul & del \"%~f0\"\r\n");
-        Process.Start(new ProcessStartInfo("cmd.exe", $"/c \"{bat}\"") { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden });
+        if (!File.Exists(newFile))
+            throw new InvalidOperationException("Your antivirus removed the download before it could be installed.");
+        var psi = new ProcessStartInfo(newFile) { UseShellExecute = false };
+        foreach (var a in new[] { InstallArg, Environment.ProcessId.ToString(), exe, Regex.Replace(tag ?? "", @"[^A-Za-z0-9._\-]", "") })
+            psi.ArgumentList.Add(a);
+        Process? p;
+        try { p = Process.Start(psi); }
+        catch (System.ComponentModel.Win32Exception ex)
+        {
+            throw new InvalidOperationException("Windows or your antivirus wouldn't start the new version (" + ex.Message.TrimEnd('.') + ").");
+        }
+        using (p)
+            // it waits for this app to close, so ending this early means it was stopped
+            if (p == null || p.WaitForExit(1500))
+                throw new InvalidOperationException("The new version was stopped before it could be installed, most likely by your antivirus.");
+    }
+
+    /// <summary>True when this start is the second half of an update, which shows no window.</summary>
+    public static bool IsInstallRun(string[] args) => args.Length >= 3 && args[0] == InstallArg;
+
+    /// <summary>
+    /// Runs in the new version, from the update folder: waits for the old one to close, puts a copy of itself in its
+    /// place and starts that. The old program is kept until the new one is really there and running, and is put back if
+    /// anything goes wrong, so an update can never leave someone without the app.
+    /// </summary>
+    public static void FinishInstall(string[] args)
+    {
+        var self = Environment.ProcessPath ?? "";
+        var target = args[2];
+        // only ever from the folder that ordinary programs can't write to, and only over a program
+        if (!string.Equals(Path.GetDirectoryName(self), UpdateDir, StringComparison.OrdinalIgnoreCase)
+            || !Path.IsPathFullyQualified(target) || !target.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) return;
+        if (int.TryParse(args[1], out var pid))
+            try { using var old = Process.GetProcessById(pid); if (!old.WaitForExit(120_000)) return; }
+            catch (ArgumentException) { }   // already closed
+
+        var started = InstallOver(self, target, 12, 5000, t => Process.Start(new ProcessStartInfo(t) { UseShellExecute = false }));
+        if (!started) return;
+        try { if (args.Length > 3 && args[3].Length > 0) File.WriteAllText(InstalledMarker, args[3]); } catch { }
+    }
+
+    /// <summary>Puts <paramref name="source"/> in place of <paramref name="target"/> and starts it, or puts the old one back and starts that.</summary>
+    internal static bool InstallOver(string source, string target, int tries, int settleMs, Func<string, Process?> start)
+    {
+        string fresh = target + ".new", old = target + ".old";
+        bool Good(string f) { try { return File.Exists(f) && new FileInfo(f).Length == new FileInfo(source).Length; } catch { return false; } }
+        bool moved = false, placed = false;
+        for (var i = 0; i < tries; i++)
+        {
+            try
+            {
+                if (!Good(fresh)) File.Copy(source, fresh, true);
+                // the old program moves aside first, and is only deleted once the new one runs
+                if (!moved && File.Exists(target)) File.Move(target, old, true);
+                moved = true;
+                File.Move(fresh, target, true);
+                placed = true;
+                break;
+            }
+            catch (Exception ex) { Log.Error($"Update, try {i + 1}: {ex.Message}"); Thread.Sleep(1500); }
+        }
+
+        Process? p = null;
+        if (placed && Good(target))
+        {
+            try
+            {
+                p = start(target);
+                // still there and still running a moment later: an antivirus that objects does so right away
+                if (p != null && (!p.WaitForExit(settleMs) || p.ExitCode == 0) && Good(target))
+                {
+                    try { File.Delete(old); } catch { }
+                    Log.Info("Update installed");
+                    return true;
+                }
+            }
+            catch (Exception ex) { Log.Error("The new version didn't start: " + ex.Message); }
+            finally { p?.Dispose(); }
+        }
+
+        Log.Error("The update didn't work, so the version you had was put back.");
+        try { File.Delete(fresh); } catch { }
+        if (moved && File.Exists(old))
+            try { File.Move(old, target, true); }
+            catch (Exception ex) { Log.Error("Could not put the old version back (it's still at " + old + "): " + ex.Message); }
+        try { start(target)?.Dispose(); } catch (Exception ex) { Log.Error("Could not start TrapShack again: " + ex.Message); }
+        return false;
+    }
+
+    /// <summary>At a normal start: clears what updates leave behind.</summary>
+    public static void CleanUp()
+    {
+        try
+        {
+            foreach (var f in new[] { "TrapShackTweakUtility.new.exe", "swap.bat" })
+            {
+                var path = Path.Combine(UpdateDir, f);
+                if (File.Exists(path)) File.Delete(path);
+            }
+            if (Environment.ProcessPath is { } exe && CanSelfUpdate)
+                foreach (var f in new[] { exe + ".new", exe + ".old" })
+                    if (File.Exists(f)) File.Delete(f);
+        }
+        catch { /* still in use: cleared at the next start */ }
     }
 }
