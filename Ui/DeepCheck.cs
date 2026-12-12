@@ -116,6 +116,7 @@ public static class DeepCheck
                     if (a.V.T.Id == b.V.T.Id) continue;
                     if (string.Equals(a.A.TargetText, b.A.TargetText, StringComparison.OrdinalIgnoreCase)) continue;
                     if (a.V.T.ChoiceGroup != null && a.V.T.ChoiceGroup == b.V.T.ChoiceGroup) continue;   // options of one drop-down
+                    if (a.A.AlsoAccepts(b.A) || b.A.AlsoAccepts(a.A)) { harmless++; continue; }
                     if (recommended.Contains(a.V.T.Id) && recommended.Contains(b.V.T.Id))
                         fights.Add($"{g.Key}: {a.V.T.Id} sets {a.A.TargetText}, {b.V.T.Id} sets {b.A.TargetText}");
                     else harmless++;

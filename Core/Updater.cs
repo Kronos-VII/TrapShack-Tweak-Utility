@@ -36,7 +36,7 @@ public static class Updater
         if (repo.StartsWith("https://github.com/", StringComparison.OrdinalIgnoreCase)) repo = repo[19..];
         if (repo.EndsWith(".git", StringComparison.OrdinalIgnoreCase)) repo = repo[..^4];
         var parts = repo.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length < 2) throw new InvalidOperationException("Enter the repository as owner/name, for example Kronos-VII/TrapShack-PC-Panel.");
+        if (parts.Length < 2) throw new InvalidOperationException("Enter the repository as owner/name, for example Kronos-VII/TrapShack-Tweak-Utility.");
         repo = parts[0] + "/" + parts[1];
 
         using var resp = await Http.GetAsync($"https://api.github.com/repos/{repo}/releases/latest");
@@ -90,6 +90,11 @@ public static class Updater
     /// <summary>Downloads the new exe, checks it against GitHub's fingerprint and reports progress.</summary>
     public static async Task<string> DownloadAsync(UpdateInfo info, IProgress<(long Done, long Total)> progress)
     {
+        // the new version runs with administrator rights, so without a fingerprint to check it against it isn't installed
+        if (info.Sha256 is not { Length: 64 })
+            throw new InvalidOperationException("GitHub didn't give a fingerprint for this release, so it can't be checked and wasn't installed. Try again later, or download it from the GitHub page.");
+        if (!Uri.TryCreate(info.DownloadUrl, UriKind.Absolute, out var from) || from.Scheme != Uri.UriSchemeHttps || !from.Host.Equals("github.com", StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("The release points to a download outside GitHub, so it wasn't installed.");
         var dir = UpdateDir;
         Privileges.SecureFolder(dir);
         var file = Path.Combine(dir, "TrapShackTweakUtility.new.exe");
@@ -113,18 +118,18 @@ public static class Updater
             try { File.Delete(file); } catch { }
             throw new InvalidOperationException("The download was incomplete. Nothing was changed; try again.");
         }
-        if (info.Sha256 != null)
+        if (await Task.Run(() => Fingerprint(file)) != info.Sha256)
         {
-            string actual;
-            await using (var fs = File.OpenRead(file))
-                actual = Convert.ToHexString(await System.Security.Cryptography.SHA256.HashDataAsync(fs)).ToLowerInvariant();
-            if (actual != info.Sha256)
-            {
-                try { File.Delete(file); } catch { }
-                throw new InvalidOperationException("The download didn't match GitHub's fingerprint, so it wasn't installed. Nothing was changed; try again.");
-            }
+            try { File.Delete(file); } catch { }
+            throw new InvalidOperationException("The download didn't match GitHub's fingerprint, so it wasn't installed. Nothing was changed; try again.");
         }
         return file;
+    }
+
+    static string Fingerprint(string file)
+    {
+        using var fs = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.Read);
+        return Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(fs)).ToLowerInvariant();
     }
 
     /// <summary>
@@ -224,12 +229,20 @@ public static class Updater
     {
         string fresh = target + ".new", old = target + ".old";
         bool Good(string f) { try { return File.Exists(f) && new FileInfo(f).Length == new FileInfo(source).Length; } catch { return false; } }
-        bool moved = false, placed = false;
+        var wanted = Fingerprint(source);
+        bool moved = false, placed = false, copied = false;
         for (var i = 0; i < tries; i++)
         {
             try
             {
-                if (!Good(fresh)) File.Copy(source, fresh, true);
+                // always a copy of our own, compared byte for byte: a file left there by something else is never used
+                if (!copied || !Good(fresh))
+                {
+                    File.Copy(source, fresh, true);
+                    using (var f = new FileStream(fresh, FileMode.Open, FileAccess.ReadWrite, FileShare.None)) f.Flush(flushToDisk: true);
+                    if (Fingerprint(fresh) != wanted) throw new IOException("the copy doesn't match the download");
+                    copied = true;
+                }
                 // the old program moves aside first, and is only deleted once the new one runs
                 if (!moved && File.Exists(target)) File.Move(target, old, true);
                 moved = true;

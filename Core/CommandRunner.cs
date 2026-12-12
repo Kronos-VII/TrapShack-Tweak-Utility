@@ -34,7 +34,7 @@ public static class CommandRunner
     public static async Task<int> RunAsync(string file, string args, Encoding? encoding, Action<string, bool, TermKind> onLine, CancellationToken token)
     {
         var enc = encoding ?? Oem;
-        var psi = new ProcessStartInfo(file, args)
+        var psi = new ProcessStartInfo(Shell.SystemTool(file), args)
         {
             UseShellExecute = false, CreateNoWindow = true,
             RedirectStandardOutput = true, RedirectStandardError = true,
@@ -104,7 +104,7 @@ public static class CommandRunner
     {
         try
         {
-            Process.Start(new ProcessStartInfo(target, args ?? "") { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(Shell.SystemTool(target), args ?? "") { UseShellExecute = true });
             return true;
         }
         catch (Exception ex) { Log.Error($"Could not open {target}: {ex.Message}"); return false; }

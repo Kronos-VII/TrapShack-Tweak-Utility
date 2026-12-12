@@ -214,7 +214,9 @@ public static partial class Catalog
             "Turn off the Mouse Keys shortcut (Alt+Shift+Num Lock)",
             "Enable the keyboard shortcut to activate MouseKeys, which allows using the numeric keypad to control the mouse pointer",
             Always,
-            L(new RegistryAction(RegistryHive.CurrentUser, "Control Panel\\Accessibility\\MouseKeys", "Flags", "130", RegistryValueKind.String, "62")),
+            L(new RegistryAction(RegistryHive.CurrentUser, "Control Panel\\Accessibility\\MouseKeys", "Flags", "58", RegistryValueKind.String, "62",
+                // 58 = Windows' 62 with only the shortcut bit (4) cleared
+                matcher: v => v is string f && int.TryParse(f, out var n) && (n & 4) == 0)),
             detail: "Enable the keyboard shortcut to activate MouseKeys, which allows using the numeric keypad to control the mouse pointer. Part of the recommended set.");
 
         yield return Mk("opt.security-uac-level", Category.Privacy, "Security",
@@ -256,6 +258,20 @@ public static partial class Catalog
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell", "ExecutionPolicy", "RemoteSigned", RegistryValueKind.String, "Restricted"),
               new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell", "ExecutionPolicy", "RemoteSigned", RegistryValueKind.String, "Restricted")),
             detail: "Controls whether PowerShell scripts are allowed to run and under what conditions for both the current user and the local machine. Part of the recommended set.", risk: Risk.Advanced);
+
+        yield return Mk("opt.privacy-share-suggested-apps", Category.Privacy, "Ads & promotional content",
+            "No suggested apps when sharing",
+            "The Share window stops suggesting apps from the Microsoft Store.",
+            Always,
+            L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\CDP", "EnablePromotionalAppsForShare", 0, RegistryValueKind.DWord, null)),
+            detail: "Sharing itself keeps working. Recommended for most PCs.");
+
+        yield return Mk("opt.privacy-get-started", Category.Privacy, "Ads & promotional content",
+            "Stop the Get Started app opening at sign-in",
+            "The Get Started app no longer opens by itself after a new account signs in.",
+            s => s.Build >= 22000 ? Verdict.Rec() : Verdict.No("The Get Started app is part of Windows 11."),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent", "DisableGetStarted", 1, RegistryValueKind.DWord, null)),
+            detail: "Applies the Windows policy for it. You can still open the app yourself. Recommended for most PCs.");
 
         yield return Mk("opt.privacy-subscribed-content", Category.Privacy, "Ads & promotional content",
             "Turn off subscribed promotional content",

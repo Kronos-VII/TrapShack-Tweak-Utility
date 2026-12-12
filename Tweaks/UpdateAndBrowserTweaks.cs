@@ -58,9 +58,10 @@ public static partial class Catalog
             "Don't share updates with other PCs",
             "Turns off peer-to-peer update sharing so your connection isn't used to upload Windows updates to strangers.",
             Always,
-            L(LM(@"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 99),
-              CU(@"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 99)),
-            detail: "Sets Delivery Optimization to its Disabled mode (99). Updates are still downloaded from Microsoft as usual.");
+            // 0 = straight from Microsoft, never from or to other PCs. 99 also shares nothing, so it counts as on.
+            L(new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, matcher: v => v is 0 or 99),
+              new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, matcher: v => v is 0 or 99)),
+            detail: "Sets Delivery Optimization to HTTP only (0): no sharing with other PCs. Updates are still downloaded from Microsoft as usual.");
 
         yield return Mk("updates.disable-all", Category.Updates, DangerZone,
             "Disable Windows Update completely",
@@ -103,7 +104,8 @@ public static partial class Catalog
               LM(edge, "EdgeAssetDeliveryServiceEnabled", 0),
               LM(edge, "WalletDonationEnabled", 0),
               LM(edge, "DefaultBrowserSettingsCampaignEnabled", 0),
-              LM(edge, "HubsSidebarEnabled", 0)),
+              LM(edge, "HubsSidebarEnabled", 0),
+              LM(edge, "NewTabPageBingChatEnabled", 0)),
             detail: "Every setting here is an official Microsoft Edge group policy, using the same list as the published Edge debloat plus the Copilot sidebar switch. Nothing is deleted and Edge keeps working normally. Takes effect the next time Edge starts.");
 
         yield return Mk("browsers.edge-remove", Category.Browsers, EdgeGroup,

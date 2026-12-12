@@ -25,7 +25,7 @@ public static class RegBackup
         var safe = string.Concat(label.Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-')).Trim();
         var file = Path.Combine(Folder, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {safe}.reg");
         var text = Build(tweaks);
-        File.WriteAllText(file, text, Encoding.Unicode);   // the encoding regedit itself uses
+        SafeFile.Write(file, text, Encoding.Unicode);   // the encoding regedit itself uses
         if (File.ReadAllText(file, Encoding.Unicode) != text)
             throw new IOException("The registry backup couldn't be read back after saving.");
         Log.Info($"Registry backup saved: {file}");
@@ -59,7 +59,7 @@ public static class RegBackup
         Directory.CreateDirectory(Folder);
         var file = Path.Combine(Folder, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {CleanerLabel}.reg");
         var text = sb.ToString();
-        File.WriteAllText(file, text, Encoding.Unicode);
+        SafeFile.Write(file, text, Encoding.Unicode);
         if (File.ReadAllText(file, Encoding.Unicode) != text) throw new IOException("The registry backup couldn't be read back after saving.");
         Log.Info($"Registry backup saved before cleaning: {file}");
         Prune();

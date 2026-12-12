@@ -9,6 +9,7 @@ public static class HardwareRules
     {
         "opt.power-processor-min-state", "opt.power-processor-energy-performance-preference",
         "opt.power-processor-performance-boost-mode", "opt.power-processor-performance-decrease-policy",
+        "opt.power-processor-performance-increase-policy",
         "opt.power-processor-performance-decrease-threshold", "opt.power-processor-performance-increase-threshold",
     };
 

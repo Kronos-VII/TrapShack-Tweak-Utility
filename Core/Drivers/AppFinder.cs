@@ -140,7 +140,7 @@ public static class AppFinder
         var target = app.AppId.Length > 0 ? "shell:AppsFolder\\" + app.AppId : app.ExePath;
         try
         {
-            Process.Start(new ProcessStartInfo("explorer.exe", "\"" + target + "\"") { UseShellExecute = false });
+            Process.Start(new ProcessStartInfo(Shell.SystemTool("explorer.exe"), "\"" + target + "\"") { UseShellExecute = false });
             Log.Info($"[Drivers] Opened {app.Name} ({app.FoundBy})");
             return true;
         }
@@ -151,7 +151,7 @@ public static class AppFinder
     public static bool OpenUrl(string url)
     {
         if (!url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) return false;
-        try { Process.Start(new ProcessStartInfo("explorer.exe", "\"" + url + "\"") { UseShellExecute = false }); return true; }
+        try { Process.Start(new ProcessStartInfo(Shell.SystemTool("explorer.exe"), "\"" + url + "\"") { UseShellExecute = false }); return true; }
         catch (Exception ex) { Log.Error("[Drivers] Could not open page: " + ex.Message); return false; }
     }
 

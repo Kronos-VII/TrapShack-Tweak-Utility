@@ -50,7 +50,7 @@ public sealed class StateStore
         try
         {
             if (!File.Exists(file)) return false;
-            if (JsonSerializer.Deserialize<Dictionary<string, string>>(File.ReadAllText(file)) is not { } read) return false;
+            if (JsonSerializer.Deserialize<Dictionary<string, string>>(SafeFile.Read(file)) is not { } read) return false;
             data = read;
             return true;
         }

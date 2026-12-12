@@ -47,7 +47,8 @@ public static partial class Catalog
             s => s.SystemDriveIsSsd == false
                 ? Verdict.Warn("On a hard disk this makes the desktop feel slower while everything loads at once.")
                 : Verdict.Opt("Good on an SSD: your startup apps load sooner."),
-            L(CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", 0)),
+            L(CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "StartupDelayInMSec", 0),
+              CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize", "WaitForIdleState", 0)),
             detail: "Windows normally waits a few seconds before starting your startup apps. Switching this off removes the setting so Windows uses its default again.");
 
         yield return Mk("perf.power-throttling", Category.Performance, SystemGroup,

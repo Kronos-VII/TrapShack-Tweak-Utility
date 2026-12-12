@@ -10,10 +10,10 @@ public static partial class Catalog
     {
         yield return Mk("opt.gaming-gpu-priority", Category.Gaming, "Graphics",
             "GPU priority for games",
-            "Gives games a higher GPU scheduling priority.",
+            "Sets the GPU priority Windows gives games to 8. Off is 2.",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "GPU Priority", 8, RegistryValueKind.DWord, 8)),
-            detail: "Gives games a higher GPU scheduling priority. Restore puts your previous values back.");
+            L(new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "GPU Priority", 8, RegistryValueKind.DWord, 2)),
+            detail: "Gives games a higher GPU scheduling priority: 8 when on, 2 when off. Some PCs already have 8 from Windows, so this can be on from the start. Restore puts your previous value back.");
 
         yield return Mk("opt.privacy-advertising-id", Category.Privacy, "Privacy & security",
             "Turn off the advertising ID",
@@ -40,12 +40,12 @@ public static partial class Catalog
             "Sets the diagnostic data level to the lowest Windows allows and turns off app telemetry.",
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\Diagnostics\\DiagTrack", "ShowedToastAtLevel", 1, RegistryValueKind.DWord, 3),
-              new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "AllowTelemetry", 0, RegistryValueKind.DWord, null),
-              new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "AllowTelemetry", 0, RegistryValueKind.DWord, 3),
-              new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "AllowTelemetry", 0, RegistryValueKind.DWord, 3),
-              new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "MaxTelemetryAllowed", 0, RegistryValueKind.DWord, 3),
-              new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "MaxTelemetryAllowed", 0, RegistryValueKind.DWord, 3),
-              new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "AllowTelemetry", 0, RegistryValueKind.DWord, null),
+              new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "AllowTelemetry", 1, RegistryValueKind.DWord, null, AtMostRequired),
+              new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "AllowTelemetry", 1, RegistryValueKind.DWord, 3, AtMostRequired),
+              new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "AllowTelemetry", 1, RegistryValueKind.DWord, 3, AtMostRequired),
+              new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "MaxTelemetryAllowed", 1, RegistryValueKind.DWord, 3, AtMostRequired),
+              new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\DataCollection", "MaxTelemetryAllowed", 1, RegistryValueKind.DWord, 3, AtMostRequired),
+              new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\DataCollection", "AllowTelemetry", 1, RegistryValueKind.DWord, null, AtMostRequired),
               new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "AITEnable", 0, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\AppCompat", "AITEnable", 0, RegistryValueKind.DWord, null)),
             detail: "Sets the diagnostic data level to the lowest Windows allows and turns off app telemetry. Restore puts your previous values back.");

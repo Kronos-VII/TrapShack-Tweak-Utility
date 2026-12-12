@@ -32,18 +32,21 @@ public static partial class Catalog
             "Brings back the full Windows 10 style context menu instead of \"Show more options\".",
             s => W11(s, Verdict.Opt()),
             L(new CustomAction(
-                "Create the empty InprocServer32 key under HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2} (restore deletes it)",
-                isApplied: () => RegUtil.KeyExists(RegistryHive.CurrentUser, ClassicMenuKey + @"\InprocServer32"),
+                "Create an empty InprocServer32 key under HKCU\\Software\\Classes\\CLSID\\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2} and {51668040-5e31-4023-bbe3-149163bd80f1} (restore deletes them)",
+                isApplied: () => ClassicMenuKeys.All(key => RegUtil.KeyExists(RegistryHive.CurrentUser, key + @"\InprocServer32")),
                 apply: () =>
                 {
                     using var b = RegUtil.Base(RegistryHive.CurrentUser);
-                    using var k = b.CreateSubKey(ClassicMenuKey + @"\InprocServer32", true);
-                    k.SetValue("", "", RegistryValueKind.String);
+                    foreach (var key in ClassicMenuKeys)
+                    {
+                        using var k = b.CreateSubKey(key + @"\InprocServer32", true);
+                        k.SetValue("", "", RegistryValueKind.String);
+                    }
                 },
                 revert: _ =>
                 {
                     using var b = RegUtil.Base(RegistryHive.CurrentUser);
-                    b.DeleteSubKeyTree(ClassicMenuKey, false);
+                    foreach (var key in ClassicMenuKeys) b.DeleteSubKeyTree(key, false);
                 })),
             detail: "The well-known per-user switch for the old menu. Switching it off deletes that key again, so Windows 11's new menu returns.",
             signOut: true);
@@ -149,5 +152,9 @@ public static partial class Catalog
             restart: true);
     }
 
-    const string ClassicMenuKey = @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}";
+    // newer Windows 11 builds look at the second one
+    static readonly string[] ClassicMenuKeys =
+    {
+        @"Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}", @"Software\Classes\CLSID\{51668040-5e31-4023-bbe3-149163bd80f1}",
+    };
 }

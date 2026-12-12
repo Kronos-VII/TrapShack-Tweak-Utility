@@ -28,11 +28,13 @@ public static partial class Catalog
         // ---------------------------------------------------------------- Windows AI
         yield return Mk("ai.copilot", Category.Privacy, WindowsAi,
             "Disable Windows Copilot",
-            "Turns Copilot off and removes its taskbar button.",
+            "Turns Copilot off and removes its taskbar button and right-click entry.",
             s => s.Build >= 22621 ? Verdict.Rec() : Verdict.No("Copilot isn't part of this Windows build."),
             L(CU(@"Software\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1),
               LM(@"SOFTWARE\Policies\Microsoft\Windows\WindowsCopilot", "TurnOffWindowsCopilot", 1),
-              CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 0, 1)),
+              CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 0, 1),
+              // "Ask Copilot" in the right-click menu
+              LMs(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}", "")),
             detail: "Applies Microsoft's \"Turn off Windows Copilot\" policy and hides the taskbar button. " +
                     "Microsoft has marked this policy as deprecated on newer builds; the button removal and the app removal below cover those.",
             signOut: true);
@@ -47,7 +49,8 @@ public static partial class Catalog
                     : Verdict.Rec(),
             L(LM(WindowsAiKey, "AllowRecallEnablement", 0),
               LM(WindowsAiKey, "DisableAIDataAnalysis", 1),
-              LM(WindowsAiKey, "DisableClickToDo", 1)),
+              LM(WindowsAiKey, "DisableClickToDo", 1),
+              CU(@"Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1)),
             detail: "Uses Microsoft's documented WindowsAI policies: AllowRecallEnablement=0, DisableAIDataAnalysis=1 and DisableClickToDo=1.",
             restart: true);
 

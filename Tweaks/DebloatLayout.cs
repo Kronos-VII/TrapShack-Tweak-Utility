@@ -14,80 +14,55 @@ public static partial class Catalog
         ("Privacy & suggested content", "\uE72E", new[]
         {
             "clean.oosu", "extra.telemetry", "extra.activity", "rd.suggestions", "rd.lockscreen-tips", "extra.location", "rd.find-my-device",
-            "extra.tweaksconsumerfeatures", "clean.lockscreen",
+            "extra.tweaksconsumerfeatures",
         }),
         ("Windows AI", "\uE794", new[]
         {
-            "ai.copilot", "ai.copilot-app", "ai.recall-policy", "ai.recall-feature", "rd.click-to-do", "rd.ai-service",
-            "ai.notepad", "rd.paint-ai", "ai.hide-settings-page", "rd.chrome-ai",
+            "ai.copilot", "ai.copilot-app", "ai.recall-policy", "ai.recall-feature", "rd.click-to-do", "rd.ai-service", "ai.hide-settings-page", "rd.chrome-ai",
         }),
-        ("Start menu & search", "\uE721", new[]
-        {
-            "rd.bing-search", "extra.togglebingsearch", "clean.store-search", "clean.start-recommended", "rd.start-phone-link",
-            "rd.start-all-apps", "extra.revert-start-menu", "extra.togglehidesettingshome", "@All apps view in Start",
-        }),
-        ("Taskbar", "\uE75B", new[]
-        {
-            "clean.widgets", "rd.hide-chat", "custom.taskview", "essential.end-task", "rd.last-active-click",
-            "extra.togglebatterypercentage", "@Taskbar search", "@Combine taskbar buttons", "@Combine buttons on other screens", "@Show taskbar apps on",
-        }),
-        ("File Explorer", "\uEC50", new[]
-        {
-            "custom.file-ext", "custom.hidden-files", "essential.hide-home", "advanced.hide-gallery", "rd.hide-onedrive",
-            "rd.this-pc-folders", "custom.classic-menu", "extra.explorer-autodiscovery", "@Drive letters",
-        }),
+        ("Start menu & search", "\uE721", new[] { "rd.bing-search", "clean.store-search", "extra.revert-start-menu" }),
+        ("Taskbar", "\uE75B", new[] { "clean.widgets", "rd.hide-chat", "essential.end-task" }),
+        ("File Explorer", "\uEC50", new[] { "custom.file-ext", "extra.explorer-autodiscovery", "essential.hide-home", "advanced.hide-gallery" }),
         ("System", "\uE770", new[]
         {
-            "extra.services", "essential.hibernation", "rd.fast-startup", "rd.standby-network", "extra.togglestandbyfix", "extra.toggles3sleep",
-            "custom.mouse-accel", "custom.sticky-keys", "custom.numlock", "essential.long-paths", "custom.detailed-bsod", "custom.verbose-logon",
-            "perf.svchost-split", "perf.background-apps", "perf.search-indexing", "advanced.notification-center", "advanced.utc-clock",
-            "clean.bitlocker", "essential.storage-sense", "clean.reserved-storage", "extra.tweakswpbt", "extra.tweaksdisablewarningforunsignedrdp",
-            "extra.restore-point",
+            "extra.services", "essential.hibernation", "rd.standby-network", "clean.bitlocker", "extra.tweakswpbt",
+            "perf.svchost-split", "perf.search-indexing", "perf.visual-effects", "advanced.notification-center", "advanced.utc-clock",
+            "clean.reserved-storage", "extra.tweaksdisablewarningforunsignedrdp", "extra.restore-point",
         }),
-        ("Appearance", "\uE771", new[]
-        {
-            "custom.dark-theme", "perf.visual-effects", "extra.togglescrollbars", "extra.toggleloginblur", "@Desktop spotlight",
-        }),
-        ("Multitasking", "\uE7C4", new[]
-        {
-            "custom.snap-window", "rd.snap-assist", "rd.snap-layouts", "@Browser tabs in Alt+Tab",
-        }),
-        ("Windows Update", "\uE895", new[]
-        {
-            "updates.delivery-optimization", "extra.tweakspreventdevicemetadatafromnetwork",
-        }),
-        ("Gaming", "\uE7FC", new[]
-        {
-            "opt.gaming-game-mode", "rd.gamebar-integration", "more.overlay-compat", "more.overlay-full", "more.overlay-minfps", "gaming.ultimate-power",
-        }),
+        ("Windows Update", "\uE895", new[] { "updates.delivery-optimization", "extra.tweakspreventdevicemetadatafromnetwork" }),
+        ("Gaming", "\uE7FC", new[] { "rd.gamebar-integration", "gaming.ultimate-power" }),
         ("Browsers & apps", "\uE774", new[]
         {
-            "browsers.edge-debloat", "rd.edge-ads", "rd.edge-diagnostics", "browsers.edge-remove", "browsers.brave-debloat", "clean.new-outlook", "debloat.onedrive",
+            "browsers.edge-debloat", "rd.edge-ads", "browsers.edge-remove", "browsers.brave-debloat", "debloat.onedrive",
             "clean.razer-block", "clean.logi-block", "clean.adobe-block",
         }),
-        ("Network", "\uE701", new[]
-        {
-            "network.prefer-ipv4", "advanced.teredo", "advanced.disable-ipv6",
-        }),
-        ("Clean up", "\uE74D", new[]
-        {
-            "extra.disk-cleanup", "extra.delete-temp",
-        }),
+        ("Network", "\uE701", new[] { "network.prefer-ipv4", "advanced.teredo", "advanced.disable-ipv6" }),
+        ("Clean up", "\uE74D", new[] { "extra.disk-cleanup", "extra.delete-temp" }),
     };
 
-    /// <summary>Settings that a drop-down on the Debloat page now covers; they are left out of the app.</summary>
+    /// <summary>Settings that another one in the app already covers, so they are left out: every change has one switch.</summary>
     static readonly HashSet<string> Superseded = new()
     {
         "custom.taskbar-search",
-        // The same service as "AI service starts only when needed" on the Debloat page, but set to Disabled instead of
-        // Manual. With both switched on they undid each other, so one always read as off. The Debloat one stays.
-        "opt.gaming-ai-fabric-service",
+        "opt.gaming-ai-fabric-service",                  // rd.ai-service
+        "rd.paint-ai",                                   // the five Paint switches under Privacy & Security
+        "rd.fast-startup",                               // opt.power-fast-startup
+        "rd.edge-diagnostics",                           // part of extra.telemetry
+        "extra.togglebingsearch",                        // part of rd.bing-search
+        "extra.togglestandbyfix",                        // part of rd.standby-network
+        "opt.show-thumbnails",                           // cz.explorer-customization-show-thumbnails
+        "cz.explorer-customization-show-drive-letters",  // the Drive letters drop-down
     };
+
+    /// <summary>The settings left out above. Originals saved for them are handed to the setting that replaced them.</summary>
+    public static IReadOnlyList<Tweak> Retired { get; private set; } = Array.Empty<Tweak>();
 
     /// <summary>Moves the listed tweaks onto the Debloat page, in the order above.</summary>
     static List<Tweak> ApplyDebloatLayout(List<Tweak> all)
     {
+        Retired = all.Where(t => Superseded.Contains(t.Id)).ToList();
         all = all.Where(t => !Superseded.Contains(t.Id)).ToList();
+        ApplyPlacement(all);
         var byId = all.ToDictionary(t => t.Id);
         var placed = new List<Tweak>();
         foreach (var (section, _, ids) in DebloatLayout)

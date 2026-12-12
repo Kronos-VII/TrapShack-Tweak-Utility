@@ -37,7 +37,8 @@ public static partial class Catalog
             s => W11(s, Verdict.Opt()),
             L(LM(@"SOFTWARE\Microsoft\PolicyManager\current\device\Start", "HideRecommendedSection", 1, null),
               LM(@"SOFTWARE\Microsoft\PolicyManager\current\device\Education", "IsEducationEnvironment", 1, null),
-              LM(@"SOFTWARE\Policies\Microsoft\Windows\Explorer", "HideRecommendedSection", 1, null)),
+              LM(@"SOFTWARE\Policies\Microsoft\Windows\Explorer", "HideRecommendedSection", 1, null),
+              CU(@"Software\Policies\Microsoft\Windows\Explorer", "HideRecommendedSection", 1, null)),
             detail: "Works fully on Pro, Enterprise and Education. On Home the setting may be ignored. " +
                     "Side effect: Windows treats the PC as an education device, which also turns off Windows Spotlight pictures on the lock screen.",
             signOut: true);
@@ -111,8 +112,9 @@ public static partial class Catalog
                 "Deny Everyone access to the Store search database (restore removes the rule)",
                 isApplied: () => StoreDbPaths().Any() && StoreDbPaths().All(StoreDbBlocked),
                 apply: () => StoreDb(true),
-                revert: _ => StoreDb(false))),
-            detail: "Uses icacls on Microsoft.WindowsStore's store.db. Restore removes the deny rule.",
+                revert: _ => StoreDb(false)),
+              CU(@"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsStoreSuggestionsEnabled", 0)),
+            detail: "Turns Store suggestions in search off, and uses icacls on Microsoft.WindowsStore's store.db. Restore puts both back.",
             risk: Risk.Advanced);
 
         yield return Mk("clean.bitlocker", Category.Debloat, Deep,
@@ -234,9 +236,18 @@ public static partial class Catalog
     {
         // write next to it first, then swap in, so a failed write never leaves a half-written hosts file
         var tmp = HostsPath + ".trapshack.tmp";
-        File.WriteAllText(tmp, text, new System.Text.UTF8Encoding(false));
-        File.Copy(tmp, HostsPath, true);
-        File.Delete(tmp);
+        SafeFile.Write(tmp, text);
+        try
+        {
+            // one step, and the file keeps its own permissions
+            if (File.Exists(HostsPath)) File.Replace(tmp, HostsPath, null, ignoreMetadataErrors: true);
+            else File.Move(tmp, HostsPath);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            File.Copy(tmp, HostsPath, true);   // another program is holding it open: write into it instead
+            File.Delete(tmp);
+        }
         Shell.Run("ipconfig.exe", "/flushdns", 15_000);
     }
 

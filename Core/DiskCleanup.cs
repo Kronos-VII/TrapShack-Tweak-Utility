@@ -53,7 +53,7 @@ exit $LASTEXITCODE
         lock (Gate)
         {
             if (Running) { Log.Info("Disk Cleanup is already running; not starting another"); return false; }
-            var psi = new ProcessStartInfo("powershell.exe",
+            var psi = new ProcessStartInfo(Shell.SystemTool("powershell.exe"),
                 "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -Command " + Shell.Quote(Script))
             {
                 UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden,

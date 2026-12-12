@@ -30,9 +30,9 @@ public static partial class Catalog
         yield return Mk("essential.hide-home", Category.Debloat, Essential,
             "Hide Home from File Explorer",
             "Removes the Home entry from the File Explorer sidebar.",
-            s => s.Build >= 22621 ? Verdict.Opt("Turn on \"Open File Explorer to This PC\" on the Customization page too, so Explorer doesn't open on the missing Home page.") : Verdict.No("Home only exists in Windows 11 22H2 and newer."),
+            s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("Home only exists in Windows 11 22H2 and newer."),
             L(CU(@"Software\Classes\CLSID\{f874310e-b6b7-47dc-bc84-b9e6b38f5903}", "System.IsPinnedToNameSpaceTree", 0),
-              CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "LaunchTo", 1)),
+              new RegistryAction(RegistryHive.CurrentUser, Adv, "LaunchTo", 1, matcher: v => v is 1 or 3 or 4)),
             detail: "Unpins Home for your account only and makes File Explorer open to This PC so it doesn't open on the missing Home page. Restore deletes both settings.",
             signOut: true);
 

@@ -2,6 +2,9 @@ using System.Windows;
 using System.Windows.Threading;
 using TrapShack.Core;
 
+// Windows' own libraries only ever come from System32, never from the folder the app happens to be in (often Downloads)
+[assembly: System.Runtime.InteropServices.DefaultDllImportSearchPaths(System.Runtime.InteropServices.DllImportSearchPath.System32)]
+
 namespace TrapShack;
 
 public partial class App : Application

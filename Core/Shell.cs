@@ -17,14 +17,28 @@ public static class Shell
 
     public static Result Run(string file, string args, int timeoutMs = 120_000) => Run(file, args, timeoutMs, echo: true);
 
+    /// <summary>
+    /// The full path of one of Windows' own programs. Given only a name, Windows looks in the app's own folder first, so
+    /// a fake "powershell.exe" in Downloads would run with administrator rights. Anything else is returned as it is.
+    /// </summary>
+    public static string SystemTool(string file)
+    {
+        if (file.Contains('\\') || file.Contains('/') || file.Contains(':')) return file;
+        var system = Environment.SystemDirectory;
+        foreach (var dir in new[] { system, Path.Combine(system, "WindowsPowerShell", "v1.0"), Path.Combine(system, "wbem"), Environment.GetFolderPath(Environment.SpecialFolder.Windows) })
+            if (File.Exists(Path.Combine(dir, file))) return Path.Combine(dir, file);
+        return file;
+    }
+
     static Result Run(string file, string args, int timeoutMs, bool echo)
     {
         if (DryRunner != null) return DryRunner(Path.GetFileName(file), args);
         if (echo) Log.Echo($"> {Path.GetFileName(file)} {(args.Length > 160 ? args[..160] + "…" : args)}");
-        var psi = new ProcessStartInfo(file, args)
+        var psi = new ProcessStartInfo(SystemTool(file), args)
         {
             UseShellExecute = false,
             CreateNoWindow = true,
+            WorkingDirectory = Environment.SystemDirectory,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
             StandardOutputEncoding = Encoding.UTF8,

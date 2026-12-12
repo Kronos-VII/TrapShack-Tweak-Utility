@@ -17,6 +17,7 @@ public static class Recommended
         "extra.tweaksconsumerfeatures",
         "extra.explorer-autodiscovery",
         "extra.tweakswpbt",
+        "extra.tweakspreventdevicemetadatafromnetwork",
         "extra.location",
         "extra.services",
         "extra.telemetry",
@@ -28,7 +29,6 @@ public static class Recommended
         "rd.suggestions",
         "rd.lockscreen-tips",
         "rd.edge-ads",
-        "rd.edge-diagnostics",
         "rd.bing-search",
         "clean.store-search",
         "ai.copilot",
@@ -57,6 +57,15 @@ public static class Recommended
         "perf.power-throttling", "custom.mouse-accel",
         // hibernation off (desktops; laptops keep their warning)
         "essential.hibernation",
+        // telemetry tasks, AI in Notepad, and SysMain (only offered on SSDs with enough memory)
+        "privacy.telemetry-tasks", "ai.notepad", "perf.sysmain",
+    };
+
+    /// <summary>Of the settings the debloat lists share with the Customization page: the published picks. The rest are Optional.</summary>
+    public static readonly HashSet<string> CustomizeRecommended = new()
+    {
+        "custom.sticky-keys", "custom.taskview", "custom.hidden-files", "custom.dark-theme", "custom.classic-menu",
+        "essential.long-paths", "clean.start-recommended",
     };
 
     /// <summary>
@@ -117,12 +126,15 @@ public static class Recommended
 
         // What counts as "recommended" depends on the section: the standard set for Debloat, the per-setting recommended values for Optimizations.
         var pageKey = PageDefs.KeyOf(t);
-        if (pageKey == "customize") return v;   // Customization sits under Optimizations but keeps its own verdicts
+        if (pageKey == "customize")   // Customization sits under Optimizations but keeps its own verdicts
+            return !TrapShack.Tweaks.Catalog.MovedToCustomize.Contains(t.Id) || v.Fit is not (Fit.Recommended or Fit.Optional) ? v
+                 : CustomizeRecommended.Contains(t.Id) ? Verdict.Rec(v.Note) : Verdict.Opt(v.Note);
         var section = PageDefs.Get(pageKey).Section;
         if (section is PageDefs.Debloat or PageDefs.Optimizations)
         {
             // Debloat: the standard set of the two debloat sources
             if (section == PageDefs.Debloat && Standard.Contains(t.Id)) return v.Fit == Fit.Optional ? Verdict.Rec(v.Note) : v;
+            if (t.Id == "extra.revert-start-menu") return v;   // only works on some Windows versions, which it checks itself
             // the optimisation source's recommended values, wherever the setting is shown (some sit on the Debloat page)
             if (t.Id.StartsWith("opt.")) return v;   // carries its own verdict
             if (OptimizationRecommended.Contains(t.Id)) return v.Fit == Fit.Optional ? Verdict.Rec(v.Note) : v;

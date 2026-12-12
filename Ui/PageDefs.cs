@@ -25,7 +25,7 @@ public static class PageDefs
         new("power", "Power", "Power plan and sleep, plugged in and on battery.", "\uE7E8", Optimizations),
         new("sound", "Sound", "System sounds, startup sound and audio ducking.", "\uE767", Optimizations),
         new("updates", "Update", "When and how Windows updates, keeping security patches.", "\uE895", Optimizations),
-        new("customize", "Customization", "Look and feel, lock screen and accessibility shortcuts.", "\uE771", Optimizations),
+        new("customize", "Customization", "Start, taskbar, File Explorer, windows and shortcuts, the way you like them.", "\uE771", Optimizations),
     };
 
     /// <summary>Every Optimizations area on one page: the areas are listed on the left, gaming first, updates last.</summary>
