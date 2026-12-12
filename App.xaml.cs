@@ -52,9 +52,11 @@ public partial class App : Application
             return;
         }
 
+        StartClock.Reached("one copy only");
         // the saved originals are read back with administrator rights, so only administrators may change them
         try { Privileges.SecureFolder(Log.Dir); }
         catch (Exception ex) { Log.Error("Could not protect the data folder: " + ex.Message); }
+        StartClock.Reached("data folder");
 
         try
         {
@@ -71,6 +73,7 @@ public partial class App : Application
         }
         catch (Exception ex) { TrapShack.Core.Log.Error("Could not apply saved accent: " + ex.Message); }
 
+        StartClock.Reached("accent");
         DispatcherUnhandledException += OnUnhandled;
         AppDomain.CurrentDomain.UnhandledException += (_, args) =>
             Log.Error("Fatal: " + args.ExceptionObject);
@@ -79,6 +82,7 @@ public partial class App : Application
         catch (Exception ex) { Log.Error("Driver policy check: " + ex.Message); }
         Task.Delay(20_000).ContinueWith(_ => Updater.CleanUp());   // once the half that installed an update has closed
         base.OnStartup(e);
+        StartClock.Reached("window starting");
         new MainWindow().Show();
     }
 

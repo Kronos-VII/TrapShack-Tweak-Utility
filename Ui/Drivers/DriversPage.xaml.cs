@@ -27,7 +27,7 @@ public partial class DriversPage : UserControl
         OffersList.ItemsSource = _offers;
     }
 
-    // The page lives inside the main window from the start (hidden), so it waits until it's actually opened.
+    // The page may be built (hidden) before anyone opens it, so it waits until it's actually shown.
     void OnLoaded(object sender, RoutedEventArgs e)
     {
         IsVisibleChanged -= OnShown;
