@@ -23,6 +23,18 @@ public sealed class AccentLogo : Grid
         set => SetValue(SmallProperty, value);
     }
 
+    /// <summary>How brightly the fans and lights burn: 0 is a PC that is switched off, 1 is on.</summary>
+    public static readonly DependencyProperty LightsProperty = DependencyProperty.Register(
+        nameof(Lights), typeof(double), typeof(AccentLogo), new PropertyMetadata(1.0, (d, _) => ((AccentLogo)d).Light()));
+    public double Lights { get => (double)GetValue(LightsProperty); set => SetValue(LightsProperty, value); }
+
+    void Light()
+    {
+        if (Children.Count < 2) return;
+        Children[0].Opacity = 0.12 + 0.88 * Lights;   // the case is only dimly seen in the dark
+        Children[1].Opacity = Lights;
+    }
+
     public AccentLogo()
     {
         UseLayoutRounding = true;
@@ -46,6 +58,7 @@ public sealed class AccentLogo : Grid
 
         Children.Add(neutral);
         Children.Add(accent);
+        if (Lights < 1) Light();
     }
 
     // read once and shared by every logo in the app (splash, menu, Home and its reflection, System info)

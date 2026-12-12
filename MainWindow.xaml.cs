@@ -82,16 +82,7 @@ public partial class MainWindow : Window, IPageHost
             HomeCleanText.Text = "Temporary files found";
             Highlight(HomeCleanGo, _settings.LastCleanBytes >= WorthCleaning);
         }
-        // the splash glow pulses until the app is ready (started here, in code, so it can be stopped for good)
-        if (Fx.On)
-        {
-            var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-            SplashLogo.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(250)) { EasingFunction = ease });
-            var grow = new DoubleAnimation(0.94, 1, TimeSpan.FromMilliseconds(450)) { EasingFunction = ease };
-            SplashScale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
-            SplashScale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
-        }
-        SplashGlow.BeginAnimation(OpacityProperty, new DoubleAnimation(0.22, 0.34, TimeSpan.FromSeconds(1.4)) { AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever });
+        PlaySplash();
         var probeCached = false;
         var steps = new System.Text.StringBuilder();
         var slowChecks = new List<(string Id, long Ms)>();   // the slowest checks go into the log, to find what slows startup
@@ -100,10 +91,10 @@ public partial class MainWindow : Window, IPageHost
         {
             // the few checks that need PowerShell take seconds: start them now, alongside the scans below
             var slow = Task.Run(Catalog.WarmSlowChecks);
-            SetSplash("Detecting your hardware…", 0.14);
+            SetSplash("Detecting your hardware", 0.14);
             await Task.Run(() => _sys = SystemInfo.Detect()); Step("hardware");
 
-            SetSplash("Scanning apps, services and scheduled tasks…", 0.45);
+            SetSplash("Scanning apps, services and scheduled tasks", 0.45);
             // The slow hardware checks only change with Windows itself: on the same build, start with last run's answers
             // and re-read them quietly once the window is up.
             probeCached = _settings.ProbeKey == _sys.ProbeKeyNow;
@@ -114,7 +105,7 @@ public partial class MainWindow : Window, IPageHost
                 () => StartClock.Time("app list", Caches.RefreshAppx)));
             if (!probeCached) SaveProbe(); Step("apps and tasks");
 
-            SetSplash($"Choosing settings for your {_sys.CpuBrand} processor and {GpuBrand}…", 0.74);
+            SetSplash($"Choosing settings for your {_sys.CpuBrand} processor and {GpuBrand}", 0.74);
             var tweaks = await Task.Run(() => Catalog.Build());
             if (!CheckMode)
                 try { _engine.AdoptRetired(Catalog.Retired, tweaks); }
@@ -122,7 +113,7 @@ public partial class MainWindow : Window, IPageHost
             _vms = tweaks.Select(t => new TweakVM(t, Judge(t))).ToList(); Step("settings list");
 
             TweakVM.HasBackup = _engine.HasBackup;
-            SetSplash("Reading what is already applied…", 0.9);
+            SetSplash("Reading what is already applied", 0.9);
             try { await slow; } catch (Exception ex) { Log.Error("Slow checks: " + ex.Message); }
             // What is ALREADY applied on this PC, whoever applied it.
             // read in parallel: each setting is checked on its own, so this is several times faster than one by one
@@ -144,7 +135,8 @@ public partial class MainWindow : Window, IPageHost
         }
 
         SetSplash("Ready", 1.0);
-        var wait = 350 - (int)clock.ElapsedMilliseconds;   // only long enough not to flash on a very fast PC
+        // a fast PC still gets to see the PC power up and the ring close; without animations it only must not flash
+        var wait = Moves ? Math.Max(380, 1500 - (int)clock.ElapsedMilliseconds) : 350 - (int)clock.ElapsedMilliseconds;
         if (wait > 0) await Task.Delay(wait);
 
         _loaded = true;
@@ -213,13 +205,6 @@ public partial class MainWindow : Window, IPageHost
 
     static long SinceStart() => StartClock.SinceStart();
 
-    void SetSplash(string text, double progress)
-    {
-        SplashStatus.Text = text;
-        SplashBar.BeginAnimation(RangeBase.ValueProperty,
-            new DoubleAnimation(progress, TimeSpan.FromMilliseconds(450)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-    }
-
     /// <summary>
     /// Work that isn't needed to show the app, done once the window is up, one job at a time so the first seconds stay
     /// smooth: PC Cleaner's quick look (Home's "can be freed"), the installed-apps scan, the slow hardware re-check (when
@@ -266,14 +251,6 @@ public partial class MainWindow : Window, IPageHost
         _settings.ProbeRecall = _sys.RecallFeatureState;
         _settings.ProbeGpus = _sys.Gpus.ToList();
         _settings.Save();
-    }
-
-    void FadeOutSplash()
-    {
-        var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut } };
-        // the splash glow pulses forever: stop it, or WPF keeps drawing frames for a hidden element all session
-        fade.Completed += (_, _) => { Splash.Visibility = Visibility.Collapsed; SplashGlow.BeginAnimation(OpacityProperty, null); };
-        Splash.BeginAnimation(OpacityProperty, fade);
     }
 
     /// <summary>Shown once, the first time the app runs.</summary>

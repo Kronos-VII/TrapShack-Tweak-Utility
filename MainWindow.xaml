@@ -430,7 +430,7 @@
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1"><GradientStop Color="Transparent" Offset="0.62"/><GradientStop Color="Black" Offset="1"/></LinearGradientBrush>
                                 </ui:AccentLogo.OpacityMask>
                             </ui:AccentLogo>
-                            <ui:AccentLogo ui:HomeStage.Slot="logo"/>
+                            <ui:AccentLogo x:Name="HomeLogo" ui:HomeStage.Slot="logo"/>
 
                             <StackPanel ui:HomeStage.Slot="cpu">
                                 <TextBlock Text="PROCESSOR" Style="{StaticResource Eyebrow}"/>
@@ -978,24 +978,29 @@
         </Grid>
 
         <!-- =========================== SPLASH =========================== -->
-        <Grid x:Name="Splash" Panel.ZIndex="100" Background="{DynamicResource BgBrush}">
-            <!-- the accent light, drawn as a gradient (a live blur would cost every frame) -->
-            <Rectangle x:Name="SplashGlow" Opacity="0.3" IsHitTestVisible="False">
-                <Rectangle.Fill>
-                    <RadialGradientBrush Center="0.5,0.44" GradientOrigin="0.5,0.44" RadiusX="0.42" RadiusY="0.58">
-                        <GradientStop Color="{DynamicResource AccentColor}" Offset="0"/>
-                        <GradientStop Color="{DynamicResource AccentGlowFadeColor}" Offset="1"/>
-                    </RadialGradientBrush>
-                </Rectangle.Fill>
-            </Rectangle>
-            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                <ui:AccentLogo x:Name="SplashLogo" Width="260" Height="260" RenderTransformOrigin="0.5,0.5">
-                    <ui:AccentLogo.RenderTransform><ScaleTransform x:Name="SplashScale"/></ui:AccentLogo.RenderTransform>
-                </ui:AccentLogo>
-                <TextBlock Text="TrapShack" Style="{StaticResource PageTitleText}" FontSize="36" HorizontalAlignment="Center" Margin="0,14,0,30"/>
-                <ProgressBar x:Name="SplashBar" Style="{StaticResource ThinBar}" Height="2" Width="260" Value="0.04"/>
-                <TextBlock x:Name="SplashStatus" FontSize="12" Foreground="{DynamicResource FaintBrush}"
-                           HorizontalAlignment="Center" Margin="0,16,0,0" Text="Starting..."/>
+        <!-- the PC powers up on the same stage as Home: the ring fills as the app gets ready, then the logo moves to its place there -->
+        <Grid x:Name="Splash" Panel.ZIndex="100" SizeChanged="OnSplashSized">
+            <Grid x:Name="SplashBack" Background="{DynamicResource BgBrush}">
+                <ui:HomeBackdrop x:Name="SplashLight"><ui:HomeBackdrop.CacheMode><BitmapCache/></ui:HomeBackdrop.CacheMode></ui:HomeBackdrop>
+            </Grid>
+            <StackPanel x:Name="SplashStack" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel.LayoutTransform><ScaleTransform x:Name="SplashZoom"/></StackPanel.LayoutTransform>
+                <Grid Width="400" Height="400">
+                    <ui:PowerRing x:Name="SplashRing" RenderTransformOrigin="0.5,0.5">
+                        <ui:PowerRing.RenderTransform><ScaleTransform x:Name="SplashRingScale"/></ui:PowerRing.RenderTransform>
+                    </ui:PowerRing>
+                    <ui:AccentLogo x:Name="SplashLogo" Width="250" Height="250" RenderTransformOrigin="0.5,0.5">
+                        <ui:AccentLogo.RenderTransform>
+                            <TransformGroup><ScaleTransform x:Name="SplashScale"/><TranslateTransform x:Name="SplashMove"/></TransformGroup>
+                        </ui:AccentLogo.RenderTransform>
+                    </ui:AccentLogo>
+                </Grid>
+                <StackPanel x:Name="SplashWords" Margin="0,14,0,0">
+                    <StackPanel.RenderTransform><TranslateTransform x:Name="SplashWordsMove"/></StackPanel.RenderTransform>
+                    <TextBlock Text="TrapShack" Style="{StaticResource PageTitleText}" FontSize="36" HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="SplashStatus" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"
+                               HorizontalAlignment="Center" Margin="0,8,0,0" Text="Starting"/>
+                </StackPanel>
             </StackPanel>
         </Grid>
     </Grid>

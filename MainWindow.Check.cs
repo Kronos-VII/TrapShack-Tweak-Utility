@@ -57,7 +57,7 @@ public partial class MainWindow
     {
         Apply.Visibility = RestartBar.Visibility = BusyOverlay.Visibility = Splash.Visibility = DriversPanel.Overlay.Visibility = Visibility.Collapsed;
         DriversPanel.ShowScanExample(false);
-        Splash.BeginAnimation(OpacityProperty, null);
+        ResetSplash();
         RestartBar.BeginAnimation(OpacityProperty, null);
         switch (part)
         {
@@ -67,7 +67,7 @@ public partial class MainWindow
             case "loading": StartupPanel.Loading.Visibility = Visibility.Visible; StartupPanel.Tiles.ItemsSource = null; break;
             case "drivers": DriversPanel.ShowExample(); break;
             case "scanning": DriversPanel.ShowScanExample(true); break;
-            case "splash": SetSplash("Reading what is already applied…", 0.7); Splash.Visibility = Visibility.Visible; break;
+            case "splash": SetSplash("Reading what is already applied", 0.7); Splash.Visibility = Visibility.Visible; break;
             case "apply":
                 Apply.Begin("Applying 42 recommended settings", new[] { ("Turn off background recording", ""), ("Turn off tips", "") }, true);
                 Apply.SetConsole(true); Apply.StartStep(0); Apply.SetStepProgress(0.8, null); break;

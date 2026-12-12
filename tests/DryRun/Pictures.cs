@@ -101,8 +101,36 @@ static class Pictures
                 Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
                 await Floats(w, Path.Combine(folder, look), look, problems);
             }
+        if (!_quick || QuickPages.Contains("startscreen")) await StartScreen(w, folder);
         Console.WriteLine("Slowest pages to open: " + string.Join(", ", slowest.OrderByDescending(x => x.Ms).Take(10).Select(x => $"{x.Name} {x.Ms:0} ms")));
         w.CheckClose();
+    }
+
+    /// <summary>The startup screen at set moments, from dark to Home.</summary>
+    static async Task StartScreen(MainWindow w, string folder)
+    {
+        foreach (var (look, light, accent) in Looks.Take(2))
+        {
+            Ui.ThemeMode.Apply(light);
+            Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
+            w.Width = 1440; w.Height = 900;
+            w.CheckOpen("home");
+            await Task.Delay(800);
+            MainWindow.SplashPictures = true;
+            var root = (FrameworkElement)w.Content;
+            void Shot(string at) { Directory.CreateDirectory(Path.Combine(folder, look)); Picture(root, 1, Path.Combine(folder, look, $"Start {at}.png")); }
+            ((UIElement)w.FindName("Splash")).Visibility = Visibility.Visible;
+            w.PlaySplash(); w.SetSplash("Detecting your hardware", 0.14);
+            await Task.Delay(250); Shot("1 dark");
+            await Task.Delay(650); w.SetSplash("Reading what is already applied", 0.7);
+            await Task.Delay(900); Shot("2 filling");
+            w.SetSplash("Ready", 1); await Task.Delay(400); Shot("3 ready");
+            w.FadeOutSplash();
+            await Task.Delay(180); Shot("4 moving");
+            await Task.Delay(430); Shot("5 landed");
+            await Task.Delay(1200); Shot("6 home");
+            MainWindow.SplashPictures = false;
+        }
     }
 
     /// <summary>The splash, the apply panel, the questions and the terminal, with example text.</summary>
