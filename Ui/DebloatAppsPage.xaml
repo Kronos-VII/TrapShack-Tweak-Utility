@@ -107,7 +107,7 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="DEBLOAT" Style="{StaticResource AccentEyebrow}"/>
+                <TextBlock Text="Debloat" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Debloat apps" Style="{StaticResource PageTitleText}"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="The Windows apps found on this PC. Tick the ones you don't use. Apps Windows needs are locked."/>

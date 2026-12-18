@@ -196,7 +196,7 @@ public partial class CleanerPage : UserControl
         EmptyList.Visibility = _showEmptyGroups && empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyToggle.Visibility = empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyToggle.Content = (_showEmptyGroups ? "Hide " : "Show ") + $"{empty.Count} with nothing to clean";
-        RailTitle.Text = _scanned ? "WHERE THE SPACE IS" : $"{_all.Count} PROGRAMS AND AREAS";
+        RailTitle.Text = _scanned ? "Where the space is" : $"{_all.Count} programs and areas";
 
         List<CleanRuleVM> rules;
         if (q.Length > 0)

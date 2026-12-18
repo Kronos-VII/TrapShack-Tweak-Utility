@@ -62,8 +62,8 @@ public sealed class ToolVM
     public string Detail => Tool.Detail;
     public string Kind => Tool.Kind switch
     {
-        ToolKind.Graphics => "GRAPHICS", ToolKind.Chipset => "CHIPSET", ToolKind.Motherboard => "MOTHERBOARD & BIOS",
-        ToolKind.Laptop => "LAPTOP", _ => "PERIPHERALS",
+        ToolKind.Graphics => "Graphics", ToolKind.Chipset => "Chipset", ToolKind.Motherboard => "Motherboard & BIOS",
+        ToolKind.Laptop => "Laptop", _ => "Peripherals",
     };
     public string Icon => Tool.Kind switch
     {

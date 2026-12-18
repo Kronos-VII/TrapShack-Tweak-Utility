@@ -257,7 +257,7 @@
 
         <!-- ============ HEADER ============ -->
         <StackPanel Margin="36,8,36,0">
-            <TextBlock Text="UTILITIES" Style="{StaticResource AccentEyebrow}"/>
+            <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
             <TextBlock Text="Drivers" Style="{StaticResource PageTitleText}"/>
             <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                        Text="Only verified drivers that are newer than yours. Graphics, BIOS and peripheral software are left to their makers' own apps."/>
@@ -270,23 +270,23 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <StackPanel Margin="0,0,16,0">
-                        <TextBlock x:Name="PcLabel" Text="MOTHERBOARD" Style="{StaticResource InfoLabel}"/>
+                        <TextBlock x:Name="PcLabel" Text="Motherboard" Style="{StaticResource InfoLabel}"/>
                         <TextBlock x:Name="PcValue" Text="—" Style="{StaticResource InfoValue}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="PROCESSOR" Style="{StaticResource InfoLabel}"/>
+                        <TextBlock Text="Processor" Style="{StaticResource InfoLabel}"/>
                         <TextBlock x:Name="CpuValue" Text="—" Style="{StaticResource InfoValue}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Margin="0,0,16,0">
-                        <TextBlock Text="GRAPHICS" Style="{StaticResource InfoLabel}"/>
+                        <TextBlock Text="Graphics" Style="{StaticResource InfoLabel}"/>
                         <TextBlock x:Name="GpuValue" Text="—" Style="{StaticResource InfoValue}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="3" Margin="0,0,16,0">
-                        <TextBlock Text="WINDOWS" Style="{StaticResource InfoLabel}"/>
+                        <TextBlock Text="Windows" Style="{StaticResource InfoLabel}"/>
                         <TextBlock x:Name="OsValue" Text="—" Style="{StaticResource InfoValue}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="4" Margin="0,0,16,0">
-                        <TextBlock Text="LAST CHECKED" Style="{StaticResource InfoLabel}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="Last checked" Style="{StaticResource InfoLabel}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock x:Name="CheckedValue" Text="Not yet" Style="{StaticResource InfoValue}"/>
                     </StackPanel>
                     <Button AutomationProperties.Name="{Binding Text, ElementName=ScanText}" x:Name="ScanButton" Grid.Column="5" Style="{StaticResource PrimaryButton}" Click="OnScan" VerticalAlignment="Center" MinWidth="128">
@@ -355,7 +355,7 @@
                         <Grid Margin="0,10,0,10">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE81C;" Style="{StaticResource SecGlyph}"/>
-                                <TextBlock Text="LAST UPDATE" Style="{StaticResource SecLabel}"/>
+                                <TextBlock Text="Last update" Style="{StaticResource SecLabel}"/>
                                 <TextBlock x:Name="LastWhen" Style="{StaticResource SecLabel}" FontWeight="Normal" Margin="8,0,0,0"/>
                             </StackPanel>
                             <Button Style="{StaticResource LinkButton}" Content="Dismiss" HorizontalAlignment="Right" Click="OnDismissLast" Margin="0,0,16,0"/>
@@ -369,7 +369,7 @@
                     <Grid Margin="0,10,0,10">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE896;" Style="{StaticResource SecGlyph}"/>
-                            <TextBlock Text="DRIVER UPDATES" Style="{StaticResource SecLabel}"/>
+                            <TextBlock Text="Driver updates" Style="{StaticResource SecLabel}"/>
                             <TextBlock x:Name="OfferCount" Style="{StaticResource SecCount}"/>
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,0,16,0">
@@ -417,7 +417,7 @@
                     <StackPanel x:Name="SecGraphics">
                         <StackPanel Orientation="Horizontal" Margin="0,22,0,10">
                             <TextBlock Text="&#xE7F4;" Style="{StaticResource SecGlyph}"/>
-                            <TextBlock Text="GRAPHICS" Style="{StaticResource SecLabel}"/>
+                            <TextBlock Text="Graphics" Style="{StaticResource SecLabel}"/>
                         </StackPanel>
                         <ItemsControl x:Name="GraphicsList" ItemTemplate="{StaticResource ToolRow}"/>
                     </StackPanel>
@@ -426,7 +426,7 @@
                     <StackPanel x:Name="SecChipset">
                         <StackPanel Orientation="Horizontal" Margin="0,22,0,10">
                             <TextBlock Text="&#xE950;" Style="{StaticResource SecGlyph}"/>
-                            <TextBlock Text="CHIPSET" Style="{StaticResource SecLabel}"/>
+                            <TextBlock Text="Chipset" Style="{StaticResource SecLabel}"/>
                         </StackPanel>
                         <ItemsControl x:Name="ChipsetList" ItemTemplate="{StaticResource ToolRow}"/>
                     </StackPanel>
@@ -435,7 +435,7 @@
                     <StackPanel x:Name="SecBoard">
                         <StackPanel Orientation="Horizontal" Margin="0,22,0,10">
                             <TextBlock Text="&#xE964;" Style="{StaticResource SecGlyph}"/>
-                            <TextBlock x:Name="BoardLabel" Text="MOTHERBOARD &amp; BIOS" Style="{StaticResource SecLabel}"/>
+                            <TextBlock x:Name="BoardLabel" Text="Motherboard &amp; BIOS" Style="{StaticResource SecLabel}"/>
                         </StackPanel>
                         <ItemsControl x:Name="BoardList" ItemTemplate="{StaticResource ToolRow}"/>
                     </StackPanel>
@@ -445,7 +445,7 @@
                         <Grid Margin="0,22,0,10">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE962;" Style="{StaticResource SecGlyph}"/>
-                                <TextBlock Text="PERIPHERALS" Style="{StaticResource SecLabel}"/>
+                                <TextBlock Text="Peripherals" Style="{StaticResource SecLabel}"/>
                                 <TextBlock x:Name="PeriphCount" Style="{StaticResource SecCount}"/>
                             </StackPanel>
                             <Button x:Name="ShowIgnored" Style="{StaticResource LinkButton}" HorizontalAlignment="Right" Click="OnToggleIgnored" Margin="0,0,16,0"/>
@@ -480,7 +480,7 @@
                             </ControlTemplate>
                         </ToggleButton.Template>
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="UP TO DATE" Style="{StaticResource SecLabel}"/>
+                            <TextBlock Text="Up to date" Style="{StaticResource SecLabel}"/>
                             <TextBlock x:Name="UpToDateCount" Style="{StaticResource SecCount}" Foreground="{DynamicResource TextBrush}"/>
                         </StackPanel>
                     </ToggleButton>

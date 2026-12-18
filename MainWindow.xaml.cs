@@ -483,7 +483,7 @@ public partial class MainWindow : Window, IPageHost
         var w = ShellGrid.ActualWidth;
         // the search box folds to its magnifier first; in a narrower window still, the places in the top bar sit closer
         NavBadge.SetCompact(NavSearch, w < 1400);
-        NavBadge.SetCompact(TopNav, w < 1180);
+        NavBadge.SetCompact(TopNav, w < 1320);   // the keys lose their icon tiles before anything can be cut off
         foreach (var t in _tabRows) NavBadge.SetCompact(t, w < 1180);
         HomeCards.ColumnDefinitions[1].Width = new GridLength(w < 1100 ? 16 : 24);
         FitPageSearch();
@@ -581,7 +581,7 @@ public partial class MainWindow : Window, IPageHost
     {
         _page = page;
         ShowPanel(TweakPanel);
-        PageCrumb.Text = area != null ? "PERFORMANCE" : "DEBLOAT";
+        PageCrumb.Text = area != null ? "Performance" : "Debloat";
         PageTitle.Text = area != null ? "Optimize" : "Windows settings";
         PageSubtitle.ToolTip = PageSubtitle.Text = page.Subtitle;
         PageTabs.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
@@ -782,7 +782,7 @@ public partial class MainWindow : Window, IPageHost
         if (_cat == null || _rail.All(r => r.Key != _cat)) _cat = _rail.FirstOrDefault()?.Key;
         foreach (var r in _rail) r.Selected = !_searching && r.Key == _cat;
         RailList.ItemsSource = _rail;
-        RailLabel.Text = _rail.Count == 1 ? "1 CATEGORY" : $"{_rail.Count} CATEGORIES";
+        RailLabel.Text = _rail.Count == 1 ? "1 category" : $"{_rail.Count} categories";
 
         bool Hit(TweakVM t) => SettingSearch.Hit(t, q);
 
@@ -810,7 +810,7 @@ public partial class MainWindow : Window, IPageHost
                 }
                 groups = Tidy(groups);
             }
-            else groups.Add(new PaneGroup(cat.Title, "", false, BuildRows(cat.Items, _ => true, "")));
+            else if (BuildRows(cat.Items, _ => true, "") is { Count: > 0 } rows) groups.Add(new PaneGroup(cat.Title, rows.Count.ToString(), true, rows));
         }
         ShowRows(_searching ? null : $"{_page?.Key}|{_cat}", groups);
         PanelEmpty.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -1508,7 +1508,7 @@ public partial class MainWindow : Window, IPageHost
         var st = Stats(items);
         var changed = items.Count(v => v.IsOn);
 
-        QuickScope.Text = (IsOptimizations && _cat != null ? PageDefs.Get(_cat).Title : _page?.Title ?? "").ToUpperInvariant();
+        QuickScope.Text = (IsOptimizations && _cat != null ? PageDefs.Get(_cat).Title : _page?.Title ?? "");
 
         var allRec = st.RecTotal > 0 && st.RecDone == st.RecTotal;
         QuickApplyCount.Text = st.RecTotal == 0 ? "none" : allRec ? "all on" : $"{st.RecDone}/{st.RecTotal}";

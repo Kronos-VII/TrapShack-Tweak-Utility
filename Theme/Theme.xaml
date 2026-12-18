@@ -95,10 +95,10 @@
     <!-- ============================== TEXT ============================== -->
     <!-- small capital label above a title or a number -->
     <Style x:Key="Eyebrow" TargetType="TextBlock">
-        <Setter Property="FontFamily" Value="{StaticResource LabelFont}"/>
-        <Setter Property="FontSize" Value="10.5"/>
-        <Setter Property="FontWeight" Value="ExtraBold"/>
-        <Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/>
+        <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
+        <Setter Property="FontSize" Value="12.5"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
     </Style>
     <Style x:Key="AccentEyebrow" TargetType="TextBlock" BasedOn="{StaticResource Eyebrow}">
         <Setter Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
@@ -1013,45 +1013,69 @@
     <!-- ============================== THE TOP BAR AND THE DASHBOARD ============================== -->
     <!-- One flat surface and one raised step on the page, the same in every part of the new look. -->
 
-    <!-- a place in the top bar: its name small, what is there right now under it, and a line in the accent under the open one -->
+    <!-- a place in the top bar: a key built like the setting rows. Its icon on a tile, its name small and what is there right
+         now under it. The open one is lit the way a switched-on setting is: the accent wash, the slanted mark and an accent tile. -->
     <Style x:Key="TopDest" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Padding" Value="16,0"/>
-        <Setter Property="MinWidth" Value="96"/>
+        <Setter Property="Padding" Value="9,0,16,0"/>
+        <Setter Property="Margin" Value="0,0,6,0"/>
+        <Setter Property="Height" Value="52"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Grid x:Name="Root" Background="Transparent" MinWidth="{TemplateBinding MinWidth}">
-                        <StackPanel Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
-                            <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}"/>
-                            <TextBlock x:Name="Val" Text="{Binding (ui:Dest.Value), RelativeSource={RelativeSource TemplatedParent}}" FontSize="15.5" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource TextBrush}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
-                        </StackPanel>
-                        <Border x:Name="Line" Height="2" CornerRadius="1" VerticalAlignment="Bottom" Margin="{TemplateBinding Padding}" Background="{DynamicResource AccentBrush}"
-                                RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
-                            <Border.RenderTransform><ScaleTransform ScaleX="0"/></Border.RenderTransform>
-                        </Border>
-                        <Border x:Name="Focus" BorderThickness="2" CornerRadius="6" BorderBrush="{DynamicResource TextBrush}" Margin="4,12" Visibility="Collapsed" IsHitTestVisible="False"/>
-                    </Grid>
+                    <Border x:Name="Key" CornerRadius="12" Background="{DynamicResource CardFillBrush}" ClipToBounds="True">
+                        <Grid>
+                            <Border x:Name="Wash" CornerRadius="12" Background="{DynamicResource AccentPillBrush}" Opacity="0" IsHitTestVisible="False">
+                                <Border.OpacityMask>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0"><GradientStop Color="#FF000000" Offset="0"/><GradientStop Color="#00000000" Offset="0.9"/></LinearGradientBrush>
+                                </Border.OpacityMask>
+                            </Border>
+                            <Path x:Name="Slash" Style="{StaticResource SlantMark}" Data="M3.2,0 L6.4,0 L3.2,24 L0,24 Z" HorizontalAlignment="Left" VerticalAlignment="Center"
+                                  Margin="1,0,0,0" Opacity="0" IsHitTestVisible="False"/>
+                            <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" VerticalAlignment="Center">
+                                <Border x:Name="Tile" Width="34" Height="34" CornerRadius="9" Background="{DynamicResource CardHoverFillBrush}" Margin="0,0,11,0">
+                                    <TextBlock x:Name="TileG" Text="{Binding (ui:Dest.Glyph), RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}" FontSize="15"
+                                               Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock x:Name="Val" Text="{Binding (ui:Dest.Value), RelativeSource={RelativeSource TemplatedParent}}" FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextBrush}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" MaxWidth="170"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <Border x:Name="Focus" BorderThickness="2" CornerRadius="12" BorderBrush="{DynamicResource TextBrush}" Visibility="Collapsed" IsHitTestVisible="False"/>
+                        </Grid>
+                    </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="ui:Dest.Value" Value=""><Setter TargetName="Val" Property="Visibility" Value="Collapsed"/></Trigger>
                         <Trigger Property="ui:Dest.Value" Value="{x:Null}"><Setter TargetName="Val" Property="Visibility" Value="Collapsed"/></Trigger>
-                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Key" Property="Background" Value="{DynamicResource CardHoverFillBrush}"/>
+                            <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            <Setter TargetName="TileG" Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Key" Property="Background" Value="{DynamicResource CardFillBrush}"/></Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Focus" Property="Visibility" Value="Visible"/></Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            <Setter TargetName="Tile" Property="Background" Value="{DynamicResource AccentPillBrush}"/>
+                            <Setter TargetName="TileG" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
                             <Trigger.EnterActions><BeginStoryboard><Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="Line" Storyboard.TargetProperty="RenderTransform.ScaleX" To="1" Duration="0:0:0.15"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+                                <DoubleAnimation Storyboard.TargetName="Wash" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"><DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction></DoubleAnimation>
+                                <DoubleAnimation Storyboard.TargetName="Slash" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
                             </Storyboard></BeginStoryboard></Trigger.EnterActions>
                             <Trigger.ExitActions><BeginStoryboard><Storyboard>
-                                <DoubleAnimation Storyboard.TargetName="Line" Storyboard.TargetProperty="RenderTransform.ScaleX" To="0" Duration="0:0:0.1"/>
+                                <DoubleAnimation Storyboard.TargetName="Wash" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
+                                <DoubleAnimation Storyboard.TargetName="Slash" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/>
                             </Storyboard></BeginStoryboard></Trigger.ExitActions>
                         </Trigger>
-                        <!-- a narrow window: the places sit closer together -->
+                        <!-- a narrow window: the icon tiles fold away and the keys sit closer together -->
                         <Trigger Property="ui:NavBadge.Compact" Value="True">
-                            <Setter Property="Padding" Value="10,0"/>
-                            <Setter Property="MinWidth" Value="0"/>
+                            <Setter TargetName="Tile" Property="Visibility" Value="Collapsed"/>
+                            <Setter Property="Padding" Value="13,0,12,0"/>
+                            <Setter Property="Margin" Value="0,0,4,0"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

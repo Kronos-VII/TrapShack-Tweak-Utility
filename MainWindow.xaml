@@ -53,7 +53,7 @@
                                Visibility="{Binding HasNote, Converter={StaticResource B2V}}"/>
                     <TextBlock Text="{Binding Tags}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"
                                Visibility="{Binding HasTags, Converter={StaticResource B2V}}"/>
-                    <TextBlock Text="WHAT IT CHANGES" Style="{StaticResource Eyebrow}" Margin="0,14,0,5"/>
+                    <TextBlock Text="What it changes" Style="{StaticResource Eyebrow}" Margin="0,14,0,5"/>
                     <ItemsControl ItemsSource="{Binding ChangeLines}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -200,7 +200,7 @@
     <Grid x:Name="RootGrid">
         <Grid x:Name="ShellGrid" Background="{DynamicResource BgBrush}" SizeChanged="OnShellResized">
             <Grid.RowDefinitions>
-                <RowDefinition Height="72"/>
+                <RowDefinition Height="76"/>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
@@ -210,14 +210,14 @@
             <!-- the mark, then every place with what is there right now, then search, Settings and the window buttons -->
             <Grid Grid.Row="0" Margin="20,0,8,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <ui:AccentLogo Small="True" Width="40" Height="40" VerticalAlignment="Center" Margin="0,0,12,0" ToolTip="TrapShack Tweak Utility"/>
+                <ui:AccentLogo Small="True" Width="40" Height="40" VerticalAlignment="Center" Margin="0,0,16,0" ToolTip="TrapShack Tweak Utility"/>
                 <StackPanel x:Name="TopNav" Grid.Column="1" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Left">
-                    <RadioButton x:Name="NavHome" Style="{StaticResource TopDest}" Content="Dashboard" GroupName="top" IsChecked="True" Checked="OnNavChecked"/>
-                    <RadioButton x:Name="TopOptimize" Style="{StaticResource TopDest}" Content="Tweaks" GroupName="top" Tag="optimize" Click="OnSectionClick"/>
-                    <RadioButton x:Name="TopDebloat" Style="{StaticResource TopDest}" Content="Debloat" GroupName="top" Tag="debloat" Click="OnSectionClick"/>
-                    <RadioButton x:Name="TopUtilities" Style="{StaticResource TopDest}" Content="Utilities" GroupName="top" Tag="cleaner" Click="OnSectionClick"/>
-                    <RadioButton x:Name="NavSystem" Style="{StaticResource TopDest}" Content="System" GroupName="top" Checked="OnNavChecked"/>
-                    <RadioButton x:Name="NavTemps" Style="{StaticResource TopDest}" Content="Temperatures" GroupName="top" Checked="OnNavChecked"/>
+                    <RadioButton x:Name="NavHome" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE80F;" Content="Dashboard" GroupName="top" IsChecked="True" Checked="OnNavChecked"/>
+                    <RadioButton x:Name="TopOptimize" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE945;" Content="Tweaks" GroupName="top" Tag="optimize" Click="OnSectionClick"/>
+                    <RadioButton x:Name="TopDebloat" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE74D;" Content="Debloat" GroupName="top" Tag="debloat" Click="OnSectionClick"/>
+                    <RadioButton x:Name="TopUtilities" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE90F;" Content="Utilities" GroupName="top" Tag="cleaner" Click="OnSectionClick"/>
+                    <RadioButton x:Name="NavSystem" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE7F4;" Content="System" GroupName="top" Checked="OnNavChecked"/>
+                    <RadioButton x:Name="NavTemps" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE9CA;" Content="Temperatures" GroupName="top" Checked="OnNavChecked"/>
                 </StackPanel>
                 <StackPanel x:Name="TopRight" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                     <RadioButton x:Name="NavSearch" Style="{StaticResource AskBox}" GroupName="top" Checked="OnNavChecked"
@@ -289,10 +289,10 @@
                                 </Grid.ColumnDefinitions>
                                 <ui:ColorWheel x:Name="Wheel" Width="190" Height="190" VerticalAlignment="Top"/>
                                 <StackPanel Grid.Column="1" Margin="26,0,0,0" VerticalAlignment="Center">
-                                    <TextBlock Text="BRIGHTNESS" Style="{StaticResource Eyebrow}" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Brightness" Style="{StaticResource Eyebrow}" Margin="0,0,0,6"/>
                                     <ui:BrightnessBar x:Name="ValueBar"/>
 
-                                    <TextBlock Text="HEX CODE" Style="{StaticResource Eyebrow}" Margin="0,16,0,6"/>
+                                    <TextBlock Text="Hex code" Style="{StaticResource Eyebrow}" Margin="0,16,0,6"/>
                                     <StackPanel Orientation="Horizontal">
                                         <Border x:Name="AccentPreview" Width="38" Height="38" CornerRadius="13" BorderBrush="{DynamicResource Ink_55FFFFFF}" BorderThickness="1" Margin="0,0,10,0"/>
                                         <TextBox AutomationProperties.Name="Accent colour code" x:Name="AccentHex" Width="120" MaxLength="9" Height="38" Padding="12,0" VerticalContentAlignment="Center"
@@ -599,7 +599,7 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <StackPanel Grid.Row="0" Margin="36,8,36,12">
-                    <TextBlock Text="SEARCH" Style="{StaticResource AccentEyebrow}"/>
+                    <TextBlock Text="Search" Style="{StaticResource AccentEyebrow}"/>
                     <TextBlock Text="Search settings" Style="{StaticResource PageTitleText}"/>
                     <TextBlock Text="Find any setting in the whole app by name or what it does." FontSize="14"
                                Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,18"/>
@@ -645,7 +645,7 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <TextBlock Text="MY PC" Style="{StaticResource AccentEyebrow}"/>
+                            <TextBlock Text="My PC" Style="{StaticResource AccentEyebrow}"/>
                             <TextBlock Text="System info" Style="{StaticResource PageTitleText}"/>
                             <TextBlock Text="What's inside this PC. Live temperatures and load have their own page." FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"
                                        TextTrimming="CharacterEllipsis"/>
@@ -886,7 +886,7 @@
             <Popup x:Name="QuickPop" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="6">
                 <Border Background="{DynamicResource PopupFillBrush}" BorderBrush="{DynamicResource PopupEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="8" Width="340">
                     <StackPanel>
-                        <TextBlock x:Name="QuickScope" Text="QUICK ACTIONS" Style="{StaticResource Eyebrow}" Margin="12,8,0,8"/>
+                        <TextBlock x:Name="QuickScope" Text="Quick actions" Style="{StaticResource Eyebrow}" Margin="12,8,0,8"/>
 
                         <Button AutomationProperties.Name="Apply recommended here" x:Name="QuickApplyBtn" Style="{StaticResource MenuRow}" Click="OnApplyPage">
                             <Grid>

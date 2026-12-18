@@ -113,7 +113,7 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="UTILITIES" Style="{StaticResource AccentEyebrow}"/>
+                <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Apps" Style="{StaticResource PageTitleText}"/>
                 <TextBlock x:Name="Subtitle" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="Game launchers, runtimes and everyday apps, installed through Windows' own package manager."/>

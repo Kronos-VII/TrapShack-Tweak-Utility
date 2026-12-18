@@ -169,7 +169,7 @@ public partial class DriversPage : UserControl
     {
         _result = res;
         var pc = res.Pc;
-        PcLabel.Text = pc.IsLaptop ? "LAPTOP" : pc.IsOemSystem ? "PC" : "MOTHERBOARD";
+        PcLabel.Text = pc.IsLaptop ? "Laptop" : pc.IsOemSystem ? "PC" : "Motherboard";
         PcValue.Text = pc.PcName;
         PcValue.ToolTip = $"{pc.PcName}\nBoard: {pc.BoardName}\nBIOS {pc.BiosVersion} {pc.BiosDate}";
         CpuValue.Text = Tidy(pc.Cpu);
@@ -193,7 +193,7 @@ public partial class DriversPage : UserControl
 
         var board = res.Tools.Where(t => t.Kind is ToolKind.Motherboard or ToolKind.Laptop).Select(t => new ToolVM(t)).ToList();
         BoardList.ItemsSource = board;
-        BoardLabel.Text = pc.IsLaptop ? "LAPTOP & BIOS" : pc.IsOemSystem ? "YOUR PC & BIOS" : "MOTHERBOARD & BIOS";
+        BoardLabel.Text = pc.IsLaptop ? "Laptop & BIOS" : pc.IsOemSystem ? "Your PC & BIOS" : "Motherboard & BIOS";
         SecBoard.Visibility = board.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         ShowPeripherals();
