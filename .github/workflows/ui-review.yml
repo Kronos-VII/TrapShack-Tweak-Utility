@@ -16,10 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - suite: before
-            revision: ef64307107766ef1359d71894cecafaf74d6a844
-            pages: home,gaming,debloat,temps,system,settings:Appearance
-            sizes: design
           - suite: pages
             revision: ${{ github.sha }}
             pages: '*'
@@ -66,3 +62,52 @@ jobs:
           path: ${{ runner.temp }}/screens/**/*.png
           if-no-files-found: error
           retention-days: 3
+  gallery:
+    needs: pictures
+    if: ${{ !cancelled() }}
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          pattern: ui-*
+          path: ${{ runner.temp }}/pictures
+      - name: Save selected hosted runner screenshots on the review branch
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, shutil
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pictures'
+          out = pathlib.Path('docs/windows-review')
+          out.mkdir(exist_ok=True)
+          for old in out.glob('*/*.png'):
+              if old.parent.name != 'before':
+                  old.unlink()
+          for capture in sorted(root.rglob('*.png')):
+              suite = capture.relative_to(root).parts[0]
+              theme = capture.parent.name
+              name = capture.stem
+              if suite == 'ui-before' and theme == 'dark red' and name.endswith(' design'):
+                  target = 'before'
+              elif suite == 'ui-pages' and theme == 'dark red' and name.endswith(' design'):
+                  target = 'review'
+              elif suite == 'ui-pages' and name.rsplit(' ', 1)[0] in ['Home','Optimize Gaming & Performance','Debloat','Settings Appearance']:
+                  target = theme.replace(' ', '-')
+              elif suite == 'ui-dialogs' and theme == 'dark red' and name in ['Z terminal', 'Z picked smallest', 'Z restart smallest', 'Z question','Z drivers smallest', 'Z apply smallest', 'Z recommendations', 'Z apply done smallest']:
+                  target = 'dialogs'
+              else:
+                  continue
+              folder = out / target
+              folder.mkdir(exist_ok=True)
+              shutil.copyfile(capture, folder / capture.name)
+          assert list((out / 'review').glob('Home*.png'))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/windows-review
+          git diff --cached --quiet && exit 0
+          git commit -m "Capture Windows visual review of $GITHUB_SHA"
+          git push origin HEAD:refs/heads/ui/premium-modernization

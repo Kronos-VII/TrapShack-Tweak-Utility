@@ -34,11 +34,11 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:TermLine}">
-            <Grid Margin="0,0.5">
+            <Grid Margin="0,1">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <TextBlock x:Name="Mark" Text="{Binding Mark}" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Top" Margin="0,3,0,0"
                            Foreground="{StaticResource FaintBrush}"/>
-                <TextBlock x:Name="Txt" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" Foreground="#CFCFD8"/>
+                <TextBlock x:Name="Txt" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="18" Foreground="#CFCFD8"/>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="Command">
@@ -132,7 +132,7 @@
 
             <!-- the output -->
             <ItemsControl x:Name="Lines" Grid.Row="2" FontFamily="Cascadia Mono, Cascadia Code, Consolas, Courier New" FontSize="12"
-                          VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
+                          VirtualizingPanel.ScrollUnit="Pixel" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                 <ItemsControl.Template>
                     <ControlTemplate TargetType="ItemsControl">
                         <ScrollViewer x:Name="Scroller" Padding="12,8,10,4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">

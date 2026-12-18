@@ -89,21 +89,36 @@ static class Pictures
         }
     }
 
+    // Hosted Windows workers can cap a window to their 1024 x 768 desktop.
+    // A Canvas measures its child independently, so we can render the actual
+    // page at the requested logical size even on that small desktop.
+    static FrameworkElement Surface(MainWindow window) => (FrameworkElement)((Canvas)window.Content).Children[0];
+
+    static void SizeSurface(MainWindow window, double width, double height)
+    {
+        var root = Surface(window);
+        root.Width = width;
+        root.Height = height;
+    }
+
     static async Task Run(string folder, SortedSet<string> problems)
     {
         var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+        var content = (FrameworkElement)w.Content;
+        w.Content = null;
+        w.Content = new Canvas { Children = { content } };
+        SizeSurface(w, 1440, 900);
         if (_quick && QuickPages.Contains("startscreen"))
         {
             // a real start, filmed as it happens
             MainWindow.SplashPictures = true;
-            w.Width = 1440; w.Height = 900;
             w.Show();
             var clock = System.Diagnostics.Stopwatch.StartNew();
             Directory.CreateDirectory(folder);
             for (var next = 100; next < 4200; next += 400)
             {
                 while (clock.ElapsedMilliseconds < next) await Task.Delay(15);
-                Picture((FrameworkElement)w.Content, 0.5, Path.Combine(folder, $"Real start {clock.ElapsedMilliseconds:0000} ms.png"));
+                Picture(Surface(w), 0.5, Path.Combine(folder, $"Real start {clock.ElapsedMilliseconds:0000} ms.png"));
             }
             MainWindow.SplashPictures = false;
         }
@@ -130,11 +145,12 @@ static class Pictures
                 foreach (var s in Sizes)
                 {
                     if (_quick && !QuickSizes.Contains(s.Name)) continue;
-                    w.MinWidth = w.MinHeight = 0;
-                    w.Width = s.W; w.Height = s.H;
+                    SizeSurface(w, s.W, s.H);
                     await Task.Delay(300);
                     await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
-                    var root = (FrameworkElement)w.Content;
+                    var root = Surface(w);
+                    if (Math.Abs(root.ActualWidth - s.W) > 1 || Math.Abs(root.ActualHeight - s.H) > 1)
+                        problems.Add($"{name} {s.Name}: expected {s.W}x{s.H}, rendered {root.ActualWidth}x{root.ActualHeight}");
                     if (w.FindName("PageBackdrop") is not Grid { IsVisible: true, IsHitTestVisible: false, ActualWidth: > 0, ActualHeight: > 0 })
                         problems.Add($"Backdrop missing or interactive on {name} at {s.Name}");
                     Look(root, root, $"{name} @ {s.Name} {look}", problems);
@@ -161,11 +177,11 @@ static class Pictures
         {
             Ui.ThemeMode.Apply(light);
             Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
-            w.Width = 1440; w.Height = 900;
+            SizeSurface(w, 1440, 900);
             w.CheckOpen("home");
             await Task.Delay(800);
             MainWindow.SplashPictures = true;
-            var root = (FrameworkElement)w.Content;
+            var root = Surface(w);
             void Shot(string at) { Directory.CreateDirectory(Path.Combine(folder, look)); Picture(root, 1, Path.Combine(folder, look, $"Start {at}.png")); }
             ((UIElement)w.FindName("Splash")).Visibility = Visibility.Visible;
             // a fast PC: the checks are done after a third of a second
@@ -195,15 +211,15 @@ static class Pictures
     {
         Directory.CreateDirectory(into);
         foreach (var small in new[] { true, false })
-        foreach (var (part, page) in new[] { ("picked", "apps"), ("loading", "startup"), ("scanning", "drivers"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
+        foreach (var (part, page) in new[] { ("recommendations", "home"), ("picked", "apps"), ("loading", "startup"), ("scanning", "drivers"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
         {
-            w.Width = small ? 980 : 1440; w.Height = small ? 640 : 900;
+            SizeSurface(w, small ? 980 : 1440, small ? 640 : 900);
             w.CheckOpen(page);
             w.CheckFloat(part);
             await Task.Delay(1500);
             if (part == "loading") { w.CheckFloat(part); await Task.Delay(400); }   // the page filled its list in the meantime
-            Look((FrameworkElement)w.Content, (FrameworkElement)w.Content, $"{part} {(small ? "smallest " : "")}{look}", problems);
-            Picture((FrameworkElement)w.Content, 1, Path.Combine(into, $"Z {part}{(small ? " smallest" : "")}.png"));
+            Look(Surface(w), Surface(w), $"{part} {(small ? "smallest " : "")}{look}", problems);
+            Picture(Surface(w), 1, Path.Combine(into, $"Z {part}{(small ? " smallest" : "")}.png"));
         }
         w.CheckFloat(null);
         var ask = new Ui.DialogWindow("Create a restore point first?", "Windows can then go back to exactly how it was. It takes about half a minute.\n\nTrapShack also saves the original value of everything it changes.", "Create and continue", "Continue without");
@@ -289,7 +305,11 @@ static class Pictures
         return false;
     }
 
-    static string Short(string s) => s.Length > 50 ? s[..50] + "…" : s;
+    static string Short(string s)
+    {
+        s = s.ReplaceLineEndings(" ").Trim();
+        return s.Length > 50 ? s[..50] + "…" : s;
+    }
 
     static void Picture(FrameworkElement root, double scale, string file)
     {

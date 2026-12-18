@@ -400,7 +400,7 @@ public partial class MainWindow : Window, IPageHost
 
         void Section(RadioButton pill, params (string Key, string Title)[] pages)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var row = new WrapPanel();
             // the tabs sit on the page itself, no box around them
             var tabs = new Border { Child = row };
             _tabRows.Add(tabs);
@@ -1298,12 +1298,12 @@ public partial class MainWindow : Window, IPageHost
         HomeTodoTitle.Text = recommended.Count == 0 ? "No recommendations"
             : allOn ? "Recommendations applied"
             : pending == 1 ? "1 recommendation" : $"{pending} recommendations";
-        HomeTodoList.ItemsSource = left.Take(3).Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
-        HomeTodoMore.Text = left.Count > 3 ? $"+{left.Count - 3} more recommendations" : "";
-        HomeTodoMore.Visibility = left.Count > 3 ? Visibility.Visible : Visibility.Collapsed;
+        HomeTodoList.ItemsSource = left.Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
+        ReviewChoices.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (pending == 0) ReviewChoices.IsChecked = false;
         HomeAllOn.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
         HomeAllOnTitle.Text = $"All {recommended.Count} settings picked for this PC are on";
-        ApplyAllButton.Content = pending == 1 ? "Switch it on" : pending == 2 ? "Switch both on" : $"Switch all {pending} on";
+        ApplyAllButton.Content = pending == 1 ? "Apply recommendation" : $"Apply all {pending}";
         ApplyAllButton.IsEnabled = pending > 0;
         ApplyAllButton.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowHomeDrivers();

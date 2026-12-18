@@ -122,16 +122,6 @@
                 </Border>
                 <ui:TabSlot Margin="0,18,0,0"/>
             </StackPanel>
-            <!-- what is picked, and the button for it -->
-            <StackPanel x:Name="PickBar" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,0,0" Visibility="Collapsed">
-                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
-                    <TextBlock x:Name="PickText" Typography.NumeralAlignment="Tabular" FontSize="14" FontWeight="SemiBold" TextAlignment="Right"/>
-                    <TextBlock x:Name="PickSub" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                </StackPanel>
-                <Button Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClearPicks" Margin="0,0,10,0"/>
-                <Button x:Name="InstallBtn" Style="{StaticResource PrimaryButton}" Height="38" Padding="20,0" Click="OnInstallClick" MinWidth="150"/>
-            </StackPanel>
             <Grid Grid.Column="1" Width="300" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                 <TextBox AutomationProperties.Name="Search apps" x:Name="Search" TextChanged="OnSearchChanged" Height="40" Padding="36,0,12,0" VerticalContentAlignment="Center" FontSize="13"/>
                 <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" IsHitTestVisible="False" Foreground="{DynamicResource FaintBrush}" Margin="14,0,0,0" VerticalAlignment="Center"/>
@@ -217,5 +207,15 @@
             </ScrollViewer>
         </Grid>
 
+        <!-- what is picked, and the button for it -->
+        <StackPanel x:Name="PickBar" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="36,10,36,16" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
+                <TextBlock x:Name="PickText" Typography.NumeralAlignment="Tabular" FontSize="14" FontWeight="SemiBold" TextAlignment="Right"/>
+                <TextBlock x:Name="PickSub" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+            <Button Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClearPicks" Margin="0,0,10,0"/>
+            <Button x:Name="InstallBtn" Style="{StaticResource PrimaryButton}" Height="38" Padding="20,0" Click="OnInstallClick" MinWidth="150"/>
+        </StackPanel>
     </Grid>
 </UserControl>

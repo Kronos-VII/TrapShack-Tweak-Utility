@@ -72,6 +72,7 @@ public partial class MainWindow
     {
         Apply.Visibility = RestartBar.Visibility = BusyOverlay.Visibility = Splash.Visibility = DriversPanel.Overlay.Visibility = Visibility.Collapsed;
         DriversPanel.ShowScanExample(false);
+        ReviewChoices.IsChecked = part == "recommendations";
         ResetSplash();
         RestartBar.BeginAnimation(OpacityProperty, null);
         switch (part)

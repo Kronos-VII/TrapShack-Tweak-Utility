@@ -476,12 +476,12 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
                     <StackPanel x:Name="HomeTop" Margin="0,8,0,18">
-                        <Grid Height="110" ClipToBounds="True">
-                            <ui:AccentLogo x:Name="HomeLogo" Word="True" Width="340" Height="102" HorizontalAlignment="Center"
+                        <Grid Height="96" ClipToBounds="True">
+                            <ui:AccentLogo x:Name="HomeLogo" Word="True" Width="302" Height="90" HorizontalAlignment="Center"
                                            AutomationProperties.Name="T.T.U, TrapShack Tweak Utility"/>
                         </Grid>
                         <!-- this PC's hardware, one box each, the same width and centred; the processor, graphics and memory boxes follow along live -->
-                        <UniformGrid x:Name="HomeLive" Rows="1" Margin="-5,14,-5,0">
+                        <UniformGrid x:Name="HomeLive" Rows="1" Margin="-5,10,-5,0">
                             <Border x:Name="HomeOsTile" Style="{StaticResource HwTile}">
                                 <DockPanel VerticalAlignment="Center">
                                     <ui:LiveMark x:Name="HomeOsMark" Glyph="&#xE770;" Kind="ring" GlyphSize="13" Thickness="2.5" Outline="True" Width="38" Height="38" Margin="0,0,11,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
@@ -523,7 +523,7 @@
                                     <ui:LiveMark x:Name="HomeDiskMark" Glyph="&#xEDA2;" Kind="ring" GlyphSize="13" Thickness="2.5" Outline="True" Width="38" Height="38" Margin="0,0,11,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
                                     <StackPanel VerticalAlignment="Center" MinWidth="0">
                                         <TextBlock Text="System drive" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock x:Name="HomeDiskVal" Text="—" Style="{StaticResource Reading}" Margin="0,3,0,0"/>
+                                        <TextBlock x:Name="HomeDiskVal" FontSize="13" Text="—" Style="{StaticResource Reading}" Margin="0,3,0,0"/>
                                     </StackPanel>
                                 </DockPanel>
                             </Border>
@@ -568,7 +568,7 @@
                         <Border Style="{StaticResource DashCard}">
                             <DockPanel LastChildFill="True">
                                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                                    <TextBlock x:Name="HomeTodoTitle" Text="Checking this PC" FontSize="19" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,72,0"/>
+                                    <TextBlock x:Name="HomeTodoTitle" Text="Checking this PC" FontSize="18" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,72,0"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <Button Style="{StaticResource QuietLink}" Content="&#xE81C;" FontFamily="{StaticResource IconFont}" FontSize="15" Padding="6"
                                                 ToolTip="Create a Windows restore point now" AutomationProperties.Name="Create a restore point" Click="OnRestorePoint"/>
@@ -576,23 +576,33 @@
                                                 ToolTip="Undo all: puts everything TrapShack changed back the way it was" AutomationProperties.Name="Undo all"/>
                                     </StackPanel>
                                 </Grid>
-                                <ItemsControl x:Name="HomeTodoList" DockPanel.Dock="Top" Focusable="False">
-                                    <ItemsControl.ItemTemplate>
+                                <ListBox DockPanel.Dock="Top" x:Name="HomeTodoList" MaxHeight="192" Margin="0,4,0,6" BorderThickness="0"
+                                         Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
+                                         Visibility="{Binding IsChecked, ElementName=ReviewChoices, Converter={StaticResource B2V}}"
+                                         AutomationProperties.Name="Pending recommendations">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem">
+                                            <Setter Property="Focusable" Value="False"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                            <Setter Property="Template">
+                                                <Setter.Value>
+                                                    <ControlTemplate TargetType="ListBoxItem"><ContentPresenter/></ControlTemplate>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
                                         <DataTemplate>
-                                            <Grid Margin="0,10">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                                <Border Style="{StaticResource DashTileAccent}" Margin="0,0,16,0">
-                                                    <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-                                                    <TextBlock Text="{Binding Line}" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" ToolTip="{Binding Line}"/>
+                                            <DockPanel Margin="0,6,12,6">
+                                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentHotBrush}" FontSize="16" Margin="0,3,12,0"/>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" Foreground="{DynamicResource TextBrush}" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Line}" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" FontSize="13" TextWrapping="Wrap"/>
                                                 </StackPanel>
-                                            </Grid>
+                                            </DockPanel>
                                         </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock x:Name="HomeTodoMore" DockPanel.Dock="Top" FontSize="13" Foreground="{DynamicResource FaintBrush}" Margin="56,2,0,0" Visibility="Collapsed"/>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
                                 <!-- everything on: one calm line instead of the button -->
                                 <Grid x:Name="HomeAllOn" DockPanel.Dock="Top" Margin="0,4" Visibility="Collapsed">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -604,10 +614,15 @@
                                         <TextBlock Text="Use Undo all to restore your previous settings." FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
                                 </Grid>
-                                <Button x:Name="ApplyAllButton" DockPanel.Dock="Bottom" Style="{StaticResource CtaButton}" Content="Apply recommended" Margin="0,24,0,0" Click="OnApplyAll"
+                                <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=ApplyAllButton}">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                    <ToggleButton x:Name="ReviewChoices" Style="{StaticResource ReviewToggle}" Margin="0,0,10,0"
+                                                  AutomationProperties.Name="Review recommended changes" Visibility="Collapsed"/>
+                                    <Button x:Name="ApplyAllButton" Grid.Column="1" Style="{StaticResource CtaButton}" Content="Apply recommended" Height="40" Click="OnApplyAll"
                                         ToolTip="Applies everything recommended for this PC: the full debloat and every safe performance setting. Each one can be undone."/>
+                                </Grid>
                                 <!-- how far along each area is, live; each opens its list -->
-                                <UniformGrid x:Name="HomeAreas" Rows="1" Margin="-4,12,-4,0" VerticalAlignment="Center">
+                                <UniformGrid x:Name="HomeAreas" Rows="1" Margin="-4,4,-4,0" VerticalAlignment="Center">
                                     <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="gaming" AutomationProperties.Name="Gaming">
                                         <StackPanel>
                                             <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE945;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="22" Margin="0,0,0,8"/>

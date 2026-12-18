@@ -631,17 +631,9 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ProgressBar">
-                    <!-- cut into slanted segments at the angle of the T.T.U logo, the same as the meters on the settings pages -->
                     <Grid>
-                        <Grid.OpacityMask>
-                            <DrawingBrush TileMode="Tile" Viewport="0,0,9,9" ViewportUnits="Absolute" Viewbox="0,0,9,9" ViewboxUnits="Absolute" Stretch="None">
-                                <DrawingBrush.Drawing>
-                                    <GeometryDrawing Brush="Black" Geometry="M0,9 L6,9 L15,0 L9,0 Z M-9,9 L-3,9 L6,0 L0,0 Z"/>
-                                </DrawingBrush.Drawing>
-                            </DrawingBrush>
-                        </Grid.OpacityMask>
-                        <Border x:Name="PART_Track" Background="{DynamicResource Ink_1CFFFFFF}"/>
-                        <Border x:Name="PART_Indicator" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}"/>
+                        <Border x:Name="PART_Track" CornerRadius="4" Background="{DynamicResource Ink_1CFFFFFF}"/>
+                        <Border x:Name="PART_Indicator" CornerRadius="4" HorizontalAlignment="Left" Background="{DynamicResource AccentBrush}"/>
                     </Grid>
                 </ControlTemplate>
             </Setter.Value>
@@ -1334,6 +1326,32 @@
     </Style>
 
     <!-- the one accent button on a page: flat, with a soft light of its own colour around it -->
+    <Style x:Key="ReviewToggle" TargetType="ToggleButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ToggleButton">
+                    <Border x:Name="Panel" Background="{DynamicResource CardHoverFillBrush}" CornerRadius="9"
+                            BorderThickness="1" BorderBrush="{DynamicResource CardEdgeBrush}">
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock x:Name="Action" Text="Review" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                            <TextBlock x:Name="Arrow" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,0" FontSize="11" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Action" Property="Text" Value="Hide list"/>
+                            <Setter TargetName="Arrow" Property="Text" Value="&#xE70E;"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Panel" Property="BorderBrush" Value="{DynamicResource AccentEdgeBrush}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="CtaButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Cursor" Value="Hand"/>
