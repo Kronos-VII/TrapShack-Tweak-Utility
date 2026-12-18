@@ -74,7 +74,9 @@ public static class Recommended
     /// </summary>
     public static readonly HashSet<string> HardwareChecked = new()
     {
-        "gaming.hags", "gaming.windowed-opt", "gaming.game-dvr",
+        "gaming.hags", "gaming.windowed-opt", "gaming.game-dvr", "gaming.refresh-rate", "gaming.nvidia-low-latency",
+        // only where the browser is installed, or Windows has the feature
+        "browsers.edge-background", "browsers.chrome-background", "rd.resume",
         // BitLocker: recommended on desktops, never on laptops (each setting checks that itself)
         "clean.bitlocker",
     };

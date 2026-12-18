@@ -17,7 +17,7 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Description}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Description}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <Border Grid.Column="2" CornerRadius="8" Padding="9,2.5" Margin="0,0,10,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1F1F26}">
@@ -39,7 +39,7 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="TOOLS" Style="{StaticResource AccentEyebrow}"/>
+                <TextBlock Text="UTILITIES" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Restore points" Style="{StaticResource PageTitleText}"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="Snapshots of Windows' settings and system files. Make one before big changes."/>
@@ -47,9 +47,9 @@
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
                 <Button x:Name="TurnOnBtn" Style="{StaticResource GhostButton}" Height="40" Content="Turn on System Restore" Margin="0,0,10,0" Visibility="Collapsed" Click="OnTurnOn"/>
-                <Button Style="{StaticResource GhostButton}" Height="40" Content="Go back to a restore point" Margin="0,0,10,0" Click="OnOpenRestore"
+                <Button Style="{StaticResource GhostButton}" Height="40" Padding="16,0" Content="Go back to a restore point" Margin="0,0,10,0" Click="OnOpenRestore"
                         ToolTip="Opens Windows' System Restore, where you pick the point to go back to"/>
-                <Button AutomationProperties.Name="Create restore point" x:Name="CreateBtn" Style="{StaticResource PrimaryButton}" Height="40" Click="OnCreate">
+                <Button AutomationProperties.Name="Create restore point" x:Name="CreateBtn" Style="{StaticResource PrimaryButton}" Height="40" Padding="16,0" Click="OnCreate">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBlock Text="Create restore point"/>
@@ -59,28 +59,27 @@
         </Grid>
 
         <Grid Grid.Row="1" Margin="36,0,22,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="256"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-            <ScrollViewer Margin="0,0,-16,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,16,24">
-                    <TextBlock Text="SHOW" Style="{StaticResource RailLabel}"/>
+            <!-- the page's lists: a row of chips over the full-width content -->
+            <DockPanel Margin="0,0,14,18">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,8,0,0">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
+                            <TextBlock Text="System Restore" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
+                            <TextBlock x:Name="StatOn" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                        </StackPanel>
+                    </StackPanel>
                     <ItemsControl x:Name="Rail">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource RailButton}" GroupName="restorerail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
+                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="restorerail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <Border BorderBrush="{DynamicResource FadeRuleH}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="12,14,8,0">
-                        <Grid>
-                            <TextBlock Text="System Restore" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
-                            <TextBlock x:Name="StatOn" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                        </Grid>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
+            </DockPanel>
 
-            <ScrollViewer x:Name="Scroller" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,14,24">
                     <Border Style="{StaticResource GlassCard}" Padding="22,20" Margin="0,0,0,16">
                     <StackPanel>
@@ -124,7 +123,7 @@
                         </Border.Style>
                         <ItemsControl x:Name="Points">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0" RowHeight="64"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </Border>

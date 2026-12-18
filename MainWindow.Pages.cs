@@ -49,37 +49,36 @@ public partial class MainWindow
             await Dispatcher.InvokeAsync(build, DispatcherPriority.ApplicationIdle);
     }
 
-    /// <summary>PC Cleaner has finished looking: Home's "can be freed" figure follows.</summary>
+    /// <summary>PC Cleaner has finished looking: the Dashboard's "Temporary files" line and the top bar follow.</summary>
     void ShowCleanSize(long total)
     {
-        SetFigure(HomeCleanSize, HomeCleanUnit, CleanScan.Format(total));
-        HomeCleanText.Text = total > 0 ? "Temporary files found" : "Nothing to clean right now";
-        Highlight(HomeCleanGo, total >= WorthCleaning);
+        ShowCleanFigure(total);
         _settings.LastCleanBytes = total; _settings.LastCleanAt = DateTime.Now; _settings.Save();
+        ShowTopValues();
     }
 
-    /// <summary>Home's big figures: the number large, its unit small beside it ("3.4" and "GB").</summary>
-    static void SetFigure(System.Windows.Documents.Run number, System.Windows.Documents.Run unit, string text)
+    void ShowCleanFigure(long total)
     {
-        var at = text.LastIndexOf(' ');
-        number.Text = at > 0 ? text[..at] : text;
-        unit.Text = at > 0 ? "\u00a0\u00a0" + text[(at + 1)..] : "";
+        HomeCleanValue.Text = total > 0 ? CleanScan.Format(total) : "";
+        HomeCleanText.Text = total >= WorthCleaning ? "Safe to clear, from Windows and your apps" : total > 0 ? "A little to clear, nothing urgent" : "Nothing to clean right now";
+        Highlight(HomeCleanTile, total >= WorthCleaning);
+        ShowLookNote();
     }
 
-    /// <summary>The Drivers figure on Home: what the last check found, at once, then the quiet check's answer.</summary>
+    /// <summary>The Drivers line on the Dashboard: what the last check found, at once, then the quiet check's answer.</summary>
     void ShowHomeDrivers()
     {
         var n = _driversPage?.UpdateCount;
         if (n is { } fresh && fresh != _settings.LastDriverCount && !CheckMode) { _settings.LastDriverCount = fresh; _settings.Save(); }
         if (n == null && _settings.LastDriverCount >= 0) n = _settings.LastDriverCount;
         var scanning = _driversPage?.Scanning == true;
-        SetFigure(HomeDrvCount, HomeDrvUnit, n == null ? "\u2014" : n == 1 ? "1 update" : $"{n} updates");
-        HomeDrvText.Text = scanning ? "Scanning for new drivers now" : n == null ? "Not checked yet" : n == 0 ? "Your drivers are up to date" : "Newer drivers for this PC";
-        HomeDrvGoText.Text = n > 0 ? "Review updates" : n == null ? "Scan now" : "Open Drivers";
-        Highlight(HomeDrvGo, n > 0);
+        HomeDrvValue.Text = n == null ? "Check" : n == 0 ? "" : n == 1 ? "1 update" : $"{n} updates";
+        HomeDrvText.Text = scanning ? "Looking for newer drivers now" : n == null ? "Not checked yet. It takes about a minute." : n == 0 ? "Up to date" : "Newer drivers from the maker";
+        Highlight(HomeDrvTile, n > 0);
+        ShowLookNote();
     }
 
-    /// <summary>The Startup figure on Home: the time the programs that open with Windows added to the last start.</summary>
+    /// <summary>The Startup apps line on the Dashboard: the time the programs that open with Windows added to the last start.</summary>
     void ShowHomeStartup()
     {
         if (_startupPage?.Added is { } now && !CheckMode && (now.Ms, now.Slow, now.On) != (_settings.LastBootMs, _settings.LastBootSlow, _settings.LastBootOn))
@@ -89,35 +88,23 @@ public partial class MainWindow
         }
         var a = _startupPage?.Added ?? (_settings.LastBootMs, _settings.LastBootSlow, _settings.LastBootOn);
         if (a.Ms < 0) return;
-        SetFigure(HomeBootTime, HomeBootUnit, a.Ms >= 1000 ? $"{a.Ms / 1000.0:0.0} s" : $"{a.Ms} ms");
-        HomeBootText.Text = a.Slow > 0 ? (a.Slow == 1 ? "1 app slows" : $"{a.Slow} apps slow") + " down startup"
-                          : a.On == 0 ? "Nothing starts with Windows" : "Added by " + Words.Count(a.On, "app");
-        Highlight(HomeBootGo, a.Slow > 0);
+        HomeBootValue.Text = a.On == 0 || a.Ms <= 0 ? "" : a.Ms >= 1000 ? $"{a.Ms / 1000.0:0.0} s" : $"{a.Ms} ms";
+        HomeBootText.Text = a.Slow > 0 ? (a.Slow == 1 ? "1 app slows" : $"{a.Slow} apps slow") + " down the start of Windows"
+                          : a.On == 0 ? "Nothing opens with Windows" : Words.Count(a.On, "app") + " open with Windows";
+        Highlight(HomeBootTile, a.Slow > 0);
+        ShowLookNote();
     }
 
-    /// <summary>From here the cleaner's card stands out: a few MB are back within the hour.</summary>
+    /// <summary>From here temporary files are worth a look: a few MB are back within the hour.</summary>
     const long WorthCleaning = 1L << 30;
 
-    /// <summary>The button on a Home card lights up when there is something to do there.</summary>
-    static void Highlight(System.Windows.Controls.Border button, bool on)
-    {
-        button.SetResourceReference(System.Windows.Controls.Border.BackgroundProperty, on ? "AccentPillBrush" : "Ink_0DFFFFFF");
-        button.SetResourceReference(System.Windows.Controls.Border.BorderBrushProperty, on ? "AccentEdgeBrush" : "Ink_1CFFFFFF");
-    }
+    /// <summary>A line on the Dashboard whose icon sits in the accent has something to do.</summary>
+    void Highlight(System.Windows.Controls.Border tile, bool on) => tile.Style = (Style)FindResource(on ? "DashTileAccent" : "DashTile");
 
-    /// <summary>The Storage chip: free space on the drive Windows is on. Hidden if it can't be read.</summary>
-    void ShowStorageChip()
+    /// <summary>The note beside "Worth a look": how many of its lines want attention.</summary>
+    void ShowLookNote()
     {
-        try
-        {
-            var d = new System.IO.DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory)!);
-            var gb = d.TotalFreeSpace / (1024.0 * 1024 * 1024);
-            LiveDiskValue.Text = gb >= 1000 ? (gb / 1024).ToString("0.0") : gb.ToString("0");
-            LiveDiskUnit.Text = gb >= 1000 ? "TB free" : "GB free";
-            LiveDiskBar.Value = 1 - (double)d.TotalFreeSpace / d.TotalSize;
-            ChipDisk.ToolTip = $"Drive {d.Name.TrimEnd('\\')}  \u00b7  {CleanScan.Format(d.TotalSize - d.TotalFreeSpace)} used of {CleanScan.Format(d.TotalSize)}";
-            ChipDisk.Visibility = Visibility.Visible;
-        }
-        catch (Exception ex) { Log.Error("Free space: " + ex.Message); ChipDisk.Visibility = Visibility.Collapsed; }
+        var n = new[] { HomeCleanTile, HomeDrvTile, HomeBootTile }.Count(t => ReferenceEquals(t.Style, FindResource("DashTileAccent")));
+        HomeLookNote.Text = n == 0 ? "Nothing urgent" : n == 1 ? "One thing to look at" : $"{Words.Number(n)} things to look at";
     }
 }

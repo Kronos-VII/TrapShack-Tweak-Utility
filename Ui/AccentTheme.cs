@@ -104,7 +104,7 @@ public static class AccentTheme
         var light = ThemeMode.IsLight;
         // on the light theme, accent text is a shade darker so it stays readable on grey
         var hot = light ? Mix(c, Colors.Black, 0.82) : Brighter(c);
-        var page = light ? ThemeMode.Map(Color.FromRgb(0x05, 0x05, 0x07)) : Color.FromRgb(0x05, 0x05, 0x07);
+        var page = light ? ThemeMode.Map(Color.FromRgb(0x0D, 0x0D, 0x0F)) : Color.FromRgb(0x0D, 0x0D, 0x0F);
 
         Put(res, "AccentColor", c);
         Put(res, "AccentHotColor", hot);
@@ -116,6 +116,8 @@ public static class AccentTheme
         Put(res, "TermDeepColor", Mix(c, Color.FromRgb(0x09, 0x09, 0x0C), 0.14));
         Brush(res, "AccentSoftBrush", Color.FromArgb(0x33, c.R, c.G, c.B));
         Brush(res, "AccentEdgeBrush", Color.FromArgb(0x66, c.R, c.G, c.B));
+        // the deeper lower parts of the T.T.U letters: the same accent, darker
+        Brush(res, "AccentDeepBrush", Mix(c, Colors.Black, 0.58));
 
         // Dark tints of the accent: page glow, selected rows, borders of popups and hovered cards.
         Put(res, "AccentGlowFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
@@ -134,9 +136,9 @@ public static class AccentTheme
         res["ShadowStrength"] = light ? 0.28 : 1.0;   // a grey page needs far less shadow than a black one
         // one solid surface and one hairline for every box, menu and list, so no two ever look like a different grey
         static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
-        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x12, 0x12, 0x15);
-        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x19, 0x19, 0x1D);
-        var edge = light ? K(0.10) : W(0.075);
+        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x16, 0x16, 0x1A);
+        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1E, 0x1E, 0x24);
+        var edge = Colors.Transparent;   // cards are flat: they stand apart from the page by their fill alone
         Brush(res, "CardFillBrush", surface);
         Brush(res, "CardEdgeBrush", edge);
         Brush(res, "CardHoverFillBrush", hover);
@@ -145,9 +147,9 @@ public static class AccentTheme
         Color Line(double a) => light ? K(a * 1.3) : W(a);
         Gradient(res, "FadeRuleV", new Point(0, 0), new Point(0, 1), (Line(0), 0), (Line(0.075), 0.03), (Line(0.075), 0.97), (Line(0), 1));
         Gradient(res, "FadeRuleH", new Point(0, 0), new Point(1, 0), (Line(0), 0), (Line(0.075), 0.03), (Line(0.075), 0.97), (Line(0), 1));
-        Gradient(res, "PrimaryFillBrush", new Point(0, 0), new Point(0, 1), (Brighter(c), 0), (Mix(c, Colors.Black, 0.92), 0.55), (Mix(c, Colors.Black, 0.80), 1));
+        Brush(res, "PrimaryFillBrush", c);   // accent buttons, ticks and selected pills: one flat accent
         Gradient(res, "AccentBarBrush", new Point(0, 0), new Point(1, 0), (Mix(c, Colors.Black, light ? 0.85 : 0.65), 0), (Brighter(c), 1));
-        Brush(res, "PrimaryEdgeBrush", W(0.22));
+        Brush(res, "PrimaryEdgeBrush", Colors.Transparent);
         Brush(res, "AccentPillBrush", Acc(0.12));
         Brush(res, "AccentPillEdgeBrush", Acc(0.23));
     }

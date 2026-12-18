@@ -45,6 +45,8 @@ public sealed class Tweak
     public string? Confirm { get; init; }
     /// <summary>Decides whether this tweak suits the detected PC.</summary>
     public Func<SystemInfo, Verdict> Evaluate { get; init; } = _ => Verdict.Opt();
+    /// <summary>Not listed at all on a PC without the hardware it is for (other settings move to "Not on this PC").</summary>
+    public bool HideWhenMissing { get; set; }
     /// <summary>A one-time action (cleanup) shown with a "Run now" button instead of a switch.</summary>
     public bool OneShot { get; set; }
     /// <summary>Set for settings that are one option of a drop-down (for example "Combine taskbar buttons"): the drop-down's name.</summary>

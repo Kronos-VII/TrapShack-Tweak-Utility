@@ -57,7 +57,6 @@ public partial class MainWindow : Window, IPageHost
         LightCheck.IsChecked = _settings.LightTheme;
         if (_settings.LightTheme) TrapShack.Ui.ThemeMode.Apply(true);   // after the window is built, so the terminal keeps its dark look
         _effectsReady = true;
-        ShowLight();
         QuickPop.Closed += (_, _) => _quickClosed = DateTime.Now;
         Wheel.State = _hsv; ValueBar.State = _hsv;
         Wheel.Picking += OnAccentPicking; ValueBar.Picking += OnAccentPicking;
@@ -79,9 +78,7 @@ public partial class MainWindow : Window, IPageHost
         // Home's "can be freed" figure: the last result shows at once; a fresh scan runs first thing once the window is up.
         if (_settings.LastCleanBytes >= 0)
         {
-            SetFigure(HomeCleanSize, HomeCleanUnit, CleanScan.Format(_settings.LastCleanBytes));
-            HomeCleanText.Text = "Temporary files found";
-            Highlight(HomeCleanGo, _settings.LastCleanBytes >= WorthCleaning);
+            ShowCleanFigure(_settings.LastCleanBytes);
         }
         PlaySplash();
         var probeCached = false;
@@ -387,7 +384,7 @@ public partial class MainWindow : Window, IPageHost
 
     void BuildNav()
     {
-        foreach (var (rb, key) in new[] { (NavHome, "home"), (NavApps, "apps"), (NavSearch, "search"), (NavSettings, "settings") })
+        foreach (var (rb, key) in new[] { (NavHome, "home"), (NavSystem, "system"), (NavTemps, "temps"), (NavSearch, "search"), (NavSettings, "settings") })
         {
             _navKeys[rb] = key; _navByKey[key] = rb;
             rb.PreviewMouseLeftButtonDown += OnNavReclick;
@@ -397,15 +394,15 @@ public partial class MainWindow : Window, IPageHost
         var optimize = new NavSection(TopOptimize, "optimize", null);
         _sections.Add(optimize);
         foreach (var key in PageDefs.AreaOrder.Append("optimize")) _sectionOf[key] = optimize;
-        Section(TopMyPc, ("cleaner", "PC Cleaner"), ("drivers", "Drivers"), ("startup", "Startup apps"), ("temps", "Temperatures"), ("system", "System info"));
-        Section(TopTools, ("utilities", "Utilities"), ("restore", "Restore points"));
+        // the everyday jobs, in the order they have always had: cleaning first, then drivers and startup apps
+        Section(TopUtilities, ("cleaner", "PC Cleaner"), ("drivers", "Drivers"), ("startup", "Startup apps"), ("apps", "Install apps"), ("utilities", "Repair tools"), ("restore", "Restore points"));
 
         void Section(RadioButton pill, params (string Key, string Title)[] pages)
         {
             var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var tabs = new Border { Child = row, Padding = new Thickness(4), CornerRadius = new CornerRadius(20), BorderThickness = new Thickness(1) };
-            tabs.SetResourceReference(Border.BackgroundProperty, "CardFillBrush");
-            tabs.SetResourceReference(Border.BorderBrushProperty, "CardEdgeBrush");
+            // the tabs sit on the page itself, no box around them
+            var tabs = new Border { Child = row };
+            _tabRows.Add(tabs);
             var section = new NavSection(pill, pages[0].Key, tabs);
             _sections.Add(section);
             foreach (var (key, title) in pages)
@@ -416,6 +413,7 @@ public partial class MainWindow : Window, IPageHost
                 _navKeys[rb] = key; _navByKey[key] = rb; _sectionOf[key] = section;
                 row.Children.Add(rb);
             }
+            ((FrameworkElement)row.Children[^1]).Margin = new Thickness(0);
         }
     }
 
@@ -477,20 +475,19 @@ public partial class MainWindow : Window, IPageHost
         }
     }
 
+    readonly List<Border> _tabRows = new();
+
     /// <summary>Small windows get a tighter menu and panel, so nothing is cut off.</summary>
     void OnShellResized(object sender, SizeChangedEventArgs e)
     {
         var w = ShellGrid.ActualWidth;
-        foreach (RadioButton pill in TopNav.Children) pill.Padding = new Thickness(w < 1120 ? 12 : 19, 0, w < 1120 ? 12 : 19, 0);
-        Resources["HomePad"] = w < 1200 ? new Thickness(16) : new Thickness(22, 18, 22, 18);
+        // the search box folds to its magnifier first; in a narrower window still, the places in the top bar sit closer
+        NavBadge.SetCompact(NavSearch, w < 1400);
+        NavBadge.SetCompact(TopNav, w < 1180);
+        foreach (var t in _tabRows) NavBadge.SetCompact(t, w < 1180);
+        HomeCards.ColumnDefinitions[1].Width = new GridLength(w < 1100 ? 16 : 24);
         FitPageSearch();
     }
-
-    /// <summary>Home's light follows the logo: on a very tall window the stage sits lower down.</summary>
-    void OnStageMoved(object sender, SizeChangedEventArgs e) => Dispatcher.BeginInvoke(() =>
-    {
-        if (Stage.IsVisible) Backdrop.StageTop = Math.Round(Stage.TranslatePoint(new Point(0, HomePanel.VerticalOffset), ShellGrid).Y);
-    }, DispatcherPriority.Loaded);
 
     /// <summary>In a small window the page's search box is a small button until it is used; then it opens to its full width.</summary>
     void FitPageSearch()
@@ -501,14 +498,6 @@ public partial class MainWindow : Window, IPageHost
     }
 
     void OnPageSearchFocus(object sender, DependencyPropertyChangedEventArgs e) => FitPageSearch();
-
-    /// <summary>The soft light behind the pages. Home has its own, with the beam and the floor under the logo.</summary>
-    void ShowLight()
-    {
-        var home = _open == "home";
-        Haze.Visibility = Fx.On && !home ? Visibility.Visible : Visibility.Collapsed;
-        Backdrop.Visibility = Fx.On && home ? Visibility.Visible : Visibility.Collapsed;
-    }
 
     // ---- Settings: sections on the left, the chosen one on the right ----
     static readonly (string Key, string Glyph, string Desc)[] SettingsSections =
@@ -553,7 +542,6 @@ public partial class MainWindow : Window, IPageHost
         foreach (var p in new UIElement[] { HomePanel, SystemPanel, SearchPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()))
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         PlaceTabs(panel);
-        ShowLight();
         panel.BeginAnimation(OpacityProperty, null);   // pages switch instantly; the cards inside do a short rise
     }
 
@@ -807,7 +795,7 @@ public partial class MainWindow : Window, IPageHost
     static List<PaneGroup> Tidy(List<PaneGroup> groups)
     {
         static bool Missing(object row) => row is TweakVM { FitKind: nameof(Fit.Unavailable) };
-        var missing = groups.SelectMany(g => g.Rows).Where(Missing).ToList();
+        var missing = groups.SelectMany(g => g.Rows).Where(r => Missing(r) && r is not TweakVM { T.HideWhenMissing: true }).ToList();
         var kept = groups.Select(g => g.Rows.Where(r => !Missing(r)).ToList() is var rows ? g with { Rows = rows, Count = rows.Count.ToString() } : g)
                          .Where(g => g.Rows.Count > 0).ToList();
         var single = kept.Where(g => g.Rows.Count == 1).ToList();
@@ -881,7 +869,7 @@ public partial class MainWindow : Window, IPageHost
         CatCount.Inlines.Clear();
         CatCount.Inlines.Add(new System.Windows.Documents.Run($"{on} of {sw.Count}") { FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush") });
         CatCount.Inlines.Add(new System.Windows.Documents.Run(" on"));
-        CatBar.Value = sw.Count == 0 ? 0 : (double)on / sw.Count;
+        CatMeter.Items = sw;
         CatRecBtn.Content = $"Turn on recommended ({recTodo})";
         CatRecBtn.Visibility = recTodo > 0 ? Visibility.Visible : Visibility.Collapsed;
         CatRecDone.Visibility = recTodo == 0 && recAll > 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -952,7 +940,10 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Ctrl+F jumps to the search box of whichever page is showing one.</summary>
     void OnWindowKeyDown(object sender, KeyEventArgs e)
     {
-        if (e.Key != Key.F || (Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        if ((Keyboard.Modifiers & ModifierKeys.Control) == 0) return;
+        // Ctrl+K: search every setting and page, from anywhere
+        if (e.Key == Key.K) { e.Handled = true; SelectNav("search"); _ = Dispatcher.BeginInvoke(() => { SearchAllBox.Focus(); SearchAllBox.SelectAll(); }, DispatcherPriority.Input); return; }
+        if (e.Key != Key.F) return;
         if (_appsPage is { Visibility: Visibility.Visible } apps) { apps.FocusSearch(); e.Handled = true; return; }
         if (_debloatAppsPage is { Visibility: Visibility.Visible } winApps) { winApps.FocusSearch(); e.Handled = true; return; }
         if (_cleanerPage is { Visibility: Visibility.Visible } cleaner) { cleaner.FocusSearch(); e.Handled = true; return; }
@@ -1005,6 +996,30 @@ public partial class MainWindow : Window, IPageHost
             var n = set.Count(v => v.IsOn && !v.T.OneShot && v.T.ChoiceGroup == null);
             NavBadge.SetText(rb, n > 0 ? n.ToString() : "");
         }
+        ShowTopValues();
+    }
+
+    /// <summary>What each place in the top bar shows under its name: what is there right now.</summary>
+    void ShowTopValues()
+    {
+        bool Counts(TweakVM v) => !v.T.OneShot && v.T.ChoiceGroup == null;
+        var todo = _vms.Count(v => InHomeSet(v) && !v.T.OneShot && !v.IsOn);
+        Dest.SetValue(NavHome, todo == 0 ? "All set" : $"{todo} to do");
+        var tweaksOn = _vms.Count(v => Counts(v) && v.IsOn && PageDefs.AreaOrder.Contains(v.PageKey));
+        Dest.SetValue(TopOptimize, $"{tweaksOn} on");
+        var debloatLeft = _vms.Count(v => v.PageKey == "debloat" && InHomeSet(v) && !v.T.OneShot && !v.IsOn);
+        Dest.SetValue(TopDebloat, debloatLeft == 0 ? "All done" : $"{debloatLeft} to go");
+        Dest.SetValue(TopUtilities, _settings.LastCleanBytes >= WorthCleaning ? $"{CleanScan.Format(_settings.LastCleanBytes)} to clean" : "Clean up");
+        Dest.SetValue(NavSystem, CpuModel());
+    }
+
+    /// <summary>"AMD Ryzen 7 9800X3D 8-Core Processor" is "9800X3D" in the top bar: the part people know their processor by.</summary>
+    string CpuModel()
+    {
+        if (_sys.IsVirtualMachine) return "Virtual machine";
+        var words = ShortPart(_sys.Cpu).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var model = words.LastOrDefault(w => w.Any(char.IsDigit)) ?? words.LastOrDefault() ?? "";
+        return model.Length is > 0 and <= 14 ? model : "This PC";
     }
 
     void RefreshViews()
@@ -1156,21 +1171,38 @@ public partial class MainWindow : Window, IPageHost
         {
             (true, true) => "Gaming laptop", (true, false) => "Gaming desktop", (false, true) => "Laptop", _ => "Desktop PC",
         };
-        HomeSpecs.Text = string.Join("  \u00b7  ", new[] { _sys.OsName, ShortPart(_sys.Cpu), ShortPart(_sys.Gpus.FirstOrDefault() ?? ""), _sys.RamGb > 0 ? $"{Math.Round(_sys.RamGb)} GB" : "", _sys.Storage }
+        HomeSpecs.Text = string.Join("   \u00b7   ", new[] { _sys.OsName, ShortPart(_sys.Cpu), ShortPart(_sys.Gpus.FirstOrDefault() ?? ""), _sys.RamGb > 0 ? $"{Math.Round(_sys.RamGb)} GB" : "", _sys.Storage }
             .Where(x => !string.IsNullOrWhiteSpace(x)));
         HomeSpecs.ToolTip = HomeSpecs.Text;
 
         var allOn = recommended.Count > 0 && pending == 0;
-        HomeReady.Text = recommended.Count == 0 ? "\u2014" : allOn ? "All on" : pending.ToString();
-        HomeTitle.Text = pending > 0 ? pending == 1 ? " setting ready" : " settings ready" : "";
-        HomeText.Text = recommended.Count == 0 ? "Nothing is recommended for this PC"
-            : allOn ? $"All {recommended.Count} settings for this PC" : $"{done} of {recommended.Count} already on";
-        ApplyAllButton.IsEnabled = pending > 0;
-        ApplyAllButton.Visibility = allOn ? Visibility.Collapsed : Visibility.Visible;
+        // what would help: the settings that are still off, by name, the most useful first
+        var left = recommended.Where(v => !v.IsOn).OrderBy(v => v.PageKey == "debloat" ? 1 : 0).ToList();
+        HomeTodoTitle.Text = recommended.Count == 0 ? "Nothing to change on this PC"
+            : allOn ? "You're all set"
+            : pending == 1 ? "One setting would help this PC" : $"{Words.Number(pending)} settings would help this PC";
+        HomeTodoList.ItemsSource = left.Take(3).Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
+        HomeTodoMore.Text = left.Count > 3 ? $"and {left.Count - 3} more, all from the debloat and safe performance lists" : "";
+        HomeTodoMore.Visibility = left.Count > 3 ? Visibility.Visible : Visibility.Collapsed;
         HomeAllOn.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
-        ShowStorageChip();
+        HomeAllOnTitle.Text = $"All {recommended.Count} settings picked for this PC are on";
+        ApplyAllButton.Content = pending == 1 ? "Switch it on" : pending == 2 ? "Switch both on" : $"Switch all {pending} on";
+        ApplyAllButton.IsEnabled = pending > 0;
+        ApplyAllButton.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowHomeDrivers();
         ShowHomeStartup();
+    }
+
+    /// <summary>One setting on the Dashboard's list of what would help: its page's icon, its name and one plain line.</summary>
+    sealed record HomeTodo(string Glyph, string Title, string Line);
+
+    /// <summary>The line under a setting on the Dashboard: its own short description, or what it is part of.</summary>
+    static string TodoLine(TweakVM v)
+    {
+        var d = (v.T.Summary ?? "").Trim();
+        var cut = d.IndexOfAny(new[] { '.', '\n' });
+        if (cut > 0) d = d[..cut];
+        return d.Length is > 0 and <= 110 ? d : PageDefs.Get(v.PageKey).Title;
     }
 
     /// <summary>"AMD Ryzen 7 9800X3D 8-Core Processor" is shown as "AMD Ryzen 7 9800X3D".</summary>
@@ -1186,6 +1218,17 @@ public partial class MainWindow : Window, IPageHost
         var button = (ToggleButton)sender;
         if (button.DataContext is not TweakVM vm) return;
         await ToggleAsync(vm, button.IsChecked == true);
+    }
+
+    /// <summary>A click anywhere on a setting's key switches it, the same as its switch; its own buttons keep their clicks.</summary>
+    async void OnKeyClick(object sender, MouseButtonEventArgs e)
+    {
+        if (sender is not FrameworkElement key || key.DataContext is not TweakVM vm || !vm.IsSwitch || !vm.CanToggle) return;
+        for (var d = e.OriginalSource as DependencyObject; d != null && d != key;
+             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
+            if (d is ButtonBase or Popup) return;
+        e.Handled = true;
+        await ToggleAsync(vm, !vm.IsOn);
     }
 
     async void OnRunNowClick(object sender, RoutedEventArgs e)
@@ -1342,6 +1385,11 @@ public partial class MainWindow : Window, IPageHost
                     Log.Error($"{(wantOn ? "Apply" : "Revert")} {vm.T.Id}: {ex}");
                 }
             });
+        if (wantOn && error == null && !KeepsPicture(vm))
+        {
+            await Task.Run(() => TryRevert(vm.T));
+            wantOn = false;
+        }
         // read it back from Windows to be sure the change stuck
         var isOn = await Task.Run(() => _engine.IsApplied(vm.T));
         vm.SetOn(isOn);
@@ -1369,6 +1417,14 @@ public partial class MainWindow : Window, IPageHost
         RefreshViews();
         QueueRestartPrompt();
     }
+
+    /// <summary>
+    /// A new refresh rate can leave a screen black with a cable that can't carry it. Like Windows itself, ask whether the
+    /// picture is there; no answer means it isn't. True for every other setting, and when no screen was changed.
+    /// </summary>
+    bool KeepsPicture(TweakVM vm) =>
+        vm.T.Id != TrapShack.Tweaks.Catalog.RefreshRateId || _engine.State.Get(vm.T.Id + "/0") is null or TweakEngine.AlreadySet ||
+        Dialogs.Keep(this, "Keep this refresh rate?", "Your screen now runs at its highest refresh rate. If the picture looks wrong, go back.", "Keep it", "Go back", 15);
 
     static void OpenStore()
     {
@@ -1429,7 +1485,7 @@ public partial class MainWindow : Window, IPageHost
 
         var allRec = st.RecTotal > 0 && st.RecDone == st.RecTotal;
         QuickApplyCount.Text = st.RecTotal == 0 ? "none" : allRec ? "all on" : $"{st.RecDone}/{st.RecTotal}";
-        QuickApplyCount.Foreground = (Brush)FindResource(allRec ? "GreenBrush" : "MutedBrush");
+        QuickApplyCount.Foreground = (Brush)FindResource(allRec ? "TextBrush" : "MutedBrush");
         QuickApplySub.Text = st.RecTotal == 0 ? "Nothing is recommended here"
                            : allRec ? "Everything recommended is already on"
                            : $"{st.RecTotal - st.RecDone} still to turn on for this PC";
@@ -1465,7 +1521,7 @@ public partial class MainWindow : Window, IPageHost
         await Task.Yield();
         try { await CleanerPanel.ScanAsync(); }
         catch (Exception ex) { Log.Error("Background cleaner scan failed: " + ex.Message); }
-        if (HomeCleanSize.Text == "…") { HomeCleanSize.Text = "—"; HomeCleanText.Text = "Open it and press Scan to see"; }
+        if (HomeCleanValue.Text == "") HomeCleanText.Text = "Open PC Cleaner and press Scan to see";
     }
     void OnApplyWholePage(object sender, RoutedEventArgs e) => _ = ApplyRecommendedAsync(PageScope());
     void OnApplyPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = ApplyRecommendedAsync(CurrentScope()); }
@@ -1571,6 +1627,17 @@ public partial class MainWindow : Window, IPageHost
             {
                 failed++;
                 problems.Add($"{vm.T.Title}: {error}");
+                Apply.EndStep(row);
+                continue;
+            }
+
+            if (!KeepsPicture(vm))
+            {
+                await Task.Run(() => TryRevert(vm.T));
+                _engine.State.Set(KeepWindowsKey + vm.T.Id, "1");
+                vm.SetOn(false);
+                vm.SetVerdict(Judge(vm.T));
+                Log.Info("The screens went back to the refresh rate they had.");
                 Apply.EndStep(row);
                 continue;
             }
@@ -1970,7 +2037,6 @@ public partial class MainWindow : Window, IPageHost
         var on = EffectsCheck.IsChecked == true;
         _settings.LiveEffects = on; _settings.Save();
         Fx.On = on;
-        ShowLight();
     }
 
     void OnStartAnimationToggled(object sender, RoutedEventArgs e)
@@ -2198,7 +2264,7 @@ public partial class MainWindow : Window, IPageHost
             _update = await Updater.CheckAsync(UpdateRepo);
             if (_update == null)
             {
-                UpdStatus.Foreground = (Brush)FindResource("GreenBrush");
+                UpdStatus.Foreground = (Brush)FindResource("TextBrush");
                 UpdStatus.Text = "You're up to date.";
             }
             else
@@ -2257,7 +2323,7 @@ public partial class MainWindow : Window, IPageHost
     {
         var t = new ControlTemplate(typeof(Button));
         var f = new FrameworkElementFactory(typeof(Border));
-        f.SetValue(Border.CornerRadiusProperty, new CornerRadius(14));
+        f.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
         f.SetBinding(Border.BackgroundProperty, new Binding("Background") { RelativeSource = RelativeSource.TemplatedParent });
         f.SetBinding(Border.BorderBrushProperty, new Binding("BorderBrush") { RelativeSource = RelativeSource.TemplatedParent });
         f.SetBinding(Border.BorderThicknessProperty, new Binding("BorderThickness") { RelativeSource = RelativeSource.TemplatedParent });

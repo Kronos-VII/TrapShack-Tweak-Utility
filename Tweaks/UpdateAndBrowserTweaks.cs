@@ -108,6 +108,30 @@ public static partial class Catalog
               LM(edge, "NewTabPageBingChatEnabled", 0)),
             detail: "Every setting here is an official Microsoft Edge group policy, using the same list as the published Edge debloat plus the Copilot sidebar switch. Nothing is deleted and Edge keeps working normally. Takes effect the next time Edge starts.");
 
+        const string webApps = "The browser itself works as before. Only websites and web apps can't notify you while it is closed. Takes effect the next time the browser starts.";
+
+        yield return Mk("browsers.edge-background", Category.Browsers, EdgeGroup,
+            "Stop Edge running in the background",
+            "Edge no longer starts with Windows or stays in memory after you close it.",
+            s => s.EdgeInstalled ? Verdict.Rec("Edge may open a moment slower.") : Verdict.No("Edge isn't installed."),
+            L(LM(edge, "StartupBoostEnabled", 0),
+              LM(edge, "BackgroundModeEnabled", 0)),
+            detail: "Microsoft's own Edge policies for startup boost and background apps. " + webApps);
+
+        yield return Mk("browsers.chrome-background", Category.Browsers, EdgeGroup,
+            "Stop Chrome running in the background",
+            "Chrome no longer starts with Windows or stays in memory after you close it.",
+            s => s.ChromeInstalled ? Verdict.Rec("Chrome will show \"managed by your organization\". That is how it displays browser policies.") : Verdict.No("Chrome isn't installed."),
+            L(LM(@"SOFTWARE\Policies\Google\Chrome", "BackgroundModeEnabled", 0)),
+            detail: "Google's own Chrome policy for background apps. " + webApps);
+
+        yield return Mk("rd.resume", Category.Debloat, "",
+            "Resume from phone off",
+            "Windows stops offering to carry on with what you were doing on your phone.",
+            s => s.Build >= 26100 ? Verdict.Rec() : Verdict.No("Needs Windows 11 version 24H2 or newer."),
+            L(CU(@"Software\Microsoft\Windows\CurrentVersion\CrossDeviceResume\Configuration", "IsResumeAllowed", 0, 1)),
+            detail: "The same switch as Settings > Apps > Resume. Phone Link and OneDrive keep working. Windows may still keep the small helper program loaded.");
+
         yield return Mk("browsers.edge-remove", Category.Browsers, EdgeGroup,
             "Uninstall Microsoft Edge",
             "Removes the Edge browser. The WebView2 runtime that many apps rely on is kept.",

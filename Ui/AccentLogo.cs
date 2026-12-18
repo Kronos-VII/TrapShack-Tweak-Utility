@@ -7,10 +7,11 @@ using System.Windows.Shapes;
 namespace TrapShack.Ui;
 
 /// <summary>
-/// The TrapShack logo, coloured by the current accent. It is drawn in two layers: the parts that never change colour
-/// (black case, chrome, glass) and a mask of where the accent goes and how strongly (fans, LED edges, bolt, the dose,
-/// the glow). The mask is painted with the live AccentBrush, so the logo follows every accent and theme change at once.
-/// <see cref="Small"/> picks the version made for small spots.
+/// The T.T.U mark, coloured by the current accent. It is drawn in two layers: the black tile, which never changes colour,
+/// and a mask of where the accent goes and how strongly (the letters, and their deeper lower parts at 58 %). Over the
+/// black tile the deeper parts come out as a deep shade of the same accent. The mask is painted with the live AccentBrush,
+/// so the mark follows every accent and theme change at once. <see cref="Small"/> picks the version with bigger letters,
+/// made for small spots.
 /// </summary>
 public sealed class AccentLogo : Grid
 {
@@ -23,7 +24,17 @@ public sealed class AccentLogo : Grid
         set => SetValue(SmallProperty, value);
     }
 
-    /// <summary>How brightly the fans and lights burn: 0 is a PC that is switched off, 1 is on.</summary>
+    /// <summary>The T.T.U letters on their own, without the tile: the wide logo for the Dashboard and the startup screen.</summary>
+    public static readonly DependencyProperty WordProperty = DependencyProperty.Register(
+        nameof(Word), typeof(bool), typeof(AccentLogo), new PropertyMetadata(false, (d, _) => ((AccentLogo)d).Build()));
+
+    public bool Word
+    {
+        get => (bool)GetValue(WordProperty);
+        set => SetValue(WordProperty, value);
+    }
+
+    /// <summary>How brightly the letters burn: 0 is switched off, 1 is on.</summary>
     public static readonly DependencyProperty LightsProperty = DependencyProperty.Register(
         nameof(Lights), typeof(double), typeof(AccentLogo), new PropertyMetadata(1.0, (d, _) => ((AccentLogo)d).Light()));
     public double Lights { get => (double)GetValue(LightsProperty); set => SetValue(LightsProperty, value); }
@@ -31,7 +42,7 @@ public sealed class AccentLogo : Grid
     void Light()
     {
         if (Children.Count < 2) return;
-        Children[0].Opacity = 0.12 + 0.88 * Lights;   // the case is only dimly seen in the dark
+        Children[0].Opacity = 0.12 + 0.88 * Lights;   // the tile is only dimly seen in the dark
         Children[1].Opacity = Lights;
     }
 
@@ -44,9 +55,17 @@ public sealed class AccentLogo : Grid
     void Build()
     {
         Children.Clear();
-        var name = Small ? "logo-small" : "logo";
+        if (Word)
+        {
+            // two layers in the accent: the deeper lower parts under, the letters' faces over
+            Children.Add(Layer("wordmark-deep.png", "AccentDeepBrush"));
+            Children.Add(Layer("wordmark-face.png", "AccentBrush"));
+            if (Lights < 1) Light();
+            return;
+        }
+        var name = Small ? "mark-small" : "mark";
 
-        // the images are drawn at about twice the size they're shown, then scaled down with the best filter
+        // the images are drawn larger than they're shown, then scaled down with the best filter
         var neutral = new Image { Source = Load(name + "-base.png"), Stretch = Stretch.Uniform, SnapsToDevicePixels = true };
         RenderOptions.SetBitmapScalingMode(neutral, BitmapScalingMode.Fant);
 
@@ -61,7 +80,17 @@ public sealed class AccentLogo : Grid
         if (Lights < 1) Light();
     }
 
-    // read once and shared by every logo in the app (splash, menu, Home and its reflection, System info)
+    static Rectangle Layer(string file, string brush)
+    {
+        var mask = new ImageBrush(Load(file)) { Stretch = Stretch.Uniform };
+        RenderOptions.SetBitmapScalingMode(mask, BitmapScalingMode.Fant);
+        var r = new Rectangle { OpacityMask = mask, SnapsToDevicePixels = true };
+        r.SetResourceReference(Shape.FillProperty, brush);
+        RenderOptions.SetBitmapScalingMode(r, BitmapScalingMode.Fant);
+        return r;
+    }
+
+    // read once and shared by every mark in the app (splash, menu, Home and its reflection, System info)
     static readonly Dictionary<string, ImageSource> Images = new();
 
     static ImageSource Load(string file)

@@ -174,6 +174,15 @@ static class Pictures
         }
         w.CheckFloat(null);
         var ask = new Ui.DialogWindow("Create a restore point first?", "Windows can then go back to exactly how it was. It takes about half a minute.\n\nTrapShack also saves the original value of everything it changes.", "Create and continue", "Continue without");
+        // the refresh rate question really counts down, and answers "go back" when nobody does
+        var keep = new Ui.DialogWindow("Keep this refresh rate?", "Your screen now runs at its highest refresh rate. If the picture looks wrong, go back.", "Keep it", "Go back")
+            { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, ShowActivated = false };
+        keep.AnswerAfter(3);
+        async void Film() { await Task.Delay(700); Picture((FrameworkElement)keep.Content, 1, Path.Combine(into, "Keep refresh rate.png")); }
+        Film();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        if (keep.ShowDialog() != false || waited.ElapsedMilliseconds is < 2000 or > 6000) problems.Add("the refresh rate question didn't answer itself");
+
         var term = new Ui.TerminalWindow();
         term.Term.Command("sfc /scannow"); term.Term.Note("Windows checks its own files."); term.Term.Line("Verification 42% complete.", false, TermKind.Output);
         term.Term.SetState(Ui.TermState.Running, "Repair Windows files");

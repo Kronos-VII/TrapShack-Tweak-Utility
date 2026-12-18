@@ -7,7 +7,7 @@
             <TranslateTransform x:Name="Slide" Y="28"/>
         </Grid.RenderTransform>
         <!-- the shadow is on a layer of its own, so the text above it stays sharp -->
-        <Border Style="{StaticResource GlassShadow}" CornerRadius="24"/>
+        <Border Style="{StaticResource GlassShadow}" CornerRadius="12"/>
         <Border Style="{StaticResource FloatPanel}">
             <StackPanel>
                 <Grid Margin="22,16,16,14">

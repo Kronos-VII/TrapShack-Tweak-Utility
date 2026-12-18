@@ -117,6 +117,7 @@ public partial class StartupPage : UserControl
         PaneGlyph.Text = q.Length > 0 ? "\uE721" : view.Glyph;
         PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : view.Key;
         PaneDesc.Text = q.Length > 0 ? $"{shown.Count} program{(shown.Count == 1 ? "" : "s")} found" : view.Desc;
+        Chapter.Total(ChapterBig, shown.Count, "program", "programs");
         Empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = q.Length > 0 ? "Nothing matches that." : _all.Count == 0 ? "Nothing starts with Windows on this PC." : "Nothing here.";
         UpdateChips();

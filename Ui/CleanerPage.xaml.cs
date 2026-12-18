@@ -234,14 +234,16 @@ public partial class CleanerPage : UserControl
             PaneSub.Text = "Across every program and area";
             PaneGlyph.Text = "\uE721";
             TickAll.Visibility = Visibility.Collapsed;
+            Chapter.Hide(ChapterBig);
             return;
         }
         var cat = _all.FirstOrDefault(c => c.Name == _sel);
         PaneGlyph.Text = cat?.Glyph ?? "\uE74D";
         TickAll.Visibility = cat != null ? Visibility.Visible : Visibility.Collapsed;
-        if (cat == null) { PaneTitle.Text = _loaded ? "Nothing found" : ""; PaneSub.Text = ""; return; }
+        if (cat == null) { PaneTitle.Text = _loaded ? "Nothing found" : ""; PaneSub.Text = ""; Chapter.Hide(ChapterBig); return; }
+        Chapter.Count(ChapterBig, cat.Ticked, cat.Rules.Count);
         PaneTitle.Text = cat.Name;
-        PaneSub.Text = $"{cat.Ticked} of {cat.Rules.Count} ticked" + (cat.Scanned && cat.Bytes > 0 ? $"  ·  {CleanScan.Format(cat.Bytes)}" : "");
+        PaneSub.Text = "ticked" + (cat.Scanned && cat.Bytes > 0 ? $"  ·  {CleanScan.Format(cat.Bytes)} to clean" : "");
         TickAll.IsChecked = cat.Rules.All(r => r.Checked);
         TickAll.IsEnabled = !_working;
     }

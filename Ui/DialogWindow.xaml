@@ -8,8 +8,8 @@
         TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Grid Margin="36,24,36,48">
     <!-- the shadow is on a layer of its own, so the text above it stays sharp -->
-    <Border Style="{StaticResource GlassShadow}" CornerRadius="26"/>
-    <Border Style="{StaticResource FloatPanel}" CornerRadius="26" MouseLeftButtonDown="OnDrag">
+    <Border Style="{StaticResource GlassShadow}" CornerRadius="12"/>
+    <Border Style="{StaticResource FloatPanel}" CornerRadius="12" MouseLeftButtonDown="OnDrag">
         <Grid Margin="32,30,32,28">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>

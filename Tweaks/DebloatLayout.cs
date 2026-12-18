@@ -21,7 +21,7 @@ public static partial class Catalog
             "ai.copilot", "ai.copilot-app", "ai.recall-policy", "ai.recall-feature", "rd.click-to-do", "rd.ai-service", "ai.hide-settings-page", "rd.chrome-ai",
         }),
         ("Start menu & search", "\uE721", new[] { "rd.bing-search", "clean.store-search", "extra.revert-start-menu" }),
-        ("Taskbar", "\uE75B", new[] { "clean.widgets", "rd.hide-chat", "essential.end-task" }),
+        ("Taskbar", "\uE75B", new[] { "clean.widgets", "rd.hide-chat", "rd.resume", "essential.end-task" }),
         ("File Explorer", "\uEC50", new[] { "custom.file-ext", "extra.explorer-autodiscovery", "essential.hide-home", "advanced.hide-gallery" }),
         ("System", "\uE770", new[]
         {
@@ -33,7 +33,7 @@ public static partial class Catalog
         ("Gaming", "\uE7FC", new[] { "rd.gamebar-integration", "gaming.ultimate-power" }),
         ("Browsers & apps", "\uE774", new[]
         {
-            "browsers.edge-debloat", "rd.edge-ads", "browsers.edge-remove", "browsers.brave-debloat", "debloat.onedrive",
+            "browsers.edge-debloat", "rd.edge-ads", "browsers.edge-background", "browsers.chrome-background", "browsers.edge-remove", "browsers.brave-debloat", "debloat.onedrive",
             "clean.razer-block", "clean.logi-block", "clean.adobe-block",
         }),
         ("Network", "\uE701", new[] { "network.prefer-ipv4", "advanced.teredo", "advanced.disable-ipv6" }),

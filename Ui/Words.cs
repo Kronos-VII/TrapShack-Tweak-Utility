@@ -5,6 +5,10 @@ public static class Words
 {
     public static string Count(int n, string one, string? many = null) => $"{n:N0} {(n == 1 ? one : many ?? one + "s")}";
 
+    /// <summary>A number at the start of a sentence: "Two" up to "Ten" in words, larger ones in figures.</summary>
+    public static string Number(int n) => n is >= 1 and <= 10
+        ? new[] { "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten" }[n - 1] : n.ToString("N0");
+
     public static string Day(DateTime at)
     {
         var days = (DateTime.Today - at.Date).Days;

@@ -69,7 +69,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="#09090C" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="22" ClipToBounds="True">
+    <Border Background="#09090C" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -95,7 +95,7 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="TitleText" Text="TrapShack Terminal" Foreground="{StaticResource TextBrush}" FontSize="14" FontWeight="Bold"/>
+                        <TextBlock x:Name="TitleText" Text="TrapShack Terminal" Foreground="{StaticResource TextBrush}" FontSize="14" FontWeight="SemiBold"/>
                         <TextBlock x:Name="Caption" FontSize="11" Foreground="{StaticResource FaintBrush}" TextTrimming="CharacterEllipsis" Text="Ready"/>
                     </StackPanel>
                     <!-- status pill -->

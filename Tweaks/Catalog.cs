@@ -29,6 +29,7 @@ public static partial class Catalog
             .Concat(MorePerformance())
             .Concat(Gaming())
             .Concat(MoreGaming())
+            .Concat(LatencyTweaks())
             .Concat(Network())
             .Concat(Updates())
             .Concat(Browsers())

@@ -65,6 +65,7 @@ public sealed class SystemInfo
 
     public bool EdgeInstalled { get; set; }
     public bool BraveInstalled { get; set; }
+    public bool ChromeInstalled { get; set; }
     public bool DocumentsInOneDrive { get; internal set; }
 
     /// <summary>Null until the slow probe has run (or if it could not tell).</summary>
@@ -119,6 +120,8 @@ public sealed class SystemInfo
         var pf = Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
         var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         s.EdgeInstalled = File.Exists(Path.Combine(pf86, "Microsoft", "Edge", "Application", "msedge.exe"));
+        s.ChromeInstalled = new[] { Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), pf86, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) }
+            .Any(f => File.Exists(Path.Combine(f, "Google", "Chrome", "Application", "chrome.exe")));
         s.BraveInstalled =
             File.Exists(Path.Combine(pf, "BraveSoftware", "Brave-Browser", "Application", "brave.exe")) ||
             File.Exists(Path.Combine(pf86, "BraveSoftware", "Brave-Browser", "Application", "brave.exe")) ||

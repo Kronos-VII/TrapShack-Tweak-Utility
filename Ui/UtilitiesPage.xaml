@@ -17,7 +17,7 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Desc}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <Button AutomationProperties.Name="{Binding Title}" Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="12" Padding="12,4" Height="34" MinWidth="76" VerticalAlignment="Center"
@@ -49,7 +49,7 @@
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <Button AutomationProperties.Name="{Binding Name}" Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="12" Padding="12,4" Height="34" MinWidth="76" VerticalAlignment="Center" Click="OnOpenWinTool">
@@ -73,7 +73,7 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="TOOLS" Style="{StaticResource AccentEyebrow}"/>
+                <TextBlock Text="UTILITIES" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Utilities" Style="{StaticResource PageTitleText}"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="Windows' own repair and maintenance tools, run in the right order with one click. A terminal pops up while a tool runs."/>
@@ -87,36 +87,40 @@
         </Grid>
 
         <Grid Grid.Row="1" Margin="36,0,22,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="256"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-            <ScrollViewer Margin="0,0,-16,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,16,24">
-                    <TextBlock Text="CATEGORIES" Style="{StaticResource RailLabel}"/>
+            <!-- the page's lists: a row of chips over the full-width content -->
+            <DockPanel Margin="0,0,14,18">
                     <ItemsControl x:Name="Rail">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource RailButton}" GroupName="utilrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
+                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="utilrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                </StackPanel>
-            </ScrollViewer>
+            </DockPanel>
 
-            <ScrollViewer x:Name="Scroller" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,14,24">
-                    <Border Style="{StaticResource PaneHead}">
+                    <!-- the chapter side on the left, the keys on the right -->
+                    <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource ChapterSide}"><StackPanel>
+                        <TextBlock x:Name="ChapterBig" Style="{StaticResource ChapterCount}" Margin="0,0,0,8" Visibility="Collapsed"/>
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource IconPill}">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Border Style="{StaticResource IconPill}" Visibility="Collapsed">
                                 <TextBlock x:Name="PaneGlyph" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="PaneDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Grid.Row="1">
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="PaneDesc" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                        </Grid>
-                    </Border>
+                        </Grid></StackPanel>
+                                        </Border>
+                    <StackPanel Grid.Column="1">
                     <ui:EmptyNote x:Name="NoMatch" Glyph="&#xE721;" Text="Nothing matches that." Visibility="Collapsed"/>
                     <Border>
                         <Border.Style>
@@ -126,12 +130,14 @@
                         </Border.Style>
                     <ItemsControl x:Name="Rows">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0" RowHeight="64"/></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                     </Border>
                     <TextBlock FontSize="12" Foreground="{DynamicResource FaintBrush}" Margin="2,14,0,0" TextWrapping="Wrap"
                                Text="Every tool is Windows' own, run with its documented options. Nothing is downloaded."/>
+                    </StackPanel>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

@@ -47,6 +47,10 @@ public sealed class MonitorDeviceVM : Notify
     public PointCollection Line { get => _line; private set => Set(ref _line, value); }
 
     /// <summary>Takes this device's readings from one sensor pass.</summary>
+    double _gauge;
+    /// <summary>Where the reading sits on the card's fixed scale (20-100 °C, or 0-100 %), from 0 to 1.</summary>
+    public double Gauge { get => _gauge; private set => Set(ref _gauge, value); }
+
     public void Update(double? graphValue, string headline, string level, List<MonitorStat> stats)
     {
         Headline = headline;
@@ -62,6 +66,7 @@ public sealed class MonitorDeviceVM : Notify
 
         // fixed scale so the line means the same thing on every card: 20-100 °C, or 0-100 %
         double lo = _isTemp ? 20 : 0, hi = 100;
+        Gauge = Math.Clamp((v - lo) / (hi - lo), 0, 1);
         var pts = _history.ToList();
         var step = 1.0 / (Samples - 1);
         var x0 = 1 - step * (pts.Count - 1);

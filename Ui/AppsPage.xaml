@@ -16,7 +16,7 @@
                     </Viewbox>
                     <Image Source="{Binding Art.RealIcon}" Visibility="{Binding Art.RealVisible}" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <TextBlock Text="{Binding Art.Mono}" Visibility="{Binding Art.MonoVisible}" Foreground="{Binding Art.Glyph}"
-                               FontSize="14" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                               FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -33,7 +33,7 @@
                     <ContentControl ContentTemplate="{StaticResource LogoTile}" Content="{Binding}" Margin="0,0,12,0" VerticalAlignment="Center"/>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                         <TextBlock Text="{Binding Desc}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
                                    Margin="0,2,0,0" ToolTip="{Binding Desc}"
                                    Visibility="{Binding HasPhase, Converter={StaticResource InvB2V}}"/>
@@ -57,8 +57,8 @@
                         <CheckBox AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding Selected, Mode=TwoWay}"
                                   HorizontalAlignment="Right" Margin="0,0,6,0" IsEnabled="{Binding CanSelect}" Visibility="{Binding NotInstalled, Converter={StaticResource B2V}}"/>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding ShowInstalled}">
-                            <Border CornerRadius="8" Padding="9,2.5" Background="{DynamicResource Ink_FF12221A}" VerticalAlignment="Center">
-                                <TextBlock Text="Installed" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource GreenBrush}"/>
+                            <Border Style="{StaticResource StatusChip}">
+                                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource SlantMark}"/><TextBlock Text="Installed"/></StackPanel>
                             </Border>
                             <Button AutomationProperties.Name="Uninstall" Content="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12" Style="{StaticResource GhostButton}" Padding="9,6" Margin="10,0,0,0"
                                     ToolTip="Uninstall" Click="OnUninstallClick" VerticalAlignment="Center"
@@ -76,7 +76,7 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <ContentControl ContentTemplate="{StaticResource LogoTile}" Content="{Binding}" Margin="0,0,12,0" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="Both builds are usually needed" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
@@ -84,16 +84,16 @@
                             <CheckBox Style="{StaticResource TsCheck}" Content="64-bit" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding Selected, Mode=TwoWay}"
                                       IsEnabled="{Binding CanSelect}" Visibility="{Binding NotInstalled, Converter={StaticResource B2V}}"/>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding ShowInstalled}" VerticalAlignment="Center">
-                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource GreenBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="64-bit" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource GreenBrush}" Margin="5,0,0,0"/>
+                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="64-bit" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="5,0,0,0"/>
                             </StackPanel>
                         </Grid>
                         <Grid DataContext="{Binding X86}">
                             <CheckBox Style="{StaticResource TsCheck}" Content="32-bit" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding Selected, Mode=TwoWay}"
                                       IsEnabled="{Binding CanSelect}" Visibility="{Binding NotInstalled, Converter={StaticResource B2V}}"/>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding ShowInstalled}" VerticalAlignment="Center">
-                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource GreenBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="32-bit" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource GreenBrush}" Margin="5,0,0,0"/>
+                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="32-bit" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="5,0,0,0"/>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
@@ -113,11 +113,11 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="INSTALL" Style="{StaticResource AccentEyebrow}"/>
+                <TextBlock Text="UTILITIES" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Apps" Style="{StaticResource PageTitleText}"/>
                 <TextBlock x:Name="Subtitle" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="Game launchers, runtimes and everyday apps, installed through Windows' own package manager."/>
-                <Border x:Name="WingetNotice" Visibility="Collapsed" Background="{DynamicResource Ink_FF1E1812}" BorderBrush="{DynamicResource Ink_FF4A3716}" BorderThickness="1" CornerRadius="14" Padding="14,10" Margin="0,10,0,0">
+                <Border x:Name="WingetNotice" Visibility="Collapsed" Background="{DynamicResource Ink_FF1E1812}" BorderBrush="{DynamicResource Ink_FF4A3716}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,10,0,0">
                     <TextBlock Foreground="{DynamicResource AmberBrush}" FontSize="13" TextWrapping="Wrap"
                                Text="Windows' package manager (winget) isn't available on this PC, so installing is switched off. Update “App Installer” in the Microsoft Store, then reopen TrapShack."/>
                 </Border>
@@ -125,7 +125,7 @@
             <!-- what is picked, and the button for it -->
             <StackPanel x:Name="PickBar" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,0,0" Visibility="Collapsed">
                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
-                    <TextBlock x:Name="PickText" FontSize="14" FontWeight="Bold" TextAlignment="Right"/>
+                    <TextBlock x:Name="PickText" FontSize="14" FontWeight="SemiBold" TextAlignment="Right"/>
                     <TextBlock x:Name="PickSub" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                 </StackPanel>
@@ -140,53 +140,56 @@
         </Grid>
 
         <Grid Grid.Row="1" Margin="36,0,22,0">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="256"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
             <!-- categories -->
-            <ScrollViewer Margin="0,0,-16,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,16,24">
-                    <TextBlock Text="CATEGORIES" Style="{StaticResource RailLabel}"/>
-                    <ItemsControl x:Name="Rail">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource RailButton}" GroupName="appsrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <Border BorderBrush="{DynamicResource FadeRuleH}" BorderThickness="0,1,0,0" Margin="0,14,0,0" Padding="12,14,8,0">
-                        <StackPanel>
-                            <Grid>
-                                <TextBlock Text="Installed" FontSize="12" Foreground="{DynamicResource MutedBrush}"/>
-                                <TextBlock x:Name="StatInstalled" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource GreenBrush}" HorizontalAlignment="Right"/>
-                            </Grid>
-                            <Button AutomationProperties.Name="{Binding Text, ElementName=RuntimeChipText}" x:Name="RuntimeChip" Style="{StaticResource MiniButton}" HorizontalAlignment="Left" Margin="-6,10,0,0" Visibility="Collapsed" Click="OnRuntimeChipClick">
+            <!-- the page's lists: a row of chips over the full-width content -->
+            <DockPanel Margin="0,0,14,18">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,8,0,0">
+                        <StackPanel Orientation="Horizontal">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
+                                <TextBlock Text="Installed" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
+                                <TextBlock x:Name="StatInstalled" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="8,0,0,0"/>
+                            </StackPanel>
+                            <Button AutomationProperties.Name="{Binding Text, ElementName=RuntimeChipText}" x:Name="RuntimeChip" Style="{StaticResource MiniButton}" VerticalAlignment="Center" Margin="0,-6,0,0" Visibility="Collapsed" Click="OnRuntimeChipClick">
                                 <TextBlock x:Name="RuntimeChipText" Foreground="{DynamicResource AmberBrush}"/>
                             </Button>
                         </StackPanel>
-                    </Border>
-                </StackPanel>
-            </ScrollViewer>
+                    </StackPanel>
+                    <ItemsControl x:Name="Rail">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="appsrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+            </DockPanel>
 
-            <!-- the chosen category -->
-            <ScrollViewer x:Name="Scroller" Grid.Column="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,14,24">
-                    <Border Style="{StaticResource PaneHead}">
+                    <!-- the chapter side on the left, the keys on the right -->
+                    <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource ChapterSide}"><StackPanel>
+                        <TextBlock x:Name="ChapterBig" Style="{StaticResource ChapterCount}" Margin="0,0,0,8" Visibility="Collapsed"/>
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource IconPill}">
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Border Style="{StaticResource IconPill}" Visibility="Collapsed">
                                 <TextBlock x:Name="PaneGlyph" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="PaneDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                            <StackPanel Grid.Row="1">
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="PaneDesc" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <StackPanel x:Name="PaneProgress" Grid.Column="2" Width="140" VerticalAlignment="Center">
-                                <TextBlock x:Name="PaneCount" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
-                                <ProgressBar x:Name="PaneBar" Style="{StaticResource ThinBar}" Height="4" Margin="0,6,0,0" Maximum="1"/>
+                            <StackPanel x:Name="PaneProgress" Grid.Row="2" Margin="0,16,0,0">
+                                <TextBlock x:Name="PaneCount" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Visibility="Collapsed"/>
+                                <ProgressBar x:Name="PaneBar" Style="{StaticResource ThinBar}" Height="9" Margin="0,7,0,0" Maximum="1"/>
                             </StackPanel>
-                        </Grid>
-                    </Border>
+                        </Grid></StackPanel>
+                                        </Border>
+                    <StackPanel Grid.Column="1">
                     <ItemsControl x:Name="Sections">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -200,7 +203,7 @@
                                     <Border Style="{StaticResource ListPanel}">
                                     <ItemsControl ItemsSource="{Binding Items}">
                                         <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0" RowHeight="64"/></ItemsPanelTemplate>
+                                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
                                     </Border>
@@ -209,6 +212,8 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <ui:EmptyNote x:Name="NoMatch" Glyph="&#xE721;" Text="Nothing matches that." Visibility="Collapsed"/>
+                    </StackPanel>
+                    </Grid>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

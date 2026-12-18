@@ -88,7 +88,7 @@ public partial class RestorePage : UserControl
         ListRead?.Invoke();
         Show();
         StatOn.Text = on ? "On" : "Off";
-        StatOn.Foreground = (System.Windows.Media.Brush)FindResource(on ? "GreenBrush" : "AmberBrush");
+        StatOn.Foreground = (System.Windows.Media.Brush)FindResource(on ? "TextBrush" : "AmberBrush");
         StatusTitle.Text = on ? "System Restore is on" : "System Restore is off";
         StatusLine.Text = on
             ? (points.Count > 0 ? $"Newest: {new RestoreVM(points[0]).When}. Windows also makes them before updates and driver installs." : "Windows also makes them before updates and driver installs.")

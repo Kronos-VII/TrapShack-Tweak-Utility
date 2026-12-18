@@ -174,6 +174,7 @@ public partial class DebloatAppsPage : UserControl
         PaneGlyph.Text = q.Length > 0 ? "\uE721" : kind.Glyph;
         PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : kind.Key;
         PaneDesc.Text = q.Length > 0 ? $"{tiles.Count} app{(tiles.Count == 1 ? "" : "s")} found" : kind.Desc;
+        if (_loaded) Chapter.Total(ChapterBig, tiles.Count, "app", "apps"); else Chapter.Hide(ChapterBig);
         Empty.Visibility = tiles.Count == 0 && _loaded ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = q.Length > 0 ? "Nothing matches that." : "None of the apps on this list are installed on this PC. Nothing to remove.";
         UpdateStats();

@@ -1,0 +1,13 @@
+using System.Windows;
+
+namespace TrapShack.Ui;
+
+/// <summary>What a place in the top bar shows under its name: what is there right now ("2 to do", "44° and 39°").</summary>
+public static class Dest
+{
+    public static readonly DependencyProperty ValueProperty =
+        DependencyProperty.RegisterAttached("Value", typeof(string), typeof(Dest), new PropertyMetadata(""));
+
+    public static string GetValue(DependencyObject o) => (string)o.GetValue(ValueProperty);
+    public static void SetValue(DependencyObject o, string value) => o.SetValue(ValueProperty, value);
+}

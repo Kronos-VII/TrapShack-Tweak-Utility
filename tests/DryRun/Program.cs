@@ -31,6 +31,7 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Contains("--ids")) { foreach (var t in Catalog.Build()) Console.WriteLine(t.Id); return 0; }   // makes tweak-ids.txt
+        if (args.Contains("--latency")) { LatencyChecks.Real(); return 0; }   // looks at this PC's hardware, changes nothing
         if (args.Length >= 2 && args[0] == "--pictures") return Pictures.Take(args[1], args.Contains("--quick"));
         Console.OutputEncoding = Encoding.UTF8;
         Sandbox.Start();
@@ -52,6 +53,7 @@ static class Program
             Section("Action rules", ActionRules);
             Section("Apply recommended", () => HomeSet(all));
             Section("Hardware rules", () => Hardware(all));
+            Section("Latency settings on pretend hardware", () => LatencyChecks.Run(Check, Safely, (cpu, gpu, laptop) => Pc(cpu, gpu, laptop)));
             Section("PC Cleaner: files, links and read-only", () => CleanerChecks.Files(Check));
             Section("PC Cleaner: never undoes a setting", () => CleanerChecks.Overlap(all, Check));
             Section("PC Cleaner: keeps what matters", () => CleanerChecks.Safety(Check));
@@ -78,7 +80,7 @@ static class Program
     }
 
     // ------------------------------------------------------------------ helpers
-    static SystemInfo Pc(string cpu = "AMD Ryzen 7 9800X3D 8-Core Processor", string gpu = "NVIDIA GeForce RTX 5080", bool laptop = false, ulong ramGb = 32, bool? ssd = true, int build = 26100, string edition = "Professional") => new()
+    internal static SystemInfo Pc(string cpu = "AMD Ryzen 7 9800X3D 8-Core Processor", string gpu = "NVIDIA GeForce RTX 5080", bool laptop = false, ulong ramGb = 32, bool? ssd = true, int build = 26100, string edition = "Professional") => new()
     {
         Build = build, EditionId = edition, Cpu = cpu, CpuVendor = cpu.Contains("Intel") ? "GenuineIntel" : "AuthenticAMD",
         Gpus = new() { gpu }, IsLaptop = laptop, RamKb = ramGb * 1024 * 1024, SystemDriveIsSsd = ssd, EdgeInstalled = true, BraveInstalled = true,

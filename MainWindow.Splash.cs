@@ -25,26 +25,20 @@ public partial class MainWindow
         return a;
     }
 
-    /// <summary>The light sits behind the logo, as it does on Home.</summary>
+    /// <summary>The startup screen is a little bigger in a big window.</summary>
     void OnSplashSized(object sender, SizeChangedEventArgs e)
     {
-        const double Glow = 0.53;   // how far down its stage the light is centred (HomeBackdrop)
         var zoom = Math.Clamp(Splash.ActualHeight / 720, 1, 1.6);   // bigger in a big window
         SplashZoom.ScaleX = SplashZoom.ScaleY = zoom;
-        SplashStack.UpdateLayout();
-        var middle = (Splash.ActualHeight - SplashStack.ActualHeight * zoom) / 2 + 200 * zoom;
-        SplashLight.StageHeight = 520 * zoom;
-        SplashLight.StageTop = middle - 520 * zoom * Glow;
     }
 
-    /// <summary>Case first, in the dark; then the fans and lights flicker on and the room lights up with them.</summary>
+    /// <summary>The letters flicker on like a sign lighting up, while the ring fills as the app gets ready.</summary>
     internal void PlaySplash()
     {
         if (!Moves) return;
         _splashShown.Restart();
         SplashLogo.BeginAnimation(OpacityProperty, Along((0, 0), (260, 1)));
         SplashLogo.BeginAnimation(AccentLogo.LightsProperty, Along((0, 0), (300, 0), (350, 0.75), (410, 0.12), (500, 0.9), (560, 0.35), (760, 1)));
-        SplashLight.BeginAnimation(OpacityProperty, Along((0, 0), (300, 0), (350, 0.5), (410, 0.1), (500, 0.6), (560, 0.3), (900, 1)));
         var grow = new DoubleAnimation(0.92, 1, TimeSpan.FromMilliseconds(900)) { EasingFunction = Soft };
         SplashScale.BeginAnimation(ScaleTransform.ScaleXProperty, grow);
         SplashScale.BeginAnimation(ScaleTransform.ScaleYProperty, grow);
@@ -130,7 +124,7 @@ public partial class MainWindow
     /// <summary>Stops everything that moves on the startup screen; a hidden animation would keep drawing frames all session.</summary>
     void ResetSplash()
     {
-        foreach (var part in new UIElement[] { Splash, SplashBack, SplashLight, SplashLogo, SplashRing, SplashWords, SplashStatus }) part.BeginAnimation(OpacityProperty, null);
+        foreach (var part in new UIElement[] { Splash, SplashBack, SplashLogo, SplashRing, SplashWords, SplashStatus }) part.BeginAnimation(OpacityProperty, null);
         SplashLogo.BeginAnimation(AccentLogo.LightsProperty, null);
         SplashRing.BeginAnimation(PowerRing.TurnProperty, null);
         SplashRing.BeginAnimation(PowerRing.ProgressProperty, null);

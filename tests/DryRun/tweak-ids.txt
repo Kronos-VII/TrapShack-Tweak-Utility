@@ -19,6 +19,7 @@ clean.store-search
 extra.revert-start-menu
 clean.widgets
 rd.hide-chat
+rd.resume
 essential.end-task
 custom.file-ext
 extra.explorer-autodiscovery
@@ -43,6 +44,8 @@ rd.gamebar-integration
 gaming.ultimate-power
 browsers.edge-debloat
 rd.edge-ads
+browsers.edge-background
+browsers.chrome-background
 browsers.edge-remove
 browsers.brave-debloat
 debloat.onedrive
@@ -244,6 +247,11 @@ gaming.game-dvr
 gaming.hags
 gaming.windowed-opt
 gaming.xbox-button
+gaming.refresh-rate
+gaming.nvidia-low-latency
+gaming.amd-anti-lag
+gaming.intel-low-latency
+gaming.interrupt-moderation
 updates.delay-features
 updates.disable-all
 opt.gaming-compatibility-assistant-service

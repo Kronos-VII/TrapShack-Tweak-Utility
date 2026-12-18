@@ -13,7 +13,7 @@ namespace TrapShack.Ui;
 /// </summary>
 public partial class ProgressDock : UserControl
 {
-    Brush Ok => (Brush)FindResource("GreenBrush");
+    Brush Ok => (Brush)FindResource("AccentBrush");
     Brush Warn => (Brush)FindResource("AmberBrush");
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(30) };

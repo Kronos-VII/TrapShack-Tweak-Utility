@@ -130,6 +130,7 @@ public partial class UtilitiesPage : UserControl
             if (sct != null) { rows.AddRange(sct.Tools); PaneGlyph.Text = sct.Glyph; PaneTitle.Text = sct.Name; PaneDesc.Text = sct.Blurb; }
         }
         Rows.ItemsSource = rows;
+        Chapter.Total(ChapterBig, rows.Count, "tool", "tools");
         NoMatch.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
