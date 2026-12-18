@@ -1057,9 +1057,10 @@ public partial class MainWindow : Window, IPageHost
         // Customization is taste: it is never counted against the page unless it is the area that is open
         var st = Stats(IsOptimizations && _cat != "customize" ? items.Where(PageScope()).ToList() : items);
 
-        StatRec.Text = st.RecTotal > 0 ? $"{st.RecDone} of {st.RecTotal}" : "none here";
-        StatDef.Text = st.Default.ToString();
-        StatCustom.Text = st.Custom.ToString();
+        string recommended = st.RecTotal > 0 ? $"{st.RecDone} of {st.RecTotal}" : "none";
+        string summary = $"Recommended on: {recommended}\nWindows defaults: {st.Default}\nCustom: {st.Custom}";
+        PageCount.ToolTip = summary;
+        System.Windows.Automation.AutomationProperties.SetHelpText(PageCount, summary);
 
         // beside the button: the page you are on
         var here = Stats(_vms.Where(PageScope()).ToList());

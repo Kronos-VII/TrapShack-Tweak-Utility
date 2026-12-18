@@ -36,3 +36,25 @@ public sealed class FillRow : Panel
         return final;
     }
 }
+
+/// <summary>Use the full width for a single strip of categories. Wrap normally when the window is narrower.</summary>
+public sealed class FillCategoryRow : WrapPanel
+{
+    protected override Size ArrangeOverride(Size final)
+    {
+        var children = InternalChildren.Cast<UIElement>().Where(child => child.Visibility != Visibility.Collapsed).ToList();
+        var requiredWidth = children.Sum(child => child.DesiredSize.Width);
+        if (children.Count < 4 || requiredWidth > final.Width)
+            return base.ArrangeOverride(final);
+
+        var extraWidth = (final.Width - requiredWidth) / children.Count;
+        double x = 0;
+        foreach (var child in children)
+        {
+            var width = child.DesiredSize.Width + extraWidth;
+            child.Arrange(new Rect(x, 0, width, final.Height));
+            x += width;
+        }
+        return final;
+    }
+}

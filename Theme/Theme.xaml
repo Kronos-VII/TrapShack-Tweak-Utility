@@ -8,7 +8,6 @@
     <Color x:Key="AccentColor">#E50920</Color>
     <Color x:Key="AccentHotColor">#ED313E</Color>
 
-    <Color x:Key="HeaderSlashColor">#9CE50920</Color>
     <SolidColorBrush x:Key="DashboardSurfaceBrush" Color="#151517"/>
     <SolidColorBrush x:Key="SelectedSurfaceBrush" Color="#271215"/>
     <SolidColorBrush x:Key="BgBrush" Color="#090909"/>
@@ -143,7 +142,7 @@
     <!-- ============================== GLASS PANEL ============================== -->
     <!-- the big panels: put a GlassShadow border behind one for depth, so the shadow never touches the text -->
     <Style x:Key="GlassCard" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource CardFillBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource DashboardSurfaceBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="CornerRadius" Value="12"/>
@@ -995,43 +994,24 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="HeaderedContentControl">
-                    <Grid MinHeight="{TemplateBinding MinHeight}" ClipToBounds="True">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="5*"/>
-                            <ColumnDefinition Width="2*" MaxWidth="310"/>
-                        </Grid.ColumnDefinitions>
-                        <DockPanel Margin="0,0,16,0">
-                            <Border x:Name="HeadingBadge" Style="{StaticResource IconPill}" Width="70" Height="70" CornerRadius="12"
-                                    BorderThickness="1" Margin="0,0,24,0">
-                                <TextBlock x:Name="HeadingGlyph" Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}"
-                                           Foreground="{DynamicResource AccentHotBrush}" FontSize="36"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel VerticalAlignment="Center">
-                                <TextBlock x:Name="HeadingTitle" Style="{StaticResource PageTitleText}" FontSize="36" FontWeight="Bold"
-                                           Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
-                                           AutomationProperties.HeadingLevel="Level1"/>
-                                <TextBlock x:Name="Subtitle" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                           FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"
-                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            </StackPanel>
-                        </DockPanel>
-                        <Grid x:Name="HeaderArtwork" Grid.Column="1" Height="88" VerticalAlignment="Center"
-                              IsHitTestVisible="False" ClipToBounds="True">
-                            <Path Data="M20,90 L126,0 H197 L91,90 Z M116,90 L222,0 H293 L187,90 Z" Stretch="Fill">
-                                <Path.Fill>
-                                    <LinearGradientBrush StartPoint="0.30,1" EndPoint="0.70,0">
-                                        <GradientStop Color="{DynamicResource AccentGlowFadeColor}" Offset="0"/>
-                                        <GradientStop Color="{DynamicResource HeaderSlashColor}" Offset="0.58"/>
-                                        <GradientStop Color="{DynamicResource AccentGlowFadeColor}" Offset="1"/>
-                                    </LinearGradientBrush>
-                                </Path.Fill>
-                            </Path>
-                        </Grid>
-                    </Grid>
+                    <DockPanel Margin="0,0,12,0">
+                        <Border x:Name="HeadingBadge" Style="{StaticResource IconPill}" Width="70" Height="70" CornerRadius="12"
+                                BorderThickness="1" Margin="0,0,24,0">
+                            <TextBlock x:Name="HeadingGlyph" Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}"
+                                       Foreground="{DynamicResource AccentHotBrush}" FontSize="36"
+                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="HeadingTitle" Style="{StaticResource PageTitleText}" FontSize="36" FontWeight="Bold"
+                                       Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                       AutomationProperties.HeadingLevel="Level1"/>
+                            <TextBlock x:Name="Subtitle" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                       FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                        </StackPanel>
+                    </DockPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="ui:NavBadge.Compact" Value="True">
-                            <Setter TargetName="HeaderArtwork" Property="Height" Value="56"/>
                             <Setter TargetName="HeadingBadge" Property="Width" Value="48"/>
                             <Setter TargetName="HeadingBadge" Property="Height" Value="48"/>
                             <Setter TargetName="HeadingBadge" Property="Margin" Value="0,0,14,0"/>

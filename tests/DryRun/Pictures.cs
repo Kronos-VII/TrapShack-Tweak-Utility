@@ -162,7 +162,7 @@ static class Pictures
                         if (bottom > viewport.ViewportHeight + 1)
                             problems.Add($"Dashboard panel bottom is {bottom - viewport.ViewportHeight:0.#} px below the viewport in {look}");
                     }
-                    CheckHeaderArt(w, root, key == "home", $"{name} @ {s.Name} {look}", problems);
+                    CheckPageBackdrop(w, key == "home", $"{name} @ {s.Name} {look}", problems);
                     Look(root, root, $"{name} @ {s.Name} {look}", problems);
                     Picture(root, s.Scale, Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.png"));
                 }
@@ -261,38 +261,11 @@ static class Pictures
     }
 
     /// <summary>Finds elements Windows had to cut because their place is too small.</summary>
-    static void CheckHeaderArt(MainWindow window, FrameworkElement root, bool home, string where, SortedSet<string> problems)
+    static void CheckPageBackdrop(MainWindow window, bool home, string where, SortedSet<string> problems)
     {
         if (window.FindName("PageBackdrop") is not Grid backdrop ||
             backdrop.IsVisible != home || backdrop.IsHitTestVisible)
             problems.Add($"{where}: the dashboard backdrop is on the wrong page or intercepts input");
-
-        var artwork = FindHeaderArtwork(root);
-        if (home)
-        {
-            if (artwork != null) problems.Add($"{where}: interior artwork is visible on the dashboard");
-            return;
-        }
-
-        if (artwork is not { ClipToBounds: true, IsHitTestVisible: false } ||
-            VisualTreeHelper.GetParent(artwork) is not Grid header || header.Children[0] is not FrameworkElement heading)
-        {
-            problems.Add($"{where}: missing or unclipped header artwork");
-            return;
-        }
-
-        var origin = artwork.TranslatePoint(new Point(), header);
-        if (origin.X < heading.ActualWidth - 1 || origin.Y < -1 ||
-            origin.Y + artwork.ActualHeight > header.ActualHeight + 1 || artwork.ActualWidth <= 0)
-            problems.Add($"{where}: artwork crosses the title or header bounds");
-    }
-
-    static FrameworkElement? FindHeaderArtwork(DependencyObject root)
-    {
-        if (root is FrameworkElement { Name: "HeaderArtwork", IsVisible: true } artwork) return artwork;
-        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
-            if (FindHeaderArtwork(VisualTreeHelper.GetChild(root, i)) is { } found) return found;
-        return null;
     }
 
     static void Look(DependencyObject at, FrameworkElement root, string where, SortedSet<string> problems)
