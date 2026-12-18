@@ -275,7 +275,7 @@ static class Pictures
         }
 
         if (artwork is not { ClipToBounds: true, IsHitTestVisible: false } ||
-            artwork.Parent is not Grid header || header.Children[0] is not FrameworkElement heading)
+            VisualTreeHelper.GetParent(artwork) is not Grid header || header.Children[0] is not FrameworkElement heading)
         {
             problems.Add($"{where}: missing or unclipped header artwork");
             return;

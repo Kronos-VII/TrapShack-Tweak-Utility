@@ -993,17 +993,17 @@
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                             <WrapPanel>
                                 <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
-                                        <TextBlock Text="Recommended on" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                                        <TextBlock x:Name="StatRec" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="7,0,0,0"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
-                                        <TextBlock Text="Windows default" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                                        <TextBlock x:Name="StatDef" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink_FFD7D7DE}" Margin="7,0,0,0"/>
-                                    </StackPanel>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="Custom" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                                        <TextBlock x:Name="StatCustom" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" Margin="7,0,0,0"/>
-                                    </StackPanel>
+                                    <TextBlock Text="Recommended on" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock x:Name="StatRec" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="7,0,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
+                                    <TextBlock Text="Windows default" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock x:Name="StatDef" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink_FFD7D7DE}" Margin="7,0,0,0"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Custom" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock x:Name="StatCustom" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AmberBrush}" Margin="7,0,0,0"/>
+                                </StackPanel>
                             </WrapPanel>
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
