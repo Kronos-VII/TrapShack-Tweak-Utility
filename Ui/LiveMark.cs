@@ -136,7 +136,7 @@ public sealed class LiveMark : FrameworkElement
                 dc.DrawGeometry(null, pen, g);
             }
         }
-        if (!string.IsNullOrEmpty(Glyph))
+        if (!string.IsNullOrEmpty(Glyph) && !SectionIcon.Draw(dc, Glyph, Foreground, c, GlyphSize))
         {
             var t = new FormattedText(Glyph, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Icons, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
                                       GlyphSize, Foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip);

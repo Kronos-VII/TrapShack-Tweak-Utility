@@ -72,11 +72,11 @@
         <DataTemplate x:Key="SettingRow" DataType="{x:Type ui:TweakVM}">
             <Border x:Name="Key" Style="{StaticResource ListRow}" MouseLeftButtonUp="OnKeyClick">
                 <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="58"/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="68"/></Grid.ColumnDefinitions>
                     <Border x:Name="EnabledEdge" Width="10" HorizontalAlignment="Left" Margin="-16,-9,0,-9" CornerRadius="10,0,0,10" Visibility="Hidden" Background="{DynamicResource AccentBrush}" IsHitTestVisible="False"/>
                     <!-- what the setting is about, at a glance; it takes the accent while the setting is on -->
                     <Border x:Name="Tile" Style="{StaticResource RowTile}">
-                        <TextBlock x:Name="TileG" Text="{Binding RowGlyph}" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ui:SectionIcon x:Name="TileG" Glyph="{Binding RowGlyph}" Width="34" Height="34" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                         <TextBlock x:Name="Ttl" TextWrapping="Wrap" Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}" ToolTip="{Binding Title}"/>
@@ -94,7 +94,7 @@
                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource InfoPopupBody}"/>
                     </Popup>
                     <Grid Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right">
-                        <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title}"
+                        <ToggleButton Style="{StaticResource Switch}" Width="64" Height="32" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title}"
                                       ToolTip="{Binding StateTip, Mode=OneWay}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding IsSwitch, Converter={StaticResource B2V}}" Click="OnSwitchClick"/>
                         <Button Style="{StaticResource MiniButton}" Content="Run" MinWidth="58" IsEnabled="{Binding CanToggle}"
                                 Visibility="{Binding IsOneShot, Converter={StaticResource B2V}}" Click="OnRunNowClick"/>
@@ -241,7 +241,7 @@
                     <RadioButton x:Name="TopOptimize" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE945;" Content="Tweaks" GroupName="top" Tag="optimize" Click="OnSectionClick"/>
                     <RadioButton x:Name="TopDebloat" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE74D;" Content="Debloat" GroupName="top" Tag="debloat" Click="OnSectionClick"/>
                     <RadioButton x:Name="TopUtilities" Style="{StaticResource TopDest}" ui:Dest.Kind="bars" ui:Dest.Glyph="&#xE90F;" Content="Utilities" GroupName="top" Tag="cleaner" Click="OnSectionClick"/>
-                    <RadioButton x:Name="NavSystem" Style="{StaticResource TopDest}" ui:Dest.Kind="chip" ui:Dest.Glyph="&#xE7F4;" Content="System" GroupName="top" Checked="OnNavChecked"/>
+                    <RadioButton x:Name="NavSystem" Style="{StaticResource TopDest}" ui:Dest.Kind="chip" ui:Dest.Glyph="&#xE950;" Content="System" GroupName="top" Checked="OnNavChecked"/>
                     <RadioButton x:Name="NavTemps" Style="{StaticResource TopDest}" ui:Dest.Kind="temps" ui:Dest.Glyph="&#xE9CA;" Content="Temperatures" GroupName="top" Checked="OnNavChecked"/>
                 </ui:FillRow>
                 <StackPanel x:Name="TopRight" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
@@ -578,7 +578,7 @@
                                     </Grid.ColumnDefinitions>
                                     <DockPanel Margin="0,0,10,0">
                                         <Border Style="{StaticResource IconPill}" Margin="0,0,10,0">
-                                            <TextBlock Text="&#xE9D5;" Style="{StaticResource DashboardGlyph}" FontSize="25" HorizontalAlignment="Center"/>
+                                            <ui:SectionIcon Glyph="&#xE9D5;" Style="{StaticResource DashboardGlyph}" HorizontalAlignment="Center"/>
                                         </Border>
                                         <TextBlock x:Name="HomeTodoTitle" Text="Checking this PC" FontSize="22" TextWrapping="Wrap"
                                                    FontWeight="SemiBold" VerticalAlignment="Center"/>
@@ -632,7 +632,7 @@
                                 <UniformGrid x:Name="HomeAreas" Rows="1" Margin="-4,0,-4,0" VerticalAlignment="Center">
                                     <Button Style="{StaticResource AreaTile}" Padding="6,8" Click="OnHomeJump" Tag="gaming" AutomationProperties.Name="Gaming">
                                         <StackPanel>
-                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE945;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="28" Margin="0,0,0,5"/>
+                                            <ui:SectionIcon Glyph="&#xE7FC;" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Width="34" Height="34" Margin="0,0,0,5"/>
                                             <Grid HorizontalAlignment="Center">
                                                 <ui:LiveMark x:Name="HomeArea0Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="76" Height="76"/>
                                                 <TextBlock x:Name="HomeArea0Percent" Text="—" Typography.NumeralAlignment="Tabular" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -643,7 +643,7 @@
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" Padding="6,8" Click="OnHomeJump" Tag="privacy" AutomationProperties.Name="Privacy">
                                         <StackPanel>
-                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72E;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="28" Margin="0,0,0,5"/>
+                                            <ui:SectionIcon Glyph="&#xE72E;" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Width="34" Height="34" Margin="0,0,0,5"/>
                                             <Grid HorizontalAlignment="Center">
                                                 <ui:LiveMark x:Name="HomeArea1Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="76" Height="76"/>
                                                 <TextBlock x:Name="HomeArea1Percent" Text="—" Typography.NumeralAlignment="Tabular" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -654,7 +654,7 @@
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" Padding="6,8" Click="OnHomeJump" Tag="power" AutomationProperties.Name="Power">
                                         <StackPanel>
-                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7E8;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="28" Margin="0,0,0,5"/>
+                                            <ui:SectionIcon Glyph="&#xE945;" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Width="34" Height="34" Margin="0,0,0,5"/>
                                             <Grid HorizontalAlignment="Center">
                                                 <ui:LiveMark x:Name="HomeArea2Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="76" Height="76"/>
                                                 <TextBlock x:Name="HomeArea2Percent" Text="—" Typography.NumeralAlignment="Tabular" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -665,7 +665,7 @@
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" Padding="6,8" Click="OnHomeJump" Tag="debloat" AutomationProperties.Name="Debloat">
                                         <StackPanel>
-                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="28" Margin="0,0,0,5"/>
+                                            <ui:SectionIcon Glyph="&#xE74D;" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Width="34" Height="34" Margin="0,0,0,5"/>
                                             <Grid HorizontalAlignment="Center">
                                                 <ui:LiveMark x:Name="HomeArea3Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="76" Height="76"/>
                                                 <TextBlock x:Name="HomeArea3Percent" Text="—" Typography.NumeralAlignment="Tabular" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -683,7 +683,7 @@
                                 <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
                                     <Button DockPanel.Dock="Right" Style="{StaticResource QuietLink}" Content="Temperatures" Click="OnHomeJump" Tag="temps" Padding="8,4"/>
                                     <DockPanel>
-                                        <TextBlock Text="&#xE9D9;" Style="{StaticResource DashboardGlyph}" Margin="0,0,12,0"/>
+                                        <ui:SectionIcon Glyph="&#xE9D9;" Style="{StaticResource DashboardGlyph}" Margin="0,0,12,0"/>
                                         <TextBlock Text="System overview" Style="{StaticResource DashboardTitle}"/>
                                         <TextBlock x:Name="HomeName" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="10,0,0,0" TextTrimming="CharacterEllipsis"/>
                                     </DockPanel>
@@ -734,7 +734,7 @@
                         <Border Grid.Row="2" Style="{StaticResource DashCard}">
                             <StackPanel>
                                 <Grid Margin="0,0,0,8">
-                                    <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8FD;" Style="{StaticResource DashboardGlyph}" Margin="0,0,12,0"/><TextBlock Text="Maintenance" Style="{StaticResource DashboardTitle}"/></StackPanel>
+                                    <StackPanel Orientation="Horizontal"><ui:SectionIcon Glyph="&#xE8FD;" Style="{StaticResource DashboardGlyph}" Margin="0,0,12,0"/><TextBlock Text="Maintenance" Style="{StaticResource DashboardTitle}"/></StackPanel>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                         <TextBlock x:Name="HomeLookNote" Text="Checking…" FontSize="13" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                         <Button Style="{StaticResource QuietLink}" Content="&#xE81C;" FontFamily="{StaticResource IconFont}" FontSize="15" Padding="6"
@@ -806,29 +806,29 @@
                         </Border>
                         <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource DashCard}">
                             <DockPanel>
-                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16"><TextBlock Text="&#xE945;" Style="{StaticResource DashboardGlyph}" Margin="0,0,12,0"/><TextBlock Text="Quick actions" Style="{StaticResource DashboardTitle}"/></StackPanel>
+                                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,16"><ui:SectionIcon Glyph="&#xE945;" Style="{StaticResource DashboardGlyph}" Margin="0,0,12,0"/><TextBlock Text="Quick actions" Style="{StaticResource DashboardTitle}"/></StackPanel>
                                 <UniformGrid Rows="1" Margin="-4,0" VerticalAlignment="Center" MinHeight="124">
                                     <Button Style="{StaticResource AreaTile}" Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentBrush}" Tag="cleaner" Click="OnHomeJump" AutomationProperties.Name="Clean up">
                                         <StackPanel>
-                                            <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="41" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                                            <ui:SectionIcon Glyph="cleanup" Width="47" Height="47" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
                                             <TextBlock Text="Clean up" TextAlignment="Center" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" ToolTip="Review the Windows restart confirmation" Click="OnHomeRestart" AutomationProperties.Name="Restart">
                                         <StackPanel>
-                                            <TextBlock Text="&#xE777;" FontFamily="{StaticResource IconFont}" FontSize="41" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                                            <ui:SectionIcon Glyph="&#xE777;" Width="47" Height="47" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
                                             <TextBlock Text="Restart" TextAlignment="Center" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" Tag="system" Click="OnHomeJump" AutomationProperties.Name="System info">
                                         <StackPanel>
-                                            <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource IconFont}" FontSize="41" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                                            <ui:SectionIcon Glyph="&#xE7F4;" Width="47" Height="47" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
                                             <TextBlock Text="System info" TextAlignment="Center" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" Tag="restore" Click="OnHomeJump" AutomationProperties.Name="Restore">
                                         <StackPanel>
-                                            <TextBlock Text="&#xE81C;" FontFamily="{StaticResource IconFont}" FontSize="41" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                                            <ui:SectionIcon Glyph="&#xE81C;" Width="47" Height="47" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
                                             <TextBlock Text="Restore" TextAlignment="Center" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Button>
@@ -1066,7 +1066,7 @@
                                     <Border Width="3" HorizontalAlignment="Left" Margin="-12,0,0,0"
                                             Background="{DynamicResource AccentBrush}" CornerRadius="2" IsHitTestVisible="False"/>
                                     <Border Style="{StaticResource IconPill}" Width="58" Height="58" Margin="0,0,22,0" Background="Transparent">
-                                        <TextBlock x:Name="CatGlyph" FontFamily="{StaticResource IconFont}" FontSize="36" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <ui:SectionIcon x:Name="CatGlyph" Width="51" Height="51" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                         <TextBlock x:Name="CatTitle" Style="{StaticResource PaneTitle}" FontSize="32" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>

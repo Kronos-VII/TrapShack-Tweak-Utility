@@ -935,7 +935,7 @@ public partial class MainWindow : Window, IPageHost
         var q = SearchBox.Text.Trim();
         if (_searching)
         {
-            CatGlyph.Text = "\uE721";
+            CatGlyph.Glyph = "\uE721";
             CatTitle.Text = $"Results for \u201c{q}\u201d";
             CatDesc.Text = _rows.Count == 0 ? "Nothing on this page matches." : $"{_rows.Count} setting{(_rows.Count == 1 ? "" : "s")} found across every category on this page";
             CatProgress.Visibility = Visibility.Collapsed;
@@ -947,7 +947,7 @@ public partial class MainWindow : Window, IPageHost
         var sw = cat.Items.Where(v => !v.T.OneShot && v.T.ChoiceGroup == null).ToList();
         var recTodo = cat.Items.Count(v => v.V.Fit == Fit.Recommended && !v.IsOn && !v.T.OneShot);
         var recAll = cat.Items.Count(v => v.V.Fit == Fit.Recommended && !v.T.OneShot);
-        CatGlyph.Text = cat.Glyph;
+        CatGlyph.Glyph = cat.Glyph;
         CatTitle.Text = cat.Title;
         CatDesc.Text = cat.Desc ?? ($"{cat.Items.Count} setting{(cat.Items.Count == 1 ? "" : "s")}" +
                        (recAll > 0 ? $"  ·  {recAll} recommended for this PC" : "  ·  nothing here is switched on automatically"));
