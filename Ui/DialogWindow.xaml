@@ -5,7 +5,7 @@
         SizeToContent="Height" Width="580" MaxHeight="740"
         WindowStartupLocation="CenterOwner" Background="Transparent"
         FontFamily="{StaticResource AppFont}" Foreground="{DynamicResource TextBrush}"
-        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True">
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <Grid Margin="36,24,36,48">
     <!-- the shadow is on a layer of its own, so the text above it stays sharp -->
     <Border Style="{StaticResource GlassShadow}" CornerRadius="12"/>

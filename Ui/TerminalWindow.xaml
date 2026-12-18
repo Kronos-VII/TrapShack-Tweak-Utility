@@ -6,7 +6,7 @@
         Width="780" Height="480" MinWidth="520" MinHeight="300"
         WindowStartupLocation="CenterOwner" Background="Transparent"
         FontFamily="{StaticResource AppFont}" Foreground="#F4F4F6"
-        TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" SnapsToDevicePixels="True">
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <!-- a clean pop-up terminal: only opens while a tool runs, closes when you're done reading -->
     <Grid Margin="18">
         <Border CornerRadius="12" Background="#09090C">

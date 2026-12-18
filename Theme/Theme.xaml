@@ -232,7 +232,8 @@
         <Setter Property="HasDropShadow" Value="False"/>
         <Setter Property="UseLayoutRounding" Value="True"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
-        <Setter Property="TextOptions.TextFormattingMode" Value="Display"/>
+        <Setter Property="TextOptions.TextFormattingMode" Value="Ideal"/>
+        <Setter Property="TextOptions.TextRenderingMode" Value="Grayscale"/>
         <Setter Property="FontFamily" Value="{StaticResource AppFont}"/>
         <Setter Property="Template">
             <Setter.Value>

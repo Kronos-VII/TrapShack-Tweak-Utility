@@ -5,7 +5,7 @@
         Title="TrapShack Tweak Utility" Width="1440" Height="900" MinWidth="980" MinHeight="640"
         WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
         Background="{DynamicResource BgBrush}" Foreground="{DynamicResource TextBrush}"
-        FontFamily="{StaticResource AppFont}" TextOptions.TextFormattingMode="Display" RenderOptions.ClearTypeHint="Enabled"
+        FontFamily="{StaticResource AppFont}" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" TextOptions.TextHintingMode="Fixed" RenderOptions.BitmapScalingMode="HighQuality"
         UseLayoutRounding="True" SnapsToDevicePixels="True"
         Loaded="OnLoaded" StateChanged="OnStateChanged" PreviewKeyDown="OnWindowKeyDown">
 
