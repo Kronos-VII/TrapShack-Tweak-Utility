@@ -484,7 +484,10 @@
                         <UniformGrid x:Name="HomeLive" Rows="1" Margin="-7,16,-7,0">
                             <Border x:Name="HomeOsTile" Style="{StaticResource HwTile}">
                                 <DockPanel VerticalAlignment="Center">
-                                    <ui:LiveMark x:Name="HomeOsMark" Glyph="&#xE7C5;" Kind="ring" GlyphSize="24" Thickness="2.5" Outline="False" Width="42" Height="42" Margin="0,0,16,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                    <Viewbox Width="42" Height="42" Margin="0,0,16,0" VerticalAlignment="Center">
+                                        <Path Data="M0,4 L17,2 V18 H0 Z M20,2 L40,0 V18 H20 Z M0,21 H17 V37 L0,35 Z M20,21 H40 V40 L20,38 Z"
+                                              Fill="{DynamicResource TextBrush}"/>
+                                    </Viewbox>
                                     <StackPanel VerticalAlignment="Center" MinWidth="0">
                                         <TextBlock Text="Windows" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock x:Name="HomeOsVal" Text="—" Style="{StaticResource Reading}" Margin="0,3,0,0"/>

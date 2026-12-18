@@ -1302,9 +1302,9 @@ public partial class MainWindow : Window, IPageHost
         var allOn = recommended.Count > 0 && pending == 0;
         // what would help: the settings that are still off, by name, the most useful first
         var left = recommended.Where(v => !v.IsOn).OrderBy(v => v.PageKey == "debloat" ? 1 : 0).ToList();
-        HomeTodoTitle.Text = recommended.Count == 0 ? "No recommendations"
-            : allOn ? "Recommendations applied"
-            : pending == 1 ? "1 recommendation" : $"{pending} recommendations";
+        HomeTodoTitle.Text = recommended.Count == 0 ? "No changes"
+            : allOn ? "All set" : $"{pending} pending";
+        HomeTodoTitle.ToolTip = pending > 0 ? $"{pending} recommended changes for this PC" : null;
         HomeTodoList.ItemsSource = left.Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
         ReviewChoices.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (pending == 0) ReviewChoices.IsChecked = false;
