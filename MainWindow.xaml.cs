@@ -1310,7 +1310,7 @@ public partial class MainWindow : Window, IPageHost
         if (pending == 0) ReviewChoices.IsChecked = false;
         HomeAllOn.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
         HomeAllOnTitle.Text = $"All {recommended.Count} settings picked for this PC are on";
-        ApplyAllButton.Content = pending == 1 ? "Apply change" : $"Apply all {pending}";
+        ApplyAllButton.Content = pending == 1 ? "Apply" : $"Apply {pending}";
         ApplyAllButton.IsEnabled = pending > 0;
         ApplyAllButton.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowHomeDrivers();

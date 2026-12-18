@@ -484,7 +484,7 @@
                         <UniformGrid x:Name="HomeLive" Rows="1" Margin="-7,16,-7,0">
                             <Border x:Name="HomeOsTile" Style="{StaticResource HwTile}">
                                 <DockPanel VerticalAlignment="Center">
-                                    <ui:LiveMark x:Name="HomeOsMark" Glyph="&#xE770;" Kind="ring" GlyphSize="24" Thickness="2.5" Outline="False" Width="42" Height="42" Margin="0,0,16,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                    <ui:LiveMark x:Name="HomeOsMark" Glyph="&#xE7C5;" Kind="ring" GlyphSize="24" Thickness="2.5" Outline="False" Width="42" Height="42" Margin="0,0,16,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
                                     <StackPanel VerticalAlignment="Center" MinWidth="0">
                                         <TextBlock Text="Windows" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock x:Name="HomeOsVal" Text="—" Style="{StaticResource Reading}" Margin="0,3,0,0"/>
@@ -569,17 +569,23 @@
 
                         <Border Style="{StaticResource DashCard}">
                             <DockPanel LastChildFill="True">
-                                <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-                                    <Border Style="{StaticResource IconPill}" HorizontalAlignment="Left">
-                                        <TextBlock Text="&#xE9D5;" Style="{StaticResource DashboardGlyph}" FontSize="25" HorizontalAlignment="Center"/>
-                                    </Border>
-                                    <TextBlock x:Name="HomeTodoTitle" Text="Checking this PC" FontSize="24" TextWrapping="Wrap" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="52,0,72,0"/>
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource QuietLink}" Content="&#xE81C;" FontFamily="{StaticResource IconFont}" FontSize="15" Padding="6"
-                                                ToolTip="Create a Windows restore point now" AutomationProperties.Name="Create a restore point" Click="OnRestorePoint"/>
-                                        <Button Style="{StaticResource QuietLink}" Content="&#xE7A7;" FontFamily="{StaticResource IconFont}" FontSize="15" Padding="6" Margin="8,0,0,0" Click="OnRestoreEverything"
-                                                ToolTip="Undo all: puts everything TrapShack changed back the way it was" AutomationProperties.Name="Undo all"/>
-                                    </StackPanel>
+                                <Grid DockPanel.Dock="Top" Margin="0,0,0,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <DockPanel Margin="0,0,10,0">
+                                        <Border Style="{StaticResource IconPill}" Margin="0,0,10,0">
+                                            <TextBlock Text="&#xE9D5;" Style="{StaticResource DashboardGlyph}" FontSize="25" HorizontalAlignment="Center"/>
+                                        </Border>
+                                        <TextBlock x:Name="HomeTodoTitle" Text="Checking this PC" FontSize="22" TextWrapping="Wrap"
+                                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    </DockPanel>
+                                    <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <ToggleButton x:Name="ReviewChoices" Style="{StaticResource ReviewToggle}" Width="82" Height="34" Margin="0,0,8,0"
+                                                      AutomationProperties.Name="Review recommended changes" Visibility="Collapsed"/>
+                                        <Button x:Name="ApplyAllButton" Style="{StaticResource PrimaryButton}" Content="Apply" Padding="10,0" Height="34" Click="OnApplyAll"
+                                                ToolTip="Apply recommendations for this PC. The app saves your original settings so they can be restored."/>
+                                    </WrapPanel>
                                 </Grid>
                                 <ListBox DockPanel.Dock="Top" x:Name="HomeTodoList" MaxHeight="192" Margin="0,4,0,6" BorderThickness="0"
                                          Background="Transparent" ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
@@ -618,13 +624,6 @@
                                         <TextBlock x:Name="HomeAllOnTitle" Text="Everything picked for this PC is on" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                                         <TextBlock Text="Use Undo all to restore your previous settings." FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                     </StackPanel>
-                                </Grid>
-                                <Grid DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="{Binding Visibility, ElementName=ApplyAllButton}">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <ToggleButton x:Name="ReviewChoices" Style="{StaticResource ReviewToggle}" Margin="0,0,10,0"
-                                                  AutomationProperties.Name="Review recommended changes" Visibility="Collapsed"/>
-                                    <Button x:Name="ApplyAllButton" Grid.Column="1" Style="{StaticResource CtaButton}" Content="Apply recommended" Height="40" Click="OnApplyAll"
-                                        ToolTip="Applies everything recommended for this PC: the full debloat and every safe performance setting. Each one can be undone."/>
                                 </Grid>
                                 <!-- how far along each area is, live; each opens its list -->
                                 <UniformGrid x:Name="HomeAreas" Rows="1" Margin="-4,4,-4,0" VerticalAlignment="Center">
@@ -733,10 +732,16 @@
                             <StackPanel>
                                 <Grid Margin="0,0,0,8">
                                     <StackPanel Orientation="Horizontal"><TextBlock Text="&#xE8FD;" Style="{StaticResource DashboardGlyph}" Margin="0,0,12,0"/><TextBlock Text="Maintenance" Style="{StaticResource DashboardTitle}"/></StackPanel>
-                                    <TextBlock x:Name="HomeLookNote" Text="Checking…" FontSize="13" Foreground="{DynamicResource FaintBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                        <TextBlock x:Name="HomeLookNote" Text="Checking…" FontSize="13" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                        <Button Style="{StaticResource QuietLink}" Content="&#xE81C;" FontFamily="{StaticResource IconFont}" FontSize="15" Padding="6"
+                                                ToolTip="Create a Windows restore point now" AutomationProperties.Name="Create a restore point" Click="OnRestorePoint"/>
+                                        <Button Style="{StaticResource QuietLink}" Content="&#xE7A7;" FontFamily="{StaticResource IconFont}" FontSize="15" Padding="6" Margin="8,0,0,0" Click="OnRestoreEverything"
+                                                ToolTip="Undo all: puts everything TrapShack changed back the way it was" AutomationProperties.Name="Undo all"/>
+                                    </StackPanel>
                                 </Grid>
                                 <Border Style="{StaticResource DashboardInset}"><StackPanel>
-                                <Button Style="{StaticResource DashRow}" Click="OnHomeClean" AutomationProperties.Name="PC Cleaner">
+                                <Button Style="{StaticResource DashRow}" Click="OnHomeClean" AutomationProperties.Name="PC Cleaner" ToolTip="{Binding Text, ElementName=HomeCleanText}" AutomationProperties.HelpText="{Binding Text, ElementName=HomeCleanText}">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <Border x:Name="HomeCleanTile" Style="{StaticResource DashTile}" Margin="0,0,16,0">
@@ -744,13 +749,13 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="Temporary files" FontSize="15" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="HomeCleanText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="HomeCleanText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                                         </StackPanel>
                                         <TextBlock x:Name="HomeCleanValue" Grid.Column="2" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,8,0"/>
                                         <TextBlock Grid.Column="3" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center"/>
                                     </Grid>
                                 </Button>
-                                <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="drivers" AutomationProperties.Name="Drivers">
+                                <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="drivers" AutomationProperties.Name="Drivers" ToolTip="{Binding Text, ElementName=HomeDrvText}" AutomationProperties.HelpText="{Binding Text, ElementName=HomeDrvText}">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <Border x:Name="HomeDrvTile" Style="{StaticResource DashTile}" Margin="0,0,16,0">
@@ -758,13 +763,13 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="Drivers" FontSize="15" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="HomeDrvText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="HomeDrvText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                                         </StackPanel>
                                         <TextBlock x:Name="HomeDrvValue" Grid.Column="2" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,8,0"/>
                                         <TextBlock Grid.Column="3" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center"/>
                                     </Grid>
                                 </Button>
-                                <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="startup" AutomationProperties.Name="Startup apps">
+                                <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="startup" AutomationProperties.Name="Startup apps" ToolTip="{Binding Text, ElementName=HomeBootText}" AutomationProperties.HelpText="{Binding Text, ElementName=HomeBootText}">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <Border x:Name="HomeBootTile" Style="{StaticResource DashTile}" Margin="0,0,16,0">
@@ -772,13 +777,13 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="Startup apps" FontSize="15" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="HomeBootText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="HomeBootText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                                         </StackPanel>
                                         <TextBlock x:Name="HomeBootValue" Grid.Column="2" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,8,0"/>
                                         <TextBlock Grid.Column="3" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center"/>
                                     </Grid>
                                 </Button>
-                                <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="restore" AutomationProperties.Name="Restore points">
+                                <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="restore" AutomationProperties.Name="Restore points" ToolTip="{Binding Text, ElementName=HomeRestoreText}" AutomationProperties.HelpText="{Binding Text, ElementName=HomeRestoreText}">
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <Border Style="{StaticResource DashTile}" Margin="0,0,16,0" TextElement.Foreground="{DynamicResource AccentHotBrush}">
@@ -787,7 +792,7 @@
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="Restore points" FontSize="15" FontWeight="SemiBold"/>
-                                            <TextBlock x:Name="HomeRestoreText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                            <TextBlock x:Name="HomeRestoreText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Visibility="Collapsed"/>
                                         </StackPanel>
                                         <TextBlock x:Name="HomeRestoreValue" Grid.Column="2" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,8,0"/>
                                         <TextBlock Grid.Column="3" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center"/>

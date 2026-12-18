@@ -154,6 +154,9 @@ static class Pictures
                     var root = Surface(w);
                     if (Math.Abs(root.ActualWidth - s.W) > 1 || Math.Abs(root.ActualHeight - s.H) > 1)
                         problems.Add($"{name} {s.Name}: expected {s.W}x{s.H}, rendered {root.ActualWidth}x{root.ActualHeight}");
+                    if (key == "home" && s.Name == "mockup" &&
+                        ((ScrollViewer)w.FindName("HomePanel")).ScrollableHeight > 4)
+                        problems.Add("Dashboard panels extend below the mockup viewport");
                     if (w.FindName("PageBackdrop") is not Grid { IsVisible: true, IsHitTestVisible: false, ActualWidth: > 0, ActualHeight: > 0 })
                         problems.Add($"Backdrop missing or interactive on {name} at {s.Name}");
                     Look(root, root, $"{name} @ {s.Name} {look}", problems);

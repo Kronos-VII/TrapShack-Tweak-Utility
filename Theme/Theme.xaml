@@ -1313,7 +1313,7 @@
     <Style x:Key="DashCard" TargetType="Border" BasedOn="{StaticResource GlassCard}">
         <Setter Property="Background" Value="{DynamicResource DashboardSurfaceBrush}"/>
         <Setter Property="CornerRadius" Value="12"/>
-        <Setter Property="Padding" Value="22,18,22,20"/>
+        <Setter Property="Padding" Value="22,16,22,16"/>
     </Style>
 
     <!-- the small square an icon sits in; the accent one marks something to do -->
@@ -1336,7 +1336,7 @@
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Margin" Value="0"/>
-        <Setter Property="Padding" Value="20,4"/>
+        <Setter Property="Padding" Value="20,2"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Template">
             <Setter.Value>
