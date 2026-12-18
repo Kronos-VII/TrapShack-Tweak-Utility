@@ -23,7 +23,7 @@ jobs:
           - suite: scaling
             revision: ${{ github.sha }}
             pages: home,gaming,debloat,temps,system,settings:Appearance
-            sizes: 100,125,150,1440p 125,4K 200
+            sizes: mockup,100,125,150,1440p 125,4K 200
           - suite: dialogs
             revision: ${{ github.sha }}
             pages: floats,startscreen
@@ -92,6 +92,8 @@ jobs:
               name = capture.stem
               if suite == 'ui-before' and theme == 'dark red' and name.endswith(' design'):
                   target = 'before'
+              elif suite == 'ui-scaling' and theme == 'dark red' and name.endswith(' mockup'):
+                  target = 'mockup'
               elif suite == 'ui-pages' and theme == 'dark red' and name.endswith(' design'):
                   target = 'review'
               elif suite == 'ui-pages' and name.rsplit(' ', 1)[0] in ['Home','Optimize Gaming & Performance','Debloat','Settings Appearance']:

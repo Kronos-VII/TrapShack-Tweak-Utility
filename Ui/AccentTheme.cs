@@ -164,6 +164,11 @@ public static class AccentTheme
         var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1D, 0x1D, 0x20);
         var edge = light ? K(0.12) : Rgb(0x27, 0x27, 0x29);
         Brush(res, "CardFillBrush", surface);
+        Gradient(res, "DashboardSurfaceBrush", new Point(0, 0), new Point(1, 1),
+            (light ? Rgb(0xFA, 0xFA, 0xFB) : Rgb(0x18, 0x18, 0x1A), 0),
+            (surface, 1));
+        Gradient(res, "SelectedSurfaceBrush", new Point(0, 0), new Point(1, 1),
+            (Mix(c, surface, light ? 0.10 : 0.26), 0), (surface, 1));
         Brush(res, "CardEdgeBrush", edge);
         Brush(res, "CardHoverFillBrush", hover);
         Brush(res, "PopupFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x17, 0x17, 0x19));

@@ -20,7 +20,7 @@ static class Pictures
     static readonly (string Name, double W, double H, double Scale)[] Sizes =
     {
         ("100", 1920, 1032, 1.0), ("125", 1536, 824, 1.25), ("150", 1280, 680, 1.5), ("smallest", 980, 640, 1.0),
-        ("design", 1440, 900, 1.0), ("window", 1220, 800, 1.0), ("1440p 125", 2048, 1104, 1.25), ("4K 150", 2560, 1392, 1.5), ("4K 200", 1920, 1032, 2.0),
+        ("mockup", 1672, 941, 1.0), ("design", 1440, 900, 1.0), ("window", 1220, 800, 1.0), ("1440p 125", 2048, 1104, 1.25), ("4K 150", 2560, 1392, 1.5), ("4K 200", 1920, 1032, 2.0),
     };
 
     // a quick look while working on the visuals: a few pages in two looks (--quick)

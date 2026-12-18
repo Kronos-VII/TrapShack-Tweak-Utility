@@ -12,7 +12,7 @@ The comparison baseline is `ef64307`. Review `ui/premium-modernization` before m
 
 ## Windows review
 
-The Windows UI review workflow runs on pushes to the review branch. The four jobs capture the original version, current pages, scaled layouts and transient UI. Download the corresponding Actions artifacts within three days. Screenshots use synthetic examples for dialogs and progress panels. Hardware data is from the runner.
+The Windows UI review workflow runs on pushes to the review branch. Three Windows jobs capture current pages, scaled layouts and transient UI. The [Windows gallery](windows-review/) contains selected captures and a baseline from the original version. The runner capped the baseline window to its desktop. Current captures use an offscreen layout with verified dimensions. Full Actions artifacts expire after three days. Dialog and progress screenshots use sample content. Hardware data is from the runner.
 
 The page suite includes each catalogued Debloat category available on the machine. It checks the layout and accessible names at 1440 × 900 and 980 × 640 in dark red, light red and dark blue. The scaling suite exercises selected pages at five display sizes. Each current suite also checks the shared backdrop and contrast across all ten presets and black, white and grey custom values. These checks cannot assess aesthetics, interactive behavior or real monitor transitions.
 

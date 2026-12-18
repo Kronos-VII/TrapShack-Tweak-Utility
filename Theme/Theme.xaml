@@ -8,6 +8,8 @@
     <Color x:Key="AccentColor">#E50920</Color>
     <Color x:Key="AccentHotColor">#ED313E</Color>
 
+    <SolidColorBrush x:Key="DashboardSurfaceBrush" Color="#151517"/>
+    <SolidColorBrush x:Key="SelectedSurfaceBrush" Color="#271215"/>
     <SolidColorBrush x:Key="BgBrush" Color="#090909"/>
     <SolidColorBrush x:Key="CardBrush" Color="#111113"/>
     <SolidColorBrush x:Key="CardHoverBrush" Color="#1D1D20"/>
@@ -590,17 +592,17 @@
     <Style x:Key="Switch" TargetType="ToggleButton">
         <Setter Property="ui:Fx.Slide" Value="True"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-        <Setter Property="Width" Value="44"/>
-        <Setter Property="Height" Value="24"/>
+        <Setter Property="Width" Value="52"/>
+        <Setter Property="Height" Value="28"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid x:Name="Root" Background="Transparent">
-                        <Border x:Name="Track" CornerRadius="12" Background="{DynamicResource Ink_1CFFFFFF}" BorderBrush="{DynamicResource Ink_22FFFFFF}" BorderThickness="1"/>
-                        <Border x:Name="OnTrack" CornerRadius="12" Background="{DynamicResource AccentBrush}" Visibility="Hidden"/>
-                        <Ellipse x:Name="Thumb" Width="18" Height="18" Fill="{DynamicResource Ink_FFB8B8C4}" HorizontalAlignment="Left"
+                        <Border x:Name="Track" CornerRadius="14" Background="{DynamicResource Ink_1CFFFFFF}" BorderBrush="{DynamicResource Ink_22FFFFFF}" BorderThickness="1"/>
+                        <Border x:Name="OnTrack" CornerRadius="14" Background="{DynamicResource AccentBrush}" Visibility="Hidden"/>
+                        <Ellipse x:Name="Thumb" Width="22" Height="22" Fill="{DynamicResource Ink_FFB8B8C4}" HorizontalAlignment="Left"
                                  Margin="3,0,0,0"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -839,11 +841,13 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource KeyFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource KeyEdgeBrush}"/>
         <Setter Property="Margin" Value="4,0"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="12" Background="{DynamicResource KeyFillBrush}" BorderBrush="{DynamicResource KeyEdgeBrush}" BorderThickness="1" Padding="6,12">
+                    <Border x:Name="Bd" CornerRadius="12" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="6,12">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -869,8 +873,9 @@
     <Style x:Key="HwTile" TargetType="Border" BasedOn="{StaticResource LiveTile}">
         <Setter Property="Padding" Value="12,12"/>
         <Setter Property="BorderThickness" Value="4,1,1,1"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentPanelBorderBrush}"/>
-        <Setter Property="Margin" Value="5,0"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentEdgeBrush}"/>
+        <Setter Property="MinHeight" Value="74"/>
+        <Setter Property="Margin" Value="7,0"/>
         <Setter Property="ClipToBounds" Value="True"/>
     </Style>
     <!-- Bound the category area so long lists leave room for the settings. -->
@@ -896,10 +901,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" MinHeight="52" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource CardEdgeBrush}" Padding="12,5" Background="{DynamicResource CardFillBrush}">
+                    <Border x:Name="Bd" MinHeight="56" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource CardEdgeBrush}" Padding="12,5" Background="{DynamicResource CardFillBrush}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <!-- the icon; where the count is a share ("42 of 76 on") a thin ring around it shows how far along that list is -->
-                            <ui:LiveMark x:Name="G" Kind="ring" Glyph="{Binding Glyph}" GlyphSize="15" Thickness="2" Width="26" Height="26" VerticalAlignment="Center" Margin="0,0,8,0"
+                            <ui:LiveMark x:Name="G" Kind="ring" Glyph="{Binding Glyph}" GlyphSize="18" Thickness="2" Width="26" Height="26" VerticalAlignment="Center" Margin="0,0,8,0"
                                          Level="{Binding (ui:Dest.Level), RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource AccentHotBrush}" Fill="{DynamicResource AccentBrush}"/>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="T" Text="{Binding Title}" FontSize="13.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
@@ -918,7 +923,7 @@
                             <Setter TargetName="G" Property="Foreground" Value="{DynamicResource MutedBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentPillBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             <Setter TargetName="G" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
                             <Setter TargetName="G" Property="Fill" Value="{DynamicResource AccentHotBrush}"/>
@@ -999,9 +1004,9 @@
 
     <!-- Two reflected edges sit behind the content, leaving the middle clear. -->
     <Style x:Key="BackdropEdge" TargetType="Path">
-        <Setter Property="Data" Value="M0,1 H24 Q32,1 38,7 L100,69 Q107,76 116,76 H256 Q265,76 272,83 L328,139"/>
+        <Setter Property="Data" Value="M0,1 H30 Q41,1 49,10 L112,74 Q121,83 134,83 H296 Q306,83 314,91 L385,163"/>
         <Setter Property="Stretch" Value="Fill"/>
-        <Setter Property="StrokeThickness" Value="1"/>
+        <Setter Property="StrokeThickness" Value="1.4"/>
         <Setter Property="IsHitTestVisible" Value="False"/>
         <Setter Property="Stroke">
             <Setter.Value>
@@ -1012,7 +1017,7 @@
                 </LinearGradientBrush>
             </Setter.Value>
         </Setter>
-        <Setter Property="Opacity" Value="0.16"/>
+        <Setter Property="Opacity" Value="0.66"/>
     </Style>
 
     <!-- the small icon at the start of a row -->
@@ -1163,16 +1168,16 @@
                     <Grid>
                         <Border x:Name="Key" CornerRadius="10" Background="{DynamicResource KeyFillBrush}" BorderBrush="{DynamicResource KeyEdgeBrush}" BorderThickness="1" ClipToBounds="True">
                             <Grid>
-                                <Border x:Name="Wash" CornerRadius="9" Background="{DynamicResource KeyWashBrush}" Opacity="0" IsHitTestVisible="False"/>
+                                <Border x:Name="Wash" CornerRadius="9" Background="{DynamicResource SelectedSurfaceBrush}" Opacity="0" IsHitTestVisible="False"/>
                                 <StackPanel Orientation="Horizontal" Margin="{TemplateBinding Padding}" VerticalAlignment="Center" HorizontalAlignment="Center">
                                     <ui:LiveMark x:Name="Mark" Width="34" Height="34" Margin="0,0,12,0" GlyphSize="14" Thickness="3"
                                                  Kind="{Binding (ui:Dest.Kind), RelativeSource={RelativeSource TemplatedParent}}"
                                                  Level="{Binding (ui:Dest.Level), RelativeSource={RelativeSource TemplatedParent}}"
                                                  Level2="{Binding (ui:Dest.Level2), RelativeSource={RelativeSource TemplatedParent}}"
                                                  Glyph="{Binding (ui:Dest.Glyph), RelativeSource={RelativeSource TemplatedParent}}"
-                                                 Foreground="{DynamicResource AccentHotBrush}"/>
+                                                 Foreground="{DynamicResource TextBrush}"/>
                                     <StackPanel VerticalAlignment="Center">
-                                        <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                                        <TextBlock x:Name="Label" Text="{TemplateBinding Content}" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                                         <TextBlock x:Name="Val" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" Text="{Binding (ui:Dest.Value), RelativeSource={RelativeSource TemplatedParent}}" FontSize="12" FontWeight="Medium"
                                                    Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis" MaxWidth="180"/>
                                     </StackPanel>
@@ -1181,6 +1186,13 @@
                         </Border>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ui:FillRow}}" Value="True">
+                            <Setter TargetName="Val" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="Mark" Property="Kind" Value="ring"/>
+                            <Setter TargetName="Mark" Property="Level" Value="-1"/>
+                            <Setter TargetName="Mark" Property="GlyphSize" Value="24"/>
+                            <Setter Property="Height" Value="46"/>
+                        </DataTrigger>
                         <Trigger Property="ui:Dest.Value" Value=""><Setter TargetName="Val" Property="Visibility" Value="Collapsed"/></Trigger>
                         <Trigger Property="ui:Dest.Value" Value="{x:Null}"><Setter TargetName="Val" Property="Visibility" Value="Collapsed"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -1189,7 +1201,7 @@
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Key" Property="Background" Value="{DynamicResource KeyFillBrush}"/></Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Key" Property="BorderBrush" Value="{DynamicResource KeyOnEdgeBrush}"/>
+                            <Setter TargetName="Key" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             <Setter TargetName="Label" Property="Foreground" Value="{DynamicResource TextBrush}"/>
                             <Setter TargetName="Mark" Property="Fill" Value="{DynamicResource TextBrush}"/>
                             <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
@@ -1281,8 +1293,25 @@
     </Style>
 
     <!-- a card on the Dashboard: flat, no border, rounded like the window -->
+    <Style x:Key="DashboardGlyph" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource IconFont}"/>
+        <Setter Property="FontSize" Value="30"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="DashboardTitle" TargetType="TextBlock" BasedOn="{StaticResource PaneTitle}">
+        <Setter Property="FontSize" Value="20"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="DashboardInset" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource BgBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="12"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
     <Style x:Key="DashCard" TargetType="Border" BasedOn="{StaticResource GlassCard}">
-        <Setter Property="Background" Value="{DynamicResource CardFillBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource DashboardSurfaceBrush}"/>
         <Setter Property="CornerRadius" Value="12"/>
         <Setter Property="Padding" Value="22,18,22,20"/>
     </Style>
@@ -1306,13 +1335,13 @@
         <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Margin" Value="-12,0"/>
-        <Setter Property="Padding" Value="12,4"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="Padding" Value="20,4"/>
         <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="8" Background="Transparent" BorderThickness="2" BorderBrush="Transparent" Padding="{TemplateBinding Padding}">
+                    <Border x:Name="Bd" CornerRadius="8" Background="Transparent" BorderThickness="0,0,0,1" BorderBrush="{DynamicResource CardEdgeBrush}" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>

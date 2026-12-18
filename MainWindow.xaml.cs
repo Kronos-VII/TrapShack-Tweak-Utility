@@ -484,13 +484,18 @@ public partial class MainWindow : Window, IPageHost
     void OnShellResized(object sender, SizeChangedEventArgs e)
     {
         var w = ShellGrid.ActualWidth;
-        // the search box folds to its magnifier first; in a narrower window still, the places in the top bar sit closer
-        NavBadge.SetCompact(NavSearch, w < 1660);
-        NavBadge.SetCompact(TopNav, w < 1400);   // the keys lose their graphics before anything can be cut off
+        FitTopNav(w);
         foreach (var t in _tabRows) NavBadge.SetCompact(t, w < 1500);   // the tabs' graphics and figures fold away first
-        HomeOsTile.Visibility = w < 1500 ? Visibility.Collapsed : Visibility.Visible;   // a narrow window keeps four hardware boxes so none is cut
+        HomeOsTile.Visibility = w < 1320 ? Visibility.Collapsed : Visibility.Visible;   // a narrow window keeps four hardware boxes so none is cut
         HomeCards.ColumnDefinitions[1].Width = new GridLength(w < 1100 ? 16 : 24);
         FitPageSearch();
+    }
+
+    void FitTopNav(double w)
+    {
+        // the search box folds to its magnifier first; in a narrower window still, the places in the top bar sit closer
+        NavBadge.SetCompact(NavSearch, w < (_open == "home" ? 1510 : 1660));
+        NavBadge.SetCompact(TopNav, w < (_open == "home" ? 1240 : 1400));   // the keys lose their graphics before anything can be cut off
     }
 
     /// <summary>In a small window the page's search box is a small button until it is used; then it opens to its full width.</summary>
@@ -553,6 +558,8 @@ public partial class MainWindow : Window, IPageHost
     {
         foreach (var p in new UIElement[] { HomePanel, SystemPanel, SearchPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()))
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
+        TopNav.Tag = ReferenceEquals(panel, HomePanel);
+        FitTopNav(ShellGrid.ActualWidth);
         PlaceTabs(panel);
         panel.BeginAnimation(OpacityProperty, null);   // pages switch instantly; the cards inside do a short rise
         // the page's live graphics fill up from empty as it opens, once per visit
