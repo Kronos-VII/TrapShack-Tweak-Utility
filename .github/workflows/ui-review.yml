@@ -32,19 +32,33 @@ jobs:
             pages: floats,startscreen
             sizes: design
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ matrix.revision }}
           persist-credentials: false
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
       - name: Capture WPF and check layout
         env:
           TS_PAGES: ${{ matrix.pages }}
           TS_SIZES: ${{ matrix.sizes }}
-        run: dotnet run --project tests/DryRun -c Release -- --pictures "$env:RUNNER_TEMP/screens" --quick
-      - uses: actions/upload-artifact@v4
+        shell: pwsh
+        run: |
+          $screens = Join-Path $env:RUNNER_TEMP screens
+          dotnet run --project tests/DryRun -c Release -- --pictures $screens --quick | Tee-Object -Variable report
+          $result = $LASTEXITCODE
+          $count = @(Get-ChildItem $screens -Recurse -Filter *.png -ErrorAction SilentlyContinue).Count
+          Write-Host "::notice title=Windows captures::$count screenshots"
+          if ($count -eq 0) { throw "No screenshots captured" }
+          foreach ($line in $report) {
+            if ($line -match '^  CUT OFF: (.+)') {
+              $message = $Matches[1].Replace('%', '%25')
+              Write-Host "::error title=WPF review::$message"
+            }
+          }
+          exit $result
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: ui-${{ matrix.suite }}
