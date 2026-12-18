@@ -1,0 +1,51 @@
+name: Collect Windows comparison
+on:
+  push:
+    branches: [ui/premium-modernization]
+    paths: [.github/workflows/compare.yml]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  gallery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v6
+        with:
+          run-id: 50277842802
+          pattern: ui-*
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/pictures
+      - name: Save selected hosted runner screenshots on the review branch
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, shutil
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'pictures'
+          out = pathlib.Path('docs/windows-review')
+          out.mkdir()
+          for capture in sorted(root.rglob('*.png')):
+              suite = capture.relative_to(root).parts[0]
+              theme = capture.parent.name
+              name = capture.stem
+              if suite == 'ui-before' and theme == 'dark red' and name.endswith(' design'):
+                  target = 'before'
+              elif suite == 'ui-pages' and theme == 'dark red' and name.endswith(' design'):
+                  target = 'review'
+              elif suite == 'ui-pages' and name.startswith(('Home ', 'Optimize Gaming ', 'Debloat ', 'Settings Appearance ')) and name.endswith((' design',' smallest')) and name.count(' ') <= 3:
+                  target = theme.replace(' ', '-')
+              elif suite == 'ui-dialogs' and theme == 'dark red' and name in ['Z terminal', 'Z picked smallest', 'Z restart smallest', 'Z question','Z drivers smallest', 'Z apply smallest']:
+                  target = 'dialogs'
+              else:
+                  continue
+              folder = out / target
+              folder.mkdir(exist_ok=True)
+              shutil.copyfile(capture, folder / capture.name)
+          assert list((out / 'review').glob('Home*.png'))
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add docs/windows-review
+          git commit -m 'Capture Windows visual review of ef64307 and 8c65992'
+          git push origin HEAD:refs/heads/ui/premium-modernization

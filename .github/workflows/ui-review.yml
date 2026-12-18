@@ -2,6 +2,7 @@ name: Windows UI review
 on:
   push:
     branches: [ui/premium-modernization]
+    paths: ["**.cs", "**.xaml", "**.csproj", "Assets/**", "Theme/**"]
 permissions:
   contents: read
 concurrency:

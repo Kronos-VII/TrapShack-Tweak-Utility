@@ -10,7 +10,13 @@ The comparison baseline is `ef64307`. Review `ui/premium-modernization` before m
 - `Ui/TweakVM.cs` supplies badge icons. Category headings group existing rows after choices are assembled. Catalog IDs and change operations are unchanged.
 - `Ui/EmptyNote.cs`, `Ui/LiveMark.cs`, the page XAML files and the dialog, console and progress views cover monitoring, utilities and secondary windows.
 
-## Windows validation still required
+## Windows review
+
+The Windows UI review workflow runs on pushes to the review branch. The four jobs capture the original version, current pages, scaled layouts and transient UI. Download the corresponding Actions artifacts within three days. Screenshots use synthetic examples for dialogs and progress panels. Hardware data is from the runner.
+
+The page suite includes each catalogued Debloat category available on the machine. It checks the layout and accessible names at 1440 × 900 and 980 × 640 in dark red, light red and dark blue. The scaling suite exercises selected pages at five display sizes. Each current suite also checks the shared backdrop and contrast across all ten presets and black, white and grey custom values. These checks cannot assess aesthetics, interactive behavior or real monitor transitions.
+
+## Local Windows comparison
 
 Use an isolated Windows 11 machine with the .NET 10 SDK. Run these PowerShell commands from the branch root. The baseline is extracted to a temporary directory so the active checkout stays in place. Run each capture separately and inspect the output even when the harness reports clipping.
 
@@ -24,6 +30,6 @@ dotnet run --project tests/DryRun -c Release -- --pictures "$review/after"
 dotnet run --project tests/DryRun -c Release
 ```
 
-The picture harness uses a fixed legacy red, blue and amber. Check the new default red separately in Settings. Compare the dashboard and Tweaks against the supplied references using the actual device values. Check the smallest window, maximized 1080p, 1440p and 4K displays, and actual Windows scaling at 100%, 125%, 150% and 200%. Rendered image sizes alone cannot verify per-monitor DPI changes.
+The full picture harness uses the default red, blue and amber in both themes. The original baseline uses the earlier red. Compare the dashboard and Tweaks against the supplied references using the actual device values. Check the smallest window, maximized 1080p, 1440p and 4K displays, and actual Windows scaling at 100%, 125%, 150% and 200%. Rendered image sizes alone cannot verify per-monitor DPI changes.
 
 Check keyboard focus, wrapping, category scrolling, folded groups, technical details, missing sensors and theme switching. Open the restart prompt and cancel it. Do not confirm a restart, apply tweaks, remove apps or run cleanup during visual review. Compare startup time, memory and responsiveness on the same machine with the same sensor availability.
