@@ -70,13 +70,14 @@ public static class AccentTheme
     }
 
     // Maintain readable labels even with user-defined accents near black or white.
-    static Color LabelColor(Color accent, bool light)
+    static Color VisibleColor(Color accent, bool light, bool text = false)
     {
         var target = light ? Colors.Black : Colors.White;
         for (int i = 0; i < 20; i++)
         {
             var candidate = Mix(target, accent, i / 20.0);
-            if (light ? Lum(candidate) <= 0.12 : Lum(candidate) >= 0.28) return candidate;
+            if (light ? Lum(candidate) <= (text ? 0.095 : 0.19)
+                      : Lum(candidate) >= (text ? 0.30 : 0.14)) return candidate;
         }
         return target;
     }
@@ -122,8 +123,10 @@ public static class AccentTheme
         Current = c;
         var res = Application.Current.Resources;
         var light = ThemeMode.IsLight;
-        // on the light theme, accent text is a shade darker so it stays readable on grey
-        var hot = LabelColor(light ? Mix(c, Colors.Black, 0.82) : Brighter(c), light);
+        // Keep the picker and saved hex exact. Adjust the rendered shade only
+        // when controls would disappear against the active theme.
+        c = VisibleColor(c, light);
+        var hot = VisibleColor(light ? Mix(c, Colors.Black, 0.82) : Brighter(c), light, text: true);
         var page = light ? ThemeMode.Map(Color.FromRgb(0x09, 0x09, 0x09)) : Color.FromRgb(0x09, 0x09, 0x09);
 
         Put(res, "AccentColor", c);
@@ -131,8 +134,9 @@ public static class AccentTheme
         Brush(res, "AccentBrush", c);
         Brush(res, "AccentHotBrush", hot);
         // the terminal is dark in both themes, so its accent is always the bright version
-        Put(res, "TermAccentColor", Lighten(c, 0.28));
-        Brush(res, "TermAccentBrush", Lighten(c, 0.28));
+        var terminal = VisibleColor(Lighten(Current, 0.28), light: false, text: true);
+        Put(res, "TermAccentColor", terminal);
+        Brush(res, "TermAccentBrush", terminal);
         Put(res, "TermDeepColor", Mix(c, Color.FromRgb(0x09, 0x09, 0x0C), 0.14));
         Brush(res, "AccentSoftBrush", Color.FromArgb(0x33, c.R, c.G, c.B));
         Brush(res, "AccentEdgeBrush", Color.FromArgb(0x66, c.R, c.G, c.B));
@@ -141,7 +145,7 @@ public static class AccentTheme
 
         // Dark tints of the accent: page glow, selected rows, borders of popups and hovered cards.
         Put(res, "AccentGlowFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
-        Put(res, "AccentHazeColor", Color.FromArgb(light ? (byte)0x0B : (byte)0x16, c.R, c.G, c.B));
+        Put(res, "AccentHazeColor", Color.FromArgb(light ? (byte)0x09 : (byte)0x0E, c.R, c.G, c.B));
         Put(res, "AccentHazeFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
         Brush(res, "AccentPanelBorderBrush", Mix(c, page, 0.30));
         Brush(res, "AccentHoverBorderBrush", Mix(c, page, 0.45));

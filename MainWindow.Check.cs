@@ -26,6 +26,8 @@ public partial class MainWindow
         yield return ("home", "Home");
         yield return ("search", "Search settings");
         yield return ("debloat", "Debloat");
+        foreach (var section in TrapShack.Tweaks.Catalog.DebloatLayout)
+            yield return ("debloat:" + section.Section, "Debloat - " + section.Section);
         foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimize - " + PageDefs.Get(key).Title);
         yield return ("winapps", "Debloat apps");
         yield return ("apps", "Apps");
@@ -42,6 +44,19 @@ public partial class MainWindow
     /// <summary>Opens a page the same way clicking it in the menu does.</summary>
     internal void CheckOpen(string key)
     {
+        if (key.StartsWith("debloat:"))
+        {
+            SelectNav("debloat");
+            var category = key["debloat:".Length..];
+            if (_rail.Any(r => r.Key == category))
+            {
+                _cat = category;
+                ApplyPageView();
+                TweakScroll.ScrollToTop();
+            }
+            else Console.WriteLine($"Unavailable on this machine: {category}");
+            return;
+        }
         if (key.StartsWith("settings:"))
         {
             if (_navByKey["settings"].IsChecked != true) _navByKey["settings"].IsChecked = true;

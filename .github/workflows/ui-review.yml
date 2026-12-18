@@ -1,0 +1,53 @@
+name: Windows UI review
+on:
+  push:
+    branches: [ui/premium-modernization]
+permissions:
+  contents: read
+concurrency:
+  group: ui-review-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  pictures:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - suite: before
+            revision: ef64307107766ef1359d71894cecafaf74d6a844
+            pages: home,gaming,debloat,temps,system,settings:Appearance
+            sizes: design
+          - suite: pages
+            revision: ${{ github.sha }}
+            pages: '*'
+            sizes: design,smallest
+          - suite: scaling
+            revision: ${{ github.sha }}
+            pages: home,gaming,debloat,temps,system,settings:Appearance
+            sizes: 100,125,150,1440p 125,4K 200
+          - suite: dialogs
+            revision: ${{ github.sha }}
+            pages: floats,startscreen
+            sizes: design
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.revision }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Capture WPF and check layout
+        env:
+          TS_PAGES: ${{ matrix.pages }}
+          TS_SIZES: ${{ matrix.sizes }}
+        run: dotnet run --project tests/DryRun -c Release -- --pictures "$env:RUNNER_TEMP/screens" --quick
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-${{ matrix.suite }}
+          path: ${{ runner.temp }}/screens/**/*.png
+          if-no-files-found: error
+          retention-days: 3

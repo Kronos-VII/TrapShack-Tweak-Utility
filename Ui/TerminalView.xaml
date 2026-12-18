@@ -5,9 +5,9 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
         <!-- the terminal keeps its dark look in both themes: its own copies of the text colours -->
-        <SolidColorBrush x:Key="TextBrush" Color="#F4F4F6"/>
-        <SolidColorBrush x:Key="MutedBrush" Color="#9A9AA7"/>
-        <SolidColorBrush x:Key="FaintBrush" Color="#686873"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F5F5F5"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#A4A4AD"/>
+        <SolidColorBrush x:Key="FaintBrush" Color="#92929C"/>
         <SolidColorBrush x:Key="GreenBrush" Color="#3DD68C"/>
         <SolidColorBrush x:Key="AmberBrush" Color="#F5A524"/>
 
@@ -151,7 +151,7 @@
                     <TextBlock Text="TrapShack" FontFamily="Cascadia Mono, Consolas" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TermAccentBrush}"/>
                     <TextBlock Text=" ❯ " FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
                     <TextBlock x:Name="PromptText" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource FaintBrush}" Text="waiting for a task"/>
-                    <Rectangle x:Name="Caret" Width="7" Height="13" Margin="4,1,0,0" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                    <Rectangle x:Name="Caret" Width="7" Height="13" Margin="4,1,0,0" Fill="{DynamicResource TermAccentBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
         </Grid>

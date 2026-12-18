@@ -595,8 +595,8 @@ public partial class MainWindow : Window, IPageHost
     {
         _page = page;
         ShowPanel(TweakPanel);
-        PageGlyph.Text = area != null ? "\uE945" : "\uE74D";
-        PageTitle.Text = area != null ? "Tweaks" : "Debloat";
+        PageTitle.Header = area != null ? "\uE945" : "\uE74D";
+        PageTitle.Content = area != null ? "Tweaks" : "Debloat";
         PageSubtitle.ToolTip = PageSubtitle.Text = page.Subtitle;
         PageTabs.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
         PageApplyBtn.ToolTip = area != null ? "Turns on what is recommended for this PC on every list here except Customization, which has its own button"

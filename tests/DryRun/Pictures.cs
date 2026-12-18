@@ -30,7 +30,7 @@ static class Pictures
 
     static readonly (string Name, bool Light, string Accent)[] Looks =
     {
-        ("dark red", false, "#D3121F"), ("light red", true, "#D3121F"), ("dark blue", false, "#3B82F6"),
+        ("dark red", false, TrapShack.Core.Settings.DefaultAccent), ("light red", true, TrapShack.Core.Settings.DefaultAccent), ("dark blue", false, "#3B82F6"),
         ("light blue", true, "#3B82F6"), ("dark amber", false, "#F5A524"), ("light amber", true, "#F5A524"),
     };
 
@@ -59,6 +59,36 @@ static class Pictures
         return 0;
     }
 
+    static void VerifyPalette(MainWindow window, SortedSet<string> problems)
+    {
+        static double Luminance(Color c) => 0.2126 * c.ScR + 0.7152 * c.ScG + 0.0722 * c.ScB;
+        double Contrast(string a, string b)
+        {
+            var x = Luminance(((SolidColorBrush)window.FindResource(a)).Color);
+            var y = Luminance(((SolidColorBrush)window.FindResource(b)).Color);
+            return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+        }
+
+        var backdrop = (Grid)window.FindName("PageBackdrop");
+        foreach (var light in new[] { false, true })
+        {
+            Ui.ThemeMode.Apply(light);
+            foreach (var hex in Ui.AccentTheme.Swatches.Select(s => s.Hex).Concat(new[] { "#000000", "#FFFFFF", "#808080" }))
+            {
+                var selected = (Color)ColorConverter.ConvertFromString(hex);
+                Ui.AccentTheme.Apply(selected);
+                var tint = ((LinearGradientBrush)backdrop.Background).GradientStops[1].Color;
+                if (tint != (Color)window.FindResource("AccentHazeColor") || Ui.AccentTheme.Current != selected)
+                    problems.Add($"Accent did not follow picker: {hex}, light={light}");
+                if (Contrast("OnAccentBrush", "PrimaryFillBrush") < 4.5 ||
+                    Contrast("AccentHotBrush", "BgBrush") < 4.5 ||
+                    Contrast("AccentHotBrush", "CardHoverFillBrush") < 4.5 ||
+                    Contrast("AccentBrush", "BgBrush") < 3)
+                    problems.Add($"Low contrast: {hex}, light={light}");
+            }
+        }
+    }
+
     static async Task Run(string folder, SortedSet<string> problems)
     {
         var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
@@ -80,6 +110,7 @@ static class Pictures
         else w.Show();
         if (await Task.WhenAny(w.CheckReady.Task, Task.Delay(TimeSpan.FromMinutes(3))) != w.CheckReady.Task) { problems.Add("the app didn't start"); return; }
         await Task.Delay(9000);   // lists fill in the background
+        VerifyPalette(w, problems);
         var slowest = new List<(string Name, double Ms)>();
         foreach (var (look, light, accent) in Looks)
         {
@@ -90,7 +121,7 @@ static class Pictures
             Directory.CreateDirectory(into);
             foreach (var (key, name) in MainWindow.CheckPages())
             {
-                if (_quick && !QuickPages.Contains(key)) continue;
+                if (_quick && !QuickPages.Contains("*") && !QuickPages.Contains(key)) continue;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 w.CheckOpen(key);
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);   // laid out and drawn
@@ -104,6 +135,8 @@ static class Pictures
                     await Task.Delay(300);
                     await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
                     var root = (FrameworkElement)w.Content;
+                    if (w.FindName("PageBackdrop") is not Grid { IsVisible: true, IsHitTestVisible: false, ActualWidth: > 0, ActualHeight: > 0 })
+                        problems.Add($"Backdrop missing or interactive on {name} at {s.Name}");
                     Look(root, root, $"{name} @ {s.Name} {look}", problems);
                     Picture(root, s.Scale, Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.png"));
                 }

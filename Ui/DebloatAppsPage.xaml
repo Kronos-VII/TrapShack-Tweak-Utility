@@ -107,7 +107,7 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Debloat apps" Style="{StaticResource PageTitleText}"/>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE71D;" Content="Debloat apps"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="Select apps to remove. Required Windows apps are locked."/>
                 <ui:TabSlot Margin="0,18,0,0"/>

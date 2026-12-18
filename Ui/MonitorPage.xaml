@@ -14,8 +14,7 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:MonitorDeviceVM}">
-            <Border Style="{StaticResource GlassCard}" Padding="24,22,24,18"
-                    ui:Fx.Glow="True">
+            <Border Style="{StaticResource GlassCard}" Padding="22,18,22,18">
                 <StackPanel>
                     <!-- device -->
                     <Grid>
@@ -124,8 +123,7 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="36,8,36,24">
-            <TextBlock Text="My PC" Style="{StaticResource AccentEyebrow}"/>
-            <TextBlock Text="Temperatures" Style="{StaticResource PageTitleText}"/>
+            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE9CA;" Content="Temperatures"/>
             <TextBlock x:Name="Note" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                        Text="Starting the sensors…"/>
                 <ui:TabSlot Margin="0,18,0,0"/>

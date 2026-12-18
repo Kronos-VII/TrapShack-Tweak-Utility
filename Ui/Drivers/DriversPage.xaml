@@ -257,8 +257,7 @@
 
         <!-- ============ HEADER ============ -->
         <StackPanel Margin="36,8,36,0">
-            <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
-            <TextBlock Text="Drivers" Style="{StaticResource PageTitleText}"/>
+            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE950;" Content="Drivers"/>
             <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                        Text="Only verified drivers that are newer than yours. Graphics, BIOS and peripheral software are left to their makers' own apps."/>
                 <ui:TabSlot Margin="0,18,0,18"/>

@@ -136,9 +136,8 @@ public partial class TerminalView : UserControl
             _ => ("Idle", "FaintBrush"),
         };
         PillText.Text = text;
-        var brush = (Brush)FindResource(brushKey);
-        PillDot.Fill = brush;
-        PillText.Foreground = state == TermState.Idle ? (Brush)FindResource("MutedBrush") : brush;
+        PillDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brushKey);
+        PillText.SetResourceReference(TextBlock.ForegroundProperty, state == TermState.Idle ? "MutedBrush" : brushKey);
         PromptText.Text = state == TermState.Running ? "working…" : "waiting for a task";
 
         var running = state == TermState.Running;
