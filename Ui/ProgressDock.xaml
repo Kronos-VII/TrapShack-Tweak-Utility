@@ -50,7 +50,7 @@
                     <Button x:Name="CloseBtn" Grid.Column="3" Style="{StaticResource GhostButton}" Content="Close" FontSize="13"
                             Margin="12,0,0,0" Padding="14,0" Height="38" VerticalAlignment="Center" Click="OnClose" Visibility="Collapsed"/>
                 </Grid>
-                <ProgressBar x:Name="Bar" Style="{StaticResource ThinBar}" Height="3" Margin="22,0,22,18" Value="0"/>
+                <ProgressBar x:Name="Bar" Style="{StaticResource ThinBar}" Height="5" Margin="22,0,22,18" Value="0"/>
                 <!-- the console: what is being run, in the app's own colours -->
                 <Border x:Name="ConsoleBox" Visibility="Collapsed" Padding="12,0,12,12">
                     <ui:TerminalView x:Name="ConsoleTerm" Height="210" Compact="True" Title="Console"/>

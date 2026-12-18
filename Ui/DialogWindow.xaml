@@ -10,7 +10,7 @@
     <!-- the shadow is on a layer of its own, so the text above it stays sharp -->
     <Border Style="{StaticResource GlassShadow}" CornerRadius="12"/>
     <Border Style="{StaticResource FloatPanel}" CornerRadius="12" MouseLeftButtonDown="OnDrag">
-        <Grid Margin="32,30,32,28">
+        <Grid Margin="24">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
                 <RowDefinition Height="*"/>
@@ -24,7 +24,7 @@
                            Foreground="{DynamicResource Ink_FFC9C9D3}"/>
             </ScrollViewer>
 
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right">
+            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
                 <Button x:Name="SecondaryButton" Style="{StaticResource GhostButton}" Margin="0,0,10,0"
                         IsCancel="True" Click="OnSecondary"/>
                 <Button x:Name="PrimaryButton" Style="{StaticResource PrimaryButton}" IsDefault="True"

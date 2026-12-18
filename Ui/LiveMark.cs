@@ -16,6 +16,9 @@ public sealed class LiveMark : FrameworkElement
 {
     static FrameworkPropertyMetadata Draw(object v) => new(v, FrameworkPropertyMetadataOptions.AffectsRender);
 
+    static readonly DependencyProperty ShownProperty = DependencyProperty.Register("Shown", typeof(double), typeof(LiveMark), Draw(-1.0));
+    static readonly DependencyProperty Shown2Property = DependencyProperty.Register("Shown2", typeof(double), typeof(LiveMark), Draw(-1.0));
+
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(nameof(Kind), typeof(string), typeof(LiveMark), Draw("ring"));
     /// <summary>0 to 1; below 0 means there is no figure, so only the icon (or an empty meter) shows.</summary>
     public static readonly DependencyProperty LevelProperty = DependencyProperty.Register(nameof(Level), typeof(double), typeof(LiveMark),
@@ -33,9 +36,6 @@ public sealed class LiveMark : FrameworkElement
     /// <summary>The icon's colour: the surrounding text colour, so a tile's or button's state colours it.</summary>
     public static readonly DependencyProperty ForegroundProperty = TextElement.ForegroundProperty.AddOwner(typeof(LiveMark),
         new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.Inherits | FrameworkPropertyMetadataOptions.AffectsRender));
-
-    static readonly DependencyProperty ShownProperty = DependencyProperty.Register("Shown", typeof(double), typeof(LiveMark), Draw(-1.0));
-    static readonly DependencyProperty Shown2Property = DependencyProperty.Register("Shown2", typeof(double), typeof(LiveMark), Draw(-1.0));
 
     public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); }
     public double Level { get => (double)GetValue(LevelProperty); set => SetValue(LevelProperty, value); }

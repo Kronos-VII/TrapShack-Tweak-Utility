@@ -81,7 +81,7 @@
                                        VerticalAlignment="Center" Visibility="{Binding HasWarning, Converter={StaticResource B2V}}"/>
                             <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
                         </Grid>
-                        <TextBlock Text="{Binding Desc}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Desc}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <Border Grid.Column="2" Style="{StaticResource TagBox}" Margin="0,0,14,0" BorderThickness="0"
                             Visibility="{Binding ShowTag, Converter={StaticResource B2V}}">
@@ -107,21 +107,20 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Debloat" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Debloat apps" Style="{StaticResource PageTitleText}"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="The Windows apps found on this PC. Tick the ones you don't use. Apps Windows needs are locked."/>
+                           Text="Select apps to remove. Required Windows apps are locked."/>
                 <ui:TabSlot Margin="0,18,0,0"/>
             </StackPanel>
             <!-- what is picked, and the button for it -->
             <StackPanel x:Name="PickBar" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,0,0" Visibility="Collapsed">
                 <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
-                    <TextBlock x:Name="PickText" FontSize="14" FontWeight="SemiBold" TextAlignment="Right"/>
-                    <TextBlock x:Name="PickSub" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                    <TextBlock x:Name="PickText" Typography.NumeralAlignment="Tabular" FontSize="14" FontWeight="SemiBold" TextAlignment="Right"/>
+                    <TextBlock x:Name="PickSub" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                                ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                 </StackPanel>
                 <Button Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClear" Margin="0,0,10,0"/>
-                <Button x:Name="RemoveBtn" Style="{StaticResource PrimaryButton}" Height="38" Padding="20,0" Click="OnRemoveClick" MinWidth="150"/>
+                <Button x:Name="RemoveBtn" Style="{StaticResource DestructiveButton}" Height="38" Padding="20,0" Click="OnRemoveClick" MinWidth="150"/>
             </StackPanel>
             <Grid Grid.Column="1" Width="300" HorizontalAlignment="Right" VerticalAlignment="Bottom">
                 <TextBox AutomationProperties.Name="Search Windows apps" x:Name="Search" TextChanged="OnSearchChanged" Height="40" Padding="36,0,12,0" VerticalContentAlignment="Center" FontSize="13"/>
@@ -145,8 +144,7 @@
                                     ToolTip="Picks the apps that are safe for everyone to remove. Core, optional and warned apps are left alone."/>
                         </StackPanel>
                     </StackPanel>
-                    <ItemsControl x:Name="Rail">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="winrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
@@ -169,7 +167,7 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Row="1">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" TextWrapping="Wrap"/>
                                 <TextBlock x:Name="PaneDesc" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Grid></StackPanel>
@@ -185,7 +183,7 @@
                         </Border.Style>
                     <ItemsControl x:Name="Tiles">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="5"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                     </Border>

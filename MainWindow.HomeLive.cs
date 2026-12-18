@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Threading;
+using System.Windows.Media;
 using TrapShack.Core;
 using TrapShack.Ui;
 
@@ -26,21 +27,47 @@ public partial class MainWindow
         _ = LiveTickAsync();
     }
 
-    /// <summary>The Dashboard's live strip: processor and graphics load, and memory in use. A part that reports nothing is left out.</summary>
-    void ShowHomeLive(IReadOnlyList<SensorReading> r)
+    // Share the existing sensor poll. Each chart shows up to 30 real samples,
+    // with no synthetic history before the first reading or across sensor loss.
+    readonly Queue<double> _cpuSamples = new(), _gpuSamples = new();
+
+    static void Plot(HistoryGraph graph, Queue<double> samples, double fraction)
     {
-        var cpu = r.FirstOrDefault(x => x.Label == "CPU load" && x.Pct >= 0);
-        var gpu = r.FirstOrDefault(x => (x.Label == "GPU load" || x.Label.StartsWith("GPU 1 ")) && x.Label.EndsWith(" load") && x.Pct >= 0);
-        var ram = r.FirstOrDefault(x => x.Label == "RAM used" && x.Pct >= 0);
-        void One(System.Windows.Controls.Border tile, LiveMark mark, System.Windows.Controls.TextBlock val, SensorReading? s, Func<SensorReading, string> text)
+        const int capacity = 30;
+        if (fraction < 0)
         {
-            if (s == null) return;   // the box keeps what the PC is; only the live figure waits for a reading
-            mark.Level = Math.Clamp(s.Pct / 100, 0, 1);
-            val.Text = text(s);
+            samples.Clear();
+            graph.Points = null;
+            return;
         }
-        One(HomeCpuTile, HomeCpuMark, HomeCpuVal, cpu, s => $"{s.Pct:0}% load");
-        One(HomeGpuTile, HomeGpuMark, HomeGpuVal, gpu, s => $"{s.Pct:0}% load");
-        One(HomeRamTile, HomeRamMark, HomeRamVal, ram, s => s.Value.Replace(" / ", " of "));
+        if (samples.Count == capacity) samples.Dequeue();
+        samples.Enqueue(fraction);
+        var points = new PointCollection(capacity);
+        int index = capacity - samples.Count;
+        foreach (var sample in samples)
+            points.Add(new Point((double)index++ / (capacity - 1), 1 - sample));
+        points.Freeze();
+        graph.Points = points;
+    }
+
+    void ShowHomeLive(IReadOnlyList<SensorReading> readings)
+    {
+        var cpu = readings.FirstOrDefault(x => x.Label == "CPU load" && x.Pct >= 0);
+        var gpu = readings.FirstOrDefault(x => (x.Label == "GPU load" || x.Label.StartsWith("GPU 1 ")) && x.Label.EndsWith(" load") && x.Pct >= 0);
+        var ram = readings.FirstOrDefault(x => x.Label == "RAM used" && x.Pct >= 0);
+
+        static double Level(SensorReading? reading) => reading == null ? -1 : Math.Clamp(reading.Pct / 100, 0, 1);
+        HomeCpuMark.Level = Level(cpu);
+        HomeGpuMark.Level = Level(gpu);
+        HomeRamMark.Level = Level(ram);
+        HomeCpuVal.Text = cpu == null ? "Processor" : $"{cpu.Pct:0}% load";
+        HomeGpuVal.Text = gpu == null ? "Graphics" : $"{gpu.Pct:0}% load";
+        HomeRamVal.Text = ram?.Value ?? "—";
+        CpuReading.Text = cpu == null ? "—" : $"{cpu.Pct:0}%";
+        GpuReading.Text = gpu == null ? "—" : $"{gpu.Pct:0}%";
+        RamReading.Text = ram == null ? "—" : $"{ram.Pct:0}%";
+        Plot(CpuTrend, _cpuSamples, HomeCpuMark.Level);
+        Plot(GpuTrend, _gpuSamples, HomeGpuMark.Level);
     }
 
     /// <summary>The Dashboard's hardware boxes: what each part is, before any live reading arrives.</summary>
@@ -56,15 +83,20 @@ public partial class MainWindow
         HomeGpuTile.Visibility = gpu.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (gpu.Length > 0) { HomeGpuName.Text = ShortPart(gpu); HomeGpuTile.ToolTip = gpu; }
         if (HomeGpuVal.Text == "—") HomeGpuVal.Text = "Graphics";
-        if (_sys.RamGb > 0) { HomeRamName.Text = $"{Math.Round(_sys.RamGb)} GB memory"; if (HomeRamVal.Text == "—") HomeRamVal.Text = $"{Math.Round(_sys.RamGb)} GB"; }
+        if (_sys.RamGb > 0) HomeRamName.Text = $"{Math.Round(_sys.RamGb)} GB memory";
         try
         {
             var d = new System.IO.DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "C:\\");
-            var used = 1 - (double)d.TotalFreeSpace / d.TotalSize;
+            var total = d.TotalSize;
+            var bytesUsed = total - d.TotalFreeSpace;
+            if (total <= 0) throw new System.IO.IOException("Drive capacity unavailable.");
+            var used = (double)bytesUsed / total;
             HomeDiskMark.Level = Math.Clamp(used, 0, 1);
-            HomeDiskVal.Text = $"{_sys.Storage}, {used * 100:0}% full";
+            HomeDiskVal.Text = $"{CleanScan.Format(bytesUsed)} / {CleanScan.Format(total)}";
+            DiskReading.Text = $"{used * 100:0}%";
+            HomeDiskTile.ToolTip = _sys.Storage;
         }
-        catch { HomeDiskVal.Text = _sys.Storage; }
+        catch { HomeDiskMark.Level = -1; DiskReading.Text = "—"; HomeDiskVal.Text = _sys.Storage; }
     }
 
     /// <summary>System info's live rings: memory in use follows along while the page is open.</summary>
@@ -84,6 +116,7 @@ public partial class MainWindow
             var r = await MonitorPanel.ReadOnceAsync();
             if (r == null)
             {
+                ShowHomeLive(Array.Empty<SensorReading>());
                 if (MonitorPanel.SensorsFailed) { Dest.SetValue(NavTemps, "Open"); NavTemps.ToolTip = "This PC's sensors could not be read. Open Temperatures to see why."; }
                 return;
             }

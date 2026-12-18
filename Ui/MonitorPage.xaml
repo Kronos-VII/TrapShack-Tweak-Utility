@@ -70,7 +70,7 @@
                         <!-- shrinks a little on narrow cards, so a long figure is never cut -->
                         <Viewbox Height="72" HorizontalAlignment="Left" StretchDirection="DownOnly">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding Big}" FontSize="64" LineHeight="70">
+                                <TextBlock Text="{Binding Big}" FontSize="52" LineHeight="60" Typography.NumeralAlignment="Tabular">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource BigNumber}">
                                             <Style.Triggers>
@@ -83,16 +83,18 @@
                                 <TextBlock Text="{Binding Unit}" Style="{StaticResource NumberUnit}" FontSize="20" VerticalAlignment="Bottom" Margin="8,0,0,9"/>
                             </StackPanel>
                         </Viewbox>
-                        <TextBlock Grid.Column="1" Text="{Binding Peak}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" Margin="10,0,0,11"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Peak}" FontSize="13" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" Margin="10,0,0,11"/>
                     </Grid>
 
                     <!-- where the reading sits on the scale, in the logo's slant -->
                     <ProgressBar Style="{StaticResource ThinBar}" Height="10" Margin="0,14,0,0" Maximum="1" Value="{Binding Gauge, Mode=OneWay}"/>
 
                     <!-- a minute of history -->
-                    <TextBlock Text="{Binding GraphLabel}" FontSize="11" Foreground="{DynamicResource FaintBrush}" Margin="0,16,0,6"/>
-                    <Border Height="190" ClipToBounds="True">
+                    <TextBlock Text="{Binding GraphLabel}" FontSize="12" Foreground="{DynamicResource FaintBrush}" Margin="0,16,0,6"/>
+                    <Border Height="154" Padding="10,8" Background="{DynamicResource BgBrush}" CornerRadius="8" ClipToBounds="True">
                         <Grid>
+                            <Rectangle Style="{StaticResource RuleH}" VerticalAlignment="Top"/>
+                            <Rectangle Style="{StaticResource RuleH}" VerticalAlignment="Center"/>
                             <Rectangle Style="{StaticResource RuleH}" VerticalAlignment="Bottom"/>
                             <ui:HistoryGraph Points="{Binding Line}" Stroke="{DynamicResource AccentHotBrush}"/>
                         </Grid>
@@ -107,7 +109,7 @@
                             <DataTemplate>
                                 <Grid Margin="0,0,16,9">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
                                     <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"/>
                                 </Grid>
                             </DataTemplate>

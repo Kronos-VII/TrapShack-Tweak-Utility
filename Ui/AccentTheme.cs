@@ -11,7 +11,7 @@ public static class AccentTheme
 {
     public static readonly (string Name, string Hex)[] Swatches =
     {
-        ("Red", "#D3121F"), ("Bright red", "#FF2A40"), ("Crimson", "#C8102E"), ("Orange", "#F97316"), ("Amber", "#F5A524"),
+        ("Red", Core.Settings.DefaultAccent), ("Bright red", "#FF2A40"), ("Crimson", "#C8102E"), ("Orange", "#F97316"), ("Amber", "#F5A524"),
         ("Green", "#22C55E"), ("Teal", "#14B8A6"), ("Blue", "#3B82F6"), ("Violet", "#8B5CF6"), ("Pink", "#EC4899"),
     };
 
@@ -59,7 +59,27 @@ public static class AccentTheme
     }
 
     // ------------------------------------------------------------------------------------------ apply
-    static double Lum(Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+    static double Lum(Color c)
+    {
+        static double Linear(double channel)
+        {
+            double x = channel / 255;
+            return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
+    }
+
+    // Maintain readable labels even with user-defined accents near black or white.
+    static Color LabelColor(Color accent, bool light)
+    {
+        var target = light ? Colors.Black : Colors.White;
+        for (int i = 0; i < 20; i++)
+        {
+            var candidate = Mix(target, accent, i / 20.0);
+            if (light ? Lum(candidate) <= 0.12 : Lum(candidate) >= 0.28) return candidate;
+        }
+        return target;
+    }
 
     static Color Mix(Color over, Color under, double amount) => Color.FromRgb(
         (byte)(under.R + (over.R - under.R) * amount),
@@ -95,7 +115,7 @@ public static class AccentTheme
     }
 
     /// <summary>The accent last applied, so switching between the dark and light themes can redo the tints.</summary>
-    public static Color Current { get; private set; } = Color.FromRgb(0xD3, 0x12, 0x1F);
+    public static Color Current { get; private set; } = (Color)ColorConverter.ConvertFromString(Core.Settings.DefaultAccent);
 
     public static void Apply(Color c)
     {
@@ -103,8 +123,8 @@ public static class AccentTheme
         var res = Application.Current.Resources;
         var light = ThemeMode.IsLight;
         // on the light theme, accent text is a shade darker so it stays readable on grey
-        var hot = light ? Mix(c, Colors.Black, 0.82) : Brighter(c);
-        var page = light ? ThemeMode.Map(Color.FromRgb(0x0D, 0x0D, 0x0F)) : Color.FromRgb(0x0D, 0x0D, 0x0F);
+        var hot = LabelColor(light ? Mix(c, Colors.Black, 0.82) : Brighter(c), light);
+        var page = light ? ThemeMode.Map(Color.FromRgb(0x09, 0x09, 0x09)) : Color.FromRgb(0x09, 0x09, 0x09);
 
         Put(res, "AccentColor", c);
         Put(res, "AccentHotColor", hot);
@@ -127,22 +147,22 @@ public static class AccentTheme
         Brush(res, "AccentHoverBorderBrush", Mix(c, page, 0.45));
 
         // Text and ticks that sit ON the accent: white, unless the accent is so light that white would vanish.
-        Brush(res, "OnAccentBrush", Lum(c) > 0.62 ? Color.FromRgb(0x10, 0x10, 0x14) : Colors.White);
+        Brush(res, "OnAccentBrush", Lum(c) > 0.179 ? Colors.Black : Colors.White);
 
-        // ---- the glass finish: lit edges, see-through surfaces, glossy accent buttons and bars
+        // ---- shared surface and control palette
         static Color W(double a) => Color.FromArgb((byte)(a * 255), 0xFF, 0xFF, 0xFF);
         static Color K(double a) => Color.FromArgb((byte)(a * 255), 0x10, 0x10, 0x18);
         Color Acc(double a) => Color.FromArgb((byte)(a * 255), c.R, c.G, c.B);
         res["ShadowStrength"] = light ? 0.28 : 1.0;   // a grey page needs far less shadow than a black one
         // one solid surface and one hairline for every box, menu and list, so no two ever look like a different grey
         static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
-        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x16, 0x16, 0x1A);
-        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1E, 0x1E, 0x24);
-        var edge = Colors.Transparent;   // cards are flat: they stand apart from the page by their fill alone
+        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x11, 0x11, 0x13);
+        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1D, 0x1D, 0x20);
+        var edge = light ? K(0.12) : Rgb(0x27, 0x27, 0x29);
         Brush(res, "CardFillBrush", surface);
         Brush(res, "CardEdgeBrush", edge);
         Brush(res, "CardHoverFillBrush", hover);
-        Brush(res, "PopupFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x17, 0x17, 0x1B));
+        Brush(res, "PopupFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x17, 0x17, 0x19));
         Brush(res, "PopupEdgeBrush", light ? K(0.14) : W(0.11));
         Color Line(double a) => light ? K(a * 1.3) : W(a);
         Gradient(res, "FadeRuleV", new Point(0, 0), new Point(0, 1), (Line(0), 0), (Line(0.075), 0.03), (Line(0.075), 0.97), (Line(0), 1));
@@ -153,20 +173,11 @@ public static class AccentTheme
         Brush(res, "AccentPillBrush", Acc(0.12));
         Brush(res, "AccentPillEdgeBrush", Acc(0.23));
 
-        // ---- the keys in the top bar: lit from above like glass, the open one washed with the accent from its graphic
-        var top = new Point(0, 0); var down = new Point(0, 1);
-        Gradient(res, "KeyFillBrush", top, down, light ? new[] { (Rgb(0xFD, 0xFD, 0xFE), 0.0), (Rgb(0xEE, 0xEE, 0xF1), 1.0) }
-                                                       : new[] { (Rgb(0x1D, 0x1D, 0x22), 0.0), (Rgb(0x13, 0x13, 0x17), 1.0) });
-        Gradient(res, "KeyHoverFillBrush", top, down, light ? new[] { (Rgb(0xFF, 0xFF, 0xFF), 0.0), (Rgb(0xF4, 0xF4, 0xF6), 1.0) }
-                                                            : new[] { (Rgb(0x25, 0x25, 0x2B), 0.0), (Rgb(0x18, 0x18, 0x1D), 1.0) });
-        Gradient(res, "KeyEdgeBrush", top, down, light ? new[] { (K(0.06), 0.0), (K(0.13), 1.0) }
-                                                       : new[] { (W(0.11), 0.0), (W(0.03), 1.0) });
-        Gradient(res, "KeyOnEdgeBrush", top, down, (Acc(light ? 0.55 : 0.7), 0.0), (Acc(light ? 0.35 : 0.4), 1.0));
-        var wash = new RadialGradientBrush { Center = new Point(0, 0.5), GradientOrigin = new Point(0, 0.5), RadiusX = 1.1, RadiusY = 1.5 };
-        wash.GradientStops.Add(new GradientStop(Acc(light ? 0.18 : 0.34), 0));
-        wash.GradientStops.Add(new GradientStop(Acc(0), 1));
-        wash.Freeze();
-        res["KeyWashBrush"] = wash;
+        Brush(res, "KeyFillBrush", surface);
+        Brush(res, "KeyHoverFillBrush", hover);
+        Brush(res, "KeyEdgeBrush", edge);
+        Brush(res, "KeyOnEdgeBrush", Acc(0.55));
+        Brush(res, "KeyWashBrush", Acc(0.08));
     }
 
     static void Gradient(ResourceDictionary res, string key, Point start, Point end, params (Color Color, double Offset)[] stops)

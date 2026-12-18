@@ -595,8 +595,8 @@ public partial class MainWindow : Window, IPageHost
     {
         _page = page;
         ShowPanel(TweakPanel);
-        PageCrumb.Text = area != null ? "Performance" : "Debloat";
-        PageTitle.Text = area != null ? "Optimize" : "Windows settings";
+        PageGlyph.Text = area != null ? "\uE945" : "\uE74D";
+        PageTitle.Text = area != null ? "Tweaks" : "Debloat";
         PageSubtitle.ToolTip = PageSubtitle.Text = page.Subtitle;
         PageTabs.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
         PageApplyBtn.ToolTip = area != null ? "Turns on what is recommended for this PC on every list here except Customization, which has its own button"
@@ -828,12 +828,45 @@ public partial class MainWindow : Window, IPageHost
                 }
                 groups = Tidy(groups);
             }
-            else if (BuildRows(cat.Items, _ => true, "") is { Count: > 0 } rows) groups.Add(new PaneGroup(cat.Title, rows.Count.ToString(), true, rows));
+            else
+            {
+                // Group the finished rows so choices stay together and new settings
+                // always have a place, even before they have a specific heading.
+                var rows = BuildRows(cat.Items, _ => true, "");
+                foreach (var section in rows.GroupBy(row => DebloatHeading(row, cat.Title)))
+                {
+                    var items = section.ToList();
+                    groups.Add(new PaneGroup(section.Key, items.Count.ToString(), true, items));
+                }
+            }
         }
         ShowRows(_searching ? null : $"{_page?.Key}|{_cat}", groups);
         PanelEmpty.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateCategoryHeader();
     }
+
+    static string DebloatHeading(object row, string category) => row is TweakVM vm ? vm.T.Id switch
+    {
+        "extra.services" or "perf.svchost-split" or "perf.search-indexing" => "Background services",
+        "essential.hibernation" or "rd.standby-network" => "Sleep & standby",
+        "perf.visual-effects" or "advanced.notification-center" or "advanced.utc-clock" => "Desktop & clock",
+        "clean.bitlocker" or "extra.tweakswpbt" or "extra.tweaksdisablewarningforunsignedrdp" => "Security & firmware",
+        "clean.reserved-storage" or "extra.restore-point" => "Storage & recovery",
+        "clean.widgets" or "rd.hide-chat" => "Taskbar icons",
+        "rd.resume" or "essential.end-task" => "Taskbar actions",
+        "essential.hide-home" or "advanced.hide-gallery" => "Navigation pane",
+        "custom.file-ext" or "extra.explorer-autodiscovery" => "Files & folders",
+        "clean.oosu" or "extra.telemetry" or "extra.activity" => "Tracking & activity",
+        "extra.location" or "rd.find-my-device" => "Location",
+        "rd.suggestions" or "rd.lockscreen-tips" or "extra.tweaksconsumerfeatures" => "Suggested content",
+        "ai.copilot" or "ai.copilot-app" => "Copilot",
+        "ai.recall-policy" or "ai.recall-feature" or "rd.click-to-do" => "Recall & Click to Do",
+        "rd.ai-service" or "ai.hide-settings-page" or "rd.chrome-ai" => "AI services & apps",
+        "browsers.edge-debloat" or "rd.edge-ads" or "browsers.edge-remove" or "browsers.brave-debloat" => "Browser features",
+        "browsers.edge-background" or "browsers.chrome-background" or "debloat.onedrive" => "Background apps",
+        "clean.razer-block" or "clean.logi-block" or "clean.adobe-block" => "Bundled software",
+        _ => category
+    } : category;
 
     /// <summary>
     /// Keeps an area easy to read: what this PC doesn't have goes to the end under its own heading, and groups with a single
@@ -1069,7 +1102,7 @@ public partial class MainWindow : Window, IPageHost
         static double Share(int part, int all) => all == 0 ? -1 : (double)part / all;
         var homeSet = _vms.Count(v => InHomeSet(v) && !v.T.OneShot);
         var todo = _vms.Count(v => InHomeSet(v) && !v.T.OneShot && !v.IsOn);
-        Dest.SetValue(NavHome, todo == 0 ? "All set" : $"{todo} to do");
+        Dest.SetValue(NavHome, homeSet == 0 ? "Overview" : todo == 0 ? "All set" : $"{todo} to do");
         Dest.SetLevel(NavHome, Share(homeSet - todo, homeSet));   // the ring: how much of what is picked for this PC is on
         var tweaks = _vms.Count(v => Counts(v) && PageDefs.AreaOrder.Contains(v.PageKey));
         var tweaksOn = _vms.Count(v => Counts(v) && v.IsOn && PageDefs.AreaOrder.Contains(v.PageKey));
@@ -1077,23 +1110,25 @@ public partial class MainWindow : Window, IPageHost
         Dest.SetLevel(TopOptimize, Share(tweaksOn, tweaks));
         var debloat = _vms.Count(v => v.PageKey == "debloat" && InHomeSet(v) && !v.T.OneShot);
         var debloatLeft = _vms.Count(v => v.PageKey == "debloat" && InHomeSet(v) && !v.T.OneShot && !v.IsOn);
-        Dest.SetValue(TopDebloat, debloatLeft == 0 ? "All done" : $"{debloatLeft} to go");
+        Dest.SetValue(TopDebloat, debloat == 0 ? "—" : debloatLeft == 0 ? "All done" : $"{debloatLeft} to go");
         Dest.SetLevel(TopDebloat, Share(debloat - debloatLeft, debloat));
         Dest.SetValue(TopUtilities, _settings.LastCleanBytes >= WorthCleaning ? $"{CleanScan.Format(_settings.LastCleanBytes)} to clean" : "Clean up");
         Dest.SetLevel(TopUtilities, CleanLevel(_settings.LastCleanBytes));   // the meter: how much is waiting to be cleaned
-        Tab("debloat", debloatLeft == 0 ? "All done" : $"{debloatLeft} to go", Share(debloat - debloatLeft, debloat));
-        void Area(LiveMark mark, TextBlock val, string key)
+        Tab("debloat", debloat == 0 ? "—" : debloatLeft == 0 ? "All done" : $"{debloatLeft} to go", Share(debloat - debloatLeft, debloat));
+        void Area(LiveMark mark, TextBlock val, TextBlock percent, string key)
         {
             var set = _vms.Where(v => Counts(v) && v.PageKey == key).ToList();
             var on = set.Count(v => v.IsOn);
             mark.Level = Share(on, set.Count);
-            val.Text = $"{on} of {set.Count} on";
+            percent.Text = set.Count == 0 ? "—" : $"{100 * mark.Level:0}%";
+            val.Text = set.Count == 0 ? "—" : $"{on} / {set.Count}";
         }
-        Area(HomeArea0Mark, HomeArea0Val, "gaming");
-        Area(HomeArea1Mark, HomeArea1Val, "privacy");
-        Area(HomeArea2Mark, HomeArea2Val, "power");
+        Area(HomeArea0Mark, HomeArea0Val, HomeArea0Percent, "gaming");
+        Area(HomeArea1Mark, HomeArea1Val, HomeArea1Percent, "privacy");
+        Area(HomeArea2Mark, HomeArea2Val, HomeArea2Percent, "power");
         HomeArea3Mark.Level = Share(debloat - debloatLeft, debloat);
-        HomeArea3Val.Text = debloatLeft == 0 ? "All done" : $"{debloatLeft} to go";
+        HomeArea3Percent.Text = debloat == 0 ? "—" : $"{100 * HomeArea3Mark.Level:0}%";
+        HomeArea3Val.Text = debloat == 0 ? "—" : debloatLeft == 0 ? "All done" : $"{debloatLeft} to go";
         Dest.SetValue(NavSystem, CpuModel());
     }
 
@@ -1260,11 +1295,11 @@ public partial class MainWindow : Window, IPageHost
         var allOn = recommended.Count > 0 && pending == 0;
         // what would help: the settings that are still off, by name, the most useful first
         var left = recommended.Where(v => !v.IsOn).OrderBy(v => v.PageKey == "debloat" ? 1 : 0).ToList();
-        HomeTodoTitle.Text = recommended.Count == 0 ? "Nothing to change on this PC"
-            : allOn ? "You're all set"
-            : pending == 1 ? "One setting would help this PC" : $"{Words.Number(pending)} settings would help this PC";
+        HomeTodoTitle.Text = recommended.Count == 0 ? "No recommendations"
+            : allOn ? "Recommendations applied"
+            : pending == 1 ? "1 recommendation" : $"{pending} recommendations";
         HomeTodoList.ItemsSource = left.Take(3).Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
-        HomeTodoMore.Text = left.Count > 3 ? $"and {left.Count - 3} more, all from the debloat and safe performance lists" : "";
+        HomeTodoMore.Text = left.Count > 3 ? $"+{left.Count - 3} more recommendations" : "";
         HomeTodoMore.Visibility = left.Count > 3 ? Visibility.Visible : Visibility.Collapsed;
         HomeAllOn.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
         HomeAllOnTitle.Text = $"All {recommended.Count} settings picked for this PC are on";
@@ -2048,6 +2083,7 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_restartArmed)
         {
+            if (_restartIds.Count == 0) { HideRestartBar(); return; }
             // Backed out of the "are you sure" step: go back to the first state.
             _restartArmed = false;
             var n = _restartIds.Count;
@@ -2057,6 +2093,20 @@ public partial class MainWindow : Window, IPageHost
             return;
         }
         HideRestartBar();
+    }
+
+    // The shortcut can only open the confirmation step. A second click on
+    // the shortcut must never act as confirmation.
+    void OnHomeRestart(object sender, RoutedEventArgs e)
+    {
+        if (_busy || RestartBar.IsVisible || _restartArmed) return;
+        RestartTitle.Text = "Restart Windows?";
+        RestartBar.BeginAnimation(OpacityProperty, null);
+        RestartBar.Opacity = 1;
+        RestartBar.Visibility = Visibility.Visible;
+        OnRestartNow(sender, e);
+        RestartSub.Text = "Save your work. Confirm to restart Windows in 10 seconds.";
+        RestartLaterBtn.Focus();
     }
 
     async void OnRestartNow(object sender, RoutedEventArgs e)
@@ -2435,7 +2485,7 @@ public partial class MainWindow : Window, IPageHost
     {
         if (!AccentTheme.TryParse(hex, out var c))
         {
-            AccentHexNote.Text = "That is not a valid colour. Use six hex digits, like #D3121F.";
+            AccentHexNote.Text = "That is not a valid colour. Use six hex digits, like #E50920.";
             return;
         }
         _hsv.Set(c);

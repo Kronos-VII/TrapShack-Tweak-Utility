@@ -113,12 +113,19 @@ public sealed class TweakVM : INotifyPropertyChanged
         T.StoreRestore ? ("Store reinstall", "info") : ("", "");
     public string Label => RowTag.Text;
     public string LabelKind => RowTag.Kind;
+    public string LabelGlyph => LabelKind switch
+    {
+        "rec" => "\uE73E",
+        "warn" => "\uE7BA",
+        "info" when T.RestartRequired || T.SignOutRequired => "\uE777",
+        _ => "\uE946"
+    };
 
     public void SetOn(bool on)
     {
         _isOn = on;
         // Always raise, even if the value is unchanged, so a ToggleButton the user clicked snaps back to the real state.
-        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
+        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
             Raise(name);
     }
 

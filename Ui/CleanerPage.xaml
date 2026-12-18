@@ -15,7 +15,7 @@
                     <CheckBox AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding Checked, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" VerticalAlignment="Center" Margin="2,0,14,0"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                         <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{Binding SizeText}" FontSize="13" VerticalAlignment="Center">
                         <TextBlock.Style>
@@ -57,7 +57,6 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="PC Cleaner" Style="{StaticResource PageTitleText}"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="Temporary files and caches, found with the safe cleaning rules only. Nothing is deleted until you press Clean."/>
@@ -100,7 +99,7 @@
                             <TextBlock x:Name="ScanText" Text="Scan"/>
                         </StackPanel>
                     </Button>
-                    <Button AutomationProperties.Name="{Binding Text, ElementName=CleanText}" x:Name="CleanBtn" Style="{StaticResource PrimaryButton}" Height="44" MinWidth="140" Margin="10,0,0,0" IsEnabled="False" Click="OnCleanClick">
+                    <Button AutomationProperties.Name="{Binding Text, ElementName=CleanText}" x:Name="CleanBtn" Style="{StaticResource DestructiveButton}" Height="44" MinWidth="140" Margin="10,0,0,0" IsEnabled="False" Click="OnCleanClick">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xEA99;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <TextBlock x:Name="CleanText" Text="Clean"/>
@@ -118,22 +117,20 @@
             <DockPanel Margin="0,0,14,18">
                 <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,2,0,0">
                     <Button x:Name="EmptyToggle" Style="{StaticResource MiniButton}" ToolTip="Programs the scan found nothing to clean in" Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" Click="OnToggleEmptyGroups"/>
-                    <Button x:Name="ResetBtn" Style="{StaticResource MiniButton}" VerticalAlignment="Center" Content="Tick every safe rule again" Click="OnResetTicks"
+                    <Button x:Name="ResetBtn" Style="{StaticResource MiniButton}" VerticalAlignment="Center" Content="Select safe rules" Click="OnResetTicks"
                                 ToolTip="Ticks every rule again, as it was when the page opened"/>
                 </StackPanel>
                 <StackPanel>
                     <TextBlock x:Name="RailTitle" Style="{StaticResource RailLabel}" Visibility="Collapsed" Text="Programs and areas"/>
                     <ui:Shimmer x:Name="Loading" Rows="1" Columns="6" RowHeight="36" Gap="4" Bare="True" ToolTip="Finding the programs on this PC…"/>
-                    <ItemsControl x:Name="RailList">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl x:Name="RailList" Style="{StaticResource CategoryRail}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton ui:Dest.Level="{Binding Share}" AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="cleanrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailPick"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <ItemsControl x:Name="EmptyList" Visibility="Collapsed" Margin="0,0,0,0">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl x:Name="EmptyList" Style="{StaticResource CategoryRail}" MaxHeight="64" Visibility="Collapsed" Margin="0,0,0,0">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="cleanrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailPick" Opacity="0.75"/>
@@ -158,7 +155,7 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Row="1">
-                            <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" TextWrapping="Wrap"/>
                             <TextBlock x:Name="PaneSub" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                         </StackPanel>
                         <Button x:Name="CleanRulesToggle" Grid.Row="2" Style="{StaticResource MiniButton}" Margin="0,16,0,0" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnToggleCleanRules"/>
@@ -176,7 +173,7 @@
                         </Border.Style>
                         <ItemsControl x:Name="Rules">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="5"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </Border>

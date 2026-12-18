@@ -18,7 +18,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                         <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Desc}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Desc}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <Button AutomationProperties.Name="{Binding Title}" Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="12" Padding="12,4" Height="34" MinWidth="76" VerticalAlignment="Center"
                             Click="OnRunTool" IsEnabled="{Binding CanRun}">
@@ -50,7 +50,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                         <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <Button AutomationProperties.Name="{Binding Name}" Grid.Column="2" Style="{StaticResource GhostButton}" FontSize="12" Padding="12,4" Height="34" MinWidth="76" VerticalAlignment="Center" Click="OnOpenWinTool">
                         <StackPanel Orientation="Horizontal">
@@ -73,10 +73,9 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Utilities" Style="{StaticResource PageTitleText}"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Windows' own repair and maintenance tools, run in the right order with one click. A terminal pops up while a tool runs."/>
+                           Text="Follow repair progress in the console."/>
                 <ui:TabSlot Margin="0,18,0,0"/>
             </StackPanel>
             <Grid Grid.Column="1" Width="300" VerticalAlignment="Bottom">
@@ -91,8 +90,7 @@
 
             <!-- the page's lists: a row of chips over the full-width content -->
             <DockPanel Margin="0,0,14,18">
-                    <ItemsControl x:Name="Rail">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="utilrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
@@ -115,7 +113,7 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Row="1">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" TextWrapping="Wrap"/>
                                 <TextBlock x:Name="PaneDesc" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Grid></StackPanel>
@@ -130,7 +128,7 @@
                         </Border.Style>
                     <ItemsControl x:Name="Rows">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="5"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                     </Border>

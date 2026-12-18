@@ -154,10 +154,10 @@ public partial class MainWindow
     /// <summary>A line on the Dashboard whose icon sits in the accent has something to do.</summary>
     void Highlight(System.Windows.Controls.Border tile, bool on) => tile.Style = (Style)FindResource(on ? "DashTileAccent" : "DashTile");
 
-    /// <summary>The note beside "Worth a look": how many of its lines want attention.</summary>
+    /// <summary>The maintenance summary: how many of its lines want attention.</summary>
     void ShowLookNote()
     {
         var n = new[] { HomeCleanTile, HomeDrvTile, HomeBootTile }.Count(t => ReferenceEquals(t.Style, FindResource("DashTileAccent")));
-        HomeLookNote.Text = n == 0 ? "Nothing urgent" : n == 1 ? "One thing to look at" : $"{Words.Number(n)} things to look at";
+        HomeLookNote.Text = n == 0 ? "" : n == 1 ? "1 item to review" : $"{n} items to review";
     }
 }

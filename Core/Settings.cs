@@ -9,7 +9,7 @@ public sealed class Settings
     public string Accent { get; set; } = DefaultAccent;
 
     /// <summary>The app's red: a deep, true red (not orange, not pink).</summary>
-    public const string DefaultAccent = "#D3121F";
+    public const string DefaultAccent = "#E50920";
 
     /// <summary>True once the earlier default reds (#E5213B and Crimson #C8102E) have been moved to the new red, once.</summary>
     public bool AccentRedUpdated { get; set; }

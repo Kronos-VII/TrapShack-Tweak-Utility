@@ -21,7 +21,7 @@
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                         <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" FontSize="13" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <!-- how much it slows startup -->
                     <StackPanel Grid.Column="2" Margin="0,0,18,0" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding Impact}">
@@ -57,7 +57,6 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Startup apps" Style="{StaticResource PageTitleText}"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="Programs that open with Windows. Switching one off works like Task Manager and can be undone."/>
@@ -87,8 +86,7 @@
                             </StackPanel>
                         </StackPanel>
                     </StackPanel>
-                    <ItemsControl x:Name="Rail">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="startrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
@@ -111,7 +109,7 @@
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Row="1">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" TextWrapping="Wrap"/>
                                 <TextBlock x:Name="PaneDesc" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                         </Grid></StackPanel>
@@ -127,7 +125,7 @@
                         </Border.Style>
                         <ItemsControl x:Name="Tiles">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="5"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </Border>

@@ -25,14 +25,14 @@ public sealed class EmptyNote : Border
     {
         CornerRadius = new CornerRadius(12);
         BorderThickness = new Thickness(1);
-        Padding = new Thickness(24, 34, 24, 34);
+        Padding = new Thickness(20, 24, 20, 24);
         Margin = new Thickness(0, 4, 0, 10);
         SetResourceReference(BackgroundProperty, "CardFillBrush");
         SetResourceReference(BorderBrushProperty, "CardEdgeBrush");
 
         var pill = new Border
         {
-            Width = 52, Height = 52, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0),
+            Width = 44, Height = 44, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(0),
             HorizontalAlignment = HorizontalAlignment.Center, Child = _glyph,
         };
         pill.SetResourceReference(BackgroundProperty, "AccentPillBrush");
@@ -45,8 +45,8 @@ public sealed class EmptyNote : Border
 }
 
 /// <summary>
-/// The last minute of readings as a row of bars, each topped with the slanted cut of the T.T.U logo: the newest on the right at full
-/// strength, older ones fading out to the left. Drawn at the size it has on screen, so nothing is stretched.
+/// A fixed time axis leaves the unsampled part of the minute blank.
+/// Draw the original samples as a single path with a marker for the latest reading.
 /// </summary>
 public sealed class HistoryGraph : FrameworkElement
 {
@@ -62,36 +62,20 @@ public sealed class HistoryGraph : FrameworkElement
     protected override void OnRender(DrawingContext dc)
     {
         if (Points is not { Count: > 0 } points || ActualWidth < 1 || ActualHeight < 6) return;
-        double w = ActualWidth, h = ActualHeight;
-        // a fixed number of slots across, each showing the highest reading that falls in it, so the bars keep
-        // their spacing however many readings there are so far; slots with no reading yet stay empty
-        const int n = 40;
-        var slot = new double?[n];
-        foreach (var p in points)
+        if (Stroke == null) return;
+        const double inset = 3;
+        double w = Math.Max(0, ActualWidth - 2 * inset), h = ActualHeight - 2 * inset;
+        Point Sample(Point p) => new(inset + p.X * w, inset + p.Y * h);
+
+        var line = new StreamGeometry();
+        using (var path = line.Open())
         {
-            int k = Math.Clamp((int)(p.X * n), 0, n - 1);
-            slot[k] = slot[k] is double y ? Math.Min(y, p.Y) : p.Y;   // 0 is the top, so the smaller is the higher
+            path.BeginFigure(Sample(points[0]), false, false);
+            for (int i = 1; i < points.Count; i++)
+                path.LineTo(Sample(points[i]), true, true);
         }
-        double step = w / n, bw = Math.Max(2, step * 0.62), cut = bw * 0.84;   // the logo's slant across the top of each bar
-        var col = (Stroke as SolidColorBrush)?.Color ?? Colors.Gray;
-        for (int i = 0; i < n; i++)
-        {
-            if (slot[i] is not double py) continue;
-            double x = i * step + (step - bw) / 2;
-            double top = Math.Min(h - 3, 2 + cut + py * (h - 4 - cut));
-            var g = new StreamGeometry();
-            using (var c = g.Open())
-            {
-                c.BeginFigure(new Point(x, h), true, true);
-                c.LineTo(new Point(x + bw, h), false, false);
-                c.LineTo(new Point(x + bw, top - cut), false, false);
-                c.LineTo(new Point(x, top), false, false);
-            }
-            g.Freeze();
-            byte alpha = (byte)(70 + 185 * Math.Pow((double)(i + 1) / n, 1.6));
-            var b = new SolidColorBrush(Color.FromArgb(alpha, col.R, col.G, col.B));
-            b.Freeze();
-            dc.DrawGeometry(b, null, g);
-        }
+        line.Freeze();
+        dc.DrawGeometry(null, new Pen(Stroke, 2) { LineJoin = PenLineJoin.Round }, line);
+        dc.DrawEllipse(Stroke, null, Sample(points[^1]), inset, inset);
     }
 }
