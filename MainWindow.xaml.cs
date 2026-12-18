@@ -1135,7 +1135,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>"AMD Ryzen 7 9800X3D 8-Core Processor" is "9800X3D" in the top bar: the part people know their processor by.</summary>
     string CpuModel()
     {
-        if (_sys.IsVirtualMachine) return "Virtual machine";
+        if (_sys.IsVirtualMachine) return "Virtual PC";
         var words = ShortPart(_sys.Cpu).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var model = words.LastOrDefault(w => w.Any(char.IsDigit)) ?? words.LastOrDefault() ?? "";
         return model.Length is > 0 and <= 14 ? model : "This PC";
@@ -1303,7 +1303,7 @@ public partial class MainWindow : Window, IPageHost
         if (pending == 0) ReviewChoices.IsChecked = false;
         HomeAllOn.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
         HomeAllOnTitle.Text = $"All {recommended.Count} settings picked for this PC are on";
-        ApplyAllButton.Content = pending == 1 ? "Apply recommendation" : $"Apply all {pending}";
+        ApplyAllButton.Content = pending == 1 ? "Apply change" : $"Apply all {pending}";
         ApplyAllButton.IsEnabled = pending > 0;
         ApplyAllButton.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowHomeDrivers();
@@ -2423,7 +2423,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Called when Settings opens: puts the wheel, brightness bar, hex box and swatches on the saved accent.</summary>
     void BuildSwatches()
     {
-        AccentTheme.TryParse(_settings.Accent, out var current);
+        var current = AccentTheme.Current;
         _hsv.Set(current);
         ShowAccent(current);
         AccentHexNote.Text = "Type a hex code and press Enter, or pick a ready-made colour:";
@@ -2462,6 +2462,8 @@ public partial class MainWindow : Window, IPageHost
     {
         AccentHex.Text = AccentTheme.ToHex(c);
         AccentPreview.Background = new SolidColorBrush(c);
+        if (SettingsRail.Items.OfType<RailVM>().FirstOrDefault(r => r.Key == "Appearance") is { } appearance)
+            appearance.Count = SettingsFigure("Appearance");
         Wheel.Redraw(); ValueBar.Redraw();
     }
 

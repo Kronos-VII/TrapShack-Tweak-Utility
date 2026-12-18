@@ -38,7 +38,7 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                 <TextBlock x:Name="Mark" Text="{Binding Mark}" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Top" Margin="0,3,0,0"
                            Foreground="{StaticResource FaintBrush}"/>
-                <TextBlock x:Name="Txt" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" LineHeight="18" Foreground="#CFCFD8"/>
+                <TextBlock x:Name="Txt" Grid.Column="1" Text="{Binding DisplayText}" TextWrapping="Wrap" LineHeight="18" Foreground="#CFCFD8"/>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="Command">

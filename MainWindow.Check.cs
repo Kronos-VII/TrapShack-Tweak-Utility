@@ -41,6 +41,22 @@ public partial class MainWindow
         foreach (var s in SettingsSections) yield return ("settings:" + s.Key, "Settings - " + s.Key);
     }
 
+    // Synchronize the preview controls without saving a test theme to the user's settings.
+    internal void CheckLook(bool light, Color color)
+    {
+        if (!CheckMode) throw new InvalidOperationException("Preview mode is required.");
+        var ready = _effectsReady;
+        _effectsReady = false;
+        try
+        {
+            LightCheck.IsChecked = light;
+            TrapShack.Ui.ThemeMode.Apply(light);
+            AccentTheme.Apply(color);
+            BuildSwatches();
+        }
+        finally { _effectsReady = ready; }
+    }
+
     /// <summary>Opens a page the same way clicking it in the menu does.</summary>
     internal void CheckOpen(string key)
     {

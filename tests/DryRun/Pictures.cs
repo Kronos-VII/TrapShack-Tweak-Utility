@@ -130,8 +130,7 @@ static class Pictures
         foreach (var (look, light, accent) in Looks)
         {
             if (_quick && look is not ("dark red" or "light red" or "dark blue")) continue;
-            Ui.ThemeMode.Apply(light);
-            Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
+            w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
             var into = Path.Combine(folder, look);
             Directory.CreateDirectory(into);
             foreach (var (key, name) in MainWindow.CheckPages())
@@ -139,6 +138,10 @@ static class Pictures
                 if (_quick && !QuickPages.Contains("*") && !QuickPages.Contains(key)) continue;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 w.CheckOpen(key);
+                if (key == "settings:Appearance" &&
+                    (((TextBox)w.FindName("AccentHex")).Text != accent ||
+                     ((ToggleButton)w.FindName("LightCheck")).IsChecked != light))
+                    problems.Add($"Appearance controls do not match {look}");
                 await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);   // laid out and drawn
                 slowest.Add(($"{name} ({look})", clock.Elapsed.TotalMilliseconds));
                 await Task.Delay(700);
@@ -161,8 +164,7 @@ static class Pictures
         if (!_quick || QuickPages.Contains("floats"))
             foreach (var (look, light, accent) in Looks.Take(2))
             {
-                Ui.ThemeMode.Apply(light);
-                Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
+                w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
                 await Floats(w, Path.Combine(folder, look), look, problems);
             }
         if (!_quick || QuickPages.Contains("startscreen")) await StartScreen(w, folder);
@@ -175,8 +177,7 @@ static class Pictures
     {
         foreach (var (look, light, accent) in Looks.Take(2))
         {
-            Ui.ThemeMode.Apply(light);
-            Ui.AccentTheme.Apply((Color)ColorConverter.ConvertFromString(accent));
+            w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
             SizeSurface(w, 1440, 900);
             w.CheckOpen("home");
             await Task.Delay(800);
@@ -231,6 +232,11 @@ static class Pictures
         Film();
         var waited = System.Diagnostics.Stopwatch.StartNew();
         if (keep.ShowDialog() != false || waited.ElapsedMilliseconds is < 2000 or > 6000) problems.Add("the refresh rate question didn't answer itself");
+
+        const string sample = "Checking\r\n-              \r\\              \rComplete";
+        var line = new Ui.TermLine { Text = sample };
+        if (line.DisplayText != "Checking\nComplete" || line.Text != sample)
+            problems.Add("Console progress overwrote output or changed the copied text");
 
         var term = new Ui.TerminalWindow();
         term.Term.Command("sfc /scannow"); term.Term.Note("Windows checks its own files."); term.Term.Line("Verification 42% complete.", false, TermKind.Output);
