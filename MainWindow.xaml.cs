@@ -485,6 +485,7 @@ public partial class MainWindow : Window, IPageHost
     {
         var w = ShellGrid.ActualWidth;
         FitTopNav(w);
+        NavBadge.SetCompact(TweakPanel, w < 1180);
         foreach (var t in _tabRows) NavBadge.SetCompact(t, w < 1500);   // the tabs' graphics and figures fold away first
         HomeOsTile.Visibility = w < 1320 ? Visibility.Collapsed : Visibility.Visible;   // a narrow window keeps four hardware boxes so none is cut
         HomeCards.ColumnDefinitions[1].Width = new GridLength(w < 1100 ? 16 : 24);

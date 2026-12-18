@@ -985,7 +985,7 @@
                 </Grid.RowDefinitions>
 
                 <StackPanel Grid.Row="0" Margin="30,10,30,14">
-                    <HeaderedContentControl x:Name="PageTitle" Style="{StaticResource PageHeading}" MinHeight="96"/>
+                    <HeaderedContentControl x:Name="PageTitle" Style="{StaticResource PageHeading}"/>
                     <Grid Margin="0,8,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
@@ -1044,7 +1044,19 @@
                     <!-- the chosen category -->
                     <ScrollViewer x:Name="TweakScroll" SizeChanged="OnTweakPaneResized" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="0,0,14,24">
-                            <Border x:Name="CatHeader" Style="{StaticResource GlassCard}" Background="{DynamicResource DashboardSurfaceBrush}" MinHeight="92" Padding="20,14" Margin="0,0,0,14">
+                            <Border x:Name="CatHeader" Background="{DynamicResource DashboardSurfaceBrush}" Margin="0,0,0,14">
+                                <Border.Style>
+                                    <Style TargetType="Border" BasedOn="{StaticResource GlassCard}">
+                                        <Setter Property="MinHeight" Value="92"/>
+                                        <Setter Property="Padding" Value="20,14"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="ui:NavBadge.Compact" Value="True">
+                                                <Setter Property="MinHeight" Value="68"/>
+                                                <Setter Property="Padding" Value="14,4"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Border.Style>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>

@@ -919,6 +919,11 @@
                         <DataTrigger Binding="{Binding CountText}" Value="{x:Null}"><Setter TargetName="C" Property="Visibility" Value="Collapsed"/></DataTrigger>
                         <DataTrigger Binding="{Binding Glyph}" Value=""><Setter TargetName="G" Property="Visibility" Value="Collapsed"/></DataTrigger>
                         <DataTrigger Binding="{Binding Glyph}" Value="{x:Null}"><Setter TargetName="G" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        <Trigger Property="ui:NavBadge.Compact" Value="True">
+                            <Setter TargetName="Bd" Property="MinHeight" Value="48"/>
+                            <Setter TargetName="Bd" Property="Padding" Value="10,3"/>
+                            <Setter TargetName="G" Property="FontSize" Value="18"/>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverFillBrush}"/>
                             <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextBrush}"/>
@@ -996,14 +1001,14 @@
                             <ColumnDefinition Width="2*" MaxWidth="310"/>
                         </Grid.ColumnDefinitions>
                         <DockPanel Margin="0,0,16,0">
-                            <Border Style="{StaticResource IconPill}" Width="70" Height="70" CornerRadius="12"
+                            <Border x:Name="HeadingBadge" Style="{StaticResource IconPill}" Width="70" Height="70" CornerRadius="12"
                                     BorderThickness="1" Margin="0,0,24,0">
-                                <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}"
+                                <TextBlock x:Name="HeadingGlyph" Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}"
                                            Foreground="{DynamicResource AccentHotBrush}" FontSize="36"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel VerticalAlignment="Center">
-                                <TextBlock Style="{StaticResource PageTitleText}" FontSize="36" FontWeight="Bold"
+                                <TextBlock x:Name="HeadingTitle" Style="{StaticResource PageTitleText}" FontSize="36" FontWeight="Bold"
                                            Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
                                            AutomationProperties.HeadingLevel="Level1"/>
                                 <TextBlock x:Name="Subtitle" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
@@ -1025,6 +1030,15 @@
                         </Grid>
                     </Grid>
                     <ControlTemplate.Triggers>
+                        <Trigger Property="ui:NavBadge.Compact" Value="True">
+                            <Setter TargetName="HeaderArtwork" Property="Height" Value="56"/>
+                            <Setter TargetName="HeadingBadge" Property="Width" Value="48"/>
+                            <Setter TargetName="HeadingBadge" Property="Height" Value="48"/>
+                            <Setter TargetName="HeadingBadge" Property="Margin" Value="0,0,14,0"/>
+                            <Setter TargetName="HeadingGlyph" Property="FontSize" Value="25"/>
+                            <Setter TargetName="HeadingTitle" Property="FontSize" Value="28"/>
+                            <Setter TargetName="Subtitle" Property="FontSize" Value="14"/>
+                        </Trigger>
                         <Trigger Property="Tag" Value="{x:Null}">
                             <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
@@ -1032,6 +1046,11 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <Trigger Property="ui:NavBadge.Compact" Value="True">
+                <Setter Property="MinHeight" Value="58"/>
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
     <!-- Two reflected edges sit behind the content, leaving the middle clear. -->
