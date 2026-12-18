@@ -73,19 +73,19 @@
             <Border x:Name="Key" Style="{StaticResource ListRow}" MouseLeftButtonUp="OnKeyClick">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="58"/></Grid.ColumnDefinitions>
-                    <Border x:Name="EnabledEdge" Width="5" HorizontalAlignment="Left" Margin="-16,-9,0,-9" CornerRadius="3" Visibility="Hidden" Background="{DynamicResource AccentBrush}" IsHitTestVisible="False"/>
+                    <Border x:Name="EnabledEdge" Width="10" HorizontalAlignment="Left" Margin="-16,-9,0,-9" CornerRadius="10,0,0,10" Visibility="Hidden" Background="{DynamicResource AccentBrush}" IsHitTestVisible="False"/>
                     <!-- what the setting is about, at a glance; it takes the accent while the setting is on -->
                     <Border x:Name="Tile" Style="{StaticResource RowTile}">
-                        <TextBlock x:Name="TileG" Text="{Binding RowGlyph}" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="TileG" Text="{Binding RowGlyph}" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                        <TextBlock x:Name="Ttl" TextWrapping="Wrap" Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}" ToolTip="{Binding Title}"/>
-                        <TextBlock x:Name="Sum" Text="{Binding Summary}" FontSize="13" LineHeight="18" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding Summary}"/>
+                        <TextBlock x:Name="Ttl" TextWrapping="Wrap" Text="{Binding Title}" FontSize="18" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextBrush}" ToolTip="{Binding Title}"/>
+                        <TextBlock x:Name="Sum" Text="{Binding Summary}" FontSize="15" LineHeight="20" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" Margin="0,3,0,0" ToolTip="{Binding Summary}"/>
                     </StackPanel>
                     <Border Grid.Column="2" Style="{StaticResource RowLabel}" VerticalAlignment="Center" Margin="0,0,14,0">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="{Binding LabelGlyph}" FontFamily="{StaticResource IconFont}" VerticalAlignment="Center" Margin="0,0,6,0" FontSize="13"/>
-                            <TextBlock Text="{Binding Label}" FontSize="12" FontWeight="SemiBold"/>
+                            <TextBlock Text="{Binding Label}" FontSize="13" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Border>
                     <ToggleButton x:Name="InfoBtn" Grid.Column="3" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="{Binding Title, StringFormat='Details for {0}'}" Margin="0,0,14,0" VerticalAlignment="Center"/>
@@ -200,7 +200,7 @@
 
 
             <!-- Stationary across navigation and scrolling. Never intercept input. -->
-            <Grid x:Name="PageBackdrop" Grid.Row="1" Height="170" MaxWidth="1740" VerticalAlignment="Top"
+            <Grid x:Name="PageBackdrop" Visibility="{Binding Visibility, ElementName=HomePanel}" Grid.Row="1" Height="170" MaxWidth="1740" VerticalAlignment="Top"
                   IsHitTestVisible="False" ClipToBounds="True">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="4*"/>
@@ -986,15 +986,13 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <!-- header: section, title and one line on the left; the count, search and the page's actions on the right; Debloat's tabs under it -->
-                <StackPanel Grid.Row="0" Margin="36,8,36,24">
-                    <Grid>
+                <StackPanel Grid.Row="0" Margin="30,10,30,14">
+                    <HeaderedContentControl x:Name="PageTitle" Style="{StaticResource PageHeading}" MinHeight="96"/>
+                    <Grid Margin="0,8,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                            <HeaderedContentControl x:Name="PageTitle" Style="{StaticResource PageHeading}"/>
-                            <TextBlock x:Name="PageSubtitle" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
-                            <WrapPanel Margin="0,10,0,0">
-                            <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
+                        <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                            <WrapPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,0,22,0">
                                         <TextBlock Text="Recommended on" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
                                         <TextBlock x:Name="StatRec" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="7,0,0,0"/>
                                     </StackPanel>
@@ -1027,10 +1025,10 @@
                             <Button x:Name="PageApplyBtn" Style="{StaticResource PrimaryButton}" Height="42" Padding="22,0" FontSize="13.5" Margin="12,0,0,0" Content="Apply recommended" Click="OnApplyWholePage"/>
                         </StackPanel>
                     </Grid>
-                    <ui:TabSlot x:Name="PageTabs" Margin="0,18,0,0"/>
+                    <ui:TabSlot x:Name="PageTabs" Margin="0,10,0,0"/>
                 </StackPanel>
 
-                <Grid Grid.Row="1" Margin="36,0,22,0">
+                <Grid Grid.Row="1" Margin="30,0,16,0">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
                     <!-- the page's categories: a row of chips -->
@@ -1048,23 +1046,28 @@
                     <!-- the chosen category -->
                     <ScrollViewer x:Name="TweakScroll" SizeChanged="OnTweakPaneResized" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Margin="0,0,14,24">
-                            <Border x:Name="CatHeader" Style="{StaticResource GlassCard}" Background="{DynamicResource DashboardSurfaceBrush}" Padding="18,14" Margin="0,0,0,14">
+                            <Border x:Name="CatHeader" Style="{StaticResource GlassCard}" Background="{DynamicResource DashboardSurfaceBrush}" MinHeight="92" Padding="20,14" Margin="0,0,0,14">
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                                     </Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource IconPill}">
-                                        <TextBlock x:Name="CatGlyph" FontFamily="{StaticResource IconFont}" FontSize="24" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Style="{StaticResource IconPill}" Width="58" Height="58" Margin="0,0,22,0" Background="Transparent">
+                                        <TextBlock x:Name="CatGlyph" FontFamily="{StaticResource IconFont}" FontSize="36" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                        <TextBlock x:Name="CatTitle" Style="{StaticResource PaneTitle}" FontSize="24" TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock x:Name="CatDesc" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"
+                                        <TextBlock x:Name="CatTitle" Style="{StaticResource PaneTitle}" FontSize="29" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="CatDesc" FontSize="15" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="34"
                                                    ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                                     </StackPanel>
-                                    <StackPanel x:Name="CatProgress" Grid.Column="2" Width="190" VerticalAlignment="Center" Margin="0,0,20,0">
-                                        <TextBlock x:Name="CatCount" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
-                                        <ui:SlantMeter x:Name="CatMeter" Height="9" Margin="0,7,0,0"/>
-                                    </StackPanel>
+                                    <Border x:Name="CatProgress" Grid.Column="2" Style="{StaticResource StatusChip}"
+                                            Margin="0,0,14,0" Padding="12,8" CornerRadius="12"
+                                            BorderThickness="1" BorderBrush="{DynamicResource CardEdgeBrush}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE73A;" FontFamily="{StaticResource IconFont}"
+                                                       Foreground="{DynamicResource AccentHotBrush}" FontSize="19" Margin="0,0,9,0"/>
+                                            <TextBlock x:Name="CatCount" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Border>
                                     <Grid Grid.Column="3" VerticalAlignment="Center">
                                         <Button x:Name="CatRecBtn" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" FontSize="13" Click="OnCatRecommended"/>
                                         <Border x:Name="CatRecDone" Style="{StaticResource StatusChip}"><StackPanel Orientation="Horizontal"><Path Style="{StaticResource SlantMark}"/><TextBlock Text="Recommendations applied"/></StackPanel></Border>

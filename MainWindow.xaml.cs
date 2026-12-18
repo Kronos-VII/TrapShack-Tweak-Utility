@@ -604,7 +604,7 @@ public partial class MainWindow : Window, IPageHost
         ShowPanel(TweakPanel);
         PageTitle.Header = area != null ? "\uE945" : "\uE74D";
         PageTitle.Content = area != null ? "Tweaks" : "Debloat";
-        PageSubtitle.ToolTip = PageSubtitle.Text = page.Subtitle;
+        PageTitle.Tag = page.Subtitle;
         PageTabs.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
         PageApplyBtn.ToolTip = area != null ? "Turns on what is recommended for this PC on every list here except Customization, which has its own button"
                                             : "Turns on what is recommended for this PC on this page";
@@ -953,10 +953,7 @@ public partial class MainWindow : Window, IPageHost
         _catHasSwitches = sw.Count > 0;
         FitCategoryHeader();
         var on = sw.Count(v => v.IsOn);
-        CatCount.Inlines.Clear();
-        CatCount.Inlines.Add(new System.Windows.Documents.Run($"{on} of {sw.Count}") { FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush") });
-        CatCount.Inlines.Add(new System.Windows.Documents.Run(" on"));
-        CatMeter.Items = sw;
+        CatCount.Text = $"{on} of {sw.Count} enabled";
         CatRecBtn.Content = $"Turn on recommended ({recTodo})";
         CatRecBtn.Visibility = recTodo > 0 ? Visibility.Visible : Visibility.Collapsed;
         CatRecDone.Visibility = recTodo == 0 && recAll > 0 ? Visibility.Visible : Visibility.Collapsed;

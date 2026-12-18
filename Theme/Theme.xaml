@@ -8,6 +8,7 @@
     <Color x:Key="AccentColor">#E50920</Color>
     <Color x:Key="AccentHotColor">#ED313E</Color>
 
+    <Color x:Key="HeaderSlashColor">#9CE50920</Color>
     <SolidColorBrush x:Key="DashboardSurfaceBrush" Color="#151517"/>
     <SolidColorBrush x:Key="SelectedSurfaceBrush" Color="#271215"/>
     <SolidColorBrush x:Key="BgBrush" Color="#090909"/>
@@ -902,10 +903,10 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" MinHeight="56" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource CardEdgeBrush}" Padding="12,5" Background="{DynamicResource CardFillBrush}">
+                    <Border x:Name="Bd" MinHeight="60" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource CardEdgeBrush}" Padding="12,5" Background="{DynamicResource CardFillBrush}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <!-- the icon; where the count is a share ("42 of 76 on") a thin ring around it shows how far along that list is -->
-                            <ui:LiveMark x:Name="G" Kind="ring" Glyph="{Binding Glyph}" GlyphSize="18" Thickness="2" Width="26" Height="26" VerticalAlignment="Center" Margin="0,0,8,0"
+                            <ui:LiveMark x:Name="G" Kind="ring" Glyph="{Binding Glyph}" GlyphSize="21" Thickness="2" Width="30" Height="30" VerticalAlignment="Center" Margin="0,0,8,0"
                                          Level="{Binding (ui:Dest.Level), RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource AccentHotBrush}" Fill="{DynamicResource AccentBrush}"/>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="T" Text="{Binding Title}" FontSize="13.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
@@ -984,20 +985,51 @@
     </Style>
     <!-- Consistent page identity, including pages created on demand. -->
     <Style x:Key="PageHeading" TargetType="HeaderedContentControl">
+        <Setter Property="MinHeight" Value="88"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="HeaderedContentControl">
-                    <DockPanel>
-                        <Border Style="{StaticResource IconPill}" BorderThickness="1" Margin="0,0,12,0">
-                            <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}"
-                                       Foreground="{DynamicResource AccentHotBrush}" FontSize="20"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <TextBlock Style="{StaticResource PageTitleText}" Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
-                                   VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level1"/>
-                    </DockPanel>
+                    <Grid MinHeight="{TemplateBinding MinHeight}" ClipToBounds="True">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="5*"/>
+                            <ColumnDefinition Width="2*" MaxWidth="310"/>
+                        </Grid.ColumnDefinitions>
+                        <DockPanel Margin="0,0,16,0">
+                            <Border Style="{StaticResource IconPill}" Width="70" Height="70" CornerRadius="12"
+                                    BorderThickness="1" Margin="0,0,24,0">
+                                <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" FontFamily="{StaticResource IconFont}"
+                                           Foreground="{DynamicResource AccentHotBrush}" FontSize="36"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock Style="{StaticResource PageTitleText}" FontSize="36" FontWeight="Bold"
+                                           Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}"
+                                           AutomationProperties.HeadingLevel="Level1"/>
+                                <TextBlock x:Name="Subtitle" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
+                                           FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"
+                                           TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                            </StackPanel>
+                        </DockPanel>
+                        <Grid x:Name="HeaderArtwork" Grid.Column="1" Height="88" VerticalAlignment="Center"
+                              IsHitTestVisible="False" ClipToBounds="True">
+                            <Path Data="M20,90 L126,0 H197 L91,90 Z M116,90 L222,0 H293 L187,90 Z" Stretch="Fill">
+                                <Path.Fill>
+                                    <LinearGradientBrush StartPoint="0.30,1" EndPoint="0.70,0">
+                                        <GradientStop Color="{DynamicResource AccentGlowFadeColor}" Offset="0"/>
+                                        <GradientStop Color="{DynamicResource HeaderSlashColor}" Offset="0.58"/>
+                                        <GradientStop Color="{DynamicResource AccentGlowFadeColor}" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Path.Fill>
+                            </Path>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="{x:Null}">
+                            <Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -1039,11 +1071,11 @@
     <!-- Shared list rows grow to fit wrapped descriptions. -->
     <Style x:Key="ListRow" TargetType="Border">
         <!-- a Switchboard key: its own rounded box, one per line, so a list of any length stays even -->
-        <Setter Property="MinHeight" Value="70"/>
+        <Setter Property="MinHeight" Value="78"/>
         <Setter Property="Margin" Value="0"/>
         <Setter Property="Padding" Value="16,9,18,9"/>
-        <Setter Property="CornerRadius" Value="9"/>
-        <Setter Property="Background" Value="{DynamicResource CardFillBrush}"/>
+        <Setter Property="CornerRadius" Value="11"/>
+        <Setter Property="Background" Value="{DynamicResource DashboardSurfaceBrush}"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
         <Style.Triggers>
@@ -1069,12 +1101,12 @@
     </Style>
     <!-- the square icon at the start of a setting -->
     <Style x:Key="RowTile" TargetType="Border">
-        <Setter Property="Width" Value="36"/>
-        <Setter Property="Height" Value="36"/>
+        <Setter Property="Width" Value="52"/>
+        <Setter Property="Height" Value="52"/>
         <Setter Property="CornerRadius" Value="9"/>
         <Setter Property="Background" Value="{DynamicResource CardHoverFillBrush}"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Margin" Value="0,0,14,0"/>
+        <Setter Property="Margin" Value="0,0,20,0"/>
     </Style>
     <!-- a group's heading: its name and size; a click folds the group shut and opens it again -->
     <!-- the chapter side: a list's name and progress, in a column of its own to the left of its keys -->
