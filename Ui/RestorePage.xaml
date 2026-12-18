@@ -38,13 +38,15 @@
         <!-- header: title left, the main action right -->
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
                 <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
                 <TextBlock Text="Restore points" Style="{StaticResource PageTitleText}"/>
                 <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
                            Text="Snapshots of Windows' settings and system files. Make one before big changes."/>
-                <ui:TabSlot Margin="0,18,0,0"/>
             </StackPanel>
+            <!-- the tabs get the whole width; the buttons sit beside the title -->
+            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,18,0,0"/>
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
                 <Button x:Name="TurnOnBtn" Style="{StaticResource GhostButton}" Height="40" Content="Turn on System Restore" Margin="0,0,10,0" Visibility="Collapsed" Click="OnTurnOn"/>
                 <Button Style="{StaticResource GhostButton}" Height="40" Padding="16,0" Content="Go back to a restore point" Margin="0,0,10,0" Click="OnOpenRestore"

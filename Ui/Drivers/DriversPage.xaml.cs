@@ -162,6 +162,7 @@ public partial class DriversPage : UserControl
         CheckedValue.Text = ago.TotalMinutes < 2 ? "Just now" : ago.TotalMinutes < 60 ? $"{(int)ago.TotalMinutes} min ago"
                           : ago.TotalHours < 24 ? Words.Count((int)ago.TotalHours, "hour") + " ago" : Words.Count((int)ago.TotalDays, "day") + " ago";
         CheckedValue.ToolTip = Words.Day(_result.ScannedAt);
+        CheckedMark.Level = UpdateCount == 0 ? 1 : -1;
         ScanText.Text = "Scan again";
     }
 

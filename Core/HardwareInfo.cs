@@ -5,7 +5,43 @@ namespace TrapShack.Core;
 public sealed record InfoRow(string Label, string Value);
 
 /// <summary>One card on the System info page: what it is, the one-line answer under its title, and the details.</summary>
-public sealed record InfoSection(string Title, string Glyph, List<InfoRow> Rows, string Sub = "");
+public sealed record InfoSection(string Title, string Glyph, List<InfoRow> Rows, string Sub = "")
+{
+    /// <summary>A live figure for the ring around the card's icon: memory in use, how full the drives are. Null on cards without one.</summary>
+    public InfoGauge? Gauge { get; init; }
+}
+
+/// <summary>How full something is (0 to 1) and the words for it; changes show at once on the card.</summary>
+public sealed class InfoGauge : System.ComponentModel.INotifyPropertyChanged
+{
+    double _level = -1; string _text = "";
+    public double Level { get => _level; set { if (Math.Abs(_level - value) < 0.0005) return; _level = value; Changed(nameof(Level)); } }
+    public string Text { get => _text; set { if (_text == value) return; _text = value; Changed(nameof(Text)); } }
+    public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    void Changed(string n) => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
+
+    /// <summary>Physical memory in use right now, as Task Manager counts it.</summary>
+    public void ShowMemory()
+    {
+        if (Sensors.Ram() is not { Pct: >= 0 } ram) return;
+        Level = Math.Clamp(ram.Pct / 100, 0, 1);
+        Text = $"{ram.Pct:0}% in use";
+    }
+
+    /// <summary>How full the PC's drives are, all fixed drives together.</summary>
+    public static InfoGauge? Drives()
+    {
+        try
+        {
+            var fixedDrives = System.IO.DriveInfo.GetDrives().Where(d => d.DriveType == System.IO.DriveType.Fixed && d.IsReady && d.TotalSize > 0).ToList();
+            if (fixedDrives.Count == 0) return null;
+            double total = fixedDrives.Sum(d => (double)d.TotalSize), free = fixedDrives.Sum(d => (double)d.TotalFreeSpace);
+            var used = (total - free) / total;
+            return new InfoGauge { Level = Math.Clamp(used, 0, 1), Text = $"{used * 100:0}% full" };
+        }
+        catch { return null; }
+    }
+}
 
 /// <summary>Reads detailed hardware and OS information (WMI/CIM through Windows PowerShell). Blocking: call off the UI thread.</summary>
 public static class HardwareInfo
@@ -150,7 +186,8 @@ try {
             Add(ramRows, "Maker", maker.Length > 0 && !maker.StartsWith("0000") && !maker.Equals("Unknown", StringComparison.OrdinalIgnoreCase) ? maker : "");
             Add(ramRows, "Part number", S(mods[0], "part"));
         }
-        result.Add(new InfoSection("Memory", GRam, ramRows, $"{sys.RamGb:0.#} GB usable"));
+        var memGauge = new InfoGauge(); memGauge.ShowMemory();
+        result.Add(new InfoSection("Memory", GRam, ramRows, $"{sys.RamGb:0.#} GB usable") { Gauge = memGauge });
 
         // ---- Board and firmware
         var boardRows = new List<InfoRow>();
@@ -176,7 +213,7 @@ try {
         }
         if (diskRows.Count > 0)
             result.Add(new InfoSection("Storage", GDisk, diskRows,
-                $"{di} drive{(di == 1 ? "" : "s")}  ·  {(totalTb >= 1 ? $"{totalTb:0.#} TB" : $"{totalTb * 1000:0} GB")} in total"));
+                $"{di} drive{(di == 1 ? "" : "s")}  ·  {(totalTb >= 1 ? $"{totalTb:0.#} TB" : $"{totalTb * 1000:0} GB")} in total") { Gauge = InfoGauge.Drives() });
 
         // ---- Network: the connections that are up
         var nets = Items(root, "net").ToList();

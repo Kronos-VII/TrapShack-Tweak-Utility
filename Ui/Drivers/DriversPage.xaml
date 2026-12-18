@@ -269,26 +269,42 @@
                         <ColumnDefinition Width="1.3*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="0.9*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <StackPanel Margin="0,0,16,0">
-                        <TextBlock x:Name="PcLabel" Text="Motherboard" Style="{StaticResource InfoLabel}"/>
-                        <TextBlock x:Name="PcValue" Text="—" Style="{StaticResource InfoValue}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="1" Margin="0,0,16,0">
-                        <TextBlock Text="Processor" Style="{StaticResource InfoLabel}"/>
-                        <TextBlock x:Name="CpuValue" Text="—" Style="{StaticResource InfoValue}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="2" Margin="0,0,16,0">
-                        <TextBlock Text="Graphics" Style="{StaticResource InfoLabel}"/>
-                        <TextBlock x:Name="GpuValue" Text="—" Style="{StaticResource InfoValue}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="3" Margin="0,0,16,0">
-                        <TextBlock Text="Windows" Style="{StaticResource InfoLabel}"/>
-                        <TextBlock x:Name="OsValue" Text="—" Style="{StaticResource InfoValue}"/>
-                    </StackPanel>
-                    <StackPanel Grid.Column="4" Margin="0,0,16,0">
-                        <TextBlock Text="Last checked" Style="{StaticResource InfoLabel}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock x:Name="CheckedValue" Text="Not yet" Style="{StaticResource InfoValue}"/>
-                    </StackPanel>
+                    <DockPanel Margin="0,0,16,0">
+                        <ui:LiveMark Kind="ring" Glyph="&#xE965;" GlyphSize="14" Thickness="2.5" Outline="True" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock x:Name="PcLabel" Text="Motherboard" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock x:Name="PcValue" Text="—" Style="{StaticResource InfoValue}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Grid.Column="1" Margin="0,0,16,0">
+                        <ui:LiveMark Kind="chip" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Processor" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock x:Name="CpuValue" Text="—" Style="{StaticResource InfoValue}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Grid.Column="2" Margin="0,0,16,0">
+                        <ui:LiveMark Kind="ring" Glyph="&#xE7F4;" GlyphSize="14" Thickness="2.5" Outline="True" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Graphics" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock x:Name="GpuValue" Text="—" Style="{StaticResource InfoValue}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Grid.Column="3" Margin="0,0,16,0">
+                        <ui:LiveMark Kind="ring" Glyph="&#xE770;" GlyphSize="14" Thickness="2.5" Outline="True" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Windows" Style="{StaticResource InfoLabel}"/>
+                            <TextBlock x:Name="OsValue" Text="—" Style="{StaticResource InfoValue}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <DockPanel Grid.Column="4" Margin="0,0,16,0">
+                        <!-- a full ring once the check finds every driver up to date -->
+                        <ui:LiveMark x:Name="CheckedMark" Kind="ring" Glyph="&#xE895;" GlyphSize="14" Thickness="2.5" Outline="True" Width="36" Height="36" Margin="0,0,12,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="Last checked" Style="{StaticResource InfoLabel}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="CheckedValue" Text="Not yet" Style="{StaticResource InfoValue}"/>
+                        </StackPanel>
+                    </DockPanel>
                     <Button AutomationProperties.Name="{Binding Text, ElementName=ScanText}" x:Name="ScanButton" Grid.Column="5" Style="{StaticResource PrimaryButton}" Click="OnScan" VerticalAlignment="Center" MinWidth="128">
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFont}" FontSize="13" VerticalAlignment="Center" Margin="0,0,8,0"/>

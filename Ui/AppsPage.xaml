@@ -161,7 +161,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="appsrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
+                                <RadioButton ui:Dest.Level="{Binding CountText, Converter={StaticResource Share}}" AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="appsrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

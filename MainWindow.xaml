@@ -211,14 +211,15 @@
             <Grid Grid.Row="0" Margin="20,0,8,0">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <ui:AccentLogo Small="True" Width="40" Height="40" VerticalAlignment="Center" Margin="0,0,16,0" ToolTip="TrapShack Tweak Utility"/>
-                <StackPanel x:Name="TopNav" Grid.Column="1" Orientation="Horizontal" WindowChrome.IsHitTestVisibleInChrome="True" HorizontalAlignment="Left">
+                <!-- the keys share the whole width between the mark and search, so the bar is even from edge to edge -->
+                <ui:FillRow x:Name="TopNav" Grid.Column="1" WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,10,0">
                     <RadioButton x:Name="NavHome" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE80F;" Content="Dashboard" GroupName="top" IsChecked="True" Checked="OnNavChecked"/>
                     <RadioButton x:Name="TopOptimize" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE945;" Content="Tweaks" GroupName="top" Tag="optimize" Click="OnSectionClick"/>
                     <RadioButton x:Name="TopDebloat" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE74D;" Content="Debloat" GroupName="top" Tag="debloat" Click="OnSectionClick"/>
-                    <RadioButton x:Name="TopUtilities" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE90F;" Content="Utilities" GroupName="top" Tag="cleaner" Click="OnSectionClick"/>
-                    <RadioButton x:Name="NavSystem" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE7F4;" Content="System" GroupName="top" Checked="OnNavChecked"/>
-                    <RadioButton x:Name="NavTemps" Style="{StaticResource TopDest}" ui:Dest.Glyph="&#xE9CA;" Content="Temperatures" GroupName="top" Checked="OnNavChecked"/>
-                </StackPanel>
+                    <RadioButton x:Name="TopUtilities" Style="{StaticResource TopDest}" ui:Dest.Kind="bars" ui:Dest.Glyph="&#xE90F;" Content="Utilities" GroupName="top" Tag="cleaner" Click="OnSectionClick"/>
+                    <RadioButton x:Name="NavSystem" Style="{StaticResource TopDest}" ui:Dest.Kind="chip" ui:Dest.Glyph="&#xE7F4;" Content="System" GroupName="top" Checked="OnNavChecked"/>
+                    <RadioButton x:Name="NavTemps" Style="{StaticResource TopDest}" ui:Dest.Kind="temps" ui:Dest.Glyph="&#xE9CA;" Content="Temperatures" GroupName="top" Checked="OnNavChecked"/>
+                </ui:FillRow>
                 <StackPanel x:Name="TopRight" Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
                     <RadioButton x:Name="NavSearch" Style="{StaticResource AskBox}" GroupName="top" Checked="OnNavChecked"
                                  ToolTip="Search every setting and page (Ctrl+K)" AutomationProperties.Name="Search"/>
@@ -255,7 +256,8 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
-                                    <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="setrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnSettingsRail"/>
+                                    <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource SubTab}" Content="{Binding Title}" ui:Dest.Glyph="{Binding Glyph}" ui:Dest.Value="{Binding CountText}"
+                                                 GroupName="setrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnSettingsRail"/>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
@@ -448,15 +450,62 @@
             <ScrollViewer x:Name="HomePanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <!-- in a tall window the whole page sits in the middle, a little above centre -->
                 <Grid MinHeight="{Binding ViewportHeight, ElementName=HomePanel}">
-                <Grid MaxWidth="1200" Margin="36,0,36,56" VerticalAlignment="Center">
+                <Grid MaxWidth="1320" Margin="36,0,36,56" VerticalAlignment="Center">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
                     <StackPanel x:Name="HomeTop" HorizontalAlignment="Center" Margin="0,32,0,40">
-                        <ui:AccentLogo x:Name="HomeLogo" Word="True" Width="360" Height="103" HorizontalAlignment="Center"
+                        <ui:AccentLogo x:Name="HomeLogo" Word="True" Width="400" Height="114" HorizontalAlignment="Center"
                                        AutomationProperties.Name="T.T.U, TrapShack Tweak Utility"/>
                         <TextBlock x:Name="HomeName" Text="This PC" FontSize="28" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,32,0,0"
                                    TextOptions.TextFormattingMode="Ideal"/>
-                        <TextBlock x:Name="HomeSpecs" FontSize="13" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"/>
+                        <!-- this PC's hardware, one box each, the same width and centred; the processor, graphics and memory boxes follow along live -->
+                        <UniformGrid x:Name="HomeLive" Rows="1" Margin="-5,24,-5,0">
+                            <Border x:Name="HomeOsTile" Style="{StaticResource HwTile}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <ui:LiveMark x:Name="HomeOsMark" Glyph="&#xE770;" Kind="ring" GlyphSize="13" Thickness="2.5" Outline="True" Width="34" Height="34" Margin="0,0,11,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                    <StackPanel VerticalAlignment="Center" MinWidth="0">
+                                        <TextBlock Text="Windows" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="HomeOsVal" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="HomeCpuTile" Style="{StaticResource HwTile}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <ui:LiveMark x:Name="HomeCpuMark" Kind="chip" Width="34" Height="34" Margin="0,0,11,0" VerticalAlignment="Center"/>
+                                    <StackPanel VerticalAlignment="Center" MinWidth="0">
+                                        <TextBlock x:Name="HomeCpuName" Text="Processor" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="HomeCpuVal" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="HomeGpuTile" Style="{StaticResource HwTile}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <ui:LiveMark x:Name="HomeGpuMark" Glyph="&#xE7F4;" Kind="ring" GlyphSize="13" Thickness="2.5" Outline="True" Width="34" Height="34" Margin="0,0,11,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                    <StackPanel VerticalAlignment="Center" MinWidth="0">
+                                        <TextBlock x:Name="HomeGpuName" Text="Graphics" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="HomeGpuVal" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="HomeRamTile" Style="{StaticResource HwTile}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <ui:LiveMark x:Name="HomeRamMark" Glyph="&#xE964;" Kind="ring" GlyphSize="13" Thickness="2.5" Outline="True" Width="34" Height="34" Margin="0,0,11,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                    <StackPanel VerticalAlignment="Center" MinWidth="0">
+                                        <TextBlock x:Name="HomeRamName" Text="Memory" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="HomeRamVal" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border x:Name="HomeDiskTile" Style="{StaticResource HwTile}">
+                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                    <ui:LiveMark x:Name="HomeDiskMark" Glyph="&#xEDA2;" Kind="ring" GlyphSize="13" Thickness="2.5" Outline="True" Width="34" Height="34" Margin="0,0,11,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                    <StackPanel VerticalAlignment="Center" MinWidth="0">
+                                        <TextBlock Text="System drive" FontSize="12" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock x:Name="HomeDiskVal" Text="—" FontSize="15" FontWeight="SemiBold" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+                        </UniformGrid>
                     </StackPanel>
 
                     <!-- shown only when a Windows update (or anything else) changed settings back; never a pop-up -->
@@ -494,7 +543,7 @@
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="24"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
                         <Border Style="{StaticResource DashCard}">
-                            <DockPanel LastChildFill="False">
+                            <DockPanel LastChildFill="True">
                                 <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
                                     <TextBlock x:Name="HomeTodoTitle" Text="Checking this PC" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Margin="0,0,72,0"/>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
@@ -524,8 +573,8 @@
                                 <!-- everything on: one calm line instead of the button -->
                                 <Grid x:Name="HomeAllOn" DockPanel.Dock="Top" Margin="0,10" Visibility="Collapsed">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource DashTile}" Margin="0,0,16,0">
-                                        <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Style="{StaticResource DashTile}" Margin="0,0,16,0" TextElement.Foreground="{DynamicResource AccentHotBrush}">
+                                        <ui:LiveMark Kind="ring" Level="1" Glyph="&#xE73E;" GlyphSize="13" Thickness="2.5" Width="32" Height="32"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                         <TextBlock x:Name="HomeAllOnTitle" Text="Everything picked for this PC is on" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
@@ -534,6 +583,41 @@
                                 </Grid>
                                 <Button x:Name="ApplyAllButton" DockPanel.Dock="Bottom" Style="{StaticResource CtaButton}" Content="Apply recommended" Margin="0,24,0,0" Click="OnApplyAll"
                                         ToolTip="Applies everything recommended for this PC: the full debloat and every safe performance setting. Each one can be undone."/>
+                                <!-- how far along each area is, live; each opens its list -->
+                                <UniformGrid x:Name="HomeAreas" Rows="1" Margin="-4,20,-4,0">
+                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="gaming" AutomationProperties.Name="Gaming">
+                                        <StackPanel>
+                                            <ui:LiveMark x:Name="HomeArea0Mark" Kind="ring" Glyph="&#xE945;" GlyphSize="15" Thickness="3.5" Width="50" Height="50"
+                                                         HorizontalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                            <TextBlock Text="Gaming" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                            <TextBlock x:Name="HomeArea0Val" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="privacy" AutomationProperties.Name="Privacy">
+                                        <StackPanel>
+                                            <ui:LiveMark x:Name="HomeArea1Mark" Kind="ring" Glyph="&#xE72E;" GlyphSize="15" Thickness="3.5" Width="50" Height="50"
+                                                         HorizontalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                            <TextBlock Text="Privacy" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                            <TextBlock x:Name="HomeArea1Val" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="power" AutomationProperties.Name="Power">
+                                        <StackPanel>
+                                            <ui:LiveMark x:Name="HomeArea2Mark" Kind="ring" Glyph="&#xE7E8;" GlyphSize="15" Thickness="3.5" Width="50" Height="50"
+                                                         HorizontalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                            <TextBlock Text="Power" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                            <TextBlock x:Name="HomeArea2Val" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="debloat" AutomationProperties.Name="Debloat">
+                                        <StackPanel>
+                                            <ui:LiveMark x:Name="HomeArea3Mark" Kind="ring" Glyph="&#xE74D;" GlyphSize="15" Thickness="3.5" Width="50" Height="50"
+                                                         HorizontalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                            <TextBlock Text="Debloat" FontSize="13" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                            <TextBlock x:Name="HomeArea3Val" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
+                                        </StackPanel>
+                                    </Button>
+                                </UniformGrid>
                             </DockPanel>
                         </Border>
 
@@ -547,7 +631,7 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <Border x:Name="HomeCleanTile" Style="{StaticResource DashTile}" Margin="0,0,16,0">
-                                            <TextBlock Text="&#xEA99;" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <ui:LiveMark x:Name="HomeCleanMark" Kind="bars" Width="32" Height="32"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="Temporary files" FontSize="14" FontWeight="SemiBold"/>
@@ -561,7 +645,7 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <Border x:Name="HomeDrvTile" Style="{StaticResource DashTile}" Margin="0,0,16,0">
-                                            <TextBlock Text="&#xE950;" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <ui:LiveMark x:Name="HomeDrvMark" Kind="ring" Glyph="&#xE950;" GlyphSize="13" Thickness="2.5" Width="32" Height="32"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="Drivers" FontSize="14" FontWeight="SemiBold"/>
@@ -575,13 +659,28 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                         <Border x:Name="HomeBootTile" Style="{StaticResource DashTile}" Margin="0,0,16,0">
-                                            <TextBlock Text="&#xE7E8;" FontFamily="{StaticResource IconFont}" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <ui:LiveMark x:Name="HomeBootMark" Kind="bars" Width="32" Height="32"/>
                                         </Border>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="Startup apps" FontSize="14" FontWeight="SemiBold"/>
                                             <TextBlock x:Name="HomeBootText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
                                         </StackPanel>
                                         <TextBlock x:Name="HomeBootValue" Grid.Column="2" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,8,0"/>
+                                        <TextBlock Grid.Column="3" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center"/>
+                                    </Grid>
+                                </Button>
+                                <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="restore" AutomationProperties.Name="Restore points">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <Border Style="{StaticResource DashTile}" Margin="0,0,16,0" TextElement.Foreground="{DynamicResource AccentHotBrush}">
+                                            <!-- the ring empties as the newest restore point gets older: full when it is from today, empty after a month -->
+                                            <ui:LiveMark x:Name="HomeRestoreMark" Kind="ring" Glyph="&#xE81C;" GlyphSize="13" Thickness="2.5" Outline="True" Width="32" Height="32"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock Text="Restore points" FontSize="14" FontWeight="SemiBold"/>
+                                            <TextBlock x:Name="HomeRestoreText" Text="Checking now" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="HomeRestoreValue" Grid.Column="2" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center" Margin="12,0,8,0"/>
                                         <TextBlock Grid.Column="3" Text="&#xE76C;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center"/>
                                     </Grid>
                                 </Button>
@@ -609,7 +708,10 @@
                         <TextBlock x:Name="SearchAllHint" Text="Try: telemetry, copilot, taskbar, game mode…" IsHitTestVisible="False"
                                    FontSize="16" Foreground="{DynamicResource FaintBrush}" Margin="52,0,0,0" VerticalAlignment="Center"/>
                     </Grid>
-                    <TextBlock x:Name="SearchAllCount" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" Margin="2,12,0,0"/>
+                    <StackPanel Orientation="Horizontal" Margin="2,12,0,0">
+                        <ui:LiveMark x:Name="SearchAllMark" Kind="ring" Width="22" Height="22" Thickness="2.5" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                        <TextBlock x:Name="SearchAllCount" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                    </StackPanel>
                 </StackPanel>
                 <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl x:Name="SearchAllList" Margin="36,0,36,24" ItemTemplate="{StaticResource SettingRow}">
@@ -704,11 +806,14 @@
                                         ui:Fx.Glow="True">
                                     <StackPanel>
                                         <Grid>
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                            <Border Style="{StaticResource IconPill}">
-                                                <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                            <!-- the icon; on Memory and Storage a ring around it shows how full they are, live -->
+                                            <Border Style="{StaticResource IconPill}" TextElement.Foreground="{DynamicResource AccentHotBrush}">
+                                                <ui:LiveMark Kind="ring" Glyph="{Binding Glyph}" GlyphSize="15" Thickness="2.5" Width="34" Height="34"
+                                                             Level="{Binding Gauge.Level, FallbackValue=-1}"/>
                                             </Border>
+                                            <TextBlock Grid.Column="2" Text="{Binding Gauge.Text, FallbackValue=''}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}"
+                                                       VerticalAlignment="Center" Margin="12,0,0,0"/>
                                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
                                                 <TextBlock Text="{Binding Sub}" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0"
@@ -799,7 +904,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="rail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailPick"/>
+                                        <RadioButton ui:Dest.Level="{Binding CountText, Converter={StaticResource Share}}" AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="rail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailPick"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>

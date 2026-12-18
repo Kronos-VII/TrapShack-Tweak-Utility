@@ -83,6 +83,7 @@
                             <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=StateSize}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                         </Style>
                     </StackPanel.Style>
+                    <ui:LiveMark x:Name="StateMeter" Kind="bars" Width="58" Height="58" Margin="-6,0,14,0" VerticalAlignment="Center"/>
                     <TextBlock x:Name="StateSize" Style="{StaticResource BigNumber}" FontSize="56" LineHeight="58"/>
                     <TextBlock x:Name="StateUnit" Style="{StaticResource NumberUnit}" FontSize="20" VerticalAlignment="Bottom" Margin="7,0,0,7"/>
                     <Rectangle Style="{StaticResource RuleV}" Margin="26,2,26,2"/>
@@ -127,7 +128,7 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="cleanrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailPick"/>
+                                <RadioButton ui:Dest.Level="{Binding Share}" AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="cleanrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailPick"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

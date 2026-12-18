@@ -51,9 +51,15 @@ public sealed class MonitorDeviceVM : Notify
     /// <summary>Where the reading sits on the card's fixed scale (20-100 °C, or 0-100 %), from 0 to 1.</summary>
     public double Gauge { get => _gauge; private set => Set(ref _gauge, value); }
 
+    double _load = -1;
+    /// <summary>The live load (memory: how full), 0 to 1, for the ring around the icon; -1 when the part doesn't report one.</summary>
+    public double Load { get => _load; private set => Set(ref _load, value); }
+
     public void Update(double? graphValue, string headline, string level, List<MonitorStat> stats)
     {
         Headline = headline;
+        var load = stats.FirstOrDefault(s => s.Label is "Load" or "In use")?.Value.Replace("%", "").Trim();
+        Load = double.TryParse(load, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.CurrentCulture, out var pct) ? Math.Clamp(pct / 100, 0, 1) : -1;
         Level = level;
         LevelText = level switch { "ok" => _isTemp ? "Cool" : "Normal", "warm" => _isTemp ? "Warm" : "Busy", "hot" => _isTemp ? "Hot" : "Nearly full", _ => "" };
         Stats = stats;

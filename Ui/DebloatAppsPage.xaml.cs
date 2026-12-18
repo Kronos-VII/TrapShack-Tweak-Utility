@@ -154,10 +154,14 @@ public partial class DebloatAppsPage : UserControl
         Scroller.ScrollToTop();
     }
 
+    /// <summary>How many removable Windows apps are still installed, for the page's tab.</summary>
+    public event Action<int>? Counted;
+
     void Refresh()
     {
         var q = Search.Text.Trim();
         var live = _all.Where(a => !a.Removed).ToList();
+        if (_loaded) Counted?.Invoke(live.Count);
         // the list on the left: only the kinds this PC has, each with how many were found
         var kinds = Kinds.Where(k => k.Key == "All apps" || live.Any(a => KindOf(a.Def) == k.Key)).ToList();
         if (kinds.All(k => k.Key != _kind)) _kind = "All apps";

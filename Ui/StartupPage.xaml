@@ -24,7 +24,7 @@
                         <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <!-- how much it slows startup -->
-                    <StackPanel Grid.Column="2" Margin="0,0,18,0" Width="104" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="2" Margin="0,0,18,0" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding Impact}">
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
                                 <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}"/>
@@ -35,8 +35,10 @@
                                 </Style.Triggers>
                             </Style>
                         </StackPanel.Style>
-                        <TextBlock Text="{Binding ImpactShort}" FontSize="11.5" FontWeight="SemiBold" HorizontalAlignment="Right"/>
-                        <ProgressBar Style="{StaticResource ThinBar}" Height="6" Margin="0,5,0,0" Value="{Binding ImpactFill, Mode=OneWay}"/>
+                        <!-- a meter in the impact's colour: more bars, more delay -->
+                        <ui:LiveMark Kind="bars" Width="26" Height="26" Margin="0,0,8,0" Level="{Binding ImpactFill, Mode=OneWay}"
+                                     Fill="{Binding Foreground, RelativeSource={RelativeSource Self}}"/>
+                        <TextBlock Text="{Binding ImpactShort}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="104"/>
                     </StackPanel>
                     <ToggleButton AutomationProperties.Name="{Binding Name}" Grid.Column="3" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   IsChecked="{Binding Enabled, Mode=OneWay}" IsEnabled="{Binding NotBusy}" Click="OnSwitch"/>

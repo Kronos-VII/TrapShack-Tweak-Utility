@@ -20,9 +20,19 @@
                     <!-- device -->
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource IconPill}">
-                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
-                                       HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <!-- the icon inside a ring of the live load (memory: how full), in the card's colour -->
+                        <Border Style="{StaticResource IconPill}" TextElement.Foreground="{DynamicResource AccentHotBrush}">
+                            <ui:LiveMark Kind="ring" Glyph="{Binding Glyph}" GlyphSize="15" Thickness="2.5" Width="34" Height="34" Level="{Binding Load}">
+                                <ui:LiveMark.Style>
+                                    <Style TargetType="ui:LiveMark">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding Level}" Value="ok"><Setter Property="Fill" Value="{DynamicResource GreenBrush}"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Level}" Value="warm"><Setter Property="Fill" Value="{DynamicResource AmberBrush}"/></DataTrigger>
+                                            <DataTrigger Binding="{Binding Level}" Value="hot"><Setter Property="Fill" Value="{DynamicResource HotBrush}"/></DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ui:LiveMark.Style>
+                            </ui:LiveMark>
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                             <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
@@ -81,7 +91,7 @@
 
                     <!-- a minute of history -->
                     <TextBlock Text="{Binding GraphLabel}" FontSize="11" Foreground="{DynamicResource FaintBrush}" Margin="0,16,0,6"/>
-                    <Border Height="96" ClipToBounds="True">
+                    <Border Height="190" ClipToBounds="True">
                         <Grid>
                             <Rectangle Style="{StaticResource RuleH}" VerticalAlignment="Bottom"/>
                             <ui:HistoryGraph Points="{Binding Line}" Stroke="{DynamicResource AccentHotBrush}"/>

@@ -79,7 +79,11 @@ public sealed class CleanCategoryVM : Notify
 
     /// <summary>The figure on the right of the list entry: the size found, or how many rules before a scan.</summary>
     public string CountText => !Scanned ? Bytes > 0 ? CleanScan.Format(Bytes) : $"{Rules.Count}" : Rules.All(r => !r.HasFound) && Rules.Any(r => r.Left > 0) ? "In use" : HasFound ? (Bytes > 0 ? CleanScan.Format(Bytes) : Words.Count(Rules.Where(r => r.Checked).Sum(r => r.Scan?.Count ?? 0), "item")) : "Clean";
-    public void Refresh() { Raise(nameof(CountText)); }
+    /// <summary>Everything ticked across the page, for this entry's share of it.</summary>
+    public Func<long>? AllBytes { get; set; }
+    /// <summary>This entry's share of the space to clean, for the ring around its icon (-1: nothing found).</summary>
+    public double Share { get { var all = AllBytes?.Invoke() ?? 0; return all > 0 && Bytes > 0 ? Math.Max(0.04, (double)Bytes / all) : -1; } }
+    public void Refresh() { Raise(nameof(CountText)); Raise(nameof(Share)); }
 }
 
 /// <summary>What each rule found last time (sizes only), so the page opens with figures while it checks again.</summary>
@@ -145,11 +149,11 @@ public partial class CleanerPage : UserControl
                 Name = c.Name, Order = c.Order, Glyph = GlyphFor(c.Name),
                 Rules = c.Rules.Select(r => new CleanRuleVM(r)).ToList(),
             }).ToList();
+            foreach (var cat in _all) cat.AllBytes = () => _all.Sum(c => c.Bytes);
             foreach (var cat in _all)
                 foreach (var r in cat.Rules)
                 {
-                    var owner = cat;
-                    r.Changed = () => { owner.Refresh(); UpdateHeader(); UpdatePaneHeader(); };
+                    r.Changed = () => { foreach (var c in _all) c.Refresh(); UpdateHeader(); UpdatePaneHeader(); };
                 }
             var last = TrapShack.MainWindow.CheckMode ? null : await Task.Run(CleanMemory.Load);
             if (last != null)
@@ -384,7 +388,7 @@ public partial class CleanerPage : UserControl
                 if (shown <= 0) { ShowSize(CleanScan.Format(total)); StateRest.Text = "Found so far"; }
                 StateLine.Text = $"Checked {done} of {queue.Count}: {p.Rule.Name}";
                 WorkBar.Value = (double)done / queue.Count;
-                foreach (var c in _all) if (c.Rules.Contains(p.Rule)) c.Refresh();
+                foreach (var c in _all) c.Refresh();
             });
             IProgress<(CleanRuleVM, CleanScan)> report = progress;
             await Task.Run(() => Parallel.ForEach(queue, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 6) },
@@ -447,7 +451,7 @@ public partial class CleanerPage : UserControl
                 StateRest.Text = "Freed so far";
                 StateLine.Text = $"Cleaned {done} of {queue.Count}: {p.R.Name}";
                 WorkBar.Value = (double)done / queue.Count;
-                foreach (var cat in _all) if (cat.Rules.Contains(p.R)) cat.Refresh();
+                foreach (var cat in _all) cat.Refresh();
             });
             IProgress<(CleanRuleVM, CleanResult)> report = progress;
             var jobs = queue.Select(r => (Vm: r, Scan: r.Scan!)).ToList();
@@ -497,6 +501,8 @@ public partial class CleanerPage : UserControl
     {
         var cut = size.LastIndexOf(' ');
         StateSize.Text = cut < 0 ? size : size[..cut];
+        var bytes = Ticked.Sum(r => r.Bytes);   // the meter beside it: full at 8 GB or more
+        StateMeter.Level = bytes <= 0 ? 0 : Math.Clamp(bytes / (8.0 * (1L << 30)), 0.08, 1);
         StateUnit.Text = cut < 0 ? "" : size[(cut + 1)..];
     }
 

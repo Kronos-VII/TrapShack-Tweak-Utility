@@ -284,10 +284,14 @@ public partial class AppsPage : UserControl
         }
     }
 
+    /// <summary>How many of the apps here are installed, for the page's tab.</summary>
+    public event Action<int, int>? Counted;
+
     void UpdateStats()
     {
         var installed = _apps.Count(a => a.Installed);
         StatInstalled.Text = Scanned ? $"{installed} of {_apps.Count}" : "Checking…";
+        if (Scanned) Counted?.Invoke(installed, _apps.Count);
         var picked = Picked.Count;
         var missing = MissingGameRuntimes;
         RuntimeChip.Visibility = Scanned && missing > 0 ? Visibility.Visible : Visibility.Collapsed;

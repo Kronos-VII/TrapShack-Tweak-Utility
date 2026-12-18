@@ -17,4 +17,22 @@ public static class Dest
 
     public static string GetGlyph(DependencyObject o) => (string)o.GetValue(GlyphProperty);
     public static void SetGlyph(DependencyObject o, string value) => o.SetValue(GlyphProperty, value);
+
+    /// <summary>The live graphic on the key's tile: "ring", "bars", "chip" or "temps" (see LiveMark).</summary>
+    public static readonly DependencyProperty KindProperty =
+        DependencyProperty.RegisterAttached("Kind", typeof(string), typeof(Dest), new PropertyMetadata("ring"));
+    public static string GetKind(DependencyObject o) => (string)o.GetValue(KindProperty);
+    public static void SetKind(DependencyObject o, string value) => o.SetValue(KindProperty, value);
+
+    /// <summary>The figure the graphic shows, 0 to 1 (below 0: none yet).</summary>
+    public static readonly DependencyProperty LevelProperty =
+        DependencyProperty.RegisterAttached("Level", typeof(double), typeof(Dest), new PropertyMetadata(-1.0));
+    public static double GetLevel(DependencyObject o) => (double)o.GetValue(LevelProperty);
+    public static void SetLevel(DependencyObject o, double value) => o.SetValue(LevelProperty, value);
+
+    /// <summary>A second figure: the graphics card's temperature.</summary>
+    public static readonly DependencyProperty Level2Property =
+        DependencyProperty.RegisterAttached("Level2", typeof(double), typeof(Dest), new PropertyMetadata(-1.0));
+    public static double GetLevel2(DependencyObject o) => (double)o.GetValue(Level2Property);
+    public static void SetLevel2(DependencyObject o, double value) => o.SetValue(Level2Property, value);
 }

@@ -144,6 +144,7 @@ public partial class MainWindow : Window, IPageHost
         HookHomeLive();
         StartSilentRecheck();
         PreloadSystemInfo();
+        _ = PreloadTabFiguresAsync();
         _ = BackgroundStartAsync(probeCached);
         ShowStatusPc();
         ShowIdleStatus();
@@ -408,6 +409,8 @@ public partial class MainWindow : Window, IPageHost
             foreach (var (key, title) in pages)
             {
                 var rb = new RadioButton { Style = (Style)FindResource("SubTab"), Content = title, GroupName = "tabs" };
+                var (kind, glyph) = TabMarks.GetValueOrDefault(key, ("ring", "\uE10C"));
+                Dest.SetKind(rb, kind); Dest.SetGlyph(rb, glyph);
                 rb.Checked += OnNavChecked;
                 rb.PreviewMouseLeftButtonDown += OnNavReclick;
                 _navKeys[rb] = key; _navByKey[key] = rb; _sectionOf[key] = section;
@@ -482,9 +485,10 @@ public partial class MainWindow : Window, IPageHost
     {
         var w = ShellGrid.ActualWidth;
         // the search box folds to its magnifier first; in a narrower window still, the places in the top bar sit closer
-        NavBadge.SetCompact(NavSearch, w < 1400);
-        NavBadge.SetCompact(TopNav, w < 1320);   // the keys lose their icon tiles before anything can be cut off
-        foreach (var t in _tabRows) NavBadge.SetCompact(t, w < 1180);
+        NavBadge.SetCompact(NavSearch, w < 1660);
+        NavBadge.SetCompact(TopNav, w < 1400);   // the keys lose their graphics before anything can be cut off
+        foreach (var t in _tabRows) NavBadge.SetCompact(t, w < 1500);   // the tabs' graphics and figures fold away first
+        HomeOsTile.Visibility = w < 1500 ? Visibility.Collapsed : Visibility.Visible;   // a narrow window keeps four hardware boxes so none is cut
         HomeCards.ColumnDefinitions[1].Width = new GridLength(w < 1100 ? 16 : 24);
         FitPageSearch();
     }
@@ -500,6 +504,14 @@ public partial class MainWindow : Window, IPageHost
     void OnPageSearchFocus(object sender, DependencyPropertyChangedEventArgs e) => FitPageSearch();
 
     // ---- Settings: sections on the left, the chosen one on the right ----
+    /// <summary>The figure under each Settings tab: what is set there right now.</summary>
+    string SettingsFigure(string key) => key switch
+    {
+        "Appearance" => (TrapShack.Ui.ThemeMode.IsLight ? "Light" : "Dark") + ", " + $"#{AccentTheme.Current.R:X2}{AccentTheme.Current.G:X2}{AccentTheme.Current.B:X2}",
+        "Updates" => "Checks GitHub",
+        _ => "",
+    };
+
     static readonly (string Key, string Glyph, string Desc)[] SettingsSections =
     {
         ("Appearance", "\uE771", "Accent colour, light or dark, and the animated effects"),
@@ -513,7 +525,7 @@ public partial class MainWindow : Window, IPageHost
     void ShowSettingsSection(string key)
     {
         _setSection = key;
-        var rail = SettingsSections.Select(x => new RailVM { Key = x.Key, Title = x.Key, Glyph = x.Glyph, Selected = x.Key == key }).ToList();
+        var rail = SettingsSections.Select(x => new RailVM { Key = x.Key, Title = x.Key, Glyph = x.Glyph, Selected = x.Key == key, Count = SettingsFigure(x.Key) }).ToList();
         _setBuilding = true; SettingsRail.ItemsSource = rail; _setBuilding = false;
         var sec = SettingsSections.First(x => x.Key == key);
         SetGlyph.Text = sec.Glyph; SetTitle.Text = sec.Key; SetDesc.Text = sec.Desc;
@@ -543,6 +555,8 @@ public partial class MainWindow : Window, IPageHost
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
         PlaceTabs(panel);
         panel.BeginAnimation(OpacityProperty, null);   // pages switch instantly; the cards inside do a short rise
+        // the page's live graphics fill up from empty as it opens, once per visit
+        Dispatcher.BeginInvoke(() => { if (panel.Visibility == Visibility.Visible) LiveMark.Replay(panel); }, DispatcherPriority.Loaded);
     }
 
     void Navigate(string key)
@@ -607,11 +621,15 @@ public partial class MainWindow : Window, IPageHost
         if (q.Length < 2)
         {
             SearchAllList.ItemsSource = null;
+            SearchAllMark.Visibility = Visibility.Collapsed;
             SearchAllCount.Text = "Type at least two letters to search every setting in the app.";
             return;
         }
         var hits = _vms.Select(v => (Vm: v, Rank: SettingSearch.Rank(v, q))).Where(x => x.Rank < 4).OrderBy(x => x.Rank).Select(x => x.Vm).Take(80).ToList();
-        SearchAllCount.Text = hits.Count == 0 ? "Nothing matches that." : $"{hits.Count} setting{(hits.Count == 1 ? "" : "s")} found";
+        var hitsOn = hits.Count(v => v.IsOn);
+        SearchAllCount.Text = hits.Count == 0 ? "Nothing matches that." : $"{hits.Count} setting{(hits.Count == 1 ? "" : "s")} found  ·  {hitsOn} on";
+        SearchAllMark.Visibility = hits.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        SearchAllMark.Level = hits.Count == 0 ? -1 : (double)hitsOn / hits.Count;
         var view = new ListCollectionView(hits);
         view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(TweakVM.PageTitle)));
         SearchAllList.ItemsSource = view;
@@ -1028,17 +1046,54 @@ public partial class MainWindow : Window, IPageHost
         ShowTopValues();
     }
 
+    /// <summary>The live graphic on each page tab: a ring with the page's icon, or a meter.</summary>
+    static readonly Dictionary<string, (string Kind, string Glyph)> TabMarks = new()
+    {
+        ["debloat"] = ("ring", "\uE74D"), ["winapps"] = ("ring", "\uE71D"),
+        ["cleaner"] = ("bars", "\uEA99"), ["drivers"] = ("ring", "\uE950"), ["startup"] = ("bars", "\uE7E8"),
+        ["apps"] = ("ring", "\uE719"), ["utilities"] = ("ring", "\uE90F"), ["restore"] = ("ring", "\uE81C"),
+    };
+
+    /// <summary>What a page tab shows under its name, and how far its graphic is filled.</summary>
+    void Tab(string key, string value, double level)
+    {
+        if (!_navByKey.TryGetValue(key, out var rb)) return;
+        Dest.SetValue(rb, value);
+        Dest.SetLevel(rb, level);
+    }
+
     /// <summary>What each place in the top bar shows under its name: what is there right now.</summary>
     void ShowTopValues()
     {
         bool Counts(TweakVM v) => !v.T.OneShot && v.T.ChoiceGroup == null;
+        static double Share(int part, int all) => all == 0 ? -1 : (double)part / all;
+        var homeSet = _vms.Count(v => InHomeSet(v) && !v.T.OneShot);
         var todo = _vms.Count(v => InHomeSet(v) && !v.T.OneShot && !v.IsOn);
         Dest.SetValue(NavHome, todo == 0 ? "All set" : $"{todo} to do");
+        Dest.SetLevel(NavHome, Share(homeSet - todo, homeSet));   // the ring: how much of what is picked for this PC is on
+        var tweaks = _vms.Count(v => Counts(v) && PageDefs.AreaOrder.Contains(v.PageKey));
         var tweaksOn = _vms.Count(v => Counts(v) && v.IsOn && PageDefs.AreaOrder.Contains(v.PageKey));
         Dest.SetValue(TopOptimize, $"{tweaksOn} on");
+        Dest.SetLevel(TopOptimize, Share(tweaksOn, tweaks));
+        var debloat = _vms.Count(v => v.PageKey == "debloat" && InHomeSet(v) && !v.T.OneShot);
         var debloatLeft = _vms.Count(v => v.PageKey == "debloat" && InHomeSet(v) && !v.T.OneShot && !v.IsOn);
         Dest.SetValue(TopDebloat, debloatLeft == 0 ? "All done" : $"{debloatLeft} to go");
+        Dest.SetLevel(TopDebloat, Share(debloat - debloatLeft, debloat));
         Dest.SetValue(TopUtilities, _settings.LastCleanBytes >= WorthCleaning ? $"{CleanScan.Format(_settings.LastCleanBytes)} to clean" : "Clean up");
+        Dest.SetLevel(TopUtilities, CleanLevel(_settings.LastCleanBytes));   // the meter: how much is waiting to be cleaned
+        Tab("debloat", debloatLeft == 0 ? "All done" : $"{debloatLeft} to go", Share(debloat - debloatLeft, debloat));
+        void Area(LiveMark mark, TextBlock val, string key)
+        {
+            var set = _vms.Where(v => Counts(v) && v.PageKey == key).ToList();
+            var on = set.Count(v => v.IsOn);
+            mark.Level = Share(on, set.Count);
+            val.Text = $"{on} of {set.Count} on";
+        }
+        Area(HomeArea0Mark, HomeArea0Val, "gaming");
+        Area(HomeArea1Mark, HomeArea1Val, "privacy");
+        Area(HomeArea2Mark, HomeArea2Val, "power");
+        HomeArea3Mark.Level = Share(debloat - debloatLeft, debloat);
+        HomeArea3Val.Text = debloatLeft == 0 ? "All done" : $"{debloatLeft} to go";
         Dest.SetValue(NavSystem, CpuModel());
     }
 
@@ -1200,9 +1255,7 @@ public partial class MainWindow : Window, IPageHost
         {
             (true, true) => "Gaming laptop", (true, false) => "Gaming desktop", (false, true) => "Laptop", _ => "Desktop PC",
         };
-        HomeSpecs.Text = string.Join("   \u00b7   ", new[] { _sys.OsName, ShortPart(_sys.Cpu), ShortPart(_sys.Gpus.FirstOrDefault() ?? ""), _sys.RamGb > 0 ? $"{Math.Round(_sys.RamGb)} GB" : "", _sys.Storage }
-            .Where(x => !string.IsNullOrWhiteSpace(x)));
-        HomeSpecs.ToolTip = HomeSpecs.Text;
+        ShowHomeHardware();
 
         var allOn = recommended.Count > 0 && pending == 0;
         // what would help: the settings that are still off, by name, the most useful first
@@ -2154,6 +2207,7 @@ public partial class MainWindow : Window, IPageHost
     {
         ShowPanel(SystemPanel);
         FillSystemHeader();
+        ShowSystemGauges();
 
         // Details were read in the background at startup, so they show at once; sensors were started then too.
         _infoTask ??= Task.Run(() => HardwareInfo.Collect(_sys));

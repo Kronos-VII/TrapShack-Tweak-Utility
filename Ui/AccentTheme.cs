@@ -152,6 +152,21 @@ public static class AccentTheme
         Brush(res, "PrimaryEdgeBrush", Colors.Transparent);
         Brush(res, "AccentPillBrush", Acc(0.12));
         Brush(res, "AccentPillEdgeBrush", Acc(0.23));
+
+        // ---- the keys in the top bar: lit from above like glass, the open one washed with the accent from its graphic
+        var top = new Point(0, 0); var down = new Point(0, 1);
+        Gradient(res, "KeyFillBrush", top, down, light ? new[] { (Rgb(0xFD, 0xFD, 0xFE), 0.0), (Rgb(0xEE, 0xEE, 0xF1), 1.0) }
+                                                       : new[] { (Rgb(0x1D, 0x1D, 0x22), 0.0), (Rgb(0x13, 0x13, 0x17), 1.0) });
+        Gradient(res, "KeyHoverFillBrush", top, down, light ? new[] { (Rgb(0xFF, 0xFF, 0xFF), 0.0), (Rgb(0xF4, 0xF4, 0xF6), 1.0) }
+                                                            : new[] { (Rgb(0x25, 0x25, 0x2B), 0.0), (Rgb(0x18, 0x18, 0x1D), 1.0) });
+        Gradient(res, "KeyEdgeBrush", top, down, light ? new[] { (K(0.06), 0.0), (K(0.13), 1.0) }
+                                                       : new[] { (W(0.11), 0.0), (W(0.03), 1.0) });
+        Gradient(res, "KeyOnEdgeBrush", top, down, (Acc(light ? 0.55 : 0.7), 0.0), (Acc(light ? 0.35 : 0.4), 1.0));
+        var wash = new RadialGradientBrush { Center = new Point(0, 0.5), GradientOrigin = new Point(0, 0.5), RadiusX = 1.1, RadiusY = 1.5 };
+        wash.GradientStops.Add(new GradientStop(Acc(light ? 0.18 : 0.34), 0));
+        wash.GradientStops.Add(new GradientStop(Acc(0), 1));
+        wash.Freeze();
+        res["KeyWashBrush"] = wash;
     }
 
     static void Gradient(ResourceDictionary res, string key, Point start, Point end, params (Color Color, double Offset)[] stops)
