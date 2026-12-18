@@ -9,10 +9,13 @@ public sealed class Settings
     public string Accent { get; set; } = DefaultAccent;
 
     /// <summary>The app's red: a deep, true red (not orange, not pink).</summary>
-    public const string DefaultAccent = "#D3121F";
+    public const string DefaultAccent = "#E50920";
 
     /// <summary>True once the earlier default reds (#E5213B and Crimson #C8102E) have been moved to the new red, once.</summary>
     public bool AccentRedUpdated { get; set; }
+
+    /// <summary>True once the default red before this one (#D3121F) has been moved to the new red, once.</summary>
+    public bool AccentRedUpdated2 { get; set; }
 
     /// <summary>GitHub repository (owner/name) the Update button checks for new releases.</summary>
     public string UpdateRepo { get; set; } = "Kronos-VII/TrapShack-Tweak-Utility";
@@ -23,9 +26,7 @@ public sealed class Settings
     /// <summary>Apps ticked on the Apps page, kept between runs. Installed apps are dropped from it.</summary>
     public List<string> AppPicks { get; set; } = new();
 
-    /// <summary>The soft glow, rise-in and drifting haze. On by default.</summary>
-    public bool LiveEffects { get; set; } = true;
-    /// <summary>The PC powering up when the app opens. Its own switch: "Animated effects" is about the pages.</summary>
+    /// <summary>The short opening animation with the T.T.U logo.</summary>
     public bool StartAnimation { get; set; } = true;
     /// <summary>Soft grey light theme instead of the dark one.</summary>
     public bool LightTheme { get; set; }

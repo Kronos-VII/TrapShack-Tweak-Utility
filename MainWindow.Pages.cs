@@ -1,4 +1,6 @@
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Threading;
 using TrapShack.Core;
 using TrapShack.Ui;
@@ -50,6 +52,50 @@ public partial class MainWindow
             await Dispatcher.InvokeAsync(build, DispatcherPriority.ApplicationIdle);
     }
 
+    /// <summary>
+    /// Lays every page and every list of settings out once, out of sight, so the first time you open one is as quick as the
+    /// next. Each piece waits for a moment in which the mouse and keyboard are still.
+    /// </summary>
+    async Task WarmPagesAsync()
+    {
+        long lastInput = 0;
+        void Noted(object s, PreProcessInputEventArgs e) { if (e.StagingItem.Input is MouseEventArgs or KeyboardEventArgs) lastInput = Environment.TickCount64; }
+        async Task Quietly(Action work)
+        {
+            for (var i = 0; i < 40 && Environment.TickCount64 - lastInput < 350; i++) await Task.Delay(120);
+            await Dispatcher.InvokeAsync(work, DispatcherPriority.ApplicationIdle);
+            await Task.Delay(30);
+        }
+
+        InputManager.Current.PreProcessInput += Noted;
+        try
+        {
+            var width = Math.Max(600, PageHost.ActualWidth - 62);   // the room the rows will have
+            foreach (var page in new[] { PageDefs.OptimizationsPage, PageDefs.Get("debloat") })
+                foreach (var cat in BuildRail(page.Key, PageItems(page)))
+                {
+                    var key = $"{page.Key}|{cat.Key}";
+                    if (_rowCache.ContainsKey(key)) continue;
+                    await Quietly(() =>
+                    {
+                        if (_rowCache.ContainsKey(key)) return;   // opened meanwhile
+                        var (list, _) = KeepRows(key, () => CategoryGroups(page, cat));
+                        list.Measure(new Size(width, double.PositiveInfinity));
+                        list.Visibility = Visibility.Collapsed;
+                    });
+                }
+            foreach (var page in new UIElement[] { TweakPanel, SystemPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()).ToList())
+                await Quietly(() =>
+                {
+                    if (page.Visibility != Visibility.Collapsed) return;
+                    page.Visibility = Visibility.Hidden;   // laid out, but not seen
+                    UpdateLayout();
+                    page.Visibility = Visibility.Collapsed;
+                });
+        }
+        finally { InputManager.Current.PreProcessInput -= Noted; }
+    }
+
     /// <summary>PC Cleaner has finished looking: the Dashboard's "Temporary files" line and the top bar follow.</summary>
     void ShowCleanSize(long total)
     {
@@ -60,10 +106,9 @@ public partial class MainWindow
 
     void ShowCleanFigure(long total)
     {
-        HomeCleanValue.Text = total > 0 ? CleanScan.Format(total) : "";
+        HomeCleanValue.Text = total > 0 ? CleanScan.Format(total) : "None";
         HomeCleanText.Text = total >= WorthCleaning ? "Safe to clear, from Windows and your apps" : total > 0 ? "A little to clear, nothing urgent" : "Nothing to clean right now";
         Highlight(HomeCleanTile, total >= WorthCleaning);
-        HomeCleanMark.Level = CleanLevel(total);
         Tab("cleaner", total > 0 ? CleanScan.Format(total) + " to clean" : "Nothing to clean", CleanLevel(total));
         ShowLookNote();
     }
@@ -75,11 +120,11 @@ public partial class MainWindow
         if (n is { } fresh && fresh != _settings.LastDriverCount && !CheckMode) { _settings.LastDriverCount = fresh; _settings.Save(); }
         if (n == null && _settings.LastDriverCount >= 0) n = _settings.LastDriverCount;
         var scanning = _driversPage?.Scanning == true;
-        HomeDrvValue.Text = n == null ? "Check" : n == 0 ? "" : n == 1 ? "1 update" : $"{n} updates";
+        HomeDrvValue.Text = n == null ? "Check" : n == 0 ? "Up to date" : n == 1 ? "1 update" : $"{n} updates";
         HomeDrvText.Text = scanning ? "Looking for newer drivers now" : n == null ? "Not checked yet. It takes about a minute." : n == 0 ? "Up to date" : "Newer drivers from the maker";
         Highlight(HomeDrvTile, n > 0);
-        HomeDrvMark.Level = n == 0 && !scanning ? 1 : -1;   // a full ring when every driver is up to date
-        Tab("drivers", scanning ? "Checking" : n == null ? "Not checked" : n == 0 ? "Up to date" : n == 1 ? "1 update" : $"{n} updates", HomeDrvMark.Level);
+        var full = n == 0 && !scanning ? 1 : -1;   // a full ring when every driver is up to date
+        Tab("drivers", scanning ? "Checking" : n == null ? "Not checked" : n == 0 ? "Up to date" : n == 1 ? "1 update" : $"{n} updates", full);
         ShowLookNote();
     }
 
@@ -93,12 +138,13 @@ public partial class MainWindow
         }
         var a = _startupPage?.Added ?? (_settings.LastBootMs, _settings.LastBootSlow, _settings.LastBootOn);
         if (a.Ms < 0) return;
-        HomeBootValue.Text = a.On == 0 || a.Ms <= 0 ? "" : a.Ms >= 1000 ? $"{a.Ms / 1000.0:0.0} s" : $"{a.Ms} ms";
+        var added = a.On == 0 || a.Ms <= 0 ? "" : a.Ms >= 1000 ? $"{a.Ms / 1000.0:0.0} s" : $"{a.Ms} ms";
+        HomeBootValue.Text = added != "" ? added : a.On == 0 ? "None" : Words.Count(a.On, "app");
         HomeBootText.Text = a.Slow > 0 ? (a.Slow == 1 ? "1 app slows" : $"{a.Slow} apps slow") + " down the start of Windows"
                           : a.On == 0 ? "Nothing opens with Windows" : Words.Count(a.On, "app") + " open with Windows";
         Highlight(HomeBootTile, a.Slow > 0);
-        HomeBootMark.Level = a.On == 0 || a.Ms <= 0 ? 0 : Math.Clamp(a.Ms / 15000.0, 0.08, 1);   // a full meter at 15 seconds added
-        Tab("startup", a.On == 0 ? "None" : HomeBootValue.Text != "" ? HomeBootValue.Text + " added" : Words.Count(a.On, "app"), HomeBootMark.Level);
+        var meter = a.On == 0 || a.Ms <= 0 ? 0 : Math.Clamp(a.Ms / 15000.0, 0.08, 1);   // a full meter at 15 seconds added
+        Tab("startup", a.On == 0 ? "None" : added != "" ? added + " added" : Words.Count(a.On, "app"), meter);
         ShowLookNote();
     }
 
@@ -133,10 +179,8 @@ public partial class MainWindow
         var has = newest is { } t0 && t0 != DateTime.MinValue;
         var when = has ? newest!.Value.ToLocalTime() : default;
         Tab("restore", has ? "Newest " + Ago(when) : "None yet", -1);
-        // the Dashboard's line: a ring that empties as the newest point gets older
-        HomeRestoreMark.Level = has ? Math.Clamp(1 - (DateTime.Now - when).TotalDays / 30, 0.04, 1) : -1;
         HomeRestoreText.Text = has ? "Newest made " + Ago(when) : "None yet. Make one before big changes.";
-        HomeRestoreValue.Text = has ? "" : "Create";
+        HomeRestoreValue.Text = has ? Ago(when) is var ago && ago.Length > 0 ? char.ToUpper(ago[0]) + ago[1..] : "" : "None yet";
     }
 
     static string Ago(DateTime t)
@@ -154,10 +198,10 @@ public partial class MainWindow
     /// <summary>A line on the Dashboard whose icon sits in the accent has something to do.</summary>
     void Highlight(System.Windows.Controls.Border tile, bool on) => tile.Style = (Style)FindResource(on ? "DashTileAccent" : "DashTile");
 
-    /// <summary>The note beside "Worth a look": how many of its lines want attention.</summary>
+    /// <summary>The maintenance summary: how many of its lines want attention.</summary>
     void ShowLookNote()
     {
         var n = new[] { HomeCleanTile, HomeDrvTile, HomeBootTile }.Count(t => ReferenceEquals(t.Style, FindResource("DashTileAccent")));
-        HomeLookNote.Text = n == 0 ? "Nothing urgent" : n == 1 ? "One thing to look at" : $"{Words.Number(n)} things to look at";
+        HomeLookNote.Text = n == 0 ? "" : n == 1 ? "1 item to review" : $"{n} items to review";
     }
 }

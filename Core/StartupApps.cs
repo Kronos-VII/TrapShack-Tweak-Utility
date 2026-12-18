@@ -22,6 +22,11 @@ public sealed class StartupEntry
     internal RegistryKey ApprovedRoot { get; init; } = Registry.CurrentUser;
     internal string ApprovedSub { get; init; } = "";
     internal string ApprovedName { get; init; } = "";
+
+    /// <summary>The same entry in the same state, as far as anything on the page shows or does.</summary>
+    public bool SameAs(StartupEntry o) =>
+        (Name, Command, Where, FilePath, Publisher, Enabled, DelayMs) == (o.Name, o.Command, o.Where, o.FilePath, o.Publisher, o.Enabled, o.DelayMs)
+        && (ApprovedRoot.Name, ApprovedSub, ApprovedName) == (o.ApprovedRoot.Name, o.ApprovedSub, o.ApprovedName);
 }
 
 /// <summary>

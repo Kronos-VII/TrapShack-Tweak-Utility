@@ -188,9 +188,8 @@ public sealed class PairCardVM : Notify
     public bool Matches(string q) => q.Length == 0 || Title.Contains(q, StringComparison.OrdinalIgnoreCase) || X64.Matches(q);
 }
 
-public sealed class AppSectionVM : Notify, IPackCount
+public sealed class AppSectionVM : Notify
 {
-    public int PackCount => Items.Count;
     string _counter = "";
     public string Title { get; init; } = "";
     public List<object> Items { get; init; } = new();

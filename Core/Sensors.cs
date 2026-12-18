@@ -2,7 +2,8 @@ using LibreHardwareMonitor.Hardware;
 
 namespace TrapShack.Core;
 
-public sealed record SensorReading(string Label, string Value, bool Hot, double Pct = -1);
+/// <param name="Exact">A temperature before rounding, for the live graph.</param>
+public sealed record SensorReading(string Label, string Value, bool Hot, double Pct = -1, double? Exact = null);
 
 /// <summary>
 /// Live temperatures, clocks and load through LibreHardwareMonitor. Its CPU access uses the PawnIO driver, which is loaded on demand;
@@ -73,7 +74,7 @@ public sealed class Sensors : IDisposable
                       ?? temps.FirstOrDefault()
                     : temps.FirstOrDefault(x => x.Name == "GPU Core") ?? temps.FirstOrDefault(x => x.Name.Contains("Core"))
                       ?? temps.FirstOrDefault();
-                if (main != null) list.Add(new($"{tag} temperature", $"{main.Value:0} °C", main.Value >= (isCpu ? 85 : 83)));
+                if (main != null) list.Add(new($"{tag} temperature", $"{main.Value:0} °C", main.Value >= (isCpu ? 85 : 83), Exact: main.Value));
 
                 var load = all.FirstOrDefault(x => x.SensorType == SensorType.Load && (x.Name == "CPU Total" || x.Name == "GPU Core"));
                 if (load?.Value != null) list.Add(new($"{tag} load", $"{load.Value:0} %", false, load.Value.Value));

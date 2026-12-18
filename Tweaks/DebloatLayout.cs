@@ -20,10 +20,10 @@ public static partial class Catalog
         {
             "ai.copilot", "ai.copilot-app", "ai.recall-policy", "ai.recall-feature", "rd.click-to-do", "rd.ai-service", "ai.hide-settings-page", "rd.chrome-ai",
         }),
-        ("Start menu & search", "\uE721", new[] { "rd.bing-search", "clean.store-search", "extra.revert-start-menu" }),
+        ("Start menu & search", "\uE71D", new[] { "rd.bing-search", "clean.store-search", "extra.revert-start-menu" }),
         ("Taskbar", "\uE75B", new[] { "clean.widgets", "rd.hide-chat", "rd.resume", "essential.end-task" }),
         ("File Explorer", "\uEC50", new[] { "custom.file-ext", "extra.explorer-autodiscovery", "essential.hide-home", "advanced.hide-gallery" }),
-        ("System", "\uE770", new[]
+        ("System", "gpu", new[]
         {
             "extra.services", "essential.hibernation", "rd.standby-network", "clean.bitlocker", "extra.tweakswpbt",
             "perf.svchost-split", "perf.search-indexing", "perf.visual-effects", "advanced.notification-center", "advanced.utc-clock",

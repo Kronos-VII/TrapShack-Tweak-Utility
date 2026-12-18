@@ -9,9 +9,9 @@
         TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" UseLayoutRounding="True" SnapsToDevicePixels="True">
     <!-- a clean pop-up terminal: only opens while a tool runs, closes when you're done reading -->
     <Grid Margin="18">
-        <Border CornerRadius="12" Background="#09090C">
+        <Border CornerRadius="12" Background="{StaticResource ConsoleSurface}">
             <Border.Effect>
-                <DropShadowEffect BlurRadius="28" ShadowDepth="6" Opacity="0.6" Color="Black"/>
+                <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.3" Color="Black"/>
             </Border.Effect>
         </Border>
         <ui:TerminalView x:Name="Term"/>

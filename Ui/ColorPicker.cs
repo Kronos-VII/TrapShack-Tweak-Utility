@@ -1,11 +1,13 @@
 using System.Windows;
+using System.Windows.Automation;
+using System.Windows.Automation.Peers;
+using System.Windows.Automation.Provider;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 
 namespace TrapShack.Ui;
 
-/// <summary>Shared colour state for the wheel and its brightness bar.</summary>
+/// <summary>The colour being picked, shared by the three bars.</summary>
 public sealed class HsvState
 {
     public double H { get; set; }
@@ -15,134 +17,149 @@ public sealed class HsvState
     public void Set(Color c) { var (h, s, v) = AccentTheme.ToHsv(c); if (s > 0.001 || v < 0.001) H = h; S = s; V = v; }
 }
 
-/// <summary>A round hue and saturation picker. Click or drag anywhere on the wheel.</summary>
-public sealed class ColorWheel : FrameworkElement
+/// <summary>What a bar changes.</summary>
+public enum ColorPart { Hue, Richness, Brightness }
+
+/// <summary>
+/// One bar of the colour picker: a row of slanted pieces, cut like the letters of the logo, each in the colour you would
+/// get there. Click, drag, or use the arrow keys.
+/// </summary>
+public sealed class ColorBar : FrameworkElement
 {
+    const double Pitch = 15, Space = 3, Lean = 0.31;   // the logo's letters lean 31 to the side for every 100 down
+    const double Darkest = 0.05;                       // never fully black: the app would vanish
+
+    public ColorPart Part { get; set; }
     public HsvState State { get; set; } = new();
-    public event Action? Picking;     // while dragging
-    public event Action? Picked;      // mouse released
+    /// <summary>While the colour is changing, and once when it has been chosen.</summary>
+    public event Action? Picking, Picked;
+    bool _drag, _keyed;
 
-    WriteableBitmap? _bmp;
-    double _bmpV = -1;
-    const int Px = 256;
-    bool _drag;
-
-    public ColorWheel() { Cursor = Cursors.Cross; SnapsToDevicePixels = false; }
+    public ColorBar()
+    {
+        Cursor = Cursors.Hand; Height = 38; Focusable = true;
+        SetResourceReference(FocusVisualStyleProperty, "FocusRing");
+    }
 
     public void Redraw() => InvalidateVisual();
 
-    void EnsureBitmap()
+    /// <summary>Where the bar stands, 0 to 1.</summary>
+    internal double Value
     {
-        if (_bmp != null && Math.Abs(_bmpV - State.V) < 0.002) return;
-        _bmp ??= new WriteableBitmap(Px, Px, 96, 96, PixelFormats.Pbgra32, null);
-        var buf = new byte[Px * Px * 4];
-        double r = Px / 2.0;
-        for (var y = 0; y < Px; y++)
-            for (var x = 0; x < Px; x++)
-            {
-                double dx = (x + 0.5 - r) / r, dy = (y + 0.5 - r) / r;
-                var dist = Math.Sqrt(dx * dx + dy * dy);
-                var i = (y * Px + x) * 4;
-                if (dist > 1.0) continue;
-                var hue = Math.Atan2(dy, dx) * 180 / Math.PI;
-                var c = AccentTheme.FromHsv(hue, dist, State.V);
-                var edge = (1.0 - dist) * r;                    // pixels from the rim: soften the last pixel
-                var a = (byte)(edge >= 1 ? 255 : Math.Max(0, edge) * 255);
-                // premultiplied alpha
-                buf[i] = (byte)(c.B * a / 255); buf[i + 1] = (byte)(c.G * a / 255); buf[i + 2] = (byte)(c.R * a / 255); buf[i + 3] = a;
-            }
-        _bmp.WritePixels(new Int32Rect(0, 0, Px, Px), buf, Px * 4, 0);
-        _bmpV = State.V;
+        get => Part switch { ColorPart.Hue => State.H / 360, ColorPart.Richness => State.S, _ => State.V };
+        set
+        {
+            value = Math.Clamp(value, 0, 1);
+            if (Part == ColorPart.Hue) State.H = Math.Min(359.5, value * 360);
+            else if (Part == ColorPart.Richness) State.S = value;
+            else State.V = Math.Max(Darkest, value);
+            InvalidateVisual();
+            Picking?.Invoke();
+        }
     }
+
+    internal void Choose() => Picked?.Invoke();
+
+    /// <summary>The colour at a point of the bar, with the other two parts left as they are.</summary>
+    Color At(double v) => Part switch
+    {
+        ColorPart.Hue => AccentTheme.FromHsv(v * 359.5, 0.86, 0.94),
+        ColorPart.Richness => AccentTheme.FromHsv(State.H, v, Math.Max(0.45, State.V)),
+        _ => AccentTheme.FromHsv(State.H, State.S, Math.Max(Darkest, v)),
+    };
+
+    static Geometry Slanted(double x, double top, double width, double height)
+    {
+        var lean = height * Lean;
+        var g = new StreamGeometry();
+        using (var c = g.Open())
+        {
+            c.BeginFigure(new Point(x + lean, top), true, true);
+            c.PolyLineTo(new[] { new Point(x + lean + width, top), new Point(x + width, top + height), new Point(x, top + height) }, true, true);
+        }
+        g.Freeze();
+        return g;
+    }
+
+    const double TrackHeight = 24, HandleWidth = 14;
+    double Room => Math.Max(1, ActualWidth - TrackHeight * Lean - HandleWidth);
 
     protected override void OnRender(DrawingContext dc)
     {
-        var d = Math.Min(ActualWidth, ActualHeight);
-        if (d < 8) return;
-        EnsureBitmap();
-        var ox = (ActualWidth - d) / 2; var oy = (ActualHeight - d) / 2;
-        RenderOptions.SetBitmapScalingMode(this, BitmapScalingMode.HighQuality);
-        dc.DrawImage(_bmp, new Rect(ox, oy, d, d));
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(0x55, 255, 255, 255)), 1), new Point(ox + d / 2, oy + d / 2), d / 2 - 0.5, d / 2 - 0.5);
+        double w = ActualWidth, h = ActualHeight;
+        if (w < 60) return;
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));   // the gaps answer the mouse too
+        var count = Math.Max(8, (int)((w - TrackHeight * Lean + Space) / Pitch));
+        var piece = (w - TrackHeight * Lean + Space) / count;
+        var top = (h - TrackHeight) / 2;
+        for (var i = 0; i < count; i++)
+        {
+            var fill = new SolidColorBrush(At((double)i / (count - 1)));
+            fill.Freeze();
+            dc.DrawGeometry(fill, null, Slanted(i * piece, top, piece - Space, TrackHeight));
+        }
 
-        // marker
-        var ang = State.H * Math.PI / 180;
-        var p = new Point(ox + d / 2 + Math.Cos(ang) * State.S * d / 2, oy + d / 2 + Math.Sin(ang) * State.S * d / 2);
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), 4), p, 9, 9);
-        dc.DrawEllipse(new SolidColorBrush(State.Color), new Pen(Brushes.White, 2.5), p, 9, 9);
+        // the handle: a taller piece in the colour that is set now, with a dark gap and a light edge, so it stands out on any colour
+        const double tall = 34;
+        var x = Value * Room + TrackHeight * Lean / 2 - tall * Lean / 2;
+        var shape = Slanted(x, (h - tall) / 2, HandleWidth, tall);
+        dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(0xD0, 0, 0, 0)), 7) { LineJoin = PenLineJoin.Round }, shape);
+        dc.DrawGeometry(new SolidColorBrush(Part == ColorPart.Hue ? At(Value) : State.Color), new Pen(Brushes.White, 2.5) { LineJoin = PenLineJoin.Round }, shape);
     }
 
+    // ---------------------------------------------------------------------------------- mouse and keyboard
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
-        _drag = true; CaptureMouse(); Pick(e.GetPosition(this)); e.Handled = true;
+        Focus(); _drag = true; CaptureMouse(); Pick(e); e.Handled = true;
     }
 
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        if (_drag) Pick(e.GetPosition(this));
-    }
+    protected override void OnMouseMove(MouseEventArgs e) { if (_drag) Pick(e); }
 
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
-    {
-        if (!_drag) return;
-        _drag = false; ReleaseMouseCapture(); Picked?.Invoke();
-    }
+    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e) => ReleaseMouseCapture();
 
-    void Pick(Point pt)
-    {
-        var d = Math.Min(ActualWidth, ActualHeight);
-        double dx = pt.X - ActualWidth / 2, dy = pt.Y - ActualHeight / 2;
-        State.S = Math.Min(1, Math.Sqrt(dx * dx + dy * dy) / (d / 2));
-        State.H = (Math.Atan2(dy, dx) * 180 / Math.PI + 360) % 360;
-        InvalidateVisual();
-        Picking?.Invoke();
-    }
-}
-
-/// <summary>A horizontal bar for brightness: dark on the left, the full colour on the right.</summary>
-public sealed class BrightnessBar : FrameworkElement
-{
-    public HsvState State { get; set; } = new();
-    public event Action? Picking;
-    public event Action? Picked;
-    bool _drag;
-
-    public BrightnessBar() { Cursor = Cursors.Hand; Height = 26; }
-
-    public void Redraw() => InvalidateVisual();
-
-    protected override void OnRender(DrawingContext dc)
-    {
-        var w = ActualWidth; var h = ActualHeight;
-        if (w < 20) return;
-        var track = new Rect(0, h / 2 - 7, w, 14);
-        var grad = new LinearGradientBrush(Colors.Black, AccentTheme.FromHsv(State.H, State.S, 1), 0);
-        dc.DrawRoundedRectangle(grad, new Pen(new SolidColorBrush(Color.FromArgb(0x44, 255, 255, 255)), 1), track, 7, 7);
-        var x = 8 + State.V * (w - 16);
-        dc.DrawEllipse(null, new Pen(new SolidColorBrush(Color.FromArgb(0x99, 0, 0, 0)), 4), new Point(x, h / 2), 10, 10);
-        dc.DrawEllipse(new SolidColorBrush(State.Color), new Pen(Brushes.White, 2.5), new Point(x, h / 2), 10, 10);
-    }
-
-    protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
-    {
-        _drag = true; CaptureMouse(); Pick(e.GetPosition(this)); e.Handled = true;
-    }
-
-    protected override void OnMouseMove(MouseEventArgs e)
-    {
-        if (_drag) Pick(e.GetPosition(this));
-    }
-
-    protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+    protected override void OnLostMouseCapture(MouseEventArgs e)
     {
         if (!_drag) return;
-        _drag = false; ReleaseMouseCapture(); Picked?.Invoke();
+        _drag = false;
+        Choose();
     }
 
-    void Pick(Point pt)
+    void Pick(MouseEventArgs e) => Value = (e.GetPosition(this).X - (TrackHeight * Lean + HandleWidth) / 2) / Room;
+
+    protected override void OnKeyDown(KeyEventArgs e)
     {
-        State.V = Math.Clamp((pt.X - 8) / Math.Max(1, ActualWidth - 16), 0.05, 1);   // never fully black: the app would vanish
-        InvalidateVisual();
-        Picking?.Invoke();
+        double? to = e.Key switch
+        {
+            Key.Left or Key.Down => Value - 0.01,
+            Key.Right or Key.Up => Value + 0.01,
+            Key.PageDown => Value - 0.1,
+            Key.PageUp => Value + 0.1,
+            Key.Home => 0,
+            Key.End => 1,
+            _ => null,
+        };
+        if (to is not { } v) return;
+        Value = v; _keyed = true; e.Handled = true;
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e) => Finish();
+    protected override void OnLostKeyboardFocus(KeyboardFocusChangedEventArgs e) => Finish();
+    void Finish() { if (_keyed) { _keyed = false; Choose(); } }
+
+    // ---------------------------------------------------------------------------------- screen readers
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    sealed class Peer(ColorBar bar) : FrameworkElementAutomationPeer(bar), IRangeValueProvider
+    {
+        protected override AutomationControlType GetAutomationControlTypeCore() => AutomationControlType.Slider;
+        protected override string GetClassNameCore() => nameof(ColorBar);
+        public override object? GetPattern(PatternInterface pattern) => pattern == PatternInterface.RangeValue ? this : base.GetPattern(pattern);
+        public double Value => Math.Round(bar.Value * 100);
+        public bool IsReadOnly => false;
+        public double Minimum => 0;
+        public double Maximum => 100;
+        public double SmallChange => 1;
+        public double LargeChange => 10;
+        public void SetValue(double value) { if (!bar.IsEnabled) throw new ElementNotEnabledException(); bar.Value = value / 100; bar.Choose(); }
     }
 }

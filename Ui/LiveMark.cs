@@ -16,6 +16,9 @@ public sealed class LiveMark : FrameworkElement
 {
     static FrameworkPropertyMetadata Draw(object v) => new(v, FrameworkPropertyMetadataOptions.AffectsRender);
 
+    static readonly DependencyProperty ShownProperty = DependencyProperty.Register("Shown", typeof(double), typeof(LiveMark), Draw(-1.0));
+    static readonly DependencyProperty Shown2Property = DependencyProperty.Register("Shown2", typeof(double), typeof(LiveMark), Draw(-1.0));
+
     public static readonly DependencyProperty KindProperty = DependencyProperty.Register(nameof(Kind), typeof(string), typeof(LiveMark), Draw("ring"));
     /// <summary>0 to 1; below 0 means there is no figure, so only the icon (or an empty meter) shows.</summary>
     public static readonly DependencyProperty LevelProperty = DependencyProperty.Register(nameof(Level), typeof(double), typeof(LiveMark),
@@ -34,9 +37,6 @@ public sealed class LiveMark : FrameworkElement
     public static readonly DependencyProperty ForegroundProperty = TextElement.ForegroundProperty.AddOwner(typeof(LiveMark),
         new FrameworkPropertyMetadata(Brushes.White, FrameworkPropertyMetadataOptions.Inherits | FrameworkPropertyMetadataOptions.AffectsRender));
 
-    static readonly DependencyProperty ShownProperty = DependencyProperty.Register("Shown", typeof(double), typeof(LiveMark), Draw(-1.0));
-    static readonly DependencyProperty Shown2Property = DependencyProperty.Register("Shown2", typeof(double), typeof(LiveMark), Draw(-1.0));
-
     public string Kind { get => (string)GetValue(KindProperty); set => SetValue(KindProperty, value); }
     public double Level { get => (double)GetValue(LevelProperty); set => SetValue(LevelProperty, value); }
     public double Level2 { get => (double)GetValue(Level2Property); set => SetValue(Level2Property, value); }
@@ -48,11 +48,9 @@ public sealed class LiveMark : FrameworkElement
     public Brush Track { get => (Brush)GetValue(TrackProperty); set => SetValue(TrackProperty, value); }
     public Brush Foreground { get => (Brush)GetValue(ForegroundProperty); set => SetValue(ForegroundProperty, value); }
 
-    static readonly FontFamily Icons = new("Segoe Fluent Icons, Segoe MDL2 Assets");
-
     public LiveMark()
     {
-        SetResourceReference(FillProperty, "AccentHotBrush");
+        SetResourceReference(FillProperty, "AccentBrush");
         SetResourceReference(TrackProperty, "TrackBrush");
         IsHitTestVisible = false;
     }
@@ -136,12 +134,7 @@ public sealed class LiveMark : FrameworkElement
                 dc.DrawGeometry(null, pen, g);
             }
         }
-        if (!string.IsNullOrEmpty(Glyph))
-        {
-            var t = new FormattedText(Glyph, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, new Typeface(Icons, FontStyles.Normal, FontWeights.Normal, FontStretches.Normal),
-                                      GlyphSize, Foreground, VisualTreeHelper.GetDpi(this).PixelsPerDip);
-            dc.DrawText(t, new Point(c.X - t.WidthIncludingTrailingWhitespace / 2, c.Y - t.Height / 2));
-        }
+        if (!string.IsNullOrEmpty(Glyph)) SectionIcon.Draw(dc, Glyph, Foreground, c, Level < 0 && !Outline ? GlyphSize * 1.5 : GlyphSize);   // with no ring round it the icon can be larger
     }
 
     /// <summary>Four rising bars; as many light up as the figure reaches.</summary>

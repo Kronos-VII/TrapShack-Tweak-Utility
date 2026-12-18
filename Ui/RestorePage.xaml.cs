@@ -71,6 +71,7 @@ public partial class RestorePage : UserControl
         _view = r.Key;
         Show();
         Scroller.ScrollToTop();
+        Fx.Appear(Scroller);
     }
     public void Init(IPageHost host) => _host = host;
 

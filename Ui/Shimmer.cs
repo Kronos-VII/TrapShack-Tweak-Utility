@@ -6,7 +6,7 @@ namespace TrapShack.Ui;
 
 /// <summary>
 /// What a list shows while it loads: soft empty cards with a light passing over them. The light only moves while the
-/// element is on screen and the animated effects are on.
+/// element is on screen.
 /// </summary>
 public sealed class Shimmer : FrameworkElement
 {
@@ -25,7 +25,7 @@ public sealed class Shimmer : FrameworkElement
     {
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible && Fx.On)
+            if (IsVisible)
                 BeginAnimation(AtProperty, new DoubleAnimation(-0.4, 1.4, TimeSpan.FromSeconds(1.5)) { RepeatBehavior = RepeatBehavior.Forever });
             else BeginAnimation(AtProperty, null);   // a hidden endless animation still costs frames
         };
@@ -56,7 +56,7 @@ public sealed class Shimmer : FrameworkElement
             for (var c = 0; c < cols; c++)
             {
                 double x = c * (cell + Gap), y = r * (RowHeight + Gap), top = RowHeight > 200 ? y + 24 : y + (RowHeight - icon) / 2, pad = Bare ? 12 : 18;
-                if (!Bare) dc.DrawRoundedRectangle(card, edge, new Rect(x + 0.5, y + 0.5, cell - 1, RowHeight - 1), 20, 20);
+                if (!Bare) dc.DrawRoundedRectangle(card, edge, new Rect(x + 0.5, y + 0.5, cell - 1, RowHeight - 1), 11, 11);
                 dc.DrawRoundedRectangle(light, null, new Rect(x + pad, top, icon, icon), icon * 0.32, icon * 0.32);
                 var left = x + pad + icon + 14;
                 var room = Math.Max(10, x + cell - left - pad);

@@ -9,10 +9,11 @@ namespace TrapShack.Ui;
 /// </summary>
 public static class AccentTheme
 {
+    /// <summary>The quick colours: each one clearly different from the next.</summary>
     public static readonly (string Name, string Hex)[] Swatches =
     {
-        ("Red", "#D3121F"), ("Bright red", "#FF2A40"), ("Crimson", "#C8102E"), ("Orange", "#F97316"), ("Amber", "#F5A524"),
-        ("Green", "#22C55E"), ("Teal", "#14B8A6"), ("Blue", "#3B82F6"), ("Violet", "#8B5CF6"), ("Pink", "#EC4899"),
+        ("Red", Core.Settings.DefaultAccent), ("Orange", "#F97316"), ("Gold", "#F2B90F"), ("Green", "#22C55E"), ("Cyan", "#0EB5D6"),
+        ("Blue", "#3B82F6"), ("Violet", "#8B5CF6"), ("Pink", "#EC4899"), ("Silver", "#B4B9C4"),
     };
 
     public static bool TryParse(string? hex, out Color color)
@@ -59,7 +60,28 @@ public static class AccentTheme
     }
 
     // ------------------------------------------------------------------------------------------ apply
-    static double Lum(Color c) => (0.2126 * c.R + 0.7152 * c.G + 0.0722 * c.B) / 255.0;
+    static double Lum(Color c)
+    {
+        static double Linear(double channel)
+        {
+            double x = channel / 255;
+            return x <= 0.04045 ? x / 12.92 : Math.Pow((x + 0.055) / 1.055, 2.4);
+        }
+        return 0.2126 * Linear(c.R) + 0.7152 * Linear(c.G) + 0.0722 * Linear(c.B);
+    }
+
+    // Maintain readable labels even with user-defined accents near black or white.
+    static Color VisibleColor(Color accent, bool light, bool text = false)
+    {
+        var target = light ? Colors.Black : Colors.White;
+        for (int i = 0; i < 20; i++)
+        {
+            var candidate = Mix(target, accent, i / 20.0);
+            if (light ? Lum(candidate) <= (text ? 0.095 : 0.19)
+                      : Lum(candidate) >= (text ? 0.235 : 0.14)) return candidate;
+        }
+        return target;
+    }
 
     static Color Mix(Color over, Color under, double amount) => Color.FromRgb(
         (byte)(under.R + (over.R - under.R) * amount),
@@ -95,24 +117,27 @@ public static class AccentTheme
     }
 
     /// <summary>The accent last applied, so switching between the dark and light themes can redo the tints.</summary>
-    public static Color Current { get; private set; } = Color.FromRgb(0xD3, 0x12, 0x1F);
+    public static Color Current { get; private set; } = (Color)ColorConverter.ConvertFromString(Core.Settings.DefaultAccent);
 
     public static void Apply(Color c)
     {
         Current = c;
         var res = Application.Current.Resources;
         var light = ThemeMode.IsLight;
-        // on the light theme, accent text is a shade darker so it stays readable on grey
-        var hot = light ? Mix(c, Colors.Black, 0.82) : Brighter(c);
-        var page = light ? ThemeMode.Map(Color.FromRgb(0x0D, 0x0D, 0x0F)) : Color.FromRgb(0x0D, 0x0D, 0x0F);
+        // Keep the picker and saved hex exact. Adjust the rendered shade only
+        // when controls would disappear against the active theme.
+        c = VisibleColor(c, light);
+        var hot = VisibleColor(light ? Mix(c, Colors.Black, 0.82) : Brighter(c), light, text: true);
+        var page = light ? ThemeMode.Map(Color.FromRgb(0x08, 0x08, 0x08)) : Color.FromRgb(0x08, 0x08, 0x08);
 
         Put(res, "AccentColor", c);
         Put(res, "AccentHotColor", hot);
         Brush(res, "AccentBrush", c);
         Brush(res, "AccentHotBrush", hot);
         // the terminal is dark in both themes, so its accent is always the bright version
-        Put(res, "TermAccentColor", Lighten(c, 0.28));
-        Brush(res, "TermAccentBrush", Lighten(c, 0.28));
+        var terminal = VisibleColor(Lighten(Current, 0.28), light: false, text: true);
+        Put(res, "TermAccentColor", terminal);
+        Brush(res, "TermAccentBrush", terminal);
         Put(res, "TermDeepColor", Mix(c, Color.FromRgb(0x09, 0x09, 0x0C), 0.14));
         Brush(res, "AccentSoftBrush", Color.FromArgb(0x33, c.R, c.G, c.B));
         Brush(res, "AccentEdgeBrush", Color.FromArgb(0x66, c.R, c.G, c.B));
@@ -121,28 +146,54 @@ public static class AccentTheme
 
         // Dark tints of the accent: page glow, selected rows, borders of popups and hovered cards.
         Put(res, "AccentGlowFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
-        Put(res, "AccentHazeColor", Color.FromArgb(light ? (byte)0x0B : (byte)0x16, c.R, c.G, c.B));
+        Put(res, "AccentHazeColor", Color.FromArgb(light ? (byte)0x09 : (byte)0x0E, c.R, c.G, c.B));
         Put(res, "AccentHazeFadeColor", Color.FromArgb(0x00, c.R, c.G, c.B));
         Brush(res, "AccentPanelBorderBrush", Mix(c, page, 0.30));
         Brush(res, "AccentHoverBorderBrush", Mix(c, page, 0.45));
 
         // Text and ticks that sit ON the accent: white, unless the accent is so light that white would vanish.
-        Brush(res, "OnAccentBrush", Lum(c) > 0.62 ? Color.FromRgb(0x10, 0x10, 0x14) : Colors.White);
+        Brush(res, "OnAccentBrush", Lum(c) > 0.179 ? Colors.Black : Colors.White);
 
-        // ---- the glass finish: lit edges, see-through surfaces, glossy accent buttons and bars
+        // ---- shared surface and control palette
         static Color W(double a) => Color.FromArgb((byte)(a * 255), 0xFF, 0xFF, 0xFF);
         static Color K(double a) => Color.FromArgb((byte)(a * 255), 0x10, 0x10, 0x18);
         Color Acc(double a) => Color.FromArgb((byte)(a * 255), c.R, c.G, c.B);
         res["ShadowStrength"] = light ? 0.28 : 1.0;   // a grey page needs far less shadow than a black one
         // one solid surface and one hairline for every box, menu and list, so no two ever look like a different grey
         static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
-        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x16, 0x16, 0x1A);
-        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1E, 0x1E, 0x24);
-        var edge = Colors.Transparent;   // cards are flat: they stand apart from the page by their fill alone
+        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x0F, 0x0F, 0x0F);
+        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1B, 0x1B, 0x1C);
+        var edge = light ? K(0.12) : Rgb(0x2A, 0x2A, 0x2B);
         Brush(res, "CardFillBrush", surface);
+        // lit from above: a card, a setting's row, and whatever is chosen (a dark wash of the accent)
+        Point top = new(0, 0), down = new(0, 1);
+        Gradient(res, "DashboardSurfaceBrush", top, down, (light ? Rgb(0xFA, 0xFA, 0xFB) : Rgb(0x11, 0x11, 0x11), 0), (light ? surface : Rgb(0x0A, 0x0A, 0x0A), 1));
+        Gradient(res, "RowFillBrush", top, down, (light ? Rgb(0xFA, 0xFA, 0xFB) : Rgb(0x18, 0x18, 0x18), 0), (light ? surface : Rgb(0x13, 0x13, 0x13), 1));
+        Gradient(res, "SelectedSurfaceBrush", top, down, (Mix(c, surface, light ? 0.16 : 0.27), 0), (Mix(c, surface, light ? 0.06 : 0.07), 1));
+        Gradient(res, "HwEdgeBrush", top, down, (c, 0), (c, 0.6), (Mix(c, surface, 0.45), 1));
+        Gradient(res, "HwGlowBrush", new Point(0, 0), new Point(1, 0), (Acc(light ? 0.08 : 0.11), 0), (Acc(0), 1));
+        Brush(res, "ListCardFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x11, 0x11, 0x11));
+        Brush(res, "QuietEdgeBrush", light ? K(0.09) : Rgb(0x1F, 0x1F, 0x20));
+        Brush(res, "SoftTextBrush", light ? Rgb(0x3C, 0x3C, 0x46) : Rgb(0xCF, 0xCF, 0xD2));   // descriptions: a step quieter than a title
+        Brush(res, "IconBrush", light ? Rgb(0x2C, 0x2C, 0x34) : Rgb(0xD6, 0xD6, 0xD8));
+        Brush(res, "SoftAccentBrush", light ? hot : Mix(c, Colors.White, 0.5));
+        // the lit tile glows in from its edges
+        var lit = new RadialGradientBrush { RadiusX = 0.75, RadiusY = 0.8 };
+        lit.GradientStops.Add(new GradientStop(Acc(0.07), 0));
+        lit.GradientStops.Add(new GradientStop(Acc(0.12), 0.55));
+        lit.GradientStops.Add(new GradientStop(Acc(0.42), 1));
+        lit.Freeze();
+        res["LitFillBrush"] = lit;
+        Brush(res, "OptimizedEdgeBrush", Acc(0.6));
+        Brush(res, "InsetFillBrush", light ? Rgb(0xEC, 0xEC, 0xEF) : Rgb(0x09, 0x09, 0x09));
+        Brush(res, "IconTileBrush", Mix(c, light ? surface : Rgb(0x12, 0x12, 0x12), light ? 0.09 : 0.115));
+        Brush(res, "IconTileEdgeBrush", Mix(c, light ? surface : Rgb(0x12, 0x12, 0x12), light ? 0.24 : 0.24));
+        Brush(res, "RecPillBrush", Mix(c, light ? surface : Rgb(0x12, 0x12, 0x12), light ? 0.14 : 0.20));
+        Brush(res, "BarTrackBrush", light ? K(0.14) : Rgb(0x30, 0x30, 0x30));
+        res["BackdropStrength"] = light ? 0.42 : 1.0;
         Brush(res, "CardEdgeBrush", edge);
         Brush(res, "CardHoverFillBrush", hover);
-        Brush(res, "PopupFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x17, 0x17, 0x1B));
+        Brush(res, "PopupFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x17, 0x17, 0x19));
         Brush(res, "PopupEdgeBrush", light ? K(0.14) : W(0.11));
         Color Line(double a) => light ? K(a * 1.3) : W(a);
         Gradient(res, "FadeRuleV", new Point(0, 0), new Point(0, 1), (Line(0), 0), (Line(0.075), 0.03), (Line(0.075), 0.97), (Line(0), 1));
@@ -150,23 +201,14 @@ public static class AccentTheme
         Brush(res, "PrimaryFillBrush", c);   // accent buttons, ticks and selected pills: one flat accent
         Gradient(res, "AccentBarBrush", new Point(0, 0), new Point(1, 0), (Mix(c, Colors.Black, light ? 0.85 : 0.65), 0), (Brighter(c), 1));
         Brush(res, "PrimaryEdgeBrush", Colors.Transparent);
-        Brush(res, "AccentPillBrush", Acc(0.12));
+        Brush(res, "AccentPillBrush", Acc(0.13));
         Brush(res, "AccentPillEdgeBrush", Acc(0.23));
 
-        // ---- the keys in the top bar: lit from above like glass, the open one washed with the accent from its graphic
-        var top = new Point(0, 0); var down = new Point(0, 1);
-        Gradient(res, "KeyFillBrush", top, down, light ? new[] { (Rgb(0xFD, 0xFD, 0xFE), 0.0), (Rgb(0xEE, 0xEE, 0xF1), 1.0) }
-                                                       : new[] { (Rgb(0x1D, 0x1D, 0x22), 0.0), (Rgb(0x13, 0x13, 0x17), 1.0) });
-        Gradient(res, "KeyHoverFillBrush", top, down, light ? new[] { (Rgb(0xFF, 0xFF, 0xFF), 0.0), (Rgb(0xF4, 0xF4, 0xF6), 1.0) }
-                                                            : new[] { (Rgb(0x25, 0x25, 0x2B), 0.0), (Rgb(0x18, 0x18, 0x1D), 1.0) });
-        Gradient(res, "KeyEdgeBrush", top, down, light ? new[] { (K(0.06), 0.0), (K(0.13), 1.0) }
-                                                       : new[] { (W(0.11), 0.0), (W(0.03), 1.0) });
-        Gradient(res, "KeyOnEdgeBrush", top, down, (Acc(light ? 0.55 : 0.7), 0.0), (Acc(light ? 0.35 : 0.4), 1.0));
-        var wash = new RadialGradientBrush { Center = new Point(0, 0.5), GradientOrigin = new Point(0, 0.5), RadiusX = 1.1, RadiusY = 1.5 };
-        wash.GradientStops.Add(new GradientStop(Acc(light ? 0.18 : 0.34), 0));
-        wash.GradientStops.Add(new GradientStop(Acc(0), 1));
-        wash.Freeze();
-        res["KeyWashBrush"] = wash;
+        Brush(res, "KeyFillBrush", surface);
+        Brush(res, "KeyHoverFillBrush", hover);
+        Brush(res, "KeyEdgeBrush", edge);
+        Brush(res, "KeyOnEdgeBrush", Acc(0.55));
+        Brush(res, "KeyWashBrush", Acc(0.08));
     }
 
     static void Gradient(ResourceDictionary res, string key, Point start, Point end, params (Color Color, double Offset)[] stops)

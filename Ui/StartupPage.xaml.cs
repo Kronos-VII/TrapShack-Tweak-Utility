@@ -53,7 +53,8 @@ public partial class StartupPage : UserControl
         try
         {
             var (items, boot) = await Task.Run(() => (StartupApps.Read(), StartupApps.LastBootTime()));
-            _all = items.Select(e => new StartupVM(e)).ToList();
+            var before = _all;
+            _all = items.Select(e => before.FirstOrDefault(v => v.E.SameAs(e)) ?? new StartupVM(e)).ToList();   // a program that hasn't changed keeps its row
             foreach (var vm in _all) if (vm.E.FilePath is { } fp && _icons.TryGetValue(fp, out var known)) vm.Icon = known;
             _bootText = boot is TimeSpan t ? $"{t.TotalSeconds:0.#} s" : "not recorded";
             Refresh();
@@ -98,6 +99,7 @@ public partial class StartupPage : UserControl
         if (Search.Text.Length > 0) { Search.Text = ""; return; }
         Refresh();
         Scroller.ScrollToTop();
+        Fx.Appear(Scroller);
     }
 
     void Refresh()
@@ -112,9 +114,9 @@ public partial class StartupPage : UserControl
                 ? v.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || v.Sub.Contains(q, StringComparison.OrdinalIgnoreCase)
                 : In(_view, v))
             .OrderByDescending(v => v.E.DelayMs).ThenByDescending(v => v.E.Enabled).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        Tiles.ItemsSource = shown;
+        if (Tiles.ItemsSource is not List<StartupVM> rows || !rows.SequenceEqual(shown)) Tiles.ItemsSource = shown;
         var view = Views.First(x => x.Key == _view);
-        PaneGlyph.Text = q.Length > 0 ? "\uE721" : view.Glyph;
+        PaneGlyph.Glyph = q.Length > 0 ? "\uE721" : view.Glyph;
         PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : view.Key;
         PaneDesc.Text = q.Length > 0 ? $"{shown.Count} program{(shown.Count == 1 ? "" : "s")} found" : view.Desc;
         Chapter.Total(ChapterBig, shown.Count, "program", "programs");

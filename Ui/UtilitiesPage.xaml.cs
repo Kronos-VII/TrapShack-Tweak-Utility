@@ -35,9 +35,8 @@ public sealed class WinToolVM
     public string Sub => Tool.Target.StartsWith("ms-settings:") || Tool.Target.EndsWith(":") ? "Opens in Settings" : "Opens " + Tool.Target;
 }
 
-public sealed class UtilSectionVM : IPackCount
+public sealed class UtilSectionVM
 {
-    public int PackCount => Tools.Count;
     public string Name { get; init; } = "";
     public string Glyph { get; init; } = "";
     public string Blurb { get; init; } = "";
@@ -113,21 +112,21 @@ public partial class UtilitiesPage : UserControl
         {
             rows.AddRange(_all.Where(t => t.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Desc.Contains(q, StringComparison.OrdinalIgnoreCase)));
             rows.AddRange(_winTools.Where(t => t.Name.Contains(q, StringComparison.OrdinalIgnoreCase)));
-            PaneGlyph.Text = "\uE721";
+            PaneGlyph.Glyph = "\uE721";
             PaneTitle.Text = $"Results for \u201c{q}\u201d";
             PaneDesc.Text = rows.Count == 0 ? "Nothing matches." : $"{rows.Count} tool{(rows.Count == 1 ? "" : "s")} found";
         }
         else if (_key == WinToolsKey)
         {
             rows.AddRange(_winTools);
-            PaneGlyph.Text = "\uE71D";
+            PaneGlyph.Glyph = "\uE71D";
             PaneTitle.Text = WinToolsKey;
             PaneDesc.Text = "Jump straight to the Windows tool you need";
         }
         else
         {
             var sct = _sections.FirstOrDefault(x => x.Name == _key);
-            if (sct != null) { rows.AddRange(sct.Tools); PaneGlyph.Text = sct.Glyph; PaneTitle.Text = sct.Name; PaneDesc.Text = sct.Blurb; }
+            if (sct != null) { rows.AddRange(sct.Tools); PaneGlyph.Glyph = sct.Glyph; PaneTitle.Text = sct.Name; PaneDesc.Text = sct.Blurb; }
         }
         Rows.ItemsSource = rows;
         Chapter.Total(ChapterBig, rows.Count, "tool", "tools");
@@ -142,6 +141,7 @@ public partial class UtilitiesPage : UserControl
         if (Search.Text.Length > 0) { Search.Text = ""; return; }
         Rebuild();
         Scroller.ScrollToTop();
+        Fx.Appear(Scroller);
     }
 
     void OnSearchChanged(object sender, TextChangedEventArgs e)

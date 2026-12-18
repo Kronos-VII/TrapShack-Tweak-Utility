@@ -19,6 +19,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        Ui.InfoBoxes.SetUp();
         CodeStartedAfter = (long)(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds;
         if (LayoutTest) { base.OnStartup(e); return; }
         // the second half of an update: puts the new version in place, without a window
@@ -70,6 +71,12 @@ public partial class App : Application
                 if (st.Accent.Equals("#E5213B", StringComparison.OrdinalIgnoreCase) || st.Accent.Equals("#C8102E", StringComparison.OrdinalIgnoreCase))
                     st.Accent = TrapShack.Core.Settings.DefaultAccent;
                 st.AccentRedUpdated = true;
+                st.Save();
+            }
+            if (!st.AccentRedUpdated2)
+            {
+                if (st.Accent.Equals("#D3121F", StringComparison.OrdinalIgnoreCase)) st.Accent = TrapShack.Core.Settings.DefaultAccent;
+                st.AccentRedUpdated2 = true;
                 st.Save();
             }
             TrapShack.Ui.AccentTheme.Apply(TrapShack.Ui.AccentTheme.TryParse(st.Accent, out var accent) ? accent : TrapShack.Ui.AccentTheme.Current);

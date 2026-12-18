@@ -9,7 +9,7 @@
     <AssemblyName>TrapShackTweakUtility</AssemblyName>
     <RootNamespace>TrapShack</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>1.5.20</Version>
+    <Version>1.5.21</Version>
     <Product>TrapShack Tweak Utility</Product>
     <Company>TrapShack</Company>
     <Authors>TrapShack</Authors>
@@ -42,8 +42,6 @@
     <EmbeddedResource Include="Assets\Cleaner\winapp2.ini" />
     <!-- Optional brand marks (for example Assets\Brand\github.png for the Updates card in Settings) -->
     <Resource Include="Assets\Brand\*.png" />
-    <!-- Manrope (SIL Open Font License): the app's typeface, carried inside the program -->
-    <Resource Include="Assets\Fonts\*.ttf" />
   </ItemGroup>
 
 </Project>

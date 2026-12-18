@@ -8,6 +8,10 @@ public static class TweakGlyph
 {
     static readonly (string[] Words, string Glyph)[] Map =
     {
+        (new[] { "mmcss", "multimedia class", "task scheduling" }, "\uE90F"),
+        (new[] { "game bar", "gamebar", "windowed", "fullscreen" }, "\uE7F4"),
+        (new[] { "power plan", "ultimate-power", "power throttling" }, "\uE945"),
+        (new[] { "hags", "gpu", "nvidia", "radeon", "graphics" }, "gpu"),
         (new[] { "copilot", "recall", " ai ", "ai.", "windows ai", "click to do", "office ai", "edge ai" }, ""),
         (new[] { "vbs", "virtualization based", "memory integrity", "hvci", "defender", "smartscreen", "uac", "security" }, ""),
         (new[] { "telemetry", "diagnostic", "feedback", "ceip", "error report", "compatibility appraiser", "customer experience" }, ""),

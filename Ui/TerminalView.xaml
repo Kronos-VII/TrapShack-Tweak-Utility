@@ -5,9 +5,9 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
         <!-- the terminal keeps its dark look in both themes: its own copies of the text colours -->
-        <SolidColorBrush x:Key="TextBrush" Color="#F4F4F6"/>
-        <SolidColorBrush x:Key="MutedBrush" Color="#9A9AA7"/>
-        <SolidColorBrush x:Key="FaintBrush" Color="#686873"/>
+        <SolidColorBrush x:Key="TextBrush" Color="#F5F5F5"/>
+        <SolidColorBrush x:Key="MutedBrush" Color="#A4A4AD"/>
+        <SolidColorBrush x:Key="FaintBrush" Color="#92929C"/>
         <SolidColorBrush x:Key="GreenBrush" Color="#3DD68C"/>
         <SolidColorBrush x:Key="AmberBrush" Color="#F5A524"/>
 
@@ -34,11 +34,11 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:TermLine}">
-            <Grid Margin="0,0.5">
+            <Grid Margin="0,1">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                <TextBlock x:Name="Mark" Text="{Binding Mark}" FontFamily="{StaticResource IconFont}" FontSize="10" VerticalAlignment="Top" Margin="0,3,0,0"
+                <TextBlock x:Name="Mark" Text="{Binding Mark}" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Top" Margin="0,3,0,0"
                            Foreground="{StaticResource FaintBrush}"/>
-                <TextBlock x:Name="Txt" Grid.Column="1" Text="{Binding Text}" TextWrapping="Wrap" Foreground="#CFCFD8"/>
+                <TextBlock x:Name="Txt" Grid.Column="1" Text="{Binding DisplayText}" TextWrapping="Wrap" LineHeight="18" Foreground="#CFCFD8"/>
             </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding Kind}" Value="Command">
@@ -69,7 +69,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="#09090C" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+    <Border Background="{StaticResource ConsoleSurface}" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto"/>
@@ -79,45 +79,39 @@
             </Grid.RowDefinitions>
 
             <!-- title bar -->
-            <Border x:Name="TitleBar" Padding="16,12,12,12" CornerRadius="21,21,0,0" MouseLeftButtonDown="OnTitleDown">
-                <Border.Background>
-                    <LinearGradientBrush StartPoint="0,0" EndPoint="1,0">
-                        <GradientStop Color="{DynamicResource TermDeepColor}" Offset="0"/>
-                        <GradientStop Color="#0E0E12" Offset="0.7"/>
-                    </LinearGradientBrush>
-                </Border.Background>
+            <Border x:Name="TitleBar" Padding="16,12,12,12" CornerRadius="11,11,0,0" Background="{StaticResource ConsoleHeader}" MouseLeftButtonDown="OnTitleDown">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Border Width="34" Height="34" CornerRadius="11" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0">
-                        <TextBlock Text="&#xE756;" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource TermAccentBrush}"
+                        <TextBlock Text="&#xE756;" FontFamily="{StaticResource IconFont}" FontSize="16" Foreground="{DynamicResource TermAccentBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock x:Name="TitleText" Text="TrapShack Terminal" Foreground="{StaticResource TextBrush}" FontSize="14" FontWeight="SemiBold"/>
-                        <TextBlock x:Name="Caption" FontSize="11" Foreground="{StaticResource FaintBrush}" TextTrimming="CharacterEllipsis" Text="Ready"/>
+                        <TextBlock x:Name="TitleText" Text="TrapShack Terminal" Foreground="{StaticResource TextBrush}" FontSize="17" FontWeight="SemiBold"/>
+                        <TextBlock x:Name="Caption" FontSize="13.5" Foreground="{StaticResource FaintBrush}" TextTrimming="CharacterEllipsis" Text="Ready"/>
                     </StackPanel>
                     <!-- status pill -->
-                    <Border x:Name="Pill" Grid.Column="2" CornerRadius="10" Padding="9,3" Margin="8,0,8,0" Background="#1C1C22" BorderBrush="#33333C" BorderThickness="1"
+                    <Border x:Name="Pill" Grid.Column="2" CornerRadius="12" Padding="11,4" Margin="8,0,8,0" Background="#1C1C22" BorderBrush="#33333C" BorderThickness="1"
                             VerticalAlignment="Center">
                         <StackPanel Orientation="Horizontal">
                             <Ellipse x:Name="PillDot" Width="7" Height="7" Fill="{StaticResource FaintBrush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-                            <TextBlock x:Name="PillText" Text="Idle" FontSize="11" Foreground="{StaticResource MutedBrush}"/>
+                            <TextBlock x:Name="PillText" Text="Idle" FontSize="13.5" Foreground="{StaticResource MutedBrush}"/>
                         </StackPanel>
                     </Border>
                     <StackPanel x:Name="Buttons" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button AutomationProperties.Name="Stop" x:Name="StopBtn" Style="{StaticResource TermBtn}" ToolTip="Stop" Click="OnStop" Visibility="Collapsed">
-                            <TextBlock Text="&#xE71A;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="#FF7A85"/>
+                            <TextBlock Text="&#xE71A;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource TermAccentBrush}"/>
                         </Button>
                         <Button AutomationProperties.Name="Copy everything" Style="{StaticResource TermBtn}" ToolTip="Copy everything" Click="OnCopy">
-                            <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource IconFont}" FontSize="12"/>
+                            <TextBlock Text="&#xE8C8;" FontFamily="{StaticResource IconFont}" FontSize="14"/>
                         </Button>
                         <Button AutomationProperties.Name="Clear" x:Name="ClearBtn" Style="{StaticResource TermBtn}" ToolTip="Clear" Click="OnClear">
-                            <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12"/>
+                            <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="14"/>
                         </Button>
                         <Button AutomationProperties.Name="Close" x:Name="CloseBtn" Style="{StaticResource TermBtn}" ToolTip="Close" Click="OnCloseClick" Visibility="Collapsed">
-                            <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="11"/>
+                            <TextBlock Text="&#xE8BB;" FontFamily="{StaticResource IconFont}" FontSize="13.5"/>
                         </Button>
                     </StackPanel>
                 </Grid>
@@ -137,8 +131,8 @@
             </Grid>
 
             <!-- the output -->
-            <ItemsControl x:Name="Lines" Grid.Row="2" FontFamily="Cascadia Mono, Cascadia Code, Consolas, Courier New" FontSize="12"
-                          VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
+            <ItemsControl x:Name="Lines" Grid.Row="2" FontFamily="Cascadia Mono, Cascadia Code, Consolas, Courier New" FontSize="14"
+                          VirtualizingPanel.ScrollUnit="Pixel" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                 <ItemsControl.Template>
                     <ControlTemplate TargetType="ItemsControl">
                         <ScrollViewer x:Name="Scroller" Padding="12,8,10,4" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" CanContentScroll="True">
@@ -154,10 +148,10 @@
             <!-- prompt line -->
             <Border Grid.Row="3" Padding="18,8,18,12" BorderBrush="#16161C" BorderThickness="0,1,0,0">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="TrapShack" FontFamily="Cascadia Mono, Consolas" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TermAccentBrush}"/>
-                    <TextBlock Text=" ❯ " FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource MutedBrush}"/>
-                    <TextBlock x:Name="PromptText" FontFamily="Cascadia Mono, Consolas" FontSize="12" Foreground="{StaticResource FaintBrush}" Text="waiting for a task"/>
-                    <Rectangle x:Name="Caret" Width="7" Height="13" Margin="4,1,0,0" Fill="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                    <TextBlock Text="TrapShack" FontFamily="Cascadia Mono, Consolas" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TermAccentBrush}"/>
+                    <TextBlock Text=" ❯ " FontFamily="Cascadia Mono, Consolas" FontSize="14" Foreground="{StaticResource MutedBrush}"/>
+                    <TextBlock x:Name="PromptText" FontFamily="Cascadia Mono, Consolas" FontSize="14" Foreground="{StaticResource FaintBrush}" Text="waiting for a task"/>
+                    <Rectangle x:Name="Caret" Width="7" Height="13" Margin="4,1,0,0" Fill="{DynamicResource TermAccentBrush}" VerticalAlignment="Center"/>
                 </StackPanel>
             </Border>
         </Grid>

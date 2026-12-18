@@ -52,14 +52,18 @@ public sealed class AccentLogo : Grid
         Build();
     }
 
+    static readonly Geometry Deep = Outline("M58.84,65.98 51.81,93.00 37.95,104.00 18.95,104.00 25.56,78.58 Z M182.84,65.98 175.81,93.00 161.95,104.00 142.95,104.00 149.56,78.58 Z M333.82,94.58 321.95,104.00 308.94,104.00 Z");
+
+    static readonly Geometry Face = Outline("M7.95,4.00 111.95,4.00 105.19,30.00 68.19,30.00 60.02,61.42 26.74,74.02 38.19,30.00 12.19,30.00 4.05,19.00 Z M66.63,86.00 83.63,86.00 78.95,104.00 61.95,104.00 Z M131.95,4.00 235.95,4.00 229.19,30.00 192.19,30.00 184.02,61.42 150.74,74.02 162.19,30.00 136.19,30.00 128.05,19.00 Z M190.63,86.00 207.63,86.00 202.95,104.00 185.95,104.00 Z M257.95,4.00 288.95,4.00 270.23,76.00 308.23,76.00 326.95,4.00 357.95,4.00 335.65,89.78 298.10,104.00 239.95,104.00 234.03,96.00 Z");
+
     void Build()
     {
         Children.Clear();
         if (Word)
         {
             // two layers in the accent: the deeper lower parts under, the letters' faces over
-            Children.Add(Layer("wordmark-deep.png", "AccentDeepBrush"));
-            Children.Add(Layer("wordmark-face.png", "AccentBrush"));
+            Children.Add(Layer(Deep, "AccentDeepBrush"));
+            Children.Add(Layer(Face, "AccentBrush"));
             if (Lights < 1) Light();
             return;
         }
@@ -80,14 +84,22 @@ public sealed class AccentLogo : Grid
         if (Lights < 1) Light();
     }
 
-    static Rectangle Layer(string file, string brush)
+    // Original polygons from branding/ttu-wordmark.svg. Both layers must share
+    // its entire viewBox so the diagonal cuts stay registered at every DPI.
+    static Geometry Outline(string data)
     {
-        var mask = new ImageBrush(Load(file)) { Stretch = Stretch.Uniform };
-        RenderOptions.SetBitmapScalingMode(mask, BitmapScalingMode.Fant);
-        var r = new Rectangle { OpacityMask = mask, SnapsToDevicePixels = true };
-        r.SetResourceReference(Shape.FillProperty, brush);
-        RenderOptions.SetBitmapScalingMode(r, BitmapScalingMode.Fant);
-        return r;
+        var geometry = Geometry.Parse(data);
+        geometry.Freeze();
+        return geometry;
+    }
+
+    static Viewbox Layer(Geometry geometry, string brush)
+    {
+        var path = new System.Windows.Shapes.Path { Data = geometry };
+        path.SetResourceReference(Shape.FillProperty, brush);
+        var canvas = new Canvas { Width = 362, Height = 108 };
+        canvas.Children.Add(path);
+        return new Viewbox { Child = canvas, Stretch = Stretch.Uniform };
     }
 
     // read once and shared by every mark in the app (splash, menu, Home and its reflection, System info)

@@ -236,18 +236,18 @@ public partial class CleanerPage : UserControl
         {
             PaneTitle.Text = $"Results for “{q}”";
             PaneSub.Text = "Across every program and area";
-            PaneGlyph.Text = "\uE721";
+            PaneGlyph.Glyph = "\uE721";
             TickAll.Visibility = Visibility.Collapsed;
             Chapter.Hide(ChapterBig);
             return;
         }
         var cat = _all.FirstOrDefault(c => c.Name == _sel);
-        PaneGlyph.Text = cat?.Glyph ?? "\uE74D";
+        PaneGlyph.Glyph = cat?.Glyph ?? "\uE74D";
         TickAll.Visibility = cat != null ? Visibility.Visible : Visibility.Collapsed;
         if (cat == null) { PaneTitle.Text = _loaded ? "Nothing found" : ""; PaneSub.Text = ""; Chapter.Hide(ChapterBig); return; }
-        Chapter.Count(ChapterBig, cat.Ticked, cat.Rules.Count);
+        Chapter.Count(ChapterBig, cat.Ticked, cat.Rules.Count, "ticked");
         PaneTitle.Text = cat.Name;
-        PaneSub.Text = "ticked" + (cat.Scanned && cat.Bytes > 0 ? $"  ·  {CleanScan.Format(cat.Bytes)} to clean" : "");
+        PaneSub.Text = !cat.Scanned ? "Scan to see what can be cleaned" : cat.Bytes > 0 ? $"{CleanScan.Format(cat.Bytes)} to clean" : "Nothing to clean";
         TickAll.IsChecked = cat.Rules.All(r => r.Checked);
         TickAll.IsEnabled = !_working;
     }
@@ -260,6 +260,7 @@ public partial class CleanerPage : UserControl
         if (Search.Text.Length > 0) Search.Text = "";   // re-runs Rebuild
         else Rebuild();
         PaneScroll.ScrollToTop();
+        Fx.Appear(PaneScroll);
     }
 
     void OnToggleEmptyGroups(object sender, RoutedEventArgs e) { _showEmptyGroups = !_showEmptyGroups; Rebuild(); }
@@ -531,7 +532,7 @@ public partial class CleanerPage : UserControl
     {
         _working = true;
         foreach (var c in _all) foreach (var r in c.Rules) r.CanEdit = false;
-        ScanText.Text = "Stop"; ScanIcon.Text = "";
+        ScanText.Text = "Stop"; ScanIcon.Glyph = "";
         CleanBtn.IsEnabled = false; ResetBtn.IsEnabled = false; TickAll.IsEnabled = false;
         ShowSize("0 B"); StateRest.Text = what == "Scanning" ? "Found so far" : "Freed so far";
         StateLine.Text = what + "…";
@@ -542,7 +543,7 @@ public partial class CleanerPage : UserControl
     {
         _working = false;
         foreach (var c in _all) { foreach (var r in c.Rules) r.CanEdit = true; c.Refresh(); }
-        ScanText.Text = _scanned ? "Scan again" : "Scan"; ScanIcon.Text = "";
+        ScanText.Text = _scanned ? "Scan again" : "Scan"; ScanIcon.Glyph = "";
         ResetBtn.IsEnabled = true;
         WorkBar.Visibility = Visibility.Collapsed;
         var line = StateLine.Text;

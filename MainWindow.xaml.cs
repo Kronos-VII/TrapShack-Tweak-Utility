@@ -51,16 +51,12 @@ public partial class MainWindow : Window, IPageHost
         BuildNav();
         StartClock.Reached("menu");
         _effectsReady = false;
-        Fx.On = _settings.LiveEffects;
-        EffectsCheck.IsChecked = _settings.LiveEffects;
         StartAnimationCheck.IsChecked = _settings.StartAnimation;
         LightCheck.IsChecked = _settings.LightTheme;
         if (_settings.LightTheme) TrapShack.Ui.ThemeMode.Apply(true);   // after the window is built, so the terminal keeps its dark look
         _effectsReady = true;
         QuickPop.Closed += (_, _) => _quickClosed = DateTime.Now;
-        Wheel.State = _hsv; ValueBar.State = _hsv;
-        Wheel.Picking += OnAccentPicking; ValueBar.Picking += OnAccentPicking;
-        Wheel.Picked += OnAccentPicked; ValueBar.Picked += OnAccentPicked;
+        foreach (var bar in ColorBars) { bar.State = _hsv; bar.Picking += OnAccentPicking; bar.Picked += OnAccentPicked; }
         Apply.SetConsole(_settings.ShowConsole);
         Apply.ConsoleToggled += on => { _settings.ShowConsole = on; _settings.Save(); };
         _builtAfter = SinceStart();
@@ -239,6 +235,8 @@ public partial class MainWindow : Window, IPageHost
             await One(() => StartupPanel.LoadAsync());
             await One(() => RestorePanel.LoadAsync());
             await One(BuildRemainingPagesAsync);
+            await One(() => DebloatAppsPanel.LoadAsync());
+            await One(WarmPagesAsync, 40);
             // the driver check asks Microsoft and AMD online, so it goes last
             await Task.Delay(500);
             DriversPanel.Prefetch();
@@ -400,10 +398,9 @@ public partial class MainWindow : Window, IPageHost
 
         void Section(RadioButton pill, params (string Key, string Title)[] pages)
         {
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
+            var row = new WrapPanel();
             // the tabs sit on the page itself, no box around them
             var tabs = new Border { Child = row };
-            _tabRows.Add(tabs);
             var section = new NavSection(pill, pages[0].Key, tabs);
             _sections.Add(section);
             foreach (var (key, title) in pages)
@@ -478,26 +475,45 @@ public partial class MainWindow : Window, IPageHost
         }
     }
 
-    readonly List<Border> _tabRows = new();
+    /// <summary>The size the app is drawn for; any other window shows it larger or smaller, in the same proportions.</summary>
+    const double DrawnWidth = 1672, DrawnHeight = 941;
+
+    void OnRootResized(object sender, SizeChangedEventArgs e)
+    {
+        var fit = Math.Min(RootGrid.ActualWidth / DrawnWidth, RootGrid.ActualHeight / DrawnHeight);
+        if (fit > 1) fit = 1 + (fit - 1) * 0.65;   // a big screen shows more as well as larger, so nothing looks blown up
+        var zoom = Math.Round(Math.Clamp(fit, 0.75, 1.8), 3);
+        if (zoom == ShellZoom.ScaleX) return;
+        ShellZoom.ScaleX = ShellZoom.ScaleY = zoom;
+        if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is { IsFrozen: false } chrome) chrome.CaptionHeight = 72 * zoom;
+    }
+
+    /// <summary>The lines behind the Dashboard belong to it, so they scroll along in a window too low for the whole page.</summary>
+    void OnHomeScrolled(object sender, ScrollChangedEventArgs e) => PageBackdrop.Shift = HomePanel.VerticalOffset;
 
     /// <summary>Small windows get a tighter menu and panel, so nothing is cut off.</summary>
     void OnShellResized(object sender, SizeChangedEventArgs e)
     {
         var w = ShellGrid.ActualWidth;
-        // the search box folds to its magnifier first; in a narrower window still, the places in the top bar sit closer
-        NavBadge.SetCompact(NavSearch, w < 1660);
-        NavBadge.SetCompact(TopNav, w < 1400);   // the keys lose their graphics before anything can be cut off
-        foreach (var t in _tabRows) NavBadge.SetCompact(t, w < 1500);   // the tabs' graphics and figures fold away first
-        HomeOsTile.Visibility = w < 1500 ? Visibility.Collapsed : Visibility.Visible;   // a narrow window keeps four hardware boxes so none is cut
-        HomeCards.ColumnDefinitions[1].Width = new GridLength(w < 1100 ? 16 : 24);
+        FitTopNav(w);
+        NavBadge.SetCompact(TweakPanel, w < 1180);
+        HomeOsTile.Visibility = w < 1320 ? Visibility.Collapsed : Visibility.Visible;   // a narrow window keeps four hardware boxes so none is cut
         FitPageSearch();
+    }
+
+    void FitTopNav(double w)
+    {
+        // the search box folds to its magnifier first; in a narrower window still, the places in the top bar sit closer
+        NavBadge.SetCompact(NavSearch, w < 1640);
+        NavSearch.Width = w < 1640 ? 50 : 236;
+        NavBadge.SetCompact(TopNav, w < 1440);   // the keys move closer together before anything can be cut off
     }
 
     /// <summary>In a small window the page's search box is a small button until it is used; then it opens to its full width.</summary>
     void FitPageSearch()
     {
-        var small = ShellGrid.ActualWidth < 1180 && !SearchBox.IsKeyboardFocusWithin && SearchBox.Text.Length == 0;
-        PageSearch.Width = small ? 42 : 236;
+        var small = !SearchBox.IsKeyboardFocusWithin && SearchBox.Text.Length == 0;
+        PageSearch.Width = small ? 46 : 236;
         SearchHint.Visibility = small || SearchBox.Text.Length > 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
@@ -514,7 +530,7 @@ public partial class MainWindow : Window, IPageHost
 
     static readonly (string Key, string Glyph, string Desc)[] SettingsSections =
     {
-        ("Appearance", "\uE771", "Accent colour, light or dark, and the animated effects"),
+        ("Appearance", "\uE790", "Accent colour, light or dark, and the opening animation"),
         ("Profiles", "\uE8F1", "Save the settings you use and load them on another PC"),
         ("Safety", "\uEA18", "Restore points and the questions TrapShack asks first"),
         ("Updates", "\uE895", "Keep TrapShack up to date"),
@@ -528,7 +544,7 @@ public partial class MainWindow : Window, IPageHost
         var rail = SettingsSections.Select(x => new RailVM { Key = x.Key, Title = x.Key, Glyph = x.Glyph, Selected = x.Key == key, Count = SettingsFigure(x.Key) }).ToList();
         _setBuilding = true; SettingsRail.ItemsSource = rail; _setBuilding = false;
         var sec = SettingsSections.First(x => x.Key == key);
-        SetGlyph.Text = sec.Glyph; SetTitle.Text = sec.Key; SetDesc.Text = sec.Desc;
+        SetGlyph.Glyph = sec.Glyph; SetTitle.Text = sec.Key; SetDesc.Text = sec.Desc;
         SetAppearance.Visibility = key == "Appearance" ? Visibility.Visible : Visibility.Collapsed;
         SetProfiles.Visibility = key == "Profiles" ? Visibility.Visible : Visibility.Collapsed;
         SetSafety.Visibility = key == "Safety" ? Visibility.Visible : Visibility.Collapsed;
@@ -541,6 +557,7 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_setBuilding || ((FrameworkElement)sender).DataContext is not RailVM r || r.Key == _setSection) return;
         ShowSettingsSection(r.Key);
+        Fx.Appear(SettingsScroll);
     }
 
     void OnHomeJump(object sender, RoutedEventArgs e)
@@ -551,10 +568,14 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Shows one panel and hides the others.</summary>
     void ShowPanel(UIElement panel)
     {
+        var changed = panel.Visibility != Visibility.Visible;
         foreach (var p in new UIElement[] { HomePanel, SystemPanel, SearchPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()))
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
+        TopNav.Tag = ReferenceEquals(panel, HomePanel);
+        PageBackdrop.Home = ReferenceEquals(panel, HomePanel);
+        PageBackdrop.Shift = PageBackdrop.Home ? HomePanel.VerticalOffset : 0;
         PlaceTabs(panel);
-        panel.BeginAnimation(OpacityProperty, null);   // pages switch instantly; the cards inside do a short rise
+        if (changed) Fx.Appear(panel);
         // the page's live graphics fill up from empty as it opens, once per visit
         Dispatcher.BeginInvoke(() => { if (panel.Visibility == Visibility.Visible) LiveMark.Replay(panel); }, DispatcherPriority.Loaded);
     }
@@ -595,9 +616,9 @@ public partial class MainWindow : Window, IPageHost
     {
         _page = page;
         ShowPanel(TweakPanel);
-        PageCrumb.Text = area != null ? "Performance" : "Debloat";
-        PageTitle.Text = area != null ? "Optimize" : "Windows settings";
-        PageSubtitle.ToolTip = PageSubtitle.Text = page.Subtitle;
+        PageTitle.Header = area != null ? "\uE945" : "\uE74D";
+        PageTitle.Content = area != null ? "Tweaks" : "Debloat";
+        PageTitle.Tag = page.Subtitle;
         PageTabs.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
         PageApplyBtn.ToolTip = area != null ? "Turns on what is recommended for this PC on every list here except Customization, which has its own button"
                                             : "Turns on what is recommended for this PC on this page";
@@ -650,7 +671,10 @@ public partial class MainWindow : Window, IPageHost
     public sealed class RailItem : Notify
     {
         public string Key { get; init; } = "";
+        /// <summary>The name on the tab; a long one is shortened there and shown in full on the card (Name).</summary>
         public string Title { get; init; } = "";
+        string? _name;
+        public string Name { get => _name ?? Title; init => _name = value; }
         public string Glyph { get; init; } = "";
         public List<TweakVM> Items { get; init; } = new();
         public string? Desc { get; init; }
@@ -667,6 +691,16 @@ public partial class MainWindow : Window, IPageHost
     string? _cat;                          // the category shown on the current page
     List<RailItem> _rail = new();
     List<object> _rows = new();
+
+    /// <summary>Debloat has the most categories; with these names their tabs fit on one line.</summary>
+    static string ShortName(string section) => section switch
+    {
+        "Privacy & suggested content" => "Privacy",
+        "Start menu & search" => "Start Menu",
+        "Browsers & apps" => "Browsers & Apps",
+        "Windows Update" => "Update",
+        _ => section,
+    };
 
     /// <summary>The categories of a page, in their natural order, each with an icon.</summary>
     List<RailItem> BuildRail(string key, List<TweakVM> pageItems)
@@ -690,7 +724,7 @@ public partial class MainWindow : Window, IPageHost
             foreach (var (section, glyph, _) in layout)
             {
                 var items = pageItems.Where(v => v.Group == section).ToList();
-                if (items.Count > 0) list.Add(new RailItem { Key = section, Title = section, Glyph = glyph, Items = items });
+                if (items.Count > 0) list.Add(new RailItem { Key = section, Title = ShortName(section), Name = section, Glyph = glyph, Items = items });
             }
         }
         foreach (var g in pageItems.Select(v => v.Group).Distinct())
@@ -811,29 +845,68 @@ public partial class MainWindow : Window, IPageHost
             foreach (var r in _rail)
             {
                 var rows = BuildRows(r.Items, Hit, q);
-                if (rows.Count > 0) groups.Add(new PaneGroup(r.Title, rows.Count.ToString(), true, rows));
+                if (rows.Count > 0) groups.Add(new PaneGroup(r.Name, rows.Count.ToString(), true, rows));
             }
         }
-        else if (_rail.FirstOrDefault(r => r.Key == _cat) is RailItem cat)
-        {
-            if (IsOptimizations)
-            {
-                // an area: its groups, gaming and performance first, each with a small heading
-                var names = cat.Items.Select(v => v.Group).Distinct().Select((g, i) => (g, i)).OrderBy(x => GroupRank(x.g)).ThenBy(x => x.i)
-                                     .Select(x => SectionOf(cat.Key, x.g)).Distinct().ToList();
-                foreach (var g in names)
-                {
-                    var rows = BuildRows(cat.Items.Where(v => SectionOf(cat.Key, v.Group) == g), _ => true, "");
-                    if (rows.Count > 0) groups.Add(new PaneGroup(g, rows.Count.ToString(), names.Count > 1, rows));
-                }
-                groups = Tidy(groups);
-            }
-            else if (BuildRows(cat.Items, _ => true, "") is { Count: > 0 } rows) groups.Add(new PaneGroup(cat.Title, rows.Count.ToString(), true, rows));
-        }
-        ShowRows(_searching ? null : $"{_page?.Key}|{_cat}", groups);
+        ShowRows(_searching ? null : $"{_page.Key}|{_cat}", () => _searching ? groups : CategoryGroups(_page, _rail.FirstOrDefault(r => r.Key == _cat)));
         PanelEmpty.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdateCategoryHeader();
     }
+
+    /// <summary>The lists of one category, in order, each with its small heading.</summary>
+    List<PaneGroup> CategoryGroups(PageDef page, RailItem? cat)
+    {
+        var groups = new List<PaneGroup>();
+        if (cat == null) return groups;
+        if (page.Key == PageDefs.OptimizationsPage.Key)
+        {
+            // an area: its groups, gaming and performance first, each with a small heading
+            var names = cat.Items.Select(v => v.Group).Distinct().Select((g, i) => (g, i)).OrderBy(x => GroupRank(x.g)).ThenBy(x => x.i)
+                                 .Select(x => SectionOf(cat.Key, x.g)).Distinct().ToList();
+            foreach (var g in names)
+            {
+                var rows = BuildRows(cat.Items.Where(v => SectionOf(cat.Key, v.Group) == g), _ => true, "");
+                if (rows.Count > 0) groups.Add(new PaneGroup(g, rows.Count.ToString(), names.Count > 1, rows));
+            }
+            groups = Tidy(groups);
+        }
+        else
+        {
+            // Group the finished rows so choices stay together and new settings
+            // always have a place, even before they have a specific heading.
+            foreach (var section in BuildRows(cat.Items, _ => true, "").GroupBy(row => DebloatHeading(row, cat.Name)))
+            {
+                var items = section.ToList();
+                groups.Add(new PaneGroup(section.Key, items.Count.ToString(), true, items));
+            }
+        }
+        // the first list sits right under the card that names it, so it needs no heading of its own
+        if (groups.Count > 0) groups[0] = groups[0] with { ShowTitle = false };
+        return groups;
+    }
+
+    static string DebloatHeading(object row, string category) => row is TweakVM vm ? vm.T.Id switch
+    {
+        "extra.services" or "perf.svchost-split" or "perf.search-indexing" => "Background services",
+        "essential.hibernation" or "rd.standby-network" => "Sleep & standby",
+        "perf.visual-effects" or "advanced.notification-center" or "advanced.utc-clock" => "Desktop & clock",
+        "clean.bitlocker" or "extra.tweakswpbt" or "extra.tweaksdisablewarningforunsignedrdp" => "Security & firmware",
+        "clean.reserved-storage" or "extra.restore-point" => "Storage & recovery",
+        "clean.widgets" or "rd.hide-chat" => "Taskbar icons",
+        "rd.resume" or "essential.end-task" => "Taskbar actions",
+        "essential.hide-home" or "advanced.hide-gallery" => "Navigation pane",
+        "custom.file-ext" or "extra.explorer-autodiscovery" => "Files & folders",
+        "clean.oosu" or "extra.telemetry" or "extra.activity" => "Tracking & activity",
+        "extra.location" or "rd.find-my-device" => "Location",
+        "rd.suggestions" or "rd.lockscreen-tips" or "extra.tweaksconsumerfeatures" => "Suggested content",
+        "ai.copilot" or "ai.copilot-app" => "Copilot",
+        "ai.recall-policy" or "ai.recall-feature" or "rd.click-to-do" => "Recall & Click to Do",
+        "rd.ai-service" or "ai.hide-settings-page" or "rd.chrome-ai" => "AI services & apps",
+        "browsers.edge-debloat" or "rd.edge-ads" or "browsers.edge-remove" or "browsers.brave-debloat" => "Browser features",
+        "browsers.edge-background" or "browsers.chrome-background" or "debloat.onedrive" => "Background apps",
+        "clean.razer-block" or "clean.logi-block" or "clean.adobe-block" => "Bundled software",
+        _ => category
+    } : category;
 
     /// <summary>
     /// Keeps an area easy to read: what this PC doesn't have goes to the end under its own heading, and groups with a single
@@ -860,25 +933,28 @@ public partial class MainWindow : Window, IPageHost
     // instant instead of building every row again. Search results are built fresh each time.
     readonly Dictionary<string, (ItemsControl List, List<PaneGroup> Groups)> _rowCache = new();
 
-    void ShowRows(string? key, List<PaneGroup> groups)
+    (ItemsControl List, List<PaneGroup> Groups) KeepRows(string key, Func<List<PaneGroup>> build)
+    {
+        if (_rowCache.TryGetValue(key, out var kept)) return kept;
+        var groups = build();
+        var list = new ItemsControl { ItemTemplate = TweakList.ItemTemplate, ItemsPanel = TweakList.ItemsPanel, Focusable = false, ItemsSource = groups };
+        var host = (Panel)TweakList.Parent;
+        host.Children.Insert(host.Children.IndexOf(TweakList), list);
+        return _rowCache[key] = (list, groups);
+    }
+
+    void ShowRows(string? key, Func<List<PaneGroup>> build)
     {
         ItemsControl show;
+        List<PaneGroup> groups;
         if (key == null)
         {
-            TweakList.ItemsSource = groups;
+            TweakList.ItemsSource = groups = build();
             show = TweakList;
         }
         else
         {
-            if (!_rowCache.TryGetValue(key, out var kept))
-            {
-                var list = new ItemsControl { ItemTemplate = TweakList.ItemTemplate, ItemsPanel = TweakList.ItemsPanel, Focusable = false, ItemsSource = groups };
-                var host = (Panel)TweakList.Parent;
-                host.Children.Insert(host.Children.IndexOf(TweakList), list);
-                _rowCache[key] = kept = (list, groups);
-            }
-            groups = kept.Groups;
-            show = kept.List;
+            (show, groups) = KeepRows(key, build);
             TweakList.ItemsSource = null;
             foreach (var c in groups.SelectMany(g => g.Rows).OfType<ChoiceVM>()) c.Refresh();   // may have changed while hidden
         }
@@ -894,11 +970,11 @@ public partial class MainWindow : Window, IPageHost
         var q = SearchBox.Text.Trim();
         if (_searching)
         {
-            CatGlyph.Text = "\uE721";
+            CatGlyph.Glyph = "\uE721";
             CatTitle.Text = $"Results for \u201c{q}\u201d";
             CatDesc.Text = _rows.Count == 0 ? "Nothing on this page matches." : $"{_rows.Count} setting{(_rows.Count == 1 ? "" : "s")} found across every category on this page";
             CatProgress.Visibility = Visibility.Collapsed;
-            CatRecBtn.Visibility = CatRecDone.Visibility = Visibility.Collapsed;
+            CatRecBtn.Visibility = Visibility.Collapsed;
             return;
         }
         var cat = _rail.FirstOrDefault(r => r.Key == _cat);
@@ -906,20 +982,17 @@ public partial class MainWindow : Window, IPageHost
         var sw = cat.Items.Where(v => !v.T.OneShot && v.T.ChoiceGroup == null).ToList();
         var recTodo = cat.Items.Count(v => v.V.Fit == Fit.Recommended && !v.IsOn && !v.T.OneShot);
         var recAll = cat.Items.Count(v => v.V.Fit == Fit.Recommended && !v.T.OneShot);
-        CatGlyph.Text = cat.Glyph;
-        CatTitle.Text = cat.Title;
+        CatGlyph.Glyph = cat.Glyph;
+        CatTitle.Text = cat.Name;
         CatDesc.Text = cat.Desc ?? ($"{cat.Items.Count} setting{(cat.Items.Count == 1 ? "" : "s")}" +
                        (recAll > 0 ? $"  ·  {recAll} recommended for this PC" : "  ·  nothing here is switched on automatically"));
         _catHasSwitches = sw.Count > 0;
         FitCategoryHeader();
         var on = sw.Count(v => v.IsOn);
-        CatCount.Inlines.Clear();
-        CatCount.Inlines.Add(new System.Windows.Documents.Run($"{on} of {sw.Count}") { FontWeight = FontWeights.SemiBold, Foreground = (Brush)FindResource("TextBrush") });
-        CatCount.Inlines.Add(new System.Windows.Documents.Run(" on"));
-        CatMeter.Items = sw;
+        CatCount.Text = $"{on} of {sw.Count} enabled";
+        CatProgress.Tag = on > 0 ? "tick" : "list";
         CatRecBtn.Content = $"Turn on recommended ({recTodo})";
         CatRecBtn.Visibility = recTodo > 0 ? Visibility.Visible : Visibility.Collapsed;
-        CatRecDone.Visibility = recTodo == 0 && recAll > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     bool _catHasSwitches;
@@ -939,6 +1012,7 @@ public partial class MainWindow : Window, IPageHost
         if (_searching) SearchBox.Text = "";   // re-runs the view
         else ApplyPageView();
         TweakScroll.ScrollToTop();
+        Fx.Appear(TweakScroll);
     }
 
     async void OnCatRecommended(object sender, RoutedEventArgs e)
@@ -1019,14 +1093,17 @@ public partial class MainWindow : Window, IPageHost
         // Customization is taste: it is never counted against the page unless it is the area that is open
         var st = Stats(IsOptimizations && _cat != "customize" ? items.Where(PageScope()).ToList() : items);
 
-        StatRec.Text = st.RecTotal > 0 ? $"{st.RecDone} of {st.RecTotal}" : "none here";
-        StatDef.Text = st.Default.ToString();
-        StatCustom.Text = st.Custom.ToString();
+        string recommended = st.RecTotal > 0 ? $"{st.RecDone} of {st.RecTotal}" : "none";
+        string summary = $"Recommended on: {recommended}\nWindows defaults: {st.Default}\nCustom: {st.Custom}";
+        PageCount.ToolTip = summary;
+        System.Windows.Automation.AutomationProperties.SetHelpText(PageCount, summary);
 
         // beside the button: the page you are on
         var here = Stats(_vms.Where(PageScope()).ToList());
         PageCount.Text = $"{here.Total - here.Default} of {here.Total} on";
+        // nothing left to apply: the button steps aside (Quick actions keeps it)
         PageApplyBtn.IsEnabled = here.RecDone < here.RecTotal;
+        PageApplyBtn.Visibility = PageApplyBtn.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
     }
 
     /// <summary>The small count on a tab: how many of its settings are switched on.</summary>
@@ -1069,7 +1146,7 @@ public partial class MainWindow : Window, IPageHost
         static double Share(int part, int all) => all == 0 ? -1 : (double)part / all;
         var homeSet = _vms.Count(v => InHomeSet(v) && !v.T.OneShot);
         var todo = _vms.Count(v => InHomeSet(v) && !v.T.OneShot && !v.IsOn);
-        Dest.SetValue(NavHome, todo == 0 ? "All set" : $"{todo} to do");
+        Dest.SetValue(NavHome, homeSet == 0 ? "Overview" : todo == 0 ? "All set" : $"{todo} to do");
         Dest.SetLevel(NavHome, Share(homeSet - todo, homeSet));   // the ring: how much of what is picked for this PC is on
         var tweaks = _vms.Count(v => Counts(v) && PageDefs.AreaOrder.Contains(v.PageKey));
         var tweaksOn = _vms.Count(v => Counts(v) && v.IsOn && PageDefs.AreaOrder.Contains(v.PageKey));
@@ -1077,30 +1154,33 @@ public partial class MainWindow : Window, IPageHost
         Dest.SetLevel(TopOptimize, Share(tweaksOn, tweaks));
         var debloat = _vms.Count(v => v.PageKey == "debloat" && InHomeSet(v) && !v.T.OneShot);
         var debloatLeft = _vms.Count(v => v.PageKey == "debloat" && InHomeSet(v) && !v.T.OneShot && !v.IsOn);
-        Dest.SetValue(TopDebloat, debloatLeft == 0 ? "All done" : $"{debloatLeft} to go");
+        Dest.SetValue(TopDebloat, debloat == 0 ? "—" : debloatLeft == 0 ? "All done" : $"{debloatLeft} to go");
         Dest.SetLevel(TopDebloat, Share(debloat - debloatLeft, debloat));
-        Dest.SetValue(TopUtilities, _settings.LastCleanBytes >= WorthCleaning ? $"{CleanScan.Format(_settings.LastCleanBytes)} to clean" : "Clean up");
+        Dest.SetValue(TopUtilities, _settings.LastCleanBytes >= WorthCleaning ? CleanScan.Format(_settings.LastCleanBytes) : "Clean up");
         Dest.SetLevel(TopUtilities, CleanLevel(_settings.LastCleanBytes));   // the meter: how much is waiting to be cleaned
-        Tab("debloat", debloatLeft == 0 ? "All done" : $"{debloatLeft} to go", Share(debloat - debloatLeft, debloat));
-        void Area(LiveMark mark, TextBlock val, string key)
+        Tab("debloat", debloat == 0 ? "—" : debloatLeft == 0 ? "All done" : $"{debloatLeft} to go", Share(debloat - debloatLeft, debloat));
+        void Area(LiveMark mark, TextBlock val, TextBlock percent, string key)
         {
             var set = _vms.Where(v => Counts(v) && v.PageKey == key).ToList();
             var on = set.Count(v => v.IsOn);
             mark.Level = Share(on, set.Count);
-            val.Text = $"{on} of {set.Count} on";
+            percent.Text = set.Count == 0 ? "—" : $"{100 * mark.Level:0}%";
+            val.Text = set.Count == 0 ? "—" : $"{on} / {set.Count}";
         }
-        Area(HomeArea0Mark, HomeArea0Val, "gaming");
-        Area(HomeArea1Mark, HomeArea1Val, "privacy");
-        Area(HomeArea2Mark, HomeArea2Val, "power");
+        Area(HomeArea0Mark, HomeArea0Val, HomeArea0Percent, "gaming");
+        Area(HomeArea1Mark, HomeArea1Val, HomeArea1Percent, "privacy");
+        Area(HomeArea2Mark, HomeArea2Val, HomeArea2Percent, "power");
         HomeArea3Mark.Level = Share(debloat - debloatLeft, debloat);
-        HomeArea3Val.Text = debloatLeft == 0 ? "All done" : $"{debloatLeft} to go";
+        HomeArea3Percent.Text = debloat == 0 ? "—" : $"{100 * HomeArea3Mark.Level:0}%";
+        HomeArea3Val.Text = debloat == 0 ? "—" : debloatLeft == 0 ? "" : $"{debloat - debloatLeft} / {debloat}";
+        HomeArea3Done.Visibility = debloat > 0 && debloatLeft == 0 ? Visibility.Visible : Visibility.Collapsed;
         Dest.SetValue(NavSystem, CpuModel());
     }
 
     /// <summary>"AMD Ryzen 7 9800X3D 8-Core Processor" is "9800X3D" in the top bar: the part people know their processor by.</summary>
     string CpuModel()
     {
-        if (_sys.IsVirtualMachine) return "Virtual machine";
+        if (_sys.IsVirtualMachine) return "Virtual PC";
         var words = ShortPart(_sys.Cpu).Split(' ', StringSplitOptions.RemoveEmptyEntries);
         var model = words.LastOrDefault(w => w.Any(char.IsDigit)) ?? words.LastOrDefault() ?? "";
         return model.Length is > 0 and <= 14 ? model : "This PC";
@@ -1251,7 +1331,7 @@ public partial class MainWindow : Window, IPageHost
         var pending = recommended.Count - done;
 
         var gaming = _sys.HasNvidiaGpu || _sys.HasAmdDiscreteGpu || _sys.HasIntelArcGpu;
-        HomeName.Text = _sys.IsVirtualMachine ? "Virtual machine" : (gaming, _sys.IsLaptop) switch
+        HomeLiveCard.ToolTip = _sys.IsVirtualMachine ? "Virtual machine" : (gaming, _sys.IsLaptop) switch
         {
             (true, true) => "Gaming laptop", (true, false) => "Gaming desktop", (false, true) => "Laptop", _ => "Desktop PC",
         };
@@ -1260,20 +1340,27 @@ public partial class MainWindow : Window, IPageHost
         var allOn = recommended.Count > 0 && pending == 0;
         // what would help: the settings that are still off, by name, the most useful first
         var left = recommended.Where(v => !v.IsOn).OrderBy(v => v.PageKey == "debloat" ? 1 : 0).ToList();
-        HomeTodoTitle.Text = recommended.Count == 0 ? "Nothing to change on this PC"
-            : allOn ? "You're all set"
-            : pending == 1 ? "One setting would help this PC" : $"{Words.Number(pending)} settings would help this PC";
-        HomeTodoList.ItemsSource = left.Take(3).Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
-        HomeTodoMore.Text = left.Count > 3 ? $"and {left.Count - 3} more, all from the debloat and safe performance lists" : "";
-        HomeTodoMore.Visibility = left.Count > 3 ? Visibility.Visible : Visibility.Collapsed;
+        HomeTodoTitle.Text = recommended.Count == 0 ? "No changes"
+            : allOn ? "All set" : $"{pending} pending";
+        HomeTodoTitle.ToolTip = pending > 0 ? $"{pending} recommended changes for this PC" : null;
+        HomeTodoList.ItemsSource = left.Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
+        ReviewChoices.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (pending == 0) ReviewChoices.IsChecked = false;
         HomeAllOn.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
-        HomeAllOnTitle.Text = $"All {recommended.Count} settings picked for this PC are on";
-        ApplyAllButton.Content = pending == 1 ? "Switch it on" : pending == 2 ? "Switch both on" : $"Switch all {pending} on";
+        HomeAllOn.ToolTip = $"All {recommended.Count} settings picked for this PC are on. Use Restore to put your own settings back.";
+        HomeTodoMark.Level = recommended.Count == 0 ? -1 : (double)done / recommended.Count;
+        HomeTodoMark.Glyph = pending == 0 ? "tick" : "\uE945";
+        ApplyAllButton.Content = pending == 1 ? "Apply" : $"Apply {pending}";
         ApplyAllButton.IsEnabled = pending > 0;
         ApplyAllButton.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowHomeDrivers();
         ShowHomeStartup();
     }
+
+    void OnHomeRestoreMenu(object sender, RoutedEventArgs e) => RestorePop.IsOpen = true;
+    void OnHomeMakePoint(object sender, RoutedEventArgs e) { RestorePop.IsOpen = false; OnRestorePoint(sender, e); }
+    void OnHomeUndoAll(object sender, RoutedEventArgs e) { RestorePop.IsOpen = false; OnRestoreEverything(sender, e); }
+    void OnHomeOpenRestore(object sender, RoutedEventArgs e) { RestorePop.IsOpen = false; SelectNav("restore"); }
 
     /// <summary>One setting on the Dashboard's list of what would help: its page's icon, its name and one plain line.</summary>
     sealed record HomeTodo(string Glyph, string Title, string Line);
@@ -1606,7 +1693,6 @@ public partial class MainWindow : Window, IPageHost
     void OnApplyWholePage(object sender, RoutedEventArgs e) => _ = ApplyRecommendedAsync(PageScope());
     void OnApplyPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = ApplyRecommendedAsync(CurrentScope()); }
     void OnUndoPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = UndoAsync(CurrentScope(), toDefaults: true); }
-    void OnUndoAll(object sender, RoutedEventArgs e) => _ = UndoAsync(null, toDefaults: false);
 
     /// <param name="group">One group of a page: too small for a restore point of its own.</param>
     Task ApplyRecommendedAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile = null, bool putBack = false, bool group = false, bool improved = false) =>
@@ -2048,6 +2134,7 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_restartArmed)
         {
+            if (_restartIds.Count == 0) { HideRestartBar(); return; }
             // Backed out of the "are you sure" step: go back to the first state.
             _restartArmed = false;
             var n = _restartIds.Count;
@@ -2057,6 +2144,20 @@ public partial class MainWindow : Window, IPageHost
             return;
         }
         HideRestartBar();
+    }
+
+    // The shortcut can only open the confirmation step. A second click on
+    // the shortcut must never act as confirmation.
+    void OnHomeRestart(object sender, RoutedEventArgs e)
+    {
+        if (_busy || RestartBar.IsVisible || _restartArmed) return;
+        RestartTitle.Text = "Restart Windows?";
+        RestartBar.BeginAnimation(OpacityProperty, null);
+        RestartBar.Opacity = 1;
+        RestartBar.Visibility = Visibility.Visible;
+        OnRestartNow(sender, e);
+        RestartSub.Text = "Save your work. Confirm to restart Windows in 10 seconds.";
+        RestartLaterBtn.Focus();
     }
 
     async void OnRestartNow(object sender, RoutedEventArgs e)
@@ -2106,14 +2207,6 @@ public partial class MainWindow : Window, IPageHost
     }
 
     bool _effectsReady;
-
-    void OnEffectsToggled(object sender, RoutedEventArgs e)
-    {
-        if (!_effectsReady) return;
-        var on = EffectsCheck.IsChecked == true;
-        _settings.LiveEffects = on; _settings.Save();
-        Fx.On = on;
-    }
 
     void OnStartAnimationToggled(object sender, RoutedEventArgs e)
     {
@@ -2232,12 +2325,12 @@ public partial class MainWindow : Window, IPageHost
             try { Clipboard.SetDataObject(text, true); ok = true; }
             catch (System.Runtime.InteropServices.ExternalException) { await Task.Delay(80); }
         }
-        CopySpecsIcon.Text = ok ? "\uE73E" : "\uE783";
+        CopySpecsIcon.Glyph = ok ? "\uE73E" : "\uE783";
         CopySpecsText.Text = ok ? "Copied" : "Couldn't copy";
         var stamp = ++_copyStamp;
         await Task.Delay(2000);
         if (stamp != _copyStamp) return;
-        CopySpecsIcon.Text = "\uE8C8";
+        CopySpecsIcon.Glyph = "\uE8C8";
         CopySpecsText.Text = "Copy specs";
     }
 
@@ -2369,81 +2462,61 @@ public partial class MainWindow : Window, IPageHost
     void StopSensors() => _monitorPage?.Hide();
 
     readonly HsvState _hsv = new();
+    ColorBar[] ColorBars => new[] { HueBar, RichBar, BrightBar };
 
-    /// <summary>Called when Settings opens: puts the wheel, brightness bar, hex box and swatches on the saved accent.</summary>
+    /// <summary>Puts the colour bars, the code and the quick colours on the accent in use.</summary>
     void BuildSwatches()
     {
-        AccentTheme.TryParse(_settings.Accent, out var current);
-        _hsv.Set(current);
-        ShowAccent(current);
-        AccentHexNote.Text = "Type a hex code and press Enter, or pick a ready-made colour:";
-
-        SwatchRow.Children.Clear();
-        foreach (var (name, hex) in AccentTheme.Swatches)
-        {
-            AccentTheme.TryParse(hex, out var c);
-            var selected = c == current;
-            var b = new Button
+        if (SwatchRow.Children.Count == 0)
+            foreach (var (name, hex) in AccentTheme.Swatches)
             {
-                Width = 28, Height = 28, Margin = new Thickness(0, 0, 8, 6), Cursor = Cursors.Hand, ToolTip = name, Tag = hex,
-                Background = new SolidColorBrush(c), BorderThickness = new Thickness(selected ? 3 : 1),
-                BorderBrush = (Brush)FindResource(selected ? "TextBrush" : "BorderBrushSoft"),
-                Template = SwatchTemplate(),
-            };
-            System.Windows.Automation.AutomationProperties.SetName(b, name);
-            b.Click += (_, _) => SetAccent(hex);
-            SwatchRow.Children.Add(b);
-        }
-    }
-
-    static ControlTemplate SwatchTemplate()
-    {
-        var t = new ControlTemplate(typeof(Button));
-        var f = new FrameworkElementFactory(typeof(Border));
-        f.SetValue(Border.CornerRadiusProperty, new CornerRadius(10));
-        f.SetBinding(Border.BackgroundProperty, new Binding("Background") { RelativeSource = RelativeSource.TemplatedParent });
-        f.SetBinding(Border.BorderBrushProperty, new Binding("BorderBrush") { RelativeSource = RelativeSource.TemplatedParent });
-        f.SetBinding(Border.BorderThicknessProperty, new Binding("BorderThickness") { RelativeSource = RelativeSource.TemplatedParent });
-        t.VisualTree = f;
-        return t;
+                AccentTheme.TryParse(hex, out var c);
+                var key = new RadioButton { Content = name, Tag = hex, Background = new SolidColorBrush(c), GroupName = "quick colour", Style = (Style)FindResource("SwatchKey") };
+                key.Click += (_, _) => SetAccent(hex);
+                SwatchRow.Children.Add(key);
+            }
+        _hsv.Set(AccentTheme.Current);
+        ShowAccent(AccentTheme.Current);
+        AccentHexNote.Text = "Type a code and press Enter";
     }
 
     void ShowAccent(Color c)
     {
-        AccentHex.Text = AccentTheme.ToHex(c);
-        AccentPreview.Background = new SolidColorBrush(c);
-        Wheel.Redraw(); ValueBar.Redraw();
+        var code = AccentTheme.ToHex(c);
+        AccentHex.Text = code;
+        HueVal.Text = $"{_hsv.H:0}°"; RichVal.Text = $"{_hsv.S * 100:0} %"; BrightVal.Text = $"{_hsv.V * 100:0} %";
+        foreach (RadioButton key in SwatchRow.Children) key.IsChecked = code.Equals((string)key.Tag, StringComparison.OrdinalIgnoreCase);
+        if (SettingsRail.Items.OfType<RailVM>().FirstOrDefault(r => r.Key == "Appearance") is { } appearance)
+            appearance.Count = SettingsFigure("Appearance");
+        foreach (var bar in ColorBars) bar.Redraw();
     }
 
-    /// <summary>While dragging on the wheel or the brightness bar: recolour the whole app live.</summary>
+    /// <summary>While a bar is being dragged: recolour the whole app live.</summary>
     void OnAccentPicking()
     {
-        var c = _hsv.Color;
-        AccentTheme.Apply(c);
-        ShowAccent(c);
+        AccentTheme.Apply(_hsv.Color);
+        ShowAccent(_hsv.Color);
     }
 
-    void OnAccentPicked()
-    {
-        var c = _hsv.Color;
-        _settings.Accent = AccentTheme.ToHex(c); _settings.Save();
-        AccentHexNote.Text = "Saved. This colour will be used next time too.";
-        BuildSwatches();
-    }
+    void OnAccentPicked() => SaveAccent(_hsv.Color);
 
     void SetAccent(string hex)
     {
         if (!AccentTheme.TryParse(hex, out var c))
         {
-            AccentHexNote.Text = "That is not a valid colour. Use six hex digits, like #D3121F.";
+            AccentHexNote.Text = "Use six digits, like #E50920";
             return;
         }
         _hsv.Set(c);
         AccentTheme.Apply(c);
-        _settings.Accent = AccentTheme.ToHex(c);
-        _settings.Save();
-        BuildSwatches();
-        AccentHexNote.Text = "Saved. This colour will be used next time too.";
+        ShowAccent(c);
+        SaveAccent(c);
+    }
+
+    void SaveAccent(Color c)
+    {
+        _settings.Accent = AccentTheme.ToHex(c); _settings.Save();
+        AccentHexNote.Text = "Saved";
     }
 
     void ShowRestorePointSetting() =>

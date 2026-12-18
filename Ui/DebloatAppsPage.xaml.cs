@@ -31,19 +31,13 @@ public partial class DebloatAppsPage : UserControl
         {
             if (_loaded) await Task.Run(Caches.RefreshAppx);   // the startup scan already covers the first visit
             var found = await Task.Run(() => WinAppCatalog.All.Where(d => Caches.AppxMatchesAny(d.Appx.Split('|'))).ToList());
-            var picked = new HashSet<string>(_all.Where(a => a.Selected).Select(a => a.Def.Id));
-            _building = true;
+            // an app that was already listed keeps its row, with its logo and its tick
+            var before = _all.Where(a => !a.Removed).ToDictionary(a => a.Def.Id);
             _all.Clear();
-            foreach (var d in found)
-            {
-                var vm = new WinAppVM(d) { Changed = OnChanged };
-                if (picked.Contains(d.Id)) vm.Selected = true;
-                _all.Add(vm);
-            }
-            _building = false;
+            _all.AddRange(found.Select(d => before.GetValueOrDefault(d.Id) ?? new WinAppVM(d) { Changed = OnChanged }));
             _loaded = true; _lastScan = DateTime.Now;
         }
-        catch (Exception ex) { Log.Error("Windows app scan failed: " + ex.Message); _building = false; }
+        catch (Exception ex) { Log.Error("Windows app scan failed: " + ex.Message); }
         Loading.Visibility = Visibility.Collapsed;
         Refresh();
         _ = LoadLogosAsync(_all.Where(a => a.Photo == null).ToList());
@@ -152,6 +146,7 @@ public partial class DebloatAppsPage : UserControl
         if (Search.Text.Length > 0) { Search.Text = ""; return; }
         Refresh();
         Scroller.ScrollToTop();
+        Fx.Appear(Scroller);
     }
 
     /// <summary>How many removable Windows apps are still installed, for the page's tab.</summary>
@@ -173,9 +168,9 @@ public partial class DebloatAppsPage : UserControl
 
         var tiles = live.Where(a => a.Matches(q) && (q.Length > 0 || _kind == "All apps" || KindOf(a.Def) == _kind))
             .OrderBy(a => a.Def.Tier == RemoveTier.Protected ? 1 : 0).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        Tiles.ItemsSource = tiles;
+        if (Tiles.ItemsSource is not List<WinAppVM> shown || !shown.SequenceEqual(tiles)) Tiles.ItemsSource = tiles;   // the same apps keep their rows
         var kind = Kinds.First(k => k.Key == _kind);
-        PaneGlyph.Text = q.Length > 0 ? "\uE721" : kind.Glyph;
+        PaneGlyph.Glyph = q.Length > 0 ? "\uE721" : kind.Glyph;
         PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : kind.Key;
         PaneDesc.Text = q.Length > 0 ? $"{tiles.Count} app{(tiles.Count == 1 ? "" : "s")} found" : kind.Desc;
         if (_loaded) Chapter.Total(ChapterBig, tiles.Count, "app", "apps"); else Chapter.Hide(ChapterBig);

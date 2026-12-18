@@ -128,10 +128,6 @@ public partial class AppsPage : UserControl
 
     List<AppCardVM> Picked => _apps.Where(a => a.Selected && !a.Installed).ToList();
 
-    void OnFxMove(object sender, MouseEventArgs e) => Fx.Move(sender, e);
-    void OnFxEnter(object sender, MouseEventArgs e) => Fx.Enter(sender, e);
-    void OnFxLeave(object sender, MouseEventArgs e) => Fx.Leave(sender, e);
-
     void OnCardClick(object sender, MouseButtonEventArgs e)
     {
         if (_working) return;
@@ -177,6 +173,7 @@ public partial class AppsPage : UserControl
         if (Search.Text.Length > 0) { Search.Text = ""; return; }   // clearing the search rebuilds
         Rebuild(false);
         Scroller.ScrollToTop();
+        Fx.Appear(Scroller);
     }
 
     void Rebuild(bool rail = true)
@@ -190,7 +187,7 @@ public partial class AppsPage : UserControl
         {
             _rail.Clear();
             foreach (var g in GroupOrder)
-                if (_apps.Any(a => a.Group == g)) _rail.Add(new RailVM { Key = g, Title = g, Glyph = GlyphOf(g) });
+                if (_apps.Any(a => a.Group == g)) _rail.Add(new RailVM { Key = g, Title = g switch { "Runtimes & dependencies" => "Runtimes", "Creative & documents" => "Creative", _ => g }, Glyph = GlyphOf(g) });
             _rail.Add(new RailVM { Key = "", Title = "All apps", Glyph = "\uE71D" });
             UpdateRailCounts();
             _building = true; Rail.ItemsSource = null; Rail.ItemsSource = _rail; _building = false;
@@ -240,16 +237,15 @@ public partial class AppsPage : UserControl
         var q = Search.Text.Trim();
         if (q.Length > 0)
         {
-            PaneGlyph.Text = "\uE721";
+            PaneGlyph.Glyph = "\uE721";
             PaneTitle.Text = $"Results for \u201c{q}\u201d";
             var n = (Sections.ItemsSource as List<AppSectionVM>)?.Sum(x => x.Items.Count) ?? 0;
             PaneDesc.Text = n == 0 ? "Nothing matches." : $"{n} app{(n == 1 ? "" : "s")} found in every category";
-            PaneProgress.Visibility = Visibility.Collapsed;
             Chapter.Total(ChapterBig, n, "app", "apps");
             return;
         }
         var apps = _apps.Where(a => _group == "" || a.Group == _group).ToList();
-        PaneGlyph.Text = GlyphOf(_group);
+        PaneGlyph.Glyph = GlyphOf(_group);
         PaneTitle.Text = _group == "" ? "All apps" : _group;
         PaneDesc.Text = _group switch
         {
@@ -264,11 +260,8 @@ public partial class AppsPage : UserControl
             "Development" => "Code editors and developer tools",
             _ => "Every app TrapShack can install, by category",
         };
-        PaneProgress.Visibility = Scanned ? Visibility.Visible : Visibility.Collapsed;   // the bar under the big count; its words are in the count
         var inst = apps.Count(a => a.Installed);
-        PaneCount.Text = $"{inst} of {apps.Count} installed";
-        PaneBar.Value = apps.Count == 0 ? 0 : (double)inst / apps.Count;
-        if (Scanned) Chapter.Count(ChapterBig, inst, apps.Count); else Chapter.Total(ChapterBig, apps.Count, "app", "apps");
+        if (Scanned) Chapter.Count(ChapterBig, inst, apps.Count, "installed"); else Chapter.Total(ChapterBig, apps.Count, "app", "apps");
     }
 
     void UpdateSectionCounters()

@@ -5,7 +5,7 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
 
-        <!-- one restore point: the same 64 px row as every list page -->
+        <!-- one restore point: the same row as every list page -->
         <DataTemplate DataType="{x:Type ui:RestoreVM}">
             <Border Style="{StaticResource ListRow}" ToolTip="{Binding Description}">
                 <Grid>
@@ -13,19 +13,19 @@
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource RowIcon}">
-                        <TextBlock Text="&#xE81C;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentHotBrush}"
+                        <ui:SectionIcon Glyph="&#xE81C;" Width="40" Height="42" Foreground="{DynamicResource AccentBrush}"
                                    HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Description}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Description}" TextWrapping="Wrap" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <Border Grid.Column="2" CornerRadius="8" Padding="9,2.5" Margin="0,0,10,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1F1F26}">
-                        <TextBlock Text="{Binding Ago}" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
+                        <TextBlock Text="{Binding Ago}" FontSize="14.5" Typography.NumeralAlignment="Tabular" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
                     </Border>
-                    <Button AutomationProperties.Name="Delete this restore point" Grid.Column="3" Style="{StaticResource GhostButton}" FontSize="12" Padding="10,4" Height="34" VerticalAlignment="Center" Click="OnDelete"
+                    <Button AutomationProperties.Name="Delete this restore point" Grid.Column="3" Style="{StaticResource GhostButton}" Padding="0" Width="52" Height="42" VerticalAlignment="Center" Click="OnDelete"
                             IsEnabled="{Binding NotBusy}" ToolTip="Delete this restore point">
-                        <TextBlock Text="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AccentHotBrush}"/>
+                        <ui:SectionIcon Glyph="&#xE74D;" Width="19" Height="19" Foreground="{DynamicResource AccentBrush}"/>
                     </Button>
                 </Grid>
             </Border>
@@ -36,43 +36,40 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
         <!-- header: title left, the main action right -->
-        <Grid Grid.Row="0" Margin="36,8,36,24">
+        <Grid Grid.Row="0" Margin="31,16,31,16">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
-                <TextBlock Text="Restore points" Style="{StaticResource PageTitleText}"/>
-                <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Snapshots of Windows' settings and system files. Make one before big changes."/>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE81C;" Content="Restore points"
+                                     Tag="Snapshots of Windows' settings and system files. Make one before big changes."/>
             </StackPanel>
             <!-- the tabs get the whole width; the buttons sit beside the title -->
-            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,18,0,0"/>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
-                <Button x:Name="TurnOnBtn" Style="{StaticResource GhostButton}" Height="40" Content="Turn on System Restore" Margin="0,0,10,0" Visibility="Collapsed" Click="OnTurnOn"/>
-                <Button Style="{StaticResource GhostButton}" Height="40" Padding="16,0" Content="Go back to a restore point" Margin="0,0,10,0" Click="OnOpenRestore"
+            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,20,0,0"/>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,309,0">
+                <Button x:Name="TurnOnBtn" Style="{StaticResource GhostButton}" Height="42" Content="Turn on System Restore" Margin="0,0,10,0" Visibility="Collapsed" Click="OnTurnOn"/>
+                <Button Style="{StaticResource GhostButton}" Height="42" Padding="16,0" Content="Go back to a restore point" Margin="0,0,10,0" Click="OnOpenRestore"
                         ToolTip="Opens Windows' System Restore, where you pick the point to go back to"/>
-                <Button AutomationProperties.Name="Create restore point" x:Name="CreateBtn" Style="{StaticResource PrimaryButton}" Height="40" Padding="16,0" Click="OnCreate">
+                <Button AutomationProperties.Name="Create restore point" x:Name="CreateBtn" Style="{StaticResource PrimaryButton}" Height="42" Padding="16,0" Click="OnCreate">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Text="&#xE710;" FontFamily="{StaticResource IconFont}" FontSize="12" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        <ui:SectionIcon Glyph="&#xE710;" Width="19" Height="19" VerticalAlignment="Center" Margin="0,0,8,0"/>
                         <TextBlock Text="Create restore point"/>
                     </StackPanel>
                 </Button>
             </StackPanel>
         </Grid>
 
-        <Grid Grid.Row="1" Margin="36,0,22,0">
+        <Grid Grid.Row="1" Margin="31,0,8,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
             <!-- the page's lists: a row of chips over the full-width content -->
-            <DockPanel Margin="0,0,14,18">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,8,0,0">
+            <DockPanel Margin="0,0,23,18">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
-                            <TextBlock Text="System Restore" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                            <TextBlock x:Name="StatOn" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                            <TextBlock Text="System Restore" FontSize="16" Foreground="{DynamicResource MutedBrush}"/>
+                            <TextBlock x:Name="StatOn" FontSize="16" FontWeight="SemiBold" Margin="8,0,0,0"/>
                         </StackPanel>
                     </StackPanel>
-                    <ItemsControl x:Name="Rail">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="restorerail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
@@ -82,35 +79,35 @@
             </DockPanel>
 
             <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,14,24">
+                <StackPanel Margin="0,0,23,24">
                     <Border Style="{StaticResource GlassCard}" Padding="22,20" Margin="0,0,0,16">
                     <StackPanel>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource IconPill}">
-                                <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
+                            <Border Style="{StaticResource IconPill}" Width="54" Height="54" Margin="0,0,24,0">
+                                <ui:SectionIcon Glyph="&#xEA18;" Width="32" Height="32" Foreground="{DynamicResource AccentBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock x:Name="StatusTitle" Text="Checking System Restore…" Style="{StaticResource PaneTitle}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="StatusLine" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="StatusLine" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
                         </Grid>
                     <Rectangle Style="{StaticResource RuleH}" Margin="0,18"/>
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <Border Style="{StaticResource IconPill}">
-                                <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
+                            <Border Style="{StaticResource IconPill}" Width="54" Height="54" Margin="0,0,24,0">
+                                <ui:SectionIcon Glyph="&#xE8B7;" Width="32" Height="32" Foreground="{DynamicResource AccentBrush}"
                                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
                             </Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="Registry backup" Style="{StaticResource PaneTitle}"/>
-                                <TextBlock x:Name="RegLine" FontSize="13" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                <TextBlock x:Name="RegLine" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
                             <WrapPanel Grid.Row="1" Grid.Column="1" Margin="0,12,0,0">
-                                <Button x:Name="RegRestoreBtn" Style="{StaticResource GhostButton}" Height="40" Content="Restore newest backup" Margin="0,0,10,0" Click="OnRegRestore"/>
-                                <Button x:Name="RegFolderBtn" Style="{StaticResource GhostButton}" Height="40" Content="Open backups folder" Click="OnRegFolder"/>
+                                <Button x:Name="RegRestoreBtn" Style="{StaticResource GhostButton}" Height="42" Content="Restore newest backup" Margin="0,0,10,0" Click="OnRegRestore"/>
+                                <Button x:Name="RegFolderBtn" Style="{StaticResource GhostButton}" Height="42" Content="Open backups folder" Click="OnRegFolder"/>
                             </WrapPanel>
                         </Grid>
                     </StackPanel>
@@ -125,11 +122,11 @@
                         </Border.Style>
                         <ItemsControl x:Name="Points">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="10"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </Border>
-                    <TextBlock FontSize="12" Foreground="{DynamicResource FaintBrush}" Margin="2,14,0,0" TextWrapping="Wrap"
+                    <TextBlock FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,14,0,0" TextWrapping="Wrap"
                                Text="Windows keeps restore points in a share of your drive and removes the oldest when it fills up. Deleting one can't be undone."/>
                 </StackPanel>
             </ScrollViewer>

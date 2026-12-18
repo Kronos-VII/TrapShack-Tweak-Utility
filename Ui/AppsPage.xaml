@@ -8,15 +8,15 @@
 
         <!-- logo tile -->
         <DataTemplate x:Key="LogoTile">
-            <Border Width="42" Height="42" CornerRadius="13" Background="{Binding Art.Tile}" VerticalAlignment="Center">
+            <Border Width="50" Height="50" CornerRadius="12" Background="{Binding Art.Tile}" VerticalAlignment="Center">
                 <Grid>
-                    <Image Source="{Binding Art.Photo}" Visibility="{Binding Art.PhotoVisible}" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality"/>
-                    <Viewbox Width="22" Height="22" Visibility="{Binding Art.IconVisible}">
+                    <Image Source="{Binding Art.Photo}" Visibility="{Binding Art.PhotoVisible}" Width="50" Height="50" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Viewbox Width="27" Height="27" Visibility="{Binding Art.IconVisible}">
                         <Path Data="{Binding Art.Icon}" Fill="{Binding Art.Glyph}" Width="24" Height="24" Stretch="Uniform"/>
                     </Viewbox>
-                    <Image Source="{Binding Art.RealIcon}" Visibility="{Binding Art.RealVisible}" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"/>
+                    <Image Source="{Binding Art.RealIcon}" Visibility="{Binding Art.RealVisible}" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality"/>
                     <TextBlock Text="{Binding Art.Mono}" Visibility="{Binding Art.MonoVisible}" Foreground="{Binding Art.Glyph}"
-                               FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                               FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -30,14 +30,14 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <ContentControl ContentTemplate="{StaticResource LogoTile}" Content="{Binding}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <ContentControl ContentTemplate="{StaticResource LogoTile}" Content="{Binding}" Margin="4,0,20,0" VerticalAlignment="Center"/>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                        <TextBlock Text="{Binding Desc}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis"
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                        <TextBlock Text="{Binding Desc}" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis"
                                    Margin="0,2,0,0" ToolTip="{Binding Desc}"
                                    Visibility="{Binding HasPhase, Converter={StaticResource InvB2V}}"/>
-                        <TextBlock Text="{Binding Phase}" FontSize="12" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
+                        <TextBlock Text="{Binding Phase}" FontSize="14.5" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"
                                    Visibility="{Binding HasPhase, Converter={StaticResource B2V}}">
                             <TextBlock.Style>
                                 <Style TargetType="TextBlock">
@@ -58,9 +58,9 @@
                                   HorizontalAlignment="Right" Margin="0,0,6,0" IsEnabled="{Binding CanSelect}" Visibility="{Binding NotInstalled, Converter={StaticResource B2V}}"/>
                         <StackPanel Orientation="Horizontal" Visibility="{Binding ShowInstalled}">
                             <Border Style="{StaticResource StatusChip}">
-                                <StackPanel Orientation="Horizontal"><Path Style="{StaticResource SlantMark}"/><TextBlock Text="Installed"/></StackPanel>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><ui:SectionIcon Glyph="tick" Width="15" Height="15" Margin="0,1,8,0" Foreground="{DynamicResource AccentBrush}"/><TextBlock Text="Installed"/></StackPanel>
                             </Border>
-                            <Button AutomationProperties.Name="Uninstall" Content="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="12" Style="{StaticResource GhostButton}" Padding="9,6" Margin="10,0,0,0"
+                            <Button AutomationProperties.Name="Uninstall" Content="&#xE74D;" FontFamily="{StaticResource IconFont}" FontSize="17" Style="{StaticResource GhostButton}" Width="40" Height="37" Padding="0" Margin="12,0,0,0"
                                     ToolTip="Uninstall" Click="OnUninstallClick" VerticalAlignment="Center"
                                     Visibility="{Binding CanUninstall, Converter={StaticResource B2V}}" IsEnabled="{Binding CanUninstall}"/>
                         </StackPanel>
@@ -74,26 +74,26 @@
             <Border Style="{StaticResource AppTile}" Cursor="Arrow" ToolTip="{Binding Desc}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <ContentControl ContentTemplate="{StaticResource LogoTile}" Content="{Binding}" Margin="0,0,12,0" VerticalAlignment="Center"/>
+                    <ContentControl ContentTemplate="{StaticResource LogoTile}" Content="{Binding}" Margin="4,0,20,0" VerticalAlignment="Center"/>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="Both builds are usually needed" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="Both builds are usually needed" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
                         <Grid DataContext="{Binding X64}" Margin="0,0,14,0">
                             <CheckBox Style="{StaticResource TsCheck}" Content="64-bit" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding Selected, Mode=TwoWay}"
                                       IsEnabled="{Binding CanSelect}" Visibility="{Binding NotInstalled, Converter={StaticResource B2V}}"/>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding ShowInstalled}" VerticalAlignment="Center">
-                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="64-bit" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="5,0,0,0"/>
+                                <ui:SectionIcon Glyph="&#xE73E;" Width="18" Height="18" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="64-bit" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="5,0,0,0"/>
                             </StackPanel>
                         </Grid>
                         <Grid DataContext="{Binding X86}">
                             <CheckBox Style="{StaticResource TsCheck}" Content="32-bit" AutomationProperties.Name="{Binding Name}" IsChecked="{Binding Selected, Mode=TwoWay}"
                                       IsEnabled="{Binding CanSelect}" Visibility="{Binding NotInstalled, Converter={StaticResource B2V}}"/>
                             <StackPanel Orientation="Horizontal" Visibility="{Binding ShowInstalled}" VerticalAlignment="Center">
-                                <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center"/>
-                                <TextBlock Text="32-bit" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="5,0,0,0"/>
+                                <ui:SectionIcon Glyph="&#xE73E;" Width="18" Height="18" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="32-bit" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="5,0,0,0"/>
                             </StackPanel>
                         </Grid>
                     </StackPanel>
@@ -110,55 +110,33 @@
         </Grid.RowDefinitions>
 
         <!-- header: title left, search right -->
-        <Grid Grid.Row="0" Margin="36,8,36,24">
+        <Grid Grid.Row="0" Margin="31,16,31,16">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
-                <TextBlock Text="Install apps" Style="{StaticResource PageTitleText}"/>
-                <TextBlock x:Name="Subtitle" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Game launchers, runtimes and everyday apps, installed through Windows' own package manager."/>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <StackPanel Margin="0,0,20,0">
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE719;" Content="Install apps"
+                                     Tag="Install apps and runtimes with Windows Package Manager."/>
                 <Border x:Name="WingetNotice" Visibility="Collapsed" Background="{DynamicResource Ink_FF1E1812}" BorderBrush="{DynamicResource Ink_FF4A3716}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,10,0,0">
-                    <TextBlock Foreground="{DynamicResource AmberBrush}" FontSize="13" TextWrapping="Wrap"
+                    <TextBlock Foreground="{DynamicResource AmberBrush}" FontSize="16" TextWrapping="Wrap"
                                Text="Windows' package manager (winget) isn't available on this PC, so installing is switched off. Update “App Installer” in the Microsoft Store, then reopen TrapShack."/>
                 </Border>
-                <ui:TabSlot Margin="0,18,0,0"/>
             </StackPanel>
-            <!-- what is picked, and the button for it -->
-            <StackPanel x:Name="PickBar" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,0,0" Visibility="Collapsed">
-                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
-                    <TextBlock x:Name="PickText" FontSize="14" FontWeight="SemiBold" TextAlignment="Right"/>
-                    <TextBlock x:Name="PickSub" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                </StackPanel>
-                <Button Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClearPicks" Margin="0,0,10,0"/>
-                <Button x:Name="InstallBtn" Style="{StaticResource PrimaryButton}" Height="38" Padding="20,0" Click="OnInstallClick" MinWidth="150"/>
-            </StackPanel>
-            <Grid Grid.Column="1" Width="300" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                <TextBox AutomationProperties.Name="Search apps" x:Name="Search" TextChanged="OnSearchChanged" Height="40" Padding="36,0,12,0" VerticalContentAlignment="Center" FontSize="13"/>
-                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" IsHitTestVisible="False" Foreground="{DynamicResource FaintBrush}" Margin="14,0,0,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="SearchHint" Text="Search apps   Ctrl+F" IsHitTestVisible="False" FontSize="13" Foreground="{DynamicResource FaintBrush}" Margin="36,0,0,0" VerticalAlignment="Center"/>
+            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,20,0,0"/>
+            <Grid Grid.Column="1" Width="249" Margin="0,0,309,0" VerticalAlignment="Center">
+                <TextBox AutomationProperties.Name="Search apps" x:Name="Search" TextChanged="OnSearchChanged" Height="42" Padding="42,0,12,0" VerticalContentAlignment="Center" FontSize="15"/>
+                <ui:SectionIcon Glyph="&#xE721;" Width="20" Height="20" Foreground="{DynamicResource IconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SearchHint" Text="Search apps" ToolTip="Ctrl+F" IsHitTestVisible="False" FontSize="15" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SoftTextBrush}" Margin="42,0,8,1" VerticalAlignment="Center"/>
             </Grid>
         </Grid>
 
-        <Grid Grid.Row="1" Margin="36,0,22,0">
+        <Grid Grid.Row="1" Margin="31,0,8,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
             <!-- categories -->
             <!-- the page's lists: a row of chips over the full-width content -->
-            <DockPanel Margin="0,0,14,18">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,8,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
-                                <TextBlock Text="Installed" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                                <TextBlock x:Name="StatInstalled" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="8,0,0,0"/>
-                            </StackPanel>
-                            <Button AutomationProperties.Name="{Binding Text, ElementName=RuntimeChipText}" x:Name="RuntimeChip" Style="{StaticResource MiniButton}" VerticalAlignment="Center" Margin="0,-6,0,0" Visibility="Collapsed" Click="OnRuntimeChipClick">
-                                <TextBlock x:Name="RuntimeChipText" Foreground="{DynamicResource AmberBrush}"/>
-                            </Button>
-                        </StackPanel>
-                    </StackPanel>
-                    <ItemsControl x:Name="Rail">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <DockPanel Margin="0,0,23,18">
+                    <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:FillCategoryRow/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton ui:Dest.Level="{Binding CountText, Converter={StaticResource Share}}" AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="appsrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
@@ -168,43 +146,44 @@
             </DockPanel>
 
             <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,14,24">
-                    <!-- the chapter side on the left, the keys on the right -->
-                    <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource ChapterSide}"><StackPanel>
-                        <TextBlock x:Name="ChapterBig" Style="{StaticResource ChapterCount}" Margin="0,0,0,8" Visibility="Collapsed"/>
+                <StackPanel Margin="0,0,23,24">
+                    <!-- the chosen list: what it is, and how much of it is done -->
+                    <ContentControl Style="{StaticResource ListCard}">
                         <Grid>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <Border Style="{StaticResource IconPill}" Visibility="Collapsed">
-                                <TextBlock x:Name="PaneGlyph" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Row="1">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
-                                <TextBlock x:Name="PaneDesc" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ui:SectionIcon x:Name="PaneGlyph" Width="44" Height="44" Margin="0,0,22,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PaneDesc" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                             </StackPanel>
-                            <StackPanel x:Name="PaneProgress" Grid.Row="2" Margin="0,16,0,0">
-                                <TextBlock x:Name="PaneCount" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" Visibility="Collapsed"/>
-                                <ProgressBar x:Name="PaneBar" Style="{StaticResource ThinBar}" Height="9" Margin="0,7,0,0" Maximum="1"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <Button AutomationProperties.Name="{Binding Text, ElementName=RuntimeChipText}" x:Name="RuntimeChip" Style="{StaticResource MiniButton}" VerticalAlignment="Center" Margin="0,0,20,0" Visibility="Collapsed" Click="OnRuntimeChipClick">
+                                    <TextBlock x:Name="RuntimeChipText" Foreground="{DynamicResource AmberBrush}"/>
+                                </Button>
+                                <TextBlock Text="On this PC" FontSize="16" Foreground="{DynamicResource SoftTextBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatInstalled" FontSize="16" FontWeight="SemiBold" Margin="8,0,22,0" VerticalAlignment="Center"/>
                             </StackPanel>
-                        </Grid></StackPanel>
-                                        </Border>
-                    <StackPanel Grid.Column="1">
+                            <ContentControl Grid.Column="3" Style="{StaticResource CountPill}"><TextBlock x:Name="ChapterBig" FontSize="15.5" FontWeight="SemiBold"/></ContentControl>
+                        </Grid>
+                    </ContentControl>
+                    <StackPanel>
                     <ItemsControl x:Name="Sections">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <StackPanel Margin="0,0,0,24">
                                     <Grid Margin="4,0,0,12" Visibility="{Binding ShowTitle, Converter={StaticResource B2V}}">
                                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                        <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="Bold"/>
-                                        <TextBlock Grid.Column="1" Text="{Binding Counter}" FontSize="12" Foreground="{DynamicResource FaintBrush}" Margin="10,1,0,0"/>
+                                        <TextBlock Text="{Binding Title}" FontSize="18" FontWeight="Bold"/>
+                                        <TextBlock Grid.Column="1" Text="{Binding Counter}" FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="10,1,0,0"/>
                                         <Rectangle Grid.Column="2" Style="{StaticResource RuleH}" VerticalAlignment="Center" Margin="14,2,0,0"/>
                                     </Grid>
                                     <Border Style="{StaticResource ListPanel}">
                                     <ItemsControl ItemsSource="{Binding Items}">
                                         <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
+                                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="10"/></ItemsPanelTemplate>
                                         </ItemsControl.ItemsPanel>
                                     </ItemsControl>
                                     </Border>
@@ -214,10 +193,19 @@
                     </ItemsControl>
                     <ui:EmptyNote x:Name="NoMatch" Glyph="&#xE721;" Text="Nothing matches that." Visibility="Collapsed"/>
                     </StackPanel>
-                    </Grid>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
+        <!-- what is picked, and the button for it -->
+        <StackPanel x:Name="PickBar" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="36,10,36,16" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
+                <TextBlock x:Name="PickText" Typography.NumeralAlignment="Tabular" FontSize="17" FontWeight="SemiBold" TextAlignment="Right"/>
+                <TextBlock x:Name="PickSub" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+            <Button Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClearPicks" Margin="0,0,10,0"/>
+            <Button x:Name="InstallBtn" Style="{StaticResource PrimaryButton}" Height="38" Padding="20,0" Click="OnInstallClick" MinWidth="150"/>
+        </StackPanel>
     </Grid>
 </UserControl>

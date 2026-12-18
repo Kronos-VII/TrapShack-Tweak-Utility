@@ -99,7 +99,7 @@ try {
 } | ConvertTo-Json -Depth 5 -Compress";
 
     // icons (Segoe MDL2 Assets)
-    const string GOs = "", GCpu = "", GGpu = "", GRam = "", GBoard = "", GDisk = "", GNet = "", GShield = "";
+    const string GOs = "windows", GCpu = "", GGpu = "gpu", GRam = "", GBoard = "", GDisk = "", GNet = "", GShield = "";
 
     public static List<InfoSection> Collect(SystemInfo sys)
     {

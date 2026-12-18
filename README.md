@@ -11,33 +11,35 @@
   <a href="https://github.com/Kronos-VII/TrapShack-Tweak-Utility/releases/latest"><b>⬇ Download the latest version</b></a>
 </p>
 
-<p align="center"><img src="docs/trapshack-preview.gif" alt="A tour of the app: Home, Optimize, Debloat, Apps, PC Cleaner, Utilities, the light theme and another accent colour" width="100%"></p>
+<p align="center"><img src="docs/trapshack-preview.gif" alt="A tour of the app: the loading screen, Dashboard, Tweaks, Debloat, Utilities, the accent colours and the light theme" width="100%"></p>
 <p align="center"><a href="docs/trapshack-preview.mp4">Watch the tour as a video (MP4)</a></p>
 
 ## Get started
 1. Download **TrapShack.Tweak.Utility.zip** from the [latest release](https://github.com/Kronos-VII/TrapShack-Tweak-Utility/releases/latest) and unzip it.
 2. Open **TrapShack Tweak Utility.exe**. It asks for administrator rights, because it changes Windows settings.
-3. Press **Apply recommended** on Home, or go through the pages and pick your own.
+3. Press **Apply recommended** on the Dashboard, or go through the pages and pick your own.
 
 It runs on any 64-bit Windows 10 or 11 PC with nothing else to install. The program isn't code-signed, so Windows
 SmartScreen may warn you the first time. Only download it from this page. GitHub shows the SHA-256 fingerprint of every
 release file if you want to check yours.
 
 ## What it does
-<p align="center"><img src="docs/app-preview.png" alt="Home, Optimize, PC Cleaner, Debloat, the light theme and a blue accent" width="100%"></p>
+<p align="center"><img src="docs/app-preview.png" alt="The Dashboard, Tweaks, Debloat apps, Utilities, Privacy and security, the light theme and a blue accent" width="100%"></p>
 
 | | |
 |---|---|
-| **Home** | Your PC at a glance: live temperatures and load, what's recommended for it, and one button to apply it. |
+| **Dashboard** | Your PC at a glance: live temperatures and load, what's recommended for it, and one button to apply it. |
 | **Debloat** | Turns off ads, tracking, Windows AI and clutter, and removes the built-in apps you don't use. |
-| **Optimize** | Gaming and performance, privacy, notifications, power, sound, updates and customization. |
-| **Apps** | Installs game launchers, the runtimes games need and everyday apps through winget. |
+| **Tweaks** | Gaming and performance, privacy, notifications, power, sound, updates and customization. |
+| **Install apps** | Installs game launchers, the runtimes games need and everyday apps through winget. |
 | **PC Cleaner** | Finds temporary files and caches using safe rules only. Nothing is deleted until you press Clean. |
 | **Drivers** | Finds newer verified drivers, backs up the old ones first, and links to your maker's own tools. |
 | **Startup apps** | Switches off programs that open with Windows, the same way Task Manager does. |
-| **Temperatures** and **System info** | Live readings, and all your hardware in one place. |
-| **Utilities** | Windows' own repair tools, network fixes, DNS servers, and a check for harmful tweaks other tools left behind. |
+| **Temperatures** and **System** | Live readings, and all your hardware in one place. |
+| **Repair tools** | Windows' own repair tools, network fixes, DNS servers, and a check for harmful tweaks other tools left behind. |
 | **Restore points** | Make, use and delete Windows restore points. |
+
+PC Cleaner, Drivers, Startup apps, Install apps, Repair tools and Restore points are all under **Utilities**.
 
 Search (Ctrl+F) understands everyday words such as "fps", "ads", "lag" or "wifi". Pick any accent colour, or switch to the light theme.
 
@@ -54,13 +56,13 @@ Search (Ctrl+F) understands everyday words such as "fps", "ads", "lag" or "wifi"
 Disk Cleanup keeps your Downloads folder and everything Windows needs to go back to its previous version, to reset the PC,
 and to uninstall the updates you have now.
 
-**Worth knowing:** on desktop PCs, *Apply recommended* (Home and Debloat) also turns BitLocker drive encryption off. On laptops
+**Worth knowing:** on desktop PCs, *Apply recommended* (Dashboard and Debloat) also turns BitLocker drive encryption off. On laptops
 encryption is always left on. If you want to keep it on a desktop, apply settings one by one instead.
 
 ## Good to know
 <details><summary><b>What does "Apply recommended" apply?</b></summary>
 
-* On **Home**: everything recommended for this PC, from Debloat and Optimize, except the Customization page.
+* On the **Dashboard**: everything recommended for this PC, from Debloat and Tweaks, except the Customization page.
 * On **any other page**: only that page's recommended settings.
 * A setting Windows switches back by itself twice, or that you chose *Keep as is* for, is no longer part of it.
 * Game Mode is left alone when Process Lasso or CPUCores is installed, so two programs never manage the same thing.
@@ -69,7 +71,7 @@ encryption is always left on. If you want to keep it on a desktop, apply setting
 
 <details><summary><b>Windows changed some settings back. What now?</b></summary>
 
-Big Windows updates sometimes do that. Home shows one small card listing them, with *Turn back on* and *Keep as is*.
+Big Windows updates sometimes do that. The Dashboard shows one small card listing them, with *Turn back on* and *Keep as is*.
 </details>
 
 <details><summary><b>Can I use the same settings on another PC?</b></summary>
@@ -118,11 +120,11 @@ docs/      the pictures on this page
   Windows commands. Nothing on your PC changes.
 * `dotnet run --project tests/DryRun -c Release -- --pictures <folder>` opens every page at nine sizes and scalings, in dark and light
   with three accent colours, and looks for anything cut off and any control a screen reader couldn't name.
+* `dotnet run --project tests/DryRun -c Release -- --speed` times how long every page takes to open, and what the app uses at rest.
 * Every push also builds the program and runs its self-test on a throwaway Windows machine (`.github/workflows/build-and-test.yml`).
 * `--selftest` really changes settings, so it refuses to run anywhere but Windows Sandbox or a GitHub build machine.
 
 ## Credits
 * Cleaning rules: [winapp2.ini](https://github.com/MoscaDotTo/Winapp2), see [the licence note](Assets/Cleaner/LICENSES.txt).
 * Temperatures: [LibreHardwareMonitor](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor).
-* Typeface: [Manrope](https://fonts.google.com/specimen/Manrope), [SIL Open Font License](Assets/Fonts/OFL.txt).
 * App icons: [Simple Icons](https://simpleicons.org). All brand names and logos belong to their owners.

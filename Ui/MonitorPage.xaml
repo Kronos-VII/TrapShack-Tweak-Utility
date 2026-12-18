@@ -14,15 +14,14 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:MonitorDeviceVM}">
-            <Border Style="{StaticResource GlassCard}" Padding="24,22,24,18"
-                    ui:Fx.Glow="True">
+            <Border Style="{StaticResource GlassCard}" Padding="20,16,20,8">
                 <StackPanel>
                     <!-- device -->
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <!-- the icon inside a ring of the live load (memory: how full), in the card's colour -->
-                        <Border Style="{StaticResource IconPill}" TextElement.Foreground="{DynamicResource AccentHotBrush}">
-                            <ui:LiveMark Kind="ring" Glyph="{Binding Glyph}" GlyphSize="15" Thickness="2.5" Width="34" Height="34" Level="{Binding Load}">
+                        <Border Style="{StaticResource IconPill}" Width="54" Height="54" TextElement.Foreground="{DynamicResource AccentBrush}">
+                            <ui:LiveMark Kind="ring" Glyph="{Binding Glyph}" GlyphSize="23" Thickness="3.5" Width="44" Height="44" Level="{Binding Load}">
                                 <ui:LiveMark.Style>
                                     <Style TargetType="ui:LiveMark">
                                         <Style.Triggers>
@@ -36,18 +35,19 @@
                         </Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
                             <TextBlock Text="{Binding Title}" Style="{StaticResource CardTitle}"/>
-                            <TextBlock Text="{Binding Name}" FontSize="12" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Name}"/>
+                            <TextBlock Text="{Binding Name}" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0" ToolTip="{Binding Name}"/>
                         </StackPanel>
                         <!-- the level: a chip led by the logo's slash in the level's colour -->
                         <Border Grid.Column="2">
                             <Border.Style>
                                 <Style TargetType="Border" BasedOn="{StaticResource StatusChip}">
+                                    <Setter Property="Background" Value="{DynamicResource CardHoverFillBrush}"/>
                                     <Style.Triggers>
                                         <DataTrigger Binding="{Binding Level}" Value="none"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
                                     </Style.Triggers>
                                 </Style>
                             </Border.Style>
-                            <StackPanel Orientation="Horizontal">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                 <Path>
                                     <Path.Style>
                                         <Style TargetType="Path" BasedOn="{StaticResource SlantMark}">
@@ -65,12 +65,12 @@
                     </Grid>
 
                     <!-- the figure -->
-                    <Grid Margin="0,18,0,0">
+                    <Grid Margin="0,10,0,0">
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <!-- shrinks a little on narrow cards, so a long figure is never cut -->
-                        <Viewbox Height="72" HorizontalAlignment="Left" StretchDirection="DownOnly">
+                        <Viewbox Height="54" HorizontalAlignment="Left" StretchDirection="DownOnly">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="{Binding Big}" FontSize="64" LineHeight="70">
+                                <TextBlock Text="{Binding Big}" FontSize="42" LineHeight="50" Typography.NumeralAlignment="Tabular">
                                     <TextBlock.Style>
                                         <Style TargetType="TextBlock" BasedOn="{StaticResource BigNumber}">
                                             <Style.Triggers>
@@ -80,23 +80,14 @@
                                         </Style>
                                     </TextBlock.Style>
                                 </TextBlock>
-                                <TextBlock Text="{Binding Unit}" Style="{StaticResource NumberUnit}" FontSize="20" VerticalAlignment="Bottom" Margin="8,0,0,9"/>
+                                <TextBlock Text="{Binding Unit}" Style="{StaticResource NumberUnit}" FontSize="19" VerticalAlignment="Bottom" Margin="8,0,0,7"/>
                             </StackPanel>
                         </Viewbox>
-                        <TextBlock Grid.Column="1" Text="{Binding Peak}" FontSize="12" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" Margin="10,0,0,11"/>
+                        <TextBlock Grid.Column="1" Text="{Binding Peak}" FontSize="15" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Bottom" Margin="10,0,0,9"/>
                     </Grid>
 
                     <!-- where the reading sits on the scale, in the logo's slant -->
-                    <ProgressBar Style="{StaticResource ThinBar}" Height="10" Margin="0,14,0,0" Maximum="1" Value="{Binding Gauge, Mode=OneWay}"/>
-
-                    <!-- a minute of history -->
-                    <TextBlock Text="{Binding GraphLabel}" FontSize="11" Foreground="{DynamicResource FaintBrush}" Margin="0,16,0,6"/>
-                    <Border Height="190" ClipToBounds="True">
-                        <Grid>
-                            <Rectangle Style="{StaticResource RuleH}" VerticalAlignment="Bottom"/>
-                            <ui:HistoryGraph Points="{Binding Line}" Stroke="{DynamicResource AccentHotBrush}"/>
-                        </Grid>
-                    </Border>
+                    <ProgressBar Style="{StaticResource ThinBar}" Height="8" Margin="0,10,0,0" Maximum="1" Value="{Binding Gauge, Mode=OneWay}"/>
 
                     <!-- the details, two to a row -->
                     <ItemsControl ItemsSource="{Binding Stats}" Margin="0,14,0,0">
@@ -105,10 +96,10 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Grid Margin="0,0,16,9">
+                                <Grid Margin="0,0,30,9">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Label}" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="13" FontWeight="SemiBold" Margin="8,0,0,0"/>
+                                    <TextBlock Text="{Binding Label}" TextWrapping="Wrap" FontSize="15" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding Value}" FontSize="15" FontWeight="SemiBold" Margin="8,0,0,0"/>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -121,25 +112,54 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="36,8,36,24">
-            <TextBlock Text="My PC" Style="{StaticResource AccentEyebrow}"/>
-            <TextBlock Text="Temperatures" Style="{StaticResource PageTitleText}"/>
-            <TextBlock x:Name="Note" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                       Text="Starting the sensors…"/>
-                <ui:TabSlot Margin="0,18,0,0"/>
+        <StackPanel Grid.Row="0" Margin="31,16,31,22">
+            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE9CA;" Content="Temperatures" x:Name="MonitorHeading" Margin="0,0,309,0"
+                                     Tag="Starting the sensors…"/>
+                <ui:TabSlot/>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-            <StackPanel Margin="36,0,36,24">
-                <ui:Shimmer x:Name="Loading" Rows="1" Columns="3" RowHeight="330" MinItemWidth="320" ToolTip="Starting the sensors…"/>
-                <ItemsControl x:Name="Cards">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="320" Gap="16"/></ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
-                </ItemsControl>
-                <TextBlock FontSize="12" Foreground="{DynamicResource FaintBrush}" Margin="2,16,0,0" TextWrapping="Wrap"
-                           Text="Green is cool, amber is warm, red is hot (85 °C and up for a processor, 83 °C for a graphics card). Hot under a long game or render is normal for a short while; hot at rest means the cooling needs a look."/>
-            </StackPanel>
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <Grid MinHeight="{Binding ViewportHeight, ElementName=Scroller}">
+                <Grid Margin="31,0,31,20">
+                    <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="320" MaxHeight="620"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+
+                    <!-- the last minute, moving -->
+                    <Border Style="{StaticResource GlassCard}" Padding="20,16,20,14">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                                <RadioButton Style="{StaticResource SubTab}" ui:Dest.Glyph="&#xE9CA;" ui:Dest.Value="" Content="Temperature" GroupName="graph" IsChecked="True" Checked="OnGraphTab"/>
+                                <RadioButton x:Name="LoadTab" Style="{StaticResource SubTab}" ui:Dest.Glyph="&#xE945;" ui:Dest.Value="" Content="Load" GroupName="graph" Checked="OnGraphTab"/>
+                                <ItemsControl x:Name="Legend" HorizontalAlignment="Right" VerticalAlignment="Center" Focusable="False">
+                                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Margin="28,0,0,0">
+                                                <ui:LineSample Ink="{Binding Ink}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                                <TextBlock Text="{Binding Title}" FontSize="15" Foreground="{DynamicResource SoftTextBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock Text="{Binding Now}" FontSize="18" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" MinWidth="54" Margin="10,0,0,0" VerticalAlignment="Center"/>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </DockPanel>
+                            <Border Background="{DynamicResource InsetFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="8" Padding="6,6,6,2">
+                                <ui:LiveChart x:Name="Graph" AutomationProperties.Name="The last minute as a graph. The cards below give the latest figures."/>
+                            </Border>
+                        </DockPanel>
+                    </Border>
+
+                    <StackPanel Grid.Row="1" Margin="0,14,0,0">
+                        <ui:Shimmer x:Name="Loading" Rows="1" Columns="3" RowHeight="190" MinItemWidth="320" Gap="14" ToolTip="Starting the sensors…"/>
+                        <ItemsControl x:Name="Cards" Focusable="False">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="3" MinItemWidth="320" Gap="14"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                    <TextBlock Grid.Row="2" FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,12,0,0" TextWrapping="Wrap"
+                               Text="Green is cool, amber is warm, red is hot (85 °C and up for a processor, 83 °C for a graphics card). Hot under a long game or render is normal for a short while; hot at rest means the cooling needs a look."/>
+                </Grid>
+            </Grid>
         </ScrollViewer>
     </Grid>
 </UserControl>

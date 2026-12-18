@@ -17,6 +17,9 @@ public partial class MainWindow
     /// <summary>True only during the page check: no welcome or "interrupted change" question at startup.</summary>
     public static bool CheckMode;
 
+    /// <summary>The speed check times the pages as you see them, with their motion.</summary>
+    internal static bool CheckMotion;
+
     /// <summary>Done once the window has finished its startup scan and shows Home.</summary>
     internal readonly TaskCompletionSource CheckReady = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
@@ -26,6 +29,8 @@ public partial class MainWindow
         yield return ("home", "Home");
         yield return ("search", "Search settings");
         yield return ("debloat", "Debloat");
+        foreach (var section in TrapShack.Tweaks.Catalog.DebloatLayout)
+            yield return ("debloat:" + section.Section, "Debloat - " + section.Section);
         foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimize - " + PageDefs.Get(key).Title);
         yield return ("winapps", "Debloat apps");
         yield return ("apps", "Apps");
@@ -39,9 +44,38 @@ public partial class MainWindow
         foreach (var s in SettingsSections) yield return ("settings:" + s.Key, "Settings - " + s.Key);
     }
 
+    // Synchronize the preview controls without saving a test theme to the user's settings.
+    internal void CheckLook(bool light, Color color)
+    {
+        if (!CheckMode) throw new InvalidOperationException("Preview mode is required.");
+        var ready = _effectsReady;
+        _effectsReady = false;
+        try
+        {
+            LightCheck.IsChecked = light;
+            TrapShack.Ui.ThemeMode.Apply(light);
+            AccentTheme.Apply(color);
+            BuildSwatches();
+        }
+        finally { _effectsReady = ready; }
+    }
+
     /// <summary>Opens a page the same way clicking it in the menu does.</summary>
     internal void CheckOpen(string key)
     {
+        if (key.StartsWith("debloat:"))
+        {
+            SelectNav("debloat");
+            var category = key["debloat:".Length..];
+            if (_rail.Any(r => r.Key == category))
+            {
+                _cat = category;
+                ApplyPageView();
+                TweakScroll.ScrollToTop();
+            }
+            else Console.WriteLine($"Unavailable on this machine: {category}");
+            return;
+        }
         if (key.StartsWith("settings:"))
         {
             if (_navByKey["settings"].IsChecked != true) _navByKey["settings"].IsChecked = true;
@@ -49,6 +83,7 @@ public partial class MainWindow
             return;
         }
         SelectNav(key);
+        if (key == "temps" && !CheckMotion) MonitorPanel.ShowExample();
         if (key == "search") SearchAllBox.Text = "power";   // shows that search finds settings across every page
     }
 
@@ -57,6 +92,17 @@ public partial class MainWindow
     {
         Apply.Visibility = RestartBar.Visibility = BusyOverlay.Visibility = Splash.Visibility = DriversPanel.Overlay.Visibility = Visibility.Collapsed;
         DriversPanel.ShowScanExample(false);
+        RefreshHome();
+        if (part == "recommendations")
+        {
+            // the list only opens while something is left to apply
+            HomeTodoTitle.Text = "3 pending"; HomeTodoMark.Glyph = "\uE945"; HomeTodoMark.Level = 0.98;
+            HomeTodoList.ItemsSource = _vms.Where(v => InHomeSet(v) && !v.T.OneShot).Take(3).Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
+            HomeAllOn.Visibility = Visibility.Collapsed;
+            ReviewChoices.Visibility = ApplyAllButton.Visibility = Visibility.Visible;
+            ApplyAllButton.Content = "Apply 3"; ApplyAllButton.IsEnabled = true;
+        }
+        ReviewChoices.IsChecked = part == "recommendations";
         ResetSplash();
         RestartBar.BeginAnimation(OpacityProperty, null);
         switch (part)

@@ -30,6 +30,12 @@ public static class Dest
     public static double GetLevel(DependencyObject o) => (double)o.GetValue(LevelProperty);
     public static void SetLevel(DependencyObject o, double value) => o.SetValue(LevelProperty, value);
 
+    /// <summary>Set on a row of categories: its tabs sit a little closer, so they stay on one line.</summary>
+    public static readonly DependencyProperty TightProperty =
+        DependencyProperty.RegisterAttached("Tight", typeof(bool), typeof(Dest), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+    public static bool GetTight(DependencyObject o) => (bool)o.GetValue(TightProperty);
+    public static void SetTight(DependencyObject o, bool value) => o.SetValue(TightProperty, value);
+
     /// <summary>A second figure: the graphics card's temperature.</summary>
     public static readonly DependencyProperty Level2Property =
         DependencyProperty.RegisterAttached("Level2", typeof(double), typeof(Dest), new PropertyMetadata(-1.0));

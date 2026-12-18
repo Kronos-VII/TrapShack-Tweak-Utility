@@ -14,14 +14,14 @@
                     </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource RowIcon}">
                         <Grid>
-                            <Image Source="{Binding Icon}" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <TextBlock Text="&#xE7E8;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource AccentHotBrush}"
+                            <Image Source="{Binding Icon}" Width="28" Height="28" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <ui:SectionIcon Glyph="&#xE7E8;" Width="31" Height="31" Foreground="{DynamicResource AccentBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding NoIcon, Converter={StaticResource B2V}}"/>
                         </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Sub}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
                     <!-- how much it slows startup -->
                     <StackPanel Grid.Column="2" Margin="0,0,18,0" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding Impact}">
@@ -38,7 +38,7 @@
                         <!-- a meter in the impact's colour: more bars, more delay -->
                         <ui:LiveMark Kind="bars" Width="26" Height="26" Margin="0,0,8,0" Level="{Binding ImpactFill, Mode=OneWay}"
                                      Fill="{Binding Foreground, RelativeSource={RelativeSource Self}}"/>
-                        <TextBlock Text="{Binding ImpactShort}" FontSize="12" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="104"/>
+                        <TextBlock Text="{Binding ImpactShort}" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="104"/>
                     </StackPanel>
                     <ToggleButton AutomationProperties.Name="{Binding Name}" Grid.Column="3" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   IsChecked="{Binding Enabled, Mode=OneWay}" IsEnabled="{Binding NotBusy}" Click="OnSwitch"/>
@@ -54,41 +54,28 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
         <!-- header: title left, search right -->
-        <Grid Grid.Row="0" Margin="36,8,36,24">
+        <Grid Grid.Row="0" Margin="31,16,31,16">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Utilities" Style="{StaticResource AccentEyebrow}"/>
-                <TextBlock Text="Startup apps" Style="{StaticResource PageTitleText}"/>
-                <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Programs that open with Windows. Switching one off works like Task Manager and can be undone."/>
-                <ui:TabSlot Margin="0,18,0,0"/>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <StackPanel Margin="0,0,20,0">
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE7E8;" Content="Startup apps"
+                                     Tag="Programs that open with Windows. Switching one off works like Task Manager and can be undone."/>
             </StackPanel>
-            <Grid Grid.Column="1" Width="300" VerticalAlignment="Bottom">
-                <TextBox AutomationProperties.Name="Search startup apps" x:Name="Search" TextChanged="OnSearchChanged" Height="40" Padding="36,0,12,0" VerticalContentAlignment="Center" FontSize="13"/>
-                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" IsHitTestVisible="False" Foreground="{DynamicResource FaintBrush}" Margin="14,0,0,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="SearchHint" Text="Search startup apps   Ctrl+F" IsHitTestVisible="False" FontSize="13" Foreground="{DynamicResource FaintBrush}" Margin="36,0,0,0" VerticalAlignment="Center"/>
+            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,20,0,0"/>
+            <Grid Grid.Column="1" Width="249" Margin="0,0,309,0" VerticalAlignment="Center">
+                <TextBox AutomationProperties.Name="Search startup apps" x:Name="Search" TextChanged="OnSearchChanged" Height="42" Padding="42,0,12,0" VerticalContentAlignment="Center" FontSize="15"/>
+                <ui:SectionIcon Glyph="&#xE721;" Width="20" Height="20" Foreground="{DynamicResource IconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SearchHint" Text="Search startup apps" ToolTip="Ctrl+F" IsHitTestVisible="False" FontSize="15" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SoftTextBrush}" Margin="42,0,8,1" VerticalAlignment="Center"/>
             </Grid>
         </Grid>
 
-        <Grid Grid.Row="1" Margin="36,0,22,0">
+        <Grid Grid.Row="1" Margin="31,0,8,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
             <!-- the page's lists: a row of chips over the full-width content -->
-            <DockPanel Margin="0,0,14,18">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,8,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
-                                <TextBlock Text="Last startup took" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                                <TextBlock x:Name="StatBoot" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink_FFD7D7DE}" Margin="8,0,0,0"/>
-                            </StackPanel>
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
-                                <TextBlock Text="Start with Windows" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                                <TextBlock x:Name="StatOn" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="8,0,0,0"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </StackPanel>
-                    <ItemsControl x:Name="Rail">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <DockPanel Margin="0,0,23,18">
+                    <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:FillCategoryRow/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="startrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
@@ -98,26 +85,30 @@
             </DockPanel>
 
             <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,14,24">
-                    <!-- the chapter side on the left, the keys on the right -->
-                    <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource ChapterSide}"><StackPanel>
-                        <TextBlock x:Name="ChapterBig" Style="{StaticResource ChapterCount}" Margin="0,0,0,8" Visibility="Collapsed"/>
+                <StackPanel Margin="0,0,23,24">
+                    <!-- the chosen list: what it is, and how much of it is done -->
+                    <ContentControl Style="{StaticResource ListCard}">
                         <Grid>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <Border Style="{StaticResource IconPill}" Visibility="Collapsed">
-                                <TextBlock x:Name="PaneGlyph" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Row="1">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
-                                <TextBlock x:Name="PaneDesc" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ui:SectionIcon x:Name="PaneGlyph" Width="44" Height="44" Margin="0,0,22,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PaneDesc" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                             </StackPanel>
-                        </Grid></StackPanel>
-                                        </Border>
-                    <StackPanel Grid.Column="1">
-                    <ui:Shimmer x:Name="Loading" ToolTip="Finding startup programs…"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Last startup took" FontSize="16" Foreground="{DynamicResource SoftTextBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatBoot" FontSize="16" FontWeight="SemiBold" Margin="8,0,24,0" VerticalAlignment="Center"/>
+                                <TextBlock Text="Start with Windows" FontSize="16" Foreground="{DynamicResource SoftTextBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatOn" FontSize="16" FontWeight="SemiBold" Margin="8,0,22,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                            <ContentControl Grid.Column="3" Style="{StaticResource CountPill}"><TextBlock x:Name="ChapterBig" FontSize="15.5" FontWeight="SemiBold"/></ContentControl>
+                        </Grid>
+                    </ContentControl>
+                    <StackPanel>
+                    <ui:Shimmer Columns="1" RowHeight="66" Gap="10" x:Name="Loading" ToolTip="Finding startup programs…"/>
                     <ui:EmptyNote x:Name="Empty" Glyph="&#xE7E8;" Visibility="Collapsed"/>
                     <Border>
                         <Border.Style>
@@ -127,14 +118,13 @@
                         </Border.Style>
                         <ItemsControl x:Name="Tiles">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="10"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </Border>
-                    <TextBlock FontSize="12" Foreground="{DynamicResource FaintBrush}" Margin="2,14,0,0" TextWrapping="Wrap"
+                    <TextBlock FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,14,0,0" TextWrapping="Wrap"
                                Text="Startup delay is what Windows itself measured and recorded on this PC. Programs Windows never flagged as slowing startup show no figure."/>
                     </StackPanel>
-                    </Grid>
                 </StackPanel>
             </ScrollViewer>
         </Grid>

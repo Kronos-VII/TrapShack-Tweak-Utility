@@ -33,6 +33,7 @@ static class Program
         if (args.Contains("--ids")) { foreach (var t in Catalog.Build()) Console.WriteLine(t.Id); return 0; }   // makes tweak-ids.txt
         if (args.Contains("--latency")) { LatencyChecks.Real(); return 0; }   // looks at this PC's hardware, changes nothing
         if (args.Length >= 2 && args[0] == "--pictures") return Pictures.Take(args[1], args.Contains("--quick"));
+        if (args.Contains("--speed")) return Speed.Run();   // how long each page takes to open
         Console.OutputEncoding = Encoding.UTF8;
         Sandbox.Start();
         try

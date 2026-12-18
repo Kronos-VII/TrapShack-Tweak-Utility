@@ -130,14 +130,14 @@ public partial class MainWindow
         {
             Text = ok == true ? "" : ok == false ? "" : "",
             FontFamily = (FontFamily)FindResource("IconFont"),
-            FontSize = 13, Margin = new Thickness(0, 2, 10, 0),
+            FontSize = 16.5, Margin = new Thickness(0, 2, 10, 0),
         };
         icon.SetResourceReference(TextBlock.ForegroundProperty, ok == false ? "AccentBrush" : "MutedBrush");
         var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = title, FontSize = 13, FontWeight = FontWeights.SemiBold });
+        text.Children.Add(new TextBlock { Text = title, FontSize = 16.5, FontWeight = FontWeights.SemiBold });
         if (note.Length > 0)
         {
-            var n = new TextBlock { Text = note, FontSize = 12, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+            var n = new TextBlock { Text = note, FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
             n.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
             text.Children.Add(n);
         }

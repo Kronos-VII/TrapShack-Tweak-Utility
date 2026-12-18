@@ -6,41 +6,24 @@
         <BooleanToVisibilityConverter x:Key="B2V"/>
         <ui:InverseBoolToVisibility x:Key="InvB2V"/>
 
+        <!-- the same pills as on the setting rows -->
         <Style x:Key="TagBox" TargetType="Border">
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="9,3"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Height" Value="37"/>
+            <Setter Property="Padding" Value="13,0,15,1"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Background" Value="{DynamicResource Ink_FF1C1C22}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource Ink_FF2E2E37}"/>
+            <Setter Property="Background" Value="{DynamicResource IconTileBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource RecPillBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentHotBrush}"/>
             <Style.Triggers>
-                <DataTrigger Binding="{Binding TagKind}" Value="core">
-                    <Setter Property="Background" Value="{DynamicResource Ink_FF241E10}"/><Setter Property="BorderBrush" Value="{DynamicResource Ink_FF4A3716}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="warn">
-                    <Setter Property="Background" Value="{DynamicResource Ink_FF241E10}"/><Setter Property="BorderBrush" Value="{DynamicResource Ink_FF4A3716}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="perm">
-                    <Setter Property="Background" Value="{DynamicResource Ink_FF2A1317}"/><Setter Property="BorderBrush" Value="{DynamicResource AccentPanelBorderBrush}"/>
-                </DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="keep">
-                    <Setter Property="Background" Value="{DynamicResource Ink_FF2A1317}"/><Setter Property="BorderBrush" Value="{DynamicResource AccentPanelBorderBrush}"/>
+                <DataTrigger Binding="{Binding TagKind}" Value="optional">
+                    <Setter Property="Background" Value="{DynamicResource RowFillBrush}"/><Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
+                    <Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}"/>
                 </DataTrigger>
                 <DataTrigger Binding="{Binding TagKind}" Value="done">
-                    <Setter Property="Background" Value="{DynamicResource Ink_FF12221A}"/><Setter Property="BorderBrush" Value="{DynamicResource Ink_FF1F4A33}"/>
+                    <Setter Property="Background" Value="{DynamicResource RecPillBrush}"/><Setter Property="TextElement.Foreground" Value="{DynamicResource TextBrush}"/>
                 </DataTrigger>
-            </Style.Triggers>
-        </Style>
-        <Style x:Key="TagText" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="12"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding TagKind}" Value="core"><Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="warn"><Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="perm"><Setter Property="Foreground" Value="{DynamicResource AccentHotBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="keep"><Setter Property="Foreground" Value="{DynamicResource AccentHotBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="done"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -56,41 +39,40 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border Width="42" Height="42" CornerRadius="13" Background="{Binding TileBg}" Margin="0,0,12,0" VerticalAlignment="Center">
+                    <Border Width="50" Height="50" CornerRadius="12" Background="{Binding TileBg}" Margin="4,0,20,0" VerticalAlignment="Center">
                         <Grid>
-                            <TextBlock Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="19" Foreground="{Binding GlyphFg}"
+                            <ui:SectionIcon Glyph="{Binding Glyph}" Width="29" Height="29" Foreground="{Binding GlyphFg}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding NoPhoto}"/>
-                            <Image Source="{Binding Photo}" Width="28" Height="28" Visibility="{Binding HasPhoto}"
+                            <Image Source="{Binding Photo}" Width="32" Height="32" Visibility="{Binding HasPhoto}"
                                    RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <Border Width="42" Height="42" CornerRadius="13" Background="{Binding Art.Tile}" Visibility="{Binding HasArt}">
+                            <Border Width="50" Height="50" CornerRadius="12" Background="{Binding Art.Tile}" Visibility="{Binding HasArt}">
                                 <Grid>
-                                    <Image Source="{Binding Art.Photo}" Visibility="{Binding Art.PhotoVisible}" Width="42" Height="42" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                    <Viewbox Width="21" Height="21" Visibility="{Binding Art.IconVisible}">
+                                    <Image Source="{Binding Art.Photo}" Visibility="{Binding Art.PhotoVisible}" Width="50" Height="50" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                    <Viewbox Width="27" Height="27" Visibility="{Binding Art.IconVisible}">
                                         <Path Data="{Binding Art.Icon}" Fill="{Binding Art.Glyph}" Width="24" Height="24" Stretch="Uniform"/>
                                     </Viewbox>
                                     <TextBlock Text="{Binding Art.Mono}" Visibility="{Binding Art.MonoVisible}" Foreground="{Binding Art.Glyph}"
-                                               FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                               FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>
                         </Grid>
                     </Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="&#xE7BA;" FontFamily="{StaticResource IconFont}" FontSize="12" Foreground="{DynamicResource AmberBrush}" Margin="0,1,6,0"
-                                       VerticalAlignment="Center" Visibility="{Binding HasWarning, Converter={StaticResource B2V}}"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Name}" FontSize="14" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                        </Grid>
-                        <TextBlock Text="{Binding Desc}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Desc}" TextWrapping="Wrap" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
                     </StackPanel>
-                    <Border Grid.Column="2" Style="{StaticResource TagBox}" Margin="0,0,14,0" BorderThickness="0"
+                    <Border Grid.Column="2" Style="{StaticResource TagBox}" Margin="0,0,24,0"
                             Visibility="{Binding ShowTag, Converter={StaticResource B2V}}">
-                        <TextBlock Text="{Binding ShortTag}" FontSize="11" Style="{StaticResource TagText}"/>
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:SectionIcon Glyph="&#xE7BA;" Width="18" Height="18" Foreground="{DynamicResource AmberBrush}" Margin="0,0,10,0"
+                                            Visibility="{Binding HasWarning, Converter={StaticResource B2V}}"/>
+                            <TextBlock Text="{Binding ShortTag}" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Border>
-                    <Grid Grid.Column="3" VerticalAlignment="Center" Width="22">
+                    <Grid Grid.Column="3" VerticalAlignment="Center" Width="26">
                         <CheckBox AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}"
                                   Visibility="{Binding Locked, Converter={StaticResource InvB2V}}"/>
-                        <TextBlock Text="&#xE72E;" FontFamily="{StaticResource IconFont}" FontSize="14" Foreground="{DynamicResource FaintBrush}"
+                        <ui:SectionIcon Glyph="&#xE72E;" Width="22" Height="22" Foreground="{DynamicResource FaintBrush}"
                                    Visibility="{Binding Locked, Converter={StaticResource B2V}}" HorizontalAlignment="Center"/>
                     </Grid>
                 </Grid>
@@ -104,49 +86,28 @@
         </Grid.RowDefinitions>
 
         <!-- header: title left, search right -->
-        <Grid Grid.Row="0" Margin="36,8,36,24">
+        <Grid Grid.Row="0" Margin="31,16,31,16">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <TextBlock Text="Debloat" Style="{StaticResource AccentEyebrow}"/>
-                <TextBlock Text="Debloat apps" Style="{StaticResource PageTitleText}"/>
-                <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="The Windows apps found on this PC. Tick the ones you don't use. Apps Windows needs are locked."/>
-                <ui:TabSlot Margin="0,18,0,0"/>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <StackPanel Margin="0,0,20,0">
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE71D;" Content="Debloat apps"
+                                     Tag="Select apps to remove. Required Windows apps are locked."/>
             </StackPanel>
-            <!-- what is picked, and the button for it -->
-            <StackPanel x:Name="PickBar" Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-4,0,0" Visibility="Collapsed">
-                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
-                    <TextBlock x:Name="PickText" FontSize="14" FontWeight="SemiBold" TextAlignment="Right"/>
-                    <TextBlock x:Name="PickSub" FontSize="12" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
-                               ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                </StackPanel>
-                <Button Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClear" Margin="0,0,10,0"/>
-                <Button x:Name="RemoveBtn" Style="{StaticResource PrimaryButton}" Height="38" Padding="20,0" Click="OnRemoveClick" MinWidth="150"/>
-            </StackPanel>
-            <Grid Grid.Column="1" Width="300" HorizontalAlignment="Right" VerticalAlignment="Bottom">
-                <TextBox AutomationProperties.Name="Search Windows apps" x:Name="Search" TextChanged="OnSearchChanged" Height="40" Padding="36,0,12,0" VerticalContentAlignment="Center" FontSize="13"/>
-                <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="13" IsHitTestVisible="False" Foreground="{DynamicResource FaintBrush}" Margin="14,0,0,0" VerticalAlignment="Center"/>
-                <TextBlock x:Name="SearchHint" Text="Search Windows apps   Ctrl+F" IsHitTestVisible="False" FontSize="13" Foreground="{DynamicResource FaintBrush}" Margin="36,0,0,0" VerticalAlignment="Center"/>
+            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,20,0,0"/>
+            <Grid Grid.Column="1" Width="249" Margin="0,0,309,0" VerticalAlignment="Center">
+                <TextBox AutomationProperties.Name="Search Windows apps" x:Name="Search" TextChanged="OnSearchChanged" Height="42" Padding="42,0,12,0" VerticalContentAlignment="Center" FontSize="15"/>
+                <ui:SectionIcon Glyph="&#xE721;" Width="20" Height="20" Foreground="{DynamicResource IconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SearchHint" Text="Search Windows apps" ToolTip="Ctrl+F" IsHitTestVisible="False" FontSize="15" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SoftTextBrush}" Margin="42,0,8,1" VerticalAlignment="Center"/>
             </Grid>
         </Grid>
 
-        <Grid Grid.Row="1" Margin="36,0,22,0">
+        <Grid Grid.Row="1" Margin="31,0,8,0">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
             <!-- the page's lists: a row of chips over the full-width content -->
-            <DockPanel Margin="0,0,14,18">
-                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="16,8,0,0">
-                        <StackPanel Orientation="Horizontal">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0">
-                                <TextBlock Text="Found on this PC" FontSize="13" Foreground="{DynamicResource MutedBrush}"/>
-                                <TextBlock x:Name="StatFound" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource Ink_FFD7D7DE}" Margin="8,0,0,0"/>
-                            </StackPanel>
-                            <Button Style="{StaticResource MiniButton}" Content="Pick the safe ones" VerticalAlignment="Center" Margin="0,-6,0,0" Click="OnPickSafe"
-                                    ToolTip="Picks the apps that are safe for everyone to remove. Core, optional and warned apps are left alone."/>
-                        </StackPanel>
-                    </StackPanel>
-                    <ItemsControl x:Name="Rail">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+            <DockPanel Margin="0,0,23,18">
+                    <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:FillCategoryRow/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="winrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
@@ -156,26 +117,30 @@
             </DockPanel>
 
             <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,14,24">
-                    <!-- the chapter side on the left, the keys on the right -->
-                    <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource ChapterSide}"><StackPanel>
-                        <TextBlock x:Name="ChapterBig" Style="{StaticResource ChapterCount}" Margin="0,0,0,8" Visibility="Collapsed"/>
+                <StackPanel Margin="0,0,23,24">
+                    <!-- the chosen list: what it is, and how much of it is done -->
+                    <ContentControl Style="{StaticResource ListCard}">
                         <Grid>
-                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                            <Border Style="{StaticResource IconPill}" Visibility="Collapsed">
-                                <TextBlock x:Name="PaneGlyph" FontFamily="{StaticResource IconFont}" FontSize="17" Foreground="{DynamicResource AccentHotBrush}"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Row="1">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource PaneTitle}" FontSize="19" TextWrapping="Wrap"/>
-                                <TextBlock x:Name="PaneDesc" FontSize="13" LineHeight="19" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <ui:SectionIcon x:Name="PaneGlyph" Width="44" Height="44" Margin="0,0,22,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                                <TextBlock x:Name="PaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock x:Name="PaneDesc" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis"
+                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                             </StackPanel>
-                        </Grid></StackPanel>
-                                        </Border>
-                    <StackPanel Grid.Column="1">
-                    <ui:Shimmer x:Name="Loading" ToolTip="Looking at what's installed…"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                <TextBlock Text="Found on this PC" FontSize="16" Foreground="{DynamicResource SoftTextBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="StatFound" FontSize="16" FontWeight="SemiBold" Margin="8,0,20,0" VerticalAlignment="Center"/>
+                                <Button Style="{StaticResource MiniButton}" Content="Pick the safe ones" VerticalAlignment="Center" Margin="0,0,20,0" Click="OnPickSafe"
+                                        ToolTip="Picks the apps that are safe for everyone to remove. Core, optional and warned apps are left alone."/>
+                            </StackPanel>
+                            <ContentControl Grid.Column="3" Style="{StaticResource CountPill}"><TextBlock x:Name="ChapterBig" FontSize="15.5" FontWeight="SemiBold"/></ContentControl>
+                        </Grid>
+                    </ContentControl>
+                    <StackPanel>
+                    <ui:Shimmer Columns="1" RowHeight="66" Gap="10" x:Name="Loading" ToolTip="Looking at what's installed…"/>
                     <ui:EmptyNote x:Name="Empty" Glyph="&#xE73E;" Visibility="Collapsed"/>
                     <Border>
                         <Border.Style>
@@ -185,15 +150,24 @@
                         </Border.Style>
                     <ItemsControl x:Name="Tiles">
                         <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6" RowHeight="76"/></ItemsPanelTemplate>
+                            <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="10"/></ItemsPanelTemplate>
                         </ItemsControl.ItemsPanel>
                     </ItemsControl>
                     </Border>
                     </StackPanel>
-                    </Grid>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
 
+        <!-- what is picked, and the button for it -->
+        <StackPanel x:Name="PickBar" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="36,10,36,16" Visibility="Collapsed">
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
+                <TextBlock x:Name="PickText" Typography.NumeralAlignment="Tabular" FontSize="17" FontWeight="SemiBold" TextAlignment="Right"/>
+                <TextBlock x:Name="PickSub" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+            </StackPanel>
+            <Button Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClear" Margin="0,0,10,0"/>
+            <Button x:Name="RemoveBtn" Style="{StaticResource DestructiveButton}" Height="38" Padding="20,0" Click="OnRemoveClick" MinWidth="150"/>
+        </StackPanel>
     </Grid>
 </UserControl>

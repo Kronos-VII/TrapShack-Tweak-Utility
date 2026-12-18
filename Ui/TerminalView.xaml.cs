@@ -13,7 +13,28 @@ public sealed class TermLine : Notify
     string _text = "";
     bool _live;
     public TermKind Kind { get; init; }
-    public string Text { get => _text; set => Set(ref _text, value); }
+    public string Text
+    {
+        get => _text;
+        set { if (Set(ref _text, value)) Raise(nameof(DisplayText)); }
+    }
+
+    // A bare return redraws the current line (for example, winget's spinner).
+    // Preserve CRLF boundaries and keep Text intact for Copy everything.
+    public string DisplayText
+    {
+        get
+        {
+            if (!Text.Contains('\r')) return Text;
+            var lines = Text.Replace("\r\n", "\n").Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+            {
+                int start = lines[i].LastIndexOf('\r') + 1;
+                if (start > 0) lines[i] = lines[i][start..].TrimEnd();
+            }
+            return string.Join("\n", lines);
+        }
+    }
     public bool IsLive { get => _live; set => Set(ref _live, value); }
     public string Mark => Kind switch
     {
@@ -136,9 +157,8 @@ public partial class TerminalView : UserControl
             _ => ("Idle", "FaintBrush"),
         };
         PillText.Text = text;
-        var brush = (Brush)FindResource(brushKey);
-        PillDot.Fill = brush;
-        PillText.Foreground = state == TermState.Idle ? (Brush)FindResource("MutedBrush") : brush;
+        PillDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty, brushKey);
+        PillText.SetResourceReference(TextBlock.ForegroundProperty, state == TermState.Idle ? "MutedBrush" : brushKey);
         PromptText.Text = state == TermState.Running ? "working…" : "waiting for a task";
 
         var running = state == TermState.Running;
