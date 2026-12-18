@@ -727,6 +727,34 @@ public partial class MainWindow : Window, IPageHost
     };
 
     /// <summary>Order of the groups inside an Optimizations area: gaming and performance first, AI, services and updates last.</summary>
+    /// <summary>The heading a group is shown under on its page. Groups too small to stand alone join the one they belong with.</summary>
+    static readonly Dictionary<string, string> Sections = new()
+    {
+        ["gaming|Game experience"] = "Gaming", ["gaming|Gaming"] = "Gaming",
+        ["gaming|System"] = "System & responsiveness", ["gaming|Responsiveness"] = "System & responsiveness",
+        ["gaming|Performance tweaks"] = "System & responsiveness", ["gaming|Network"] = "System & responsiveness",
+        ["privacy|Tracking & feedback"] = "Tracking & feedback", ["privacy|Diagnostics & feedback"] = "Tracking & feedback",
+        ["privacy|Telemetry & tracking"] = "Tracking & feedback", ["privacy|Speech & inking"] = "Tracking & feedback",
+        ["privacy|Privacy & security"] = "App permissions", ["privacy|App permissions"] = "App permissions",
+        ["privacy|Microsoft Edge AI"] = "AI in Edge & Office", ["privacy|Microsoft Office AI"] = "AI in Edge & Office",
+        ["power|Processor Power Management"] = "Processor",
+        ["power|Sleep"] = "Sleep, screen & buttons", ["power|Power Buttons and Lid"] = "Sleep, screen & buttons",
+        ["power|Display"] = "Sleep, screen & buttons", ["power|Hard Disk"] = "Sleep, screen & buttons",
+        ["power|Desktop Background Settings"] = "Sleep, screen & buttons", ["power|Start Menu"] = "Sleep, screen & buttons",
+        ["power|System"] = "Sleep, screen & buttons",
+        ["power|USB settings"] = "Graphics & devices", ["power|PCI Express"] = "Graphics & devices",
+        ["power|Multimedia Settings"] = "Graphics & devices", ["power|Intel(R) Graphics Settings"] = "Graphics & devices",
+        ["power|AMD Power Slider"] = "Graphics & devices", ["power|ATI PowerPlay"] = "Graphics & devices",
+        ["power|Switchable Graphics"] = "Graphics & devices",
+        ["customize|Context menu"] = "File Explorer",
+        ["customize|Mouse & keyboard"] = "Mouse, keyboard & accessibility", ["customize|Devices"] = "Mouse, keyboard & accessibility",
+        ["customize|Accessibility shortcuts"] = "Mouse, keyboard & accessibility",
+        ["customize|Lock screen"] = "Desktop & lock screen", ["customize|Desktop"] = "Desktop & lock screen",
+        ["customize|Windows behaviour"] = "Windows & snapping", ["customize|Windows and snapping"] = "Windows & snapping",
+    };
+
+    static string SectionOf(string area, string group) => Sections.TryGetValue(area + "|" + group, out var s) ? s : group;
+
     static int GroupRank(string name)
     {
         var c = Array.IndexOf(CustomizeOrder, name);
@@ -773,10 +801,11 @@ public partial class MainWindow : Window, IPageHost
             if (IsOptimizations)
             {
                 // an area: its groups, gaming and performance first, each with a small heading
-                var names = cat.Items.Select(v => v.Group).Distinct().Select((g, i) => (g, i)).OrderBy(x => GroupRank(x.g)).ThenBy(x => x.i).Select(x => x.g).ToList();
+                var names = cat.Items.Select(v => v.Group).Distinct().Select((g, i) => (g, i)).OrderBy(x => GroupRank(x.g)).ThenBy(x => x.i)
+                                     .Select(x => SectionOf(cat.Key, x.g)).Distinct().ToList();
                 foreach (var g in names)
                 {
-                    var rows = BuildRows(cat.Items.Where(v => v.Group == g), _ => true, "");
+                    var rows = BuildRows(cat.Items.Where(v => SectionOf(cat.Key, v.Group) == g), _ => true, "");
                     if (rows.Count > 0) groups.Add(new PaneGroup(g, rows.Count.ToString(), names.Count > 1, rows));
                 }
                 groups = Tidy(groups);
@@ -1419,12 +1448,10 @@ public partial class MainWindow : Window, IPageHost
     }
 
     /// <summary>
-    /// A new refresh rate can leave a screen black with a cable that can't carry it. Like Windows itself, ask whether the
-    /// picture is there; no answer means it isn't. True for every other setting, and when no screen was changed.
+    /// Applying never stops to ask. The refresh rate is the only change that touches the screen, and it only uses a rate the
+    /// graphics driver lists for that screen, after the driver has accepted it in a test; undo puts the old rate back.
     /// </summary>
-    bool KeepsPicture(TweakVM vm) =>
-        vm.T.Id != TrapShack.Tweaks.Catalog.RefreshRateId || _engine.State.Get(vm.T.Id + "/0") is null or TweakEngine.AlreadySet ||
-        Dialogs.Keep(this, "Keep this refresh rate?", "Your screen now runs at its highest refresh rate. If the picture looks wrong, go back.", "Keep it", "Go back", 15);
+    static bool KeepsPicture(TweakVM vm) => true;
 
     static void OpenStore()
     {
@@ -1846,12 +1873,8 @@ public partial class MainWindow : Window, IPageHost
     void ShowIdleStatus()
     {
         if (_statusTimer?.IsEnabled == true || _vms.Count == 0) return;   // a message is still showing
-        var saved = _vms.Any(v => _engine.HasBackup(v.T));
-        var parts = new List<string> { !saved ? "Nothing changed yet" : DateTime.TryParse(_engine.State.Get(LastAppliedKey), null, System.Globalization.DateTimeStyles.RoundtripKind, out var last) ? "Last applied " + Words.Day(last) : "Backed up" };
-        if (_restorePage?.Newest is DateTime made) parts.Add("restore point " + Words.Day(made));
-        parts.Add(saved ? "undo ready" : "everything can be undone");
-        StatusText.Text = string.Join("  \u00b7  ", parts);
-        StatusText.SetResourceReference(TextBlock.ForegroundProperty, "FaintBrush");
+        // nothing standing there between changes: the line only speaks for a few seconds after something was done
+        StatusText.Text = "";
     }
 
     /// <summary>The right end of the status line: the detected processor and graphics. Clicking it opens System info.</summary>

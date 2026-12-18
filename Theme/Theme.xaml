@@ -787,11 +787,11 @@
     <Style x:Key="CatChip" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Margin" Value="0,0,8,8"/>
+        <Setter Property="Margin" Value="0,0,26,8"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" Height="36" CornerRadius="8" Padding="13,0,14,0" Background="Transparent">
+                    <Border x:Name="Bd" Height="36" Padding="0" Background="Transparent">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock x:Name="G" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}" FontSize="13" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
                             <TextBlock x:Name="T" Text="{Binding Title}" FontSize="13.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
@@ -804,11 +804,10 @@
                         <DataTrigger Binding="{Binding Glyph}" Value=""><Setter TargetName="G" Property="Visibility" Value="Collapsed"/></DataTrigger>
                         <DataTrigger Binding="{Binding Glyph}" Value="{x:Null}"><Setter TargetName="G" Property="Visibility" Value="Collapsed"/></DataTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardFillBrush}"/>
                             <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextBrush}"/>
+                            <Setter TargetName="G" Property="Foreground" Value="{DynamicResource MutedBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource CardHoverFillBrush}"/>
                             <Setter TargetName="G" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
                             <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextBrush}"/>
                             <Setter TargetName="T" Property="FontWeight" Value="SemiBold"/>
