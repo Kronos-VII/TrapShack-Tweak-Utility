@@ -86,7 +86,7 @@ public sealed class SectionIcon : FrameworkElement
         Add("\uE7E7\uEA8F", "M19 16 H5 L7 13 V8 A5 5 0 0 1 17 8 V13 Z M10 20 Q12 23 14 20");
         Add("\uE767", "M3 9 H7 L12 4 V20 L7 15 H3 Z M16 8 Q21 12 16 16 M19 5 Q26 12 19 19");
         Add("\uE713", "M10 2 H14 L15 5 18 6 21 5 23 9 21 11 V13 L23 15 21 19 18 18 15 19 14 22 H10 L9 19 6 18 3 19 1 15 3 13 V11 L1 9 3 5 6 6 9 5 Z M15 12 A3 3 0 1 1 9 12 A3 3 0 0 1 15 12 Z");
-        Add("cleanup", "M20 3 L12 13 M8 9 L16 17 M10 11 L3 17 9 22 15 15 M6 15 L10 19");
+        Add("\uE8E4", "M20 3 L12 13 M8 9 L16 17 M10 11 L3 17 9 22 15 15 M6 15 L10 19");
         return icons;
     }
 

@@ -810,7 +810,7 @@
                                 <UniformGrid Rows="1" Margin="-4,0" VerticalAlignment="Center" MinHeight="124">
                                     <Button Style="{StaticResource AreaTile}" Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentBrush}" Tag="cleaner" Click="OnHomeJump" AutomationProperties.Name="Clean up">
                                         <StackPanel>
-                                            <ui:SectionIcon Glyph="cleanup" Width="47" Height="47" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
+                                            <ui:SectionIcon Glyph="&#xE8E4;" Width="47" Height="47" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Margin="0,0,0,14"/>
                                             <TextBlock Text="Clean up" TextAlignment="Center" TextWrapping="Wrap" FontSize="16" FontWeight="SemiBold"/>
                                         </StackPanel>
                                     </Button>
