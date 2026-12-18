@@ -905,9 +905,9 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Border x:Name="Bd" MinHeight="60" CornerRadius="8" BorderThickness="1" BorderBrush="{DynamicResource CardEdgeBrush}" Padding="12,5" Background="{DynamicResource CardFillBrush}">
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <!-- the icon; where the count is a share ("42 of 76 on") a thin ring around it shows how far along that list is -->
-                            <ui:LiveMark x:Name="G" Kind="ring" Glyph="{Binding Glyph}" GlyphSize="21" Thickness="2" Width="30" Height="30" VerticalAlignment="Center" Margin="0,0,8,0"
-                                         Level="{Binding (ui:Dest.Level), RelativeSource={RelativeSource TemplatedParent}}" Foreground="{DynamicResource AccentHotBrush}" Fill="{DynamicResource AccentBrush}"/>
+                            <TextBlock x:Name="G" Text="{Binding Glyph}" FontFamily="{StaticResource IconFont}"
+                                       FontSize="22" Foreground="{DynamicResource AccentHotBrush}" Width="30"
+                                       VerticalAlignment="Center" TextAlignment="Center" Margin="0,0,8,0"/>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock x:Name="T" Text="{Binding Title}" FontSize="13.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="C" Text="{Binding CountText}" FontSize="12.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="0,1,0,0" Typography.NumeralAlignment="Tabular"/>
@@ -928,7 +928,6 @@
                             <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
                             <Setter TargetName="G" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
-                            <Setter TargetName="G" Property="Fill" Value="{DynamicResource AccentHotBrush}"/>
                             <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextBrush}"/>
                             <Setter TargetName="T" Property="FontWeight" Value="SemiBold"/>
                             <Setter TargetName="C" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>

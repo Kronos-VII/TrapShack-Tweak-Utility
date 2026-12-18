@@ -847,9 +847,8 @@
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
                 <StackPanel Grid.Row="0" Margin="36,8,36,12">
-                    <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE721;" Content="Search settings"/>
-                    <TextBlock Text="Search by name or description." FontSize="14"
-                               Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,18"/>
+                    <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE721;" Content="Search settings" Margin="0,0,0,12"
+                                     Tag="Search by name or description."/>
                     <Grid>
                         <TextBox AutomationProperties.Name="Search every setting" x:Name="SearchAllBox" TextChanged="OnSearchAllChanged" Height="54" Padding="50,0,16,0" VerticalContentAlignment="Center" FontSize="16"/>
                         <TextBlock Text="&#xE721;" FontFamily="{StaticResource IconFont}" FontSize="16" IsHitTestVisible="False" Foreground="{DynamicResource AccentHotBrush}" Margin="20,0,0,0" VerticalAlignment="Center"/>
@@ -895,9 +894,8 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <StackPanel>
-                            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE7F4;" Content="System info"/>
-                            <TextBlock Text="Hardware and Windows specifications" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0"
-                                       TextTrimming="CharacterEllipsis"/>
+                            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE7F4;" Content="System info"
+                                     Tag="Hardware and Windows specifications"/>
                         </StackPanel>
                         <!-- the specs as plain text, ready to paste into Discord when asking for help -->
                         <Button AutomationProperties.Name="{Binding Text, ElementName=CopySpecsText}" x:Name="CopySpecsBtn" Grid.Column="1" Style="{StaticResource GhostButton}" Height="40" VerticalAlignment="Bottom" Margin="16,0,0,0"

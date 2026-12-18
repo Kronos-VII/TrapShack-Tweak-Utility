@@ -113,9 +113,8 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE8B7;" Content="Install apps"/>
-                <TextBlock x:Name="Subtitle" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Install apps and runtimes with Windows Package Manager."/>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE8B7;" Content="Install apps"
+                                     Tag="Install apps and runtimes with Windows Package Manager."/>
                 <Border x:Name="WingetNotice" Visibility="Collapsed" Background="{DynamicResource Ink_FF1E1812}" BorderBrush="{DynamicResource Ink_FF4A3716}" BorderThickness="1" CornerRadius="10" Padding="14,10" Margin="0,10,0,0">
                     <TextBlock Foreground="{DynamicResource AmberBrush}" FontSize="13" TextWrapping="Wrap"
                                Text="Windows' package manager (winget) isn't available on this PC, so installing is switched off. Update “App Installer” in the Microsoft Store, then reopen TrapShack."/>

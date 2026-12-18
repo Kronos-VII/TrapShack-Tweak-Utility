@@ -127,7 +127,7 @@ public partial class MonitorPage : UserControl
         if (_failed)
         {
             Loading.Visibility = Visibility.Collapsed;
-            Note.Text = "Live sensors could not start on this PC (" + (_sensors?.Problem ?? "unknown reason") + ").";
+            MonitorHeading.Tag = "Live sensors could not start on this PC (" + (_sensors?.Problem ?? "unknown reason") + ").";
             return;
         }
         await TickAsync();
@@ -221,7 +221,7 @@ public partial class MonitorPage : UserControl
             Cards.ItemsSource = _devices.OrderBy(d => d.Key == "CPU" ? 0 : d.Key.StartsWith("GPU") ? 1 : 2).ThenBy(d => d.Key).ToList();
 
         var cpuTemp = readings.Any(r => r.Label == "CPU temperature");
-        Note.Text = readings.Count == 0
+        MonitorHeading.Tag = readings.Count == 0
             ? "No sensors reported anything. Virtual machines and some laptops hide them."
             : cpuTemp ? "Updates every second while this page is open. Peaks count from when you first opened this page."
             : "This processor did not report a temperature. Reading it needs the PawnIO driver (pawnio.eu), which can be installed once.";

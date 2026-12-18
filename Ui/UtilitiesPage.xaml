@@ -73,9 +73,8 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE90F;" Content="Utilities"/>
-                <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Follow repair progress in the console."/>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE90F;" Content="Utilities"
+                                     Tag="Follow repair progress in the console."/>
                 <ui:TabSlot Margin="0,18,0,0"/>
             </StackPanel>
             <Grid Grid.Column="1" Width="300" VerticalAlignment="Bottom">

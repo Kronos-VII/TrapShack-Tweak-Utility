@@ -40,9 +40,8 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE81C;" Content="Restore points"/>
-                <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Snapshots of Windows' settings and system files. Make one before big changes."/>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE81C;" Content="Restore points"
+                                     Tag="Snapshots of Windows' settings and system files. Make one before big changes."/>
             </StackPanel>
             <!-- the tabs get the whole width; the buttons sit beside the title -->
             <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,18,0,0"/>

@@ -57,9 +57,8 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE7E8;" Content="Startup apps"/>
-                <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Programs that open with Windows. Switching one off works like Task Manager and can be undone."/>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE7E8;" Content="Startup apps"
+                                     Tag="Programs that open with Windows. Switching one off works like Task Manager and can be undone."/>
                 <ui:TabSlot Margin="0,18,0,0"/>
             </StackPanel>
             <Grid Grid.Column="1" Width="300" VerticalAlignment="Bottom">

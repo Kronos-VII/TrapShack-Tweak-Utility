@@ -57,9 +57,8 @@
         <Grid Grid.Row="0" Margin="36,8,36,24">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE74D;" Content="PC Cleaner"/>
-                <TextBlock FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
-                           Text="Temporary files and caches, found with the safe cleaning rules only. Nothing is deleted until you press Clean."/>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE74D;" Content="PC Cleaner"
+                                     Tag="Temporary files and caches, found with the safe cleaning rules only. Nothing is deleted until you press Clean."/>
                 <ui:TabSlot Margin="0,18,0,0"/>
             </StackPanel>
             <Grid Grid.Column="1" Width="300" VerticalAlignment="Bottom">
