@@ -472,10 +472,10 @@
             <ScrollViewer x:Name="HomePanel" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
                 <!-- in a tall window the whole page sits in the middle, a little above centre -->
                 <Grid MinHeight="{Binding ViewportHeight, ElementName=HomePanel}">
-                <Grid MaxWidth="1600" Margin="36,0,36,24" VerticalAlignment="Center">
+                <Grid MaxWidth="1600" Margin="36,0,36,12" VerticalAlignment="Center">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
-                    <StackPanel x:Name="HomeTop" Margin="0,14,0,22">
+                    <StackPanel x:Name="HomeTop" Margin="0,12,0,20">
                         <Grid Height="124" ClipToBounds="True">
                             <ui:AccentLogo x:Name="HomeLogo" Word="True" Width="365" Height="109" HorizontalAlignment="Center"
                                            AutomationProperties.Name="T.T.U, TrapShack Tweak Utility"/>
@@ -626,48 +626,48 @@
                                     </StackPanel>
                                 </Grid>
                                 <!-- how far along each area is, live; each opens its list -->
-                                <UniformGrid x:Name="HomeAreas" Rows="1" Margin="-4,4,-4,0" VerticalAlignment="Center">
-                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="gaming" AutomationProperties.Name="Gaming">
+                                <UniformGrid x:Name="HomeAreas" Rows="1" Margin="-4,0,-4,0" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource AreaTile}" Padding="6,8" Click="OnHomeJump" Tag="gaming" AutomationProperties.Name="Gaming">
                                         <StackPanel>
-                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE945;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="29" Margin="0,0,0,8"/>
+                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE945;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="28" Margin="0,0,0,5"/>
                                             <Grid HorizontalAlignment="Center">
-                                                <ui:LiveMark x:Name="HomeArea0Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="80" Height="80"/>
+                                                <ui:LiveMark x:Name="HomeArea0Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="76" Height="76"/>
                                                 <TextBlock x:Name="HomeArea0Percent" Text="—" Typography.NumeralAlignment="Tabular" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Grid>
-                                            <TextBlock Text="Gaming" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                            <TextBlock Text="Gaming" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                             <TextBlock x:Name="HomeArea0Val" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="privacy" AutomationProperties.Name="Privacy">
+                                    <Button Style="{StaticResource AreaTile}" Padding="6,8" Click="OnHomeJump" Tag="privacy" AutomationProperties.Name="Privacy">
                                         <StackPanel>
-                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72E;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="29" Margin="0,0,0,8"/>
+                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE72E;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="28" Margin="0,0,0,5"/>
                                             <Grid HorizontalAlignment="Center">
-                                                <ui:LiveMark x:Name="HomeArea1Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="80" Height="80"/>
+                                                <ui:LiveMark x:Name="HomeArea1Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="76" Height="76"/>
                                                 <TextBlock x:Name="HomeArea1Percent" Text="—" Typography.NumeralAlignment="Tabular" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Grid>
-                                            <TextBlock Text="Privacy" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                            <TextBlock Text="Privacy" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                             <TextBlock x:Name="HomeArea1Val" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="power" AutomationProperties.Name="Power">
+                                    <Button Style="{StaticResource AreaTile}" Padding="6,8" Click="OnHomeJump" Tag="power" AutomationProperties.Name="Power">
                                         <StackPanel>
-                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7E8;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="29" Margin="0,0,0,8"/>
+                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE7E8;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="28" Margin="0,0,0,5"/>
                                             <Grid HorizontalAlignment="Center">
-                                                <ui:LiveMark x:Name="HomeArea2Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="80" Height="80"/>
+                                                <ui:LiveMark x:Name="HomeArea2Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="76" Height="76"/>
                                                 <TextBlock x:Name="HomeArea2Percent" Text="—" Typography.NumeralAlignment="Tabular" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Grid>
-                                            <TextBlock Text="Power" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                            <TextBlock Text="Power" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                             <TextBlock x:Name="HomeArea2Val" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="debloat" AutomationProperties.Name="Debloat">
+                                    <Button Style="{StaticResource AreaTile}" Padding="6,8" Click="OnHomeJump" Tag="debloat" AutomationProperties.Name="Debloat">
                                         <StackPanel>
-                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="29" Margin="0,0,0,8"/>
+                                            <TextBlock FontFamily="{StaticResource IconFont}" Text="&#xE74D;" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" FontSize="28" Margin="0,0,0,5"/>
                                             <Grid HorizontalAlignment="Center">
-                                                <ui:LiveMark x:Name="HomeArea3Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="80" Height="80"/>
+                                                <ui:LiveMark x:Name="HomeArea3Mark" Fill="{DynamicResource AccentBrush}" Kind="ring" Outline="True" Thickness="8" Width="76" Height="76"/>
                                                 <TextBlock x:Name="HomeArea3Percent" Text="—" Typography.NumeralAlignment="Tabular" FontWeight="Bold" FontSize="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                             </Grid>
-                                            <TextBlock Text="Debloat" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                                            <TextBlock Text="Debloat" FontSize="14" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,6,0,0"/>
                                             <TextBlock x:Name="HomeArea3Val" FontSize="12" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" Margin="0,2,0,0"/>
                                         </StackPanel>
                                     </Button>
@@ -687,7 +687,7 @@
                                 </DockPanel>
                                 <Border Style="{StaticResource DashboardInset}" Padding="16,0">
 <UniformGrid Rows="4" Columns="1">
-                                    <Border BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" MinHeight="45" Padding="0,2">
+                                    <Border BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" MinHeight="43" Padding="0,2">
                                         <Grid VerticalAlignment="Center">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition Width="0.75*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="&#xE950;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" FontSize="26"/>
@@ -696,7 +696,7 @@
                                             <Grid Grid.Column="3" VerticalAlignment="Center"><ui:HistoryGraph x:Name="CpuTrend" Stroke="{DynamicResource AccentHotBrush}" Height="30"/></Grid>
                                         </Grid>
                                     </Border>
-                                    <Border BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" MinHeight="45" Padding="0,2">
+                                    <Border BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" MinHeight="43" Padding="0,2">
                                         <Grid VerticalAlignment="Center">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition Width="0.75*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="&#xE7F4;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" FontSize="26"/>
@@ -705,7 +705,7 @@
                                             <Grid Grid.Column="3" VerticalAlignment="Center"><ui:HistoryGraph x:Name="GpuTrend" Stroke="{DynamicResource AccentHotBrush}" Height="30"/></Grid>
                                         </Grid>
                                     </Border>
-                                    <Border BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" MinHeight="45" Padding="0,2">
+                                    <Border BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" MinHeight="43" Padding="0,2">
                                         <Grid VerticalAlignment="Center">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition Width="0.75*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="&#xE964;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" FontSize="26"/>
@@ -714,7 +714,7 @@
                                             <Grid Grid.Column="3" VerticalAlignment="Center" Margin="0,0,2,0"><ProgressBar Maximum="1" Value="{Binding Level, ElementName=HomeRamMark, Mode=OneWay}" Height="8" Style="{StaticResource ThinBar}"/></Grid>
                                         </Grid>
                                     </Border>
-                                    <Border BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" MinHeight="45" Padding="0,2">
+                                    <Border BorderBrush="{DynamicResource BorderBrushSoft}" BorderThickness="0,0,0,1" MinHeight="43" Padding="0,2">
                                         <Grid VerticalAlignment="Center">
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="55"/><ColumnDefinition Width="0.75*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
                                             <TextBlock Text="&#xEDA2;" FontFamily="{StaticResource IconFont}" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" FontSize="26"/>

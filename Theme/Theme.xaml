@@ -843,11 +843,12 @@
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="Background" Value="{DynamicResource KeyFillBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource KeyEdgeBrush}"/>
+        <Setter Property="Padding" Value="6,12"/>
         <Setter Property="Margin" Value="4,0"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="12" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="6,12">
+                    <Border x:Name="Bd" CornerRadius="12" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
@@ -1313,7 +1314,7 @@
     <Style x:Key="DashCard" TargetType="Border" BasedOn="{StaticResource GlassCard}">
         <Setter Property="Background" Value="{DynamicResource DashboardSurfaceBrush}"/>
         <Setter Property="CornerRadius" Value="12"/>
-        <Setter Property="Padding" Value="22,16,22,16"/>
+        <Setter Property="Padding" Value="22,14,22,14"/>
     </Style>
 
     <!-- the small square an icon sits in; the accent one marks something to do -->
