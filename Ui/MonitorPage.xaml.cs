@@ -1,0 +1,330 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Threading;
+using TrapShack.Core;
+
+namespace TrapShack.Ui;
+
+/// <summary>One stat on a device's card: "Load 22 %".</summary>
+public sealed record MonitorStat(string Label, string Value);
+
+/// <summary>
+/// One device's readings: every one of the last minute, and one per ten seconds for the last hour. For temperatures that one is
+/// the highest, so a short hot moment is still there an hour later; for load it is the average.
+/// </summary>
+public sealed class ReadingHistory
+{
+    const double Kept = 80;   // seconds of single readings: the graph's minute and what is sliding out of it
+    public const double Step = 10, Longest = 3700;
+    readonly bool _highest;
+    readonly List<LivePoint> _recent = new(), _steps = new(), _open = new();
+    double _slot = double.NaN;
+    IReadOnlyList<LivePoint>? _joined;
+
+    public ReadingHistory(bool highest) { _highest = highest; }
+
+    public void Add(double at, double? value)
+    {
+        _recent.RemoveAll(p => p.At < at - Kept);
+        _steps.RemoveAll(p => p.At < at - Longest);
+        _joined = null;
+        var slot = Math.Floor(at / Step);
+        if (slot != _slot)
+        {
+            if (_open.Count > 0) _steps.Add(new((_slot + 0.5) * Step, _highest ? _open.Max(p => p.Value) : _open.Average(p => p.Value)));
+            _open.Clear();
+            _slot = slot;
+        }
+        if (value is not { } v) return;
+        _recent.Add(new(at, v));
+        _open.Add(new(at, v));
+    }
+
+    /// <summary>The points to draw for this many seconds. A longer stretch ends with the readings of the step that isn't finished yet.</summary>
+    public IReadOnlyList<LivePoint> For(double span) => span <= 60 ? _recent : _joined ??= _steps.Concat(_open).ToList();
+}
+
+/// <summary>One device on the Temperatures page (processor, a graphics card, memory, the drives), with its last readings.</summary>
+public sealed class MonitorDeviceVM : Notify
+{
+    readonly bool _isTemp;
+
+    public MonitorDeviceVM(string key, string title, string name, string glyph, bool isTemp, LineInk ink)
+    {
+        Key = key; Title = title; Name = name; Glyph = glyph; _isTemp = isTemp; Ink = ink;
+    }
+
+    public string Key { get; }
+    public string Title { get; }
+    string _name = "";
+    public string Name { get => _name; set => Set(ref _name, value); }
+    public string Glyph { get; }
+    /// <summary>How this device's line is drawn on the graph.</summary>
+    public LineInk Ink { get; }
+
+    readonly ReadingHistory _temperatures = new(true), _loads = new(false);
+    string _head = "–", _level = "none", _levelText = "", _peak = "", _now = "";
+    double _peakValue = double.MinValue, _gauge, _load = -1;
+    List<MonitorStat> _stats = new();
+
+    string Headline { set { if (Set(ref _head, value)) { Raise(nameof(Big)); Raise(nameof(Unit)); } } }
+    /// <summary>The figure, and the quieter part beside it: "52" and "°C", "15.1" and "/ 31.6 GB", or a dash when there is no reading.</summary>
+    public string Big => HasFigure ? _head[.._head.IndexOf(' ')] : "—";
+    public string Unit => HasFigure ? _head[(_head.IndexOf(' ') + 1)..] : _head.Contains(' ') ? "no reading" : "";
+    bool HasFigure => _head.Length > 0 && char.IsDigit(_head[0]) && _head.Contains(' ');
+    /// <summary>"ok", "warm", "hot" or "none": decides the colour of the big figure and the chip.</summary>
+    public string Level { get => _level; private set => Set(ref _level, value); }
+    public string LevelText { get => _levelText; private set => Set(ref _levelText, value); }
+    public string Peak { get => _peak; private set => Set(ref _peak, value); }
+    public List<MonitorStat> Stats { get => _stats; private set => Set(ref _stats, value); }
+    /// <summary>Where the reading sits on the card's fixed scale (20-100 °C, or 0-100 %), from 0 to 1.</summary>
+    public double Gauge { get => _gauge; private set => Set(ref _gauge, value); }
+    /// <summary>The live load (memory: how full), 0 to 1, for the ring around the icon; -1 when the part doesn't report one.</summary>
+    public double Load { get => _load; private set => Set(ref _load, value); }
+    /// <summary>The latest figure of what the graph is showing, for its legend.</summary>
+    public string Now { get => _now; private set => Set(ref _now, value); }
+
+    /// <summary>The readings behind the graph: the temperature, or how hard the part works (memory: how full it is).</summary>
+    public IReadOnlyList<LivePoint> Line(bool load, double span = 60) => (load ? _loads : _temperatures).For(span);
+    public void ShowNow(bool load) => Now = Line(load) is { Count: > 0 } p ? $"{p[^1].Value:0}{(load ? " %" : " °C")}" : "—";
+
+    /// <summary>Takes this device's readings from one sensor pass.</summary>
+    public void Update(double at, double? temperature, double? load, string headline, string level, List<MonitorStat> stats)
+    {
+        _temperatures.Add(at, temperature);
+        _loads.Add(at, load);
+        Headline = headline;
+        Load = load is { } pct ? Math.Clamp(pct / 100, 0, 1) : -1;
+        Level = level;
+        LevelText = level switch { "ok" => _isTemp ? "Cool" : "Normal", "warm" => _isTemp ? "Warm" : "Busy", "hot" => _isTemp ? "Hot" : "Nearly full", _ => "" };
+        if (!Stats.SequenceEqual(stats)) Stats = stats;
+        if ((_isTemp ? temperature : load) is not { } v) return;
+        _peakValue = Math.Max(_peakValue, v);
+        Peak = _isTemp ? $"Peak {_peakValue:0} °C" : $"Peak {_peakValue:0} %";
+        Gauge = _isTemp ? Math.Clamp((v - 20) / 80, 0, 1) : Math.Clamp(v / 100, 0, 1);
+    }
+}
+
+/// <summary>
+/// Live temperatures and load: the last minute, ten minutes or hour of every device on one graph, and a card per device with the details.
+/// The Dashboard's readings are kept too, so the graph already has a past when this page opens.
+/// </summary>
+public partial class MonitorPage : UserControl
+{
+    Sensors? _sensors;
+    Task? _start;
+    bool _failed, _busy;
+    readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromSeconds(1) };
+    readonly List<MonitorDeviceVM> _devices = new();
+    string _cpu = "Processor", _ram = "System memory";
+    List<string> _gpus = new();
+
+    public MonitorPage()
+    {
+        InitializeComponent();
+        _timer.Tick += async (_, _) => await TickAsync();
+    }
+
+    public void Init(SystemInfo sys)
+    {
+        _cpu = string.IsNullOrWhiteSpace(sys.Cpu) ? "Processor" : sys.Cpu;
+        _gpus = sys.Gpus.ToList();
+        if (sys.RamGb > 0) _ram = $"{sys.RamGb:0.#} GB usable";
+    }
+
+    /// <summary>Starts the sensor driver in the background (it takes a moment), so the page opens with figures.</summary>
+    public Task Preload() => _start ??= StartAsync();
+
+    async Task StartAsync()
+    {
+        _sensors = await Sensors.StartEarly();
+        _failed = _sensors.Problem != null;
+    }
+
+    public async void Show()
+    {
+        DriveTemps.Watched = true;
+        await Preload();
+        if (!IsVisible) return;
+        if (_failed)
+        {
+            Loading.Visibility = Visibility.Collapsed;
+            MonitorHeading.Tag = "Live sensors could not start on this PC (" + (_sensors?.Problem ?? "unknown reason") + ").";
+            return;
+        }
+        ShowGraph();
+        await TickAsync();
+        if (IsVisible) _timer.Start();
+    }
+
+    void OnGraphTab(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        ShowGraph();
+        Fx.Appear(Graph);
+    }
+
+    double Span => HourTab.IsChecked == true ? 3600 : TenTab.IsChecked == true ? 600 : 60;
+
+    /// <summary>The graph and its legend: only the devices that report what is being shown.</summary>
+    void ShowGraph()
+    {
+        var load = LoadTab.IsChecked == true;
+        var span = Span;
+        var shown = _devices.Where(d => d.Line(load, span).Count > 0).ToList();
+        foreach (var d in shown) d.ShowNow(load);
+        if (!Legend.Items.OfType<MonitorDeviceVM>().SequenceEqual(shown)) Legend.ItemsSource = shown;
+        Graph.Show(shown.Select(d => new LiveLine(d.Title, d.Ink, d.Line(load, span))).ToList(), load, Window.GetWindow(this) is { IsActive: true }, span);
+    }
+
+    public void Hide() { _timer.Stop(); DriveTemps.Watched = false; }
+
+    /// <summary>True once the sensors have tried to start and could not.</summary>
+    public bool SensorsFailed => _failed;
+
+    /// <summary>One reading for the Dashboard, also kept for the graph here. Returns null while the sensors start, or if they can't.</summary>
+    public async Task<List<SensorReading>?> ReadOnceAsync()
+    {
+        await Preload();
+        if (_failed || _sensors == null || _busy) return null;
+        _busy = true;
+        try
+        {
+            var readings = await Task.Run(() => _sensors.Read());
+            Apply(readings);
+            Measured?.Invoke(readings);
+            return readings;
+        }
+        catch (Exception ex) { Log.Error("Home readings failed: " + ex.Message); return null; }
+        finally { _busy = false; }
+    }
+
+    public void Shutdown() { _timer.Stop(); _sensors?.Dispose(); _sensors = null; }
+
+    /// <summary>Every real set of readings, whichever page asked for it.</summary>
+    public event Action<List<SensorReading>>? Measured;
+
+    int _skip;
+
+    async Task TickAsync()
+    {
+        if (_sensors == null || _busy) return;
+        // while another window is in front (a game, say), read every 5 seconds instead of every second
+        if (Window.GetWindow(this) is { IsActive: false } && ++_skip % 5 != 0) return;
+        _busy = true;
+        try
+        {
+            var readings = await Task.Run(() => _sensors.Read());
+            Measured?.Invoke(readings);
+            if (!IsVisible) { Hide(); return; }
+            Apply(readings);
+            ShowGraph();
+        }
+        catch (Exception ex) { Log.Error("Temperatures update failed: " + ex.Message); }
+        finally { _busy = false; }
+    }
+
+    MonitorDeviceVM Device(string key, string title, string name, string glyph, bool isTemp, LineInk ink)
+    {
+        var d = _devices.FirstOrDefault(x => x.Key == key);
+        if (d != null) return d;
+        d = new MonitorDeviceVM(key, title, name, glyph, isTemp, ink);
+        _devices.Add(d);
+        _devices.Sort((a, b) => string.CompareOrdinal(Place(a), Place(b)));   // processor, graphics, memory, drives
+        return d;
+
+        static string Place(MonitorDeviceVM x) => (x.Key == "CPU" ? "0" : x.Key.StartsWith("GPU") ? "1" : x.Key == "RAM" ? "2" : "3") + x.Key;
+    }
+
+    /// <summary>A minute of example readings, for the page pictures only.</summary>
+    internal void ShowExample(double span = 60)
+    {
+        _devices.Clear();
+        (span > 600 ? HourTab : span > 60 ? TenTab : MinuteTab).IsChecked = true;
+        for (var ago = span <= 60 ? 70 : (int)(span * 0.9); ago >= 0; ago -= span <= 60 ? 1 : 5)
+        {
+            double wave = Math.Sin(ago / 7.0 * 60 / span), slow = Math.Sin(ago / 17.0 * 60 / span + 1);
+            SensorReading Temp(string part, double v) => new(part + " temperature", $"{v:0} °C", false, Exact: v);
+            SensorReading Load(string part, double v) => new(part + " load", $"{v:0} %", false, v);
+            Apply(new()
+            {
+                Temp("CPU", 56 + 6 * wave + 4 * slow), Load("CPU", 38 + 20 * wave + 9 * slow), new("CPU clock", "5.20 GHz", false), new("CPU power", "74 W", false),
+                Temp("GPU", 47 + 5 * slow), Load("GPU", 55 + 24 * slow), new("GPU clock", "2.61 GHz", false), new("GPU power", "182 W", false), new("GPU memory", "6.1 / 16.0 GB", false, 38),
+                new("RAM used", "15.1 / 31.6 GB", false, 48),
+                Sensors.Of(new DriveHeat(0, "Example SSD 2TB", "C:", (int)(46 + 2 * slow), 80)), Sensors.Of(new DriveHeat(1, "Example SSD 1TB", "D:, E:", 41, 80)),
+            }, LiveChart.Clock - ago);
+        }
+        ShowGraph();
+    }
+
+    void Apply(List<SensorReading> readings, double? at = null)
+    {
+        Loading.Visibility = Visibility.Collapsed;
+        var count = _devices.Count;
+        var now = at ?? LiveChart.Clock;
+        static string Kind(string label) => label[(label.LastIndexOf(' ') + 1)..];
+        static string Cap(string w) => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..];
+
+        // "CPU temperature", "GPU 2 load", "RAM used": everything before the last word names the device
+        if (readings.Where(r => r.Part != null).ToList() is { Count: > 0 } drives) ShowDrives(drives, now);
+        foreach (var g in readings.Where(r => r.Part == null).GroupBy(r => r.Label.Contains(' ') ? r.Label[..r.Label.LastIndexOf(' ')] : r.Label))
+        {
+            var rows = g.ToList();
+            if (g.Key == "RAM")
+            {
+                var used = rows[0];
+                var dev = Device("RAM", "Memory", _ram, "", false, LineInk.Quiet);
+                var pct = used.Pct >= 0 ? used.Pct : (double?)null;
+                var lvl = pct is null ? "none" : pct >= 90 ? "hot" : pct >= 75 ? "warm" : "ok";
+                dev.Update(now, null, pct, used.Value.Replace(" GB", "") + " GB", lvl,
+                    new List<MonitorStat> { new("In use", pct is null ? "–" : $"{pct:0} %") });
+                continue;
+            }
+            var isCpu = g.Key == "CPU";
+            var gpuIndex = isCpu ? -1 : g.Key == "GPU" ? 0 : int.TryParse(g.Key.Replace("GPU", "").Trim(), out var n) ? n - 1 : 0;
+            var sensorGpus = _sensors?.GpuNames ?? new List<string>();
+            var name = isCpu ? _cpu
+                     : gpuIndex >= 0 && gpuIndex < sensorGpus.Count ? sensorGpus[gpuIndex]
+                     : gpuIndex >= 0 && gpuIndex < _gpus.Count ? _gpus[gpuIndex] : "Graphics card";
+            var device = Device(g.Key, isCpu ? "Processor" : g.Key == "GPU" ? "Graphics" : "Graphics " + (gpuIndex + 1), name, isCpu ? "" : "gpu", true, isCpu ? LineInk.Accent : gpuIndex <= 0 ? LineInk.Strong : LineInk.StrongDashed);
+
+            var temp = rows.FirstOrDefault(r => Kind(r.Label) == "temperature");
+            var t = temp?.Exact;
+            double? work = rows.FirstOrDefault(r => Kind(r.Label) == "load") is { Pct: >= 0 } l ? l.Pct : null;
+            var hot = isCpu ? 85 : 83;
+            var level = t is null ? "none" : t >= hot ? "hot" : t >= hot - 15 ? "warm" : "ok";
+            var stats = rows.Where(r => r != temp).Select(r => new MonitorStat(Cap(Kind(r.Label)), r.Value)).ToList();
+            device.Update(now, t, work, t is null ? "No reading" : $"{t:0} °C", level, stats);
+        }
+
+        // drives that stopped answering no longer have a reading
+        if (readings.All(r => r.Part == null) && _devices.FirstOrDefault(d => d.Key == Drives) is { } gone) gone.Update(now, null, null, "No reading", "none", new());
+
+        if (_devices.Count != count)
+            Cards.ItemsSource = _devices.ToList();
+
+        var cpuTemp = readings.Any(r => r.Label == "CPU temperature");
+        MonitorHeading.Tag = readings.Count == 0
+            ? "No sensors reported anything. Virtual machines and some laptops hide them."
+            : cpuTemp ? "Updates every second while this page is open, and keeps the last hour while TrapShack runs. Peaks count from when you opened it."
+            : "This processor did not report a temperature. Reading it needs the PawnIO driver (pawnio.eu), which can be installed once.";
+    }
+
+    const string Drives = "Drives";
+
+    /// <summary>Every drive on one card: the warmest one big, then each by its letters. The warmest is also the line on the graph.</summary>
+    void ShowDrives(List<SensorReading> drives, double now)
+    {
+        var card = Device(Drives, "Drives", "", "\uEDA2", true, LineInk.Quiet);
+        // the one closest to its own limit decides the colour, and is the one shown
+        var top = drives.OrderByDescending(d => d.Exact - d.Part!.Value.HotAt).First();
+        var part = top.Part!.Value;
+        card.Name = part.Letters.Length > 0 ? $"{part.Letters} {part.Name}" : part.Name;
+        var t = top.Exact!.Value;
+        card.Update(now, t, null, $"{t:0} °C", t >= part.HotAt ? "hot" : t >= part.HotAt - 12 ? "warm" : "ok",
+            drives.Count == 1 ? new() { new("Hot from", $"{part.HotAt} °C") }
+                              : drives.OrderBy(d => d.Part!.Value.Letters.Length == 0).ThenBy(d => d.Part!.Value.Letters, StringComparer.OrdinalIgnoreCase)
+                                      .Select(d => new MonitorStat(d.Part!.Value.Letters.Length > 0 ? d.Part.Value.Letters : d.Part.Value.Name, d.Value)).ToList());
+    }
+}

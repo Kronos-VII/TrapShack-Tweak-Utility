@@ -1,0 +1,5 @@
+PC Cleaner: the cleaning rules
+
+Assets/Cleaner/winapp2.ini is a trimmed copy of winapp2.ini from the winapp2 project
+(https://github.com/MoscaDotTo/Winapp2), licensed under CC BY-SA 4.0 (https://creativecommons.org/licenses/by-sa/4.0/).
+Changes: only entries that are on by default and carry no warning were kept. The trimmed file is shared under the same licence.

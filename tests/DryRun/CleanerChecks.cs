@@ -1,0 +1,208 @@
+using System.Diagnostics;
+using System.IO;
+using Microsoft.Win32;
+using TrapShack.Core;
+using TrapShack.Core.Drivers;
+
+namespace TrapShack.DryRun;
+
+/// <summary>The PC Cleaner on a throw-away folder, and the driver rules. Nothing real is cleaned or installed.</summary>
+static class CleanerChecks
+{
+    public static void Files(Action<bool, string> check)
+    {
+        // event logs stay unticked, and Disk Cleanup leaves the ways back alone
+        var rules = CleanRules.Bundled();
+        check(rules.Any(r => r.EventLogs), "no rule is marked as event logs");
+        foreach (var r in rules.Where(r => r.StartsUnticked)) check(!new TrapShack.Ui.CleanRuleVM(r).Checked, $"{r.Name} starts ticked");
+        check(rules.Count(r => r.EventLogs) < 5, "too many rules are marked as event logs");
+        check(!DiskCleanup.Script.Contains("ResetBase", StringComparison.OrdinalIgnoreCase), "Disk Cleanup would make installed updates permanent");
+        foreach (var kept in new[] { "DownloadsFolder", "Previous Installations", "Temporary Setup Files", "Windows ESD installation files" })
+            check(DiskCleanup.Script.Contains($"'{kept}'"), $"Disk Cleanup doesn't keep {kept}");
+
+        var root = Path.Combine(Path.GetTempPath(), "trapshack-cleaner-" + Guid.NewGuid().ToString("N"));
+        string P(string rel) => Path.Combine(root, rel);
+        void Make(string rel) { Directory.CreateDirectory(Path.GetDirectoryName(P(rel))!); File.WriteAllText(P(rel), "x"); }
+        static void Link(string from, string to)
+        {
+            using var p = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{from}\" \"{to}\"") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })!;
+            p.WaitForExit();
+        }
+        try
+        {
+            Make(@"real\docs\precious.txt"); Directory.CreateDirectory(P(@"real\keep"));
+            Make(@"fake\sub\junk.tmp"); Make(@"fake\sub\readonly.tmp"); Make(@"fake\sub\open.tmp");
+            Make(@"fake\sub\Temp\.net\app\own.dll"); Make(@"fake\gone\deep\a.tmp");
+            // a day-old Temp file is junk; a new one can still belong to an installer
+            foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories)) { var t = DateTime.UtcNow.AddDays(-9); File.SetCreationTimeUtc(f, t); File.SetLastWriteTimeUtc(f, t); }
+            Make(@"fake\sub\fresh.tmp");
+            File.SetAttributes(P(@"fake\sub\readonly.tmp"), FileAttributes.ReadOnly);
+            Link(P(@"fake\link"), P("real")); Link(P(@"fake\sub\inner"), P("real"));
+            check(Directory.Exists(P(@"fake\link\docs")), "cleaner: the test link wasn't made");
+
+            var rule = CleanRules.Parse($"[T *]\nDetect=HKCU\\Software\nFileKey1={P(@"fake\*")}|*|REMOVESELF\n")[0];
+            var scan = CleanerEngine.Scan(rule, default);   // found while nothing is open, then one file is opened before cleaning
+            check(scan.Files.All(f => !f.Contains("precious")), "cleaner: files behind a linked folder would be deleted");
+            check(scan.Files.All(f => !f.Contains("fresh")), "cleaner: a Temp file that was only just made would be deleted");
+            check(scan.Files.All(f => !f.Contains(@"\.net\")), "cleaner: a running app's own files would be deleted");
+            CleanResult r;
+            using (new FileStream(P(@"fake\sub\open.tmp"), FileMode.Open, FileAccess.Read, FileShare.None))
+                r = CleanerEngine.Clean(scan, default);
+            check(File.Exists(P(@"real\docs\precious.txt")) && Directory.Exists(P(@"real\keep")), "cleaner: something behind a linked folder was removed");
+            check(!File.Exists(P(@"fake\sub\junk.tmp")) && !File.Exists(P(@"fake\sub\readonly.tmp")), "cleaner: junk or read-only junk is still there");
+            check(File.Exists(P(@"fake\sub\Temp\.net\app\own.dll")), "cleaner: a running app's own files were deleted");
+            check(!Directory.Exists(P(@"fake\gone")), "cleaner: an emptied folder wasn't removed");
+            check(r is { Count: 3, Left: 1 }, $"cleaner: expected 3 deleted and 1 in use, got {r}");
+            check(CleanerEngine.Scan(rule, default).Files.Count == 1, "cleaner: the skipped file isn't found again");
+
+            // a made-up Recycle Bin: emptied folders go, one that's still listed or still holds something stays
+            Make(@"$Recycle.Bin\S-1\$Raaa\in\deep.txt"); Make(@"$Recycle.Bin\S-1\$Iaaa");
+            Make(@"$Recycle.Bin\S-1\$Rbbb\open.txt"); Make(@"$Recycle.Bin\S-1\$Ibbb");
+            Directory.CreateDirectory(P(@"$Recycle.Bin\S-1\$Rccc")); Make(@"$Recycle.Bin\S-1\$Rddd.txt");
+            var binRule = CleanRules.Parse($"[B *]\nDetect=HKCU\\Software\nFileKey1={P("$Recycle.Bin")}|*|RECURSE\n")[0];
+            // (it lives in Temp here, where new files are kept, so they are made to look older)
+            foreach (var f in Directory.GetFiles(P("$Recycle.Bin"), "*", SearchOption.AllDirectories)) { var t = DateTime.UtcNow.AddDays(-9); File.SetCreationTimeUtc(f, t); File.SetLastWriteTimeUtc(f, t); }
+            var binScan = CleanerEngine.Scan(binRule, default);
+            check(binScan.Files.Count == 5, $"cleaner: expected 5 files in the made-up Recycle Bin, found {binScan.Files.Count}");
+            using (new FileStream(P(@"$Recycle.Bin\S-1\$Rbbb\open.txt"), FileMode.Open, FileAccess.Read, FileShare.None))
+                r = CleanerEngine.Clean(binScan, default);
+            check(r is { Count: 4, Left: 1 }, $"cleaner: Recycle Bin: expected 4 deleted and 1 in use, got {r}");
+            check(!Directory.Exists(P(@"$Recycle.Bin\S-1\$Raaa")), "cleaner: an emptied Recycle Bin folder was left behind");
+            check(File.Exists(P(@"$Recycle.Bin\S-1\$Rbbb\open.txt")), "cleaner: a Recycle Bin file in use was lost");
+            check(Directory.Exists(P(@"$Recycle.Bin\S-1\$Rccc")) && Directory.Exists(P(@"$Recycle.Bin\S-1")), "cleaner: a Recycle Bin folder it didn't clean was removed");
+        }
+        finally
+        {
+            // links first, so nothing behind them is touched
+            foreach (var l in new[] { @"fake\link", @"fake\sub\inner" }) try { Directory.Delete(P(l)); } catch { }
+            try { foreach (var f in Directory.GetFiles(root, "*", SearchOption.AllDirectories)) File.SetAttributes(f, FileAttributes.Normal); Directory.Delete(root, true); } catch { }
+        }
+    }
+
+    /// <summary>Nothing that matters, or that a repair, reinstall or undo needs, may ever be cleaned, whatever the rules say.</summary>
+    public static void Safety(Action<bool, string> check)
+    {
+        foreach (var r in CleanRules.Bundled())
+            foreach (var k in r.Registry)
+            {
+                var p = k.KeyPath.ToUpperInvariant();
+                check(p.StartsWith(@"HKCU\"), $"cleaning \"{r.Name}\" touches more than your own history: {k.KeyPath}");
+                foreach (var bad in new[] { "UNINSTALL", @"\RUN\", @"\RUNONCE", @"\POLICIES", @"\SERVICES\", "INSTALLER", "LICENSE", "ENVIRONMENT", "FILEEXTS", @"\SHELL FOLDERS", "USER SHELL FOLDERS", "MUICACHE", "APPCOMPATFLAGS", "GAMECONFIGSTORE" })
+                    check(!(p + "\\").Contains(bad), $"cleaning \"{r.Name}\" touches {k.KeyPath}");
+            }
+        foreach (var (key, value) in new (string, string?)[] {
+            (@"HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall\Game", null), (@"HKLM\Software\Maker\Recent File List", null), (@"HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Recent", null),
+            (@"HKCU\Software\Microsoft\Windows\CurrentVersion\Run", "RecentFiles"), (@"HKCU\Software\Valve\Steam", null), (@"HKCU\Software\Valve\Steam", "LastGameNameUsed"), (@"HKCU\Software\Recent", null),
+            (@"HKCR\.txt\History", null), (@"HKU\S-1-5-18\Software\A\History", null), (@"HKCU\Software\Game\Settings", "Resolution"), (@"HKCU\Software\Maker\App\License\History", null) })
+            check(!CleanSafety.RegistryAllowed(key, value), $"cleaner: {key} {value} could be removed");
+        check(CleanSafety.RegistryAllowed(@"HKCU\Software\Maker\App\Recent File List", null), "cleaner: a recent-files list isn't cleaned any more");
+
+        string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), win = Environment.GetFolderPath(Environment.SpecialFolder.Windows), local = home + @"\AppData\Local";
+        foreach (var f in new[] {
+            @"C:\ProgramData\Package Cache\{A}\setup.exe", @"C:\ProgramData\Package Cache\{A}\cache\x.log", win + @"\Installer\1.msi", win + @"\Installer\x.log", @"C:\MSOCache\a.cab",
+            win + @"\System32\DriverStore\FileRepository\nv\nv.sys", win + @"\System32\config\SYSTEM.LOG1", win + @"\System32\config\x.log", win + @"\System32\catroot2\edb.log", win + @"\SoftwareDistribution\DataStore\Logs\edb.log",
+            win + @"\Microsoft.NET\Framework64\v4.0.30319\SetupCache\netfx.msi", @"C:\Program Files\Game\unins000.exe", @"C:\Program Files\Game\unins000.dat", @"C:\Program Files\Game\Cache\textures.bin",
+            @"D:\SteamLibrary\steamapps\common\Game\Cache\a.pak", @"D:\SteamLibrary\steamapps\common\Game\shaders\a.bin", @"C:\Program Files (x86)\Steam\userdata\1\config\a.cache", @"C:\Program Files (x86)\Steam\depotcache\1.manifest", @"D:\SteamLibrary\steamapps\downloading\1\a.bin", @"D:\SteamLibrary\steamapps\common\Game\_CommonRedist\vc.exe",
+            local + @"\Game\Saved\SaveGames\slot1.sav", local + @"\FortniteGame\Saved\Demos\Unsaved.replay", home + @"\Documents\My Games\Game\settings.ini", home + @"\Documents\My Games\Game\Saves\auto.dat", home + @"\Saved Games\a.bin", home + @"\Downloads\setup.exe", home + @"\Desktop\notes.txt",
+            local + @"\Google\Chrome\User Data\Default\Login Data", local + @"\Google\Chrome\User Data\Default\Network\Cookies", local + @"\Google\Chrome\User Data\Default\Bookmarks", local + @"\Google\Chrome\User Data\Default\Sync Data\LevelDB\000003.log", local + @"\Google\Chrome\User Data\Local State",
+            home + @"\AppData\Roaming\Mozilla\Firefox\Profiles\x\cert9.db", home + @"\AppData\Roaming\Mozilla\Firefox\Profiles\x\key4.db", home + @"\AppData\Roaming\discord\Local Storage\leveldb\000005.ldb", home + @"\AppData\Roaming\Maker\license.lic", home + @"\AppData\Roaming\Maker\Backups\reg.reg" })
+            check(CleanSafety.IsKept(f), "cleaner: could delete " + f);
+        foreach (var f in new[] { local + @"\CrashDumps\a.dmp", local + @"\Google\Chrome\User Data\Default\Cache\Cache_Data\f_1", local + @"\NVIDIA\DXCache\a.bin", @"C:\Program Files (x86)\Steam\logs\a.txt", local + @"\EpicGamesLauncher\Saved\Logs\a.log", win + @"\Logs\CBS\CBS.log", Path.GetTempPath() + @"setup\a.exe", @"C:\$Recycle.Bin\S-1\a.docx" })
+            check(!CleanSafety.IsKept(f), "cleaner: no longer cleans " + f);
+    }
+
+    /// <summary>An update can't leave anyone without the app: the old program comes back when the new one doesn't work.</summary>
+    public static void Update(Action<bool, string> check)
+    {
+        var dir = Directory.CreateTempSubdirectory("trapshack-update-").FullName;
+        string src = Path.Combine(dir, "new.bin"), app = Path.Combine(dir, "app.exe");
+        Process Ends(int code) => Process.Start(new ProcessStartInfo("cmd.exe", $"/c exit {code}") { UseShellExecute = false, CreateNoWindow = true })!;
+        try
+        {
+            void Reset() { File.WriteAllText(src, "the new one"); File.WriteAllText(app, "old"); }
+            Reset();
+            check(Updater.InstallOver(src, app, 2, 3000, _ => Ends(0)) && File.ReadAllText(app) == "the new one" && !File.Exists(app + ".old"), "update: a good update isn't installed");
+            Reset();
+            check(!Updater.InstallOver(src, app, 2, 3000, _ => Ends(5)) && File.ReadAllText(app) == "old", "update: the old program isn't put back when the new one stops");
+            Reset();
+            check(!Updater.InstallOver(src, app, 2, 3000, f => { if (File.ReadAllText(f) != "old") File.Delete(f); return Ends(0); }) && File.ReadAllText(app) == "old", "update: the old program isn't put back when the new one is removed");
+            Reset();
+            check(!Updater.InstallOver(src, app, 2, 3000, f => File.ReadAllText(f) == "old" ? Ends(0) : throw new InvalidOperationException("blocked")) && File.ReadAllText(app) == "old", "update: the old program isn't put back when the new one is blocked");
+            Reset(); File.WriteAllText(app + ".old", "ancient");
+            using (new FileStream(app, FileMode.Open, FileAccess.Read, FileShare.Read))
+                check(!Updater.InstallOver(src, app, 1, 3000, _ => Ends(0)), "update: says it worked while the program was in use");
+            check(File.ReadAllText(app) == "old", "update: a much older copy was put back");
+            Reset(); File.WriteAllText(app + ".new", "a fake one!"[..11]);   // same length as the real one
+            check(Updater.InstallOver(src, app, 2, 3000, _ => Ends(0)) && File.ReadAllText(app) == "the new one", "update: a file left next to the app by something else was used");
+
+            bool Refuses(string url, string? sha)
+            {
+                try { Updater.DownloadAsync(new UpdateInfo(new Version(99, 0), "v99", url, "", 0, sha), new Progress<(long, long)>()).GetAwaiter().GetResult(); return false; }
+                catch (InvalidOperationException) { return true; }
+                catch { return false; }
+            }
+            check(Refuses("https://github.com/a/b/releases/download/v99/a.exe", null), "update: a release without a fingerprint is downloaded");
+            check(Refuses("http://github.com/a.exe", new string('a', 64)) && Refuses("https://example.com/a.exe", new string('a', 64)), "update: a download outside GitHub is accepted");
+
+            foreach (var text in new[] { "a b", "say \"hi\"", @"C:\a b\", "it's $x `n", "back\\\"slash", "one\ntwo\\" })
+            {
+                var psi = new ProcessStartInfo("powershell.exe", "-NoProfile -NonInteractive -Command " + Shell.Quote("[Console]::Out.Write('" + text.Replace("'", "''") + "')")) { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true };
+                using var p = Process.Start(psi)!;
+                var got = p.StandardOutput.ReadToEnd(); p.WaitForExit();
+                check(got == text, $"PowerShell text is changed on the way: {text} -> {got}");
+            }
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    /// <summary>No cleaning rule may delete a registry value a setting relies on: the setting would switch itself off.</summary>
+    public static void Overlap(List<Tweak> all, Action<bool, string> check)
+    {
+        static string Norm(string k) => k.ToUpperInvariant().Replace("HKEY_LOCAL_MACHINE", "HKLM").Replace("HKEY_CURRENT_USER", "HKCU").TrimEnd('\\');
+        static string Hive(RegistryHive h) => h == RegistryHive.LocalMachine ? "HKLM" : h == RegistryHive.CurrentUser ? "HKCU" : "HKU";
+        var keys = CleanRules.Bundled().SelectMany(r => r.Registry.Select(k => (r.Name, Path: Norm(k.KeyPath), k.ValueName))).ToList();
+        var used = new List<(string Id, string Key, string Value)>();
+        foreach (var t in all)
+            foreach (var a in t.Actions)
+                if (a is RegistryAction r) used.Add((t.Id, Norm(Hive(r.Hive) + "\\" + r.Path), r.ValueName));
+                else if (a is RegistryDeleteAction) { }   // already gone is what it wants
+                else if (a is RegistryBitAction b) used.Add((t.Id, Norm(Hive(b.Hive) + "\\" + b.Path), b.ValueName));
+        foreach (var k in keys)
+        {
+            var hit = used.FirstOrDefault(u => k.ValueName != null ? u.Key == k.Path && u.Value.Equals(k.ValueName, StringComparison.OrdinalIgnoreCase)
+                                                                   : u.Key == k.Path || u.Key.StartsWith(k.Path + "\\"));
+            check(hit.Id == null, $"cleaning \"{k.Name}\" would undo the setting {hit.Id} ({k.Path} {k.ValueName})");
+        }
+    }
+
+    public static void Backup(Action<bool, string> check)
+    {
+        const string key = @"Software\TrapShackCleanerTest";
+        using (var b = RegUtil.Base(RegistryHive.CurrentUser))
+        {
+            using var k = b.CreateSubKey(key + @"\Sub");
+            k.SetValue("Number", 7, RegistryValueKind.DWord); k.SetValue("Text", "a \"b\" c\\d");
+            using var top = b.CreateSubKey(key); top.SetValue("One", "x"); top.SetValue("Two", "y");
+        }
+        var file = RegBackup.CreateForCleaner(new[] { (@"HKCU\" + key + @"\Sub", (string?)null), (@"HKCU\" + key, (string?)"One"), (@"HKCU\" + key + @"\Missing", null) });
+        var text = file == null ? "" : File.ReadAllText(file);
+        check(text.Contains($@"[HKEY_CURRENT_USER\{key}\Sub]") && text.Contains("\"Number\"=dword:00000007") && text.Contains("\"Text\"=\"a \\\"b\\\" c\\\\d\""), "cleaner backup: a key isn't saved with its values");
+        check(text.Contains("\"One\"=\"x\"") && !text.Contains("\"Two\"") && !text.Contains("Missing"), "cleaner backup: saves the wrong values");
+        check(RegBackup.CreateForCleaner(new[] { (@"HKCU\" + key + @"\Missing", (string?)null) }) == null, "cleaner backup: an empty backup was made");
+        using (var b = RegUtil.Base(RegistryHive.CurrentUser)) b.DeleteSubKeyTree(key, false);
+        if (file != null) File.Delete(file);
+    }
+
+    public static void Drivers(Action<bool, string> check)
+    {
+        // the last scan survives being saved and read back, without the live objects that can't be
+        var kept = LastScan.FromJson(LastScan.ToJson(new ScanResult
+        {
+            Pc = new PcProfile { BoardModel = "X870E", Gpus = { "GPU" } }, WindowsUpdateOk = true, ScannedAt = new DateTime(2026, 1, 2),
+            Offers = { new DriverOffer { Id = "one", DeviceName = "Audio", NewVersion = "2.0", WuUpdate = new object() } },
+        }));
+        check(kept is { WindowsUpdateOk: true } && kept.ScannedAt == new DateTime(2026, 1, 2) && kept.Pc.BoardModel == "X870E" && kept.Pc.Gpus.Count == 1
+              && kept.Offers is [{ Id: "one", NewVersion: "2.0", WuUpdate: null }], "a saved driver scan doesn't come back the same");
+        foreach (var (name, pass) in DriverSelfCheck.RuleChecks()) check(pass, "drivers: " + name);
+    }
+}

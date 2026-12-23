@@ -1,0 +1,19 @@
+<Window x:Class="TrapShack.Ui.TerminalWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="clr-namespace:TrapShack.Ui"
+        WindowStyle="None" AllowsTransparency="True" ResizeMode="CanResizeWithGrip" ShowInTaskbar="False"
+        Width="780" Height="480" MinWidth="520" MinHeight="300"
+        WindowStartupLocation="CenterOwner" Background="Transparent"
+        FontFamily="{StaticResource AppFont}" Foreground="#F4F4F6"
+        TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale" UseLayoutRounding="True" SnapsToDevicePixels="True">
+    <!-- a clean pop-up terminal: only opens while a tool runs, closes when you're done reading -->
+    <Grid Margin="18">
+        <Border CornerRadius="12" Background="{StaticResource ConsoleSurface}">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="16" ShadowDepth="4" Opacity="0.3" Color="Black"/>
+            </Border.Effect>
+        </Border>
+        <ui:TerminalView x:Name="Term"/>
+    </Grid>
+</Window>

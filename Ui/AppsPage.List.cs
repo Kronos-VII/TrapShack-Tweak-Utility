@@ -1,0 +1,108 @@
+using System.Windows;
+using TrapShack.Core;
+
+namespace TrapShack.Ui;
+
+/// <summary>"All apps": save which apps this PC has to a file, and pick the apps from such a file on another PC.</summary>
+public partial class AppsPage
+{
+    const string FileKey = "file";
+    /// <summary>Apps from a loaded list that TrapShack's own catalog doesn't have. Shown by their id.</summary>
+    readonly List<AppCardVM> _extra = new();
+    /// <summary>Everything in the loaded list, known or not.</summary>
+    List<AppCardVM> _fromFile = new();
+    bool _listing;
+
+    /// <summary>Opens "All apps", where the two buttons are.</summary>
+    public void ShowEverything()
+    {
+        _group = "";
+        if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
+        Scroller.ScrollToTop();
+    }
+
+    /// <summary>Made-up list for the pictures.</summary>
+    internal void ExampleList() => UseList(AppList.Create(new[] { "Valve.Steam", "Discord.Discord", "VideoLAN.VLC", "7zip.7zip", "OBSProject.OBSStudio", "Example.PhotoTool", "Example.NotesApp" }), new() { "Example.NotesApp" });
+
+    async void OnSaveList(object sender, RoutedEventArgs e)
+    {
+        if (_host == null || _working || _listing || _host.Busy || MainWindow.CheckMode) return;
+        var dlg = new Microsoft.Win32.SaveFileDialog { Title = "Save my list of apps", Filter = "TrapShack app list (*.tsapps)|*.tsapps", FileName = "My apps.tsapps" };
+        if (dlg.ShowDialog(_host.Win) != true) return;
+        SetListing(true, "Looking at the apps on this PC. This takes about ten seconds");
+        string? said;
+        try
+        {
+            if (!Scanned) await ScanAsync(true);
+            var known = _apps.Where(a => a.Installed).Select(a => a.Def.Winget).ToList();
+            var all = await Task.Run(AppList.Installed);
+            var catalog = _apps.Select(a => a.Def.Winget).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var list = AppList.Create(known.Concat((all ?? new()).Where(i => catalog.Contains(i) || !AppList.IsPart(i))));
+            if (list.Apps.Count == 0) said = "No apps were found that can be installed again, so nothing was saved.";
+            else
+            {
+                await Task.Run(() => SafeFile.Write(dlg.FileName, list.ToJson()));
+                said = $"Saved {Words.Count(list.Apps.Count, "app")} to {System.IO.Path.GetFileName(dlg.FileName)}. Load it on another PC to install them there" + (all == null ? ". Only apps TrapShack knows, because winget didn't answer" : "");
+            }
+        }
+        catch (Exception ex) { Log.Error("Save app list: " + ex); said = "It couldn't be saved there. " + ex.Message; }
+        SetListing(false, said);
+    }
+
+    async void OnLoadList(object sender, RoutedEventArgs e)
+    {
+        if (_host == null || _working || _listing || _host.Busy || MainWindow.CheckMode) return;
+        var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Load a list of apps", Filter = "TrapShack app list (*.tsapps)|*.tsapps|All files|*.*" };
+        if (dlg.ShowDialog(_host.Win) != true) return;
+        AppList list;
+        try { list = AppList.Load(dlg.FileName); }
+        catch (FormatException ex) { SetListing(false, ex.Message); return; }
+        catch (Exception ex) { Log.Error("Load app list: " + ex); SetListing(false, "That file couldn't be read. " + ex.Message); return; }
+        SetListing(true, "Comparing the list with the apps on this PC");
+        List<string>? here = null;
+        try
+        {
+            if (!Scanned) await ScanAsync(true);
+            // only needed for apps the catalog doesn't have
+            if (list.Apps.Any(i => _apps.All(a => !Same(a, i)))) here = await Task.Run(AppList.Installed);
+        }
+        catch (Exception ex) { Log.Error("Load app list: " + ex); }
+        SetListing(false, null);
+        UseList(list, here ?? new());
+    }
+
+    static bool Same(AppCardVM a, string id) => a.Def.Winget.Equals(id, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>Shows the list as a group of its own with everything ticked that isn't here yet. Nothing is installed before Install is pressed.</summary>
+    internal void UseList(AppList list, List<string> here)
+    {
+        _building = true;
+        foreach (var a in _fromFile) a.Selected = false;   // the list before this one
+        _extra.Clear();
+        _fromFile = new();
+        foreach (var id in list.Apps)
+        {
+            var a = _apps.FirstOrDefault(x => Same(x, id));
+            if (a == null)
+            {
+                a = new AppCardVM(new AppDef(id, id, "Not in TrapShack's own list. Installed by this name", "From your list", id, false, false, null, Array.Empty<string>())) { Changed = OnVmChanged };
+                a.Installed = here.Contains(id, StringComparer.OrdinalIgnoreCase);
+                _extra.Add(a);
+            }
+            a.Selected = !a.Installed;
+            _fromFile.Add(a);
+        }
+        _building = false;
+        SavePicks();
+        _group = FileKey;
+        if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
+        Scroller.ScrollToTop();
+    }
+
+    void SetListing(bool on, string? said)
+    {
+        _listing = on;
+        SaveListBtn.IsEnabled = LoadListBtn.IsEnabled = !on;
+        if (said != null) PaneDesc.Text = said;
+    }
+}

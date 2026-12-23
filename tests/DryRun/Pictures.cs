@@ -1,0 +1,343 @@
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Windows.Threading;
+using TrapShack.Core;
+using Ui = TrapShack.Ui;
+
+namespace TrapShack.DryRun;
+
+/// <summary>
+/// Opens every page at the sizes a maximised window has on a 1920x1080 screen at 100%, 125% and 150% scaling, and at
+/// the app's smallest size, and looks for text and buttons that are cut off. Takes a picture of each page.
+/// The window stays off the screen. It only reads this PC.
+/// </summary>
+static class Pictures
+{
+    static readonly (string Name, double W, double H, double Scale)[] Sizes =
+    {
+        ("100", 1920, 1032, 1.0), ("125", 1536, 824, 1.25), ("150", 1280, 680, 1.5), ("smallest", 980, 640, 1.0),
+        ("mockup", 1672, 941, 1.0), ("design", 1440, 900, 1.0), ("window", 1220, 800, 1.0), ("1440p 125", 2048, 1104, 1.25), ("4K 150", 2560, 1392, 1.5), ("4K 200", 1920, 1032, 2.0),
+    };
+
+    // a quick look while working on the visuals: a few pages in two looks (--quick)
+    static bool _quick;
+    static readonly string[] QuickPages = Environment.GetEnvironmentVariable("TS_PAGES")?.Split(',') ?? new[] { "home", "gaming", "debloat", "temps", "drivers", "settings:Appearance" };
+    static readonly string[] QuickSizes = Environment.GetEnvironmentVariable("TS_SIZES")?.Split(',') ?? new[] { "design", "window", "100", "150", "4K 150", "smallest" };
+
+    static readonly (string Name, bool Light, string Accent)[] Looks =
+    {
+        ("dark red", false, TrapShack.Core.Settings.DefaultAccent), ("light red", true, TrapShack.Core.Settings.DefaultAccent), ("dark blue", false, "#3B82F6"),
+        ("light blue", true, "#3B82F6"), ("dark amber", false, "#F5A524"), ("light amber", true, "#F5A524"),
+    };
+
+    public static int Take(string folder, bool quick = false)
+    {
+        _quick = quick;
+        Directory.CreateDirectory(folder);
+        Log.Dir = Directory.CreateTempSubdirectory("trapshack-layout-").FullName;
+        System.Reflection.Assembly.SetEntryAssembly(typeof(App).Assembly);   // so its pictures and styles are found
+        App.LayoutTest = true;
+        MainWindow.CheckMode = true;
+        var app = new App { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        app.InitializeComponent();
+        var problems = new SortedSet<string>();
+        app.DispatcherUnhandledException += (_, e) => { problems.Add("crash: " + e.Exception.Message); e.Handled = true; };
+        app.Dispatcher.BeginInvoke(async () =>
+        {
+            try { await Run(folder, problems); }
+            catch (Exception ex) { problems.Add("stopped: " + ex); }
+            app.Shutdown();
+        });
+        app.Run();
+        foreach (var p in problems) Console.WriteLine("  CUT OFF: " + p);
+        Console.WriteLine(problems.Count == 0 ? "PASSED: nothing is cut off at any size" : $"FAILED: {problems.Count} things");
+        Environment.Exit(Math.Min(problems.Count, 100));
+        return 0;
+    }
+
+    static void VerifyPalette(MainWindow window, SortedSet<string> problems)
+    {
+        static double Luminance(Color c) => 0.2126 * c.ScR + 0.7152 * c.ScG + 0.0722 * c.ScB;
+        double Contrast(string a, string b)
+        {
+            var x = Luminance(((SolidColorBrush)window.FindResource(a)).Color);
+            var y = Luminance(((SolidColorBrush)window.FindResource(b)).Color);
+            return (Math.Max(x, y) + 0.05) / (Math.Min(x, y) + 0.05);
+        }
+
+        var backdrop = (Ui.Backdrop)window.FindName("PageBackdrop");
+        foreach (var light in new[] { false, true })
+        {
+            Ui.ThemeMode.Apply(light);
+            foreach (var hex in Ui.AccentTheme.Swatches.Select(s => s.Hex).Concat(new[] { "#000000", "#FFFFFF", "#808080" }))
+            {
+                var selected = (Color)ColorConverter.ConvertFromString(hex);
+                Ui.AccentTheme.Apply(selected);
+                if (backdrop.Accent != (Color)window.FindResource("AccentColor") || Ui.AccentTheme.Current != selected)
+                    problems.Add($"Accent did not follow picker: {hex}, light={light}");
+                if (Contrast("OnAccentBrush", "PrimaryFillBrush") < 4.5 ||
+                    Contrast("AccentHotBrush", "BgBrush") < 4.5 ||
+                    Contrast("AccentHotBrush", "CardHoverFillBrush") < 4.5 ||
+                    Contrast("AccentBrush", "BgBrush") < 3)
+                    problems.Add($"Low contrast: {hex}, light={light}");
+            }
+        }
+    }
+
+    // Hosted Windows workers can cap a window to their 1024 x 768 desktop.
+    // A Canvas measures its child independently, so we can render the actual
+    // page at the requested logical size even on that small desktop.
+    static FrameworkElement Surface(MainWindow window) => (FrameworkElement)((Canvas)window.Content).Children[0];
+
+    static void SizeSurface(MainWindow window, double width, double height)
+    {
+        var root = Surface(window);
+        root.Width = width;
+        root.Height = height;
+    }
+
+    static async Task Run(string folder, SortedSet<string> problems)
+    {
+        var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, ShowActivated = false, ShowInTaskbar = false };
+        var content = (FrameworkElement)w.Content;
+        w.Content = null;
+        w.Content = new Canvas { Children = { content } };
+        SizeSurface(w, 1440, 900);
+        if (_quick && QuickPages.Contains("startscreen"))
+        {
+            // a real start, filmed as it happens
+            MainWindow.SplashPictures = true;
+            w.Show();
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            Directory.CreateDirectory(folder);
+            for (var next = 100; next < 4200; next += 400)
+            {
+                while (clock.ElapsedMilliseconds < next) await Task.Delay(15);
+                Picture(Surface(w), 0.5, Path.Combine(folder, $"Real start {clock.ElapsedMilliseconds:0000} ms.png"));
+            }
+            MainWindow.SplashPictures = false;
+        }
+        else w.Show();
+        if (await Task.WhenAny(w.CheckReady.Task, Task.Delay(TimeSpan.FromMinutes(3))) != w.CheckReady.Task) { problems.Add("the app didn't start"); return; }
+        await Task.Delay(9000);   // lists fill in the background
+        VerifyPalette(w, problems);
+        var slowest = new List<(string Name, double Ms)>();
+        foreach (var (look, light, accent) in Looks)
+        {
+            if (_quick && look is not ("dark red" or "light red" or "dark blue")) continue;
+            w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
+            var into = Path.Combine(folder, look);
+            Directory.CreateDirectory(into);
+            foreach (var (key, name) in MainWindow.CheckPages())
+            {
+                if (_quick && !QuickPages.Contains("*") && !QuickPages.Contains(key)) continue;
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                w.CheckOpen(key);
+                if (key == "settings:Appearance" &&
+                    (((TextBox)w.FindName("AccentHex")).Text != accent ||
+                     ((ToggleButton)w.FindName("LightCheck")).IsChecked != light))
+                    problems.Add($"Appearance controls do not match {look}");
+                await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Loaded);   // laid out and drawn
+                slowest.Add(($"{name} ({look})", clock.Elapsed.TotalMilliseconds));
+                await Task.Delay(700);
+                foreach (var s in Sizes)
+                {
+                    if (_quick && !QuickSizes.Contains(s.Name)) continue;
+                    SizeSurface(w, s.W, s.H);
+                    await Task.Delay(300);
+                    await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle);
+                    var root = Surface(w);
+                    if (Math.Abs(root.ActualWidth - s.W) > 1 || Math.Abs(root.ActualHeight - s.H) > 1)
+                        problems.Add($"{name} {s.Name}: expected {s.W}x{s.H}, rendered {root.ActualWidth}x{root.ActualHeight}");
+                    if (key == "home" && s.Name == "mockup")
+                    {
+                        var panels = (FrameworkElement)w.FindName("HomeCards");
+                        var viewport = (ScrollViewer)w.FindName("HomePanel");
+                        var bottom = panels.TranslatePoint(new Point(0, panels.ActualHeight), viewport).Y;
+                        if (viewport.ScrollableHeight > 0) problems.Add($"Dashboard needs a scroll bar ({viewport.ScrollableHeight:0.#} px) in {look}");
+                        if (bottom > viewport.ViewportHeight + 1)
+                            problems.Add($"Dashboard panel bottom is {bottom - viewport.ViewportHeight:0.#} px below the viewport in {look}");
+                    }
+                    CheckPageBackdrop(w, key == "home", $"{name} @ {s.Name} {look}", problems);
+                    Look(root, root, $"{name} @ {s.Name} {look}", problems);
+                    Picture(root, s.Scale, Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.png"));
+                }
+            }
+        }
+        if (!_quick || QuickPages.Contains("floats"))
+            foreach (var (look, light, accent) in Looks.Take(2))
+            {
+                w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
+                await Floats(w, Path.Combine(folder, look), look, problems);
+            }
+        if (!_quick || QuickPages.Contains("startscreen")) await StartScreen(w, folder);
+        Console.WriteLine("Slowest pages to open: " + string.Join(", ", slowest.OrderByDescending(x => x.Ms).Take(10).Select(x => $"{x.Name} {x.Ms:0} ms")));
+        w.CheckClose();
+    }
+
+    /// <summary>The startup screen at set moments, from dark to Home.</summary>
+    static async Task StartScreen(MainWindow w, string folder)
+    {
+        foreach (var (look, light, accent) in Looks.Take(2))
+        {
+            w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
+            SizeSurface(w, 1440, 900);
+            w.CheckOpen("home");
+            await Task.Delay(800);
+            MainWindow.SplashPictures = true;
+            var root = Surface(w);
+            void Shot(string at) { Directory.CreateDirectory(Path.Combine(folder, look)); Picture(root, 1, Path.Combine(folder, look, $"Start {at}.png")); }
+            ((UIElement)w.FindName("Splash")).Visibility = Visibility.Visible;
+            // a fast PC: the checks are done after a third of a second
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            w.PlaySplash(); w.SetSplash("Detecting your hardware", 0.14);
+            async Task Run()
+            {
+                await Task.Delay(130); w.SetSplash("Scanning apps, services and scheduled tasks", 0.45);
+                await Task.Delay(200); w.SetSplash("Reading what is already applied", 0.9);
+                await Task.Delay(40); await w.FinishSplashAsync();
+                Console.WriteLine($"Startup screen on a fast PC: {clock.ElapsedMilliseconds} ms before it opens into Home");
+                w.FadeOutSplash();
+            }
+            var run = Run();
+            foreach (var at in new[] { 250, 600, 1000, 1500, 1950, 2200, 2500, 2700, 3400 })
+            {
+                while (clock.ElapsedMilliseconds < at) await Task.Delay(10);
+                Shot($"{clock.ElapsedMilliseconds:0000} ms");
+            }
+            await run;
+            MainWindow.SplashPictures = false;
+        }
+    }
+
+    /// <summary>The splash, the apply panel, the questions and the terminal, with example text.</summary>
+    static async Task Floats(MainWindow w, string into, string look, SortedSet<string> problems)
+    {
+        Directory.CreateDirectory(into);
+        foreach (var small in new[] { true, false })
+        foreach (var (part, page) in new[] { ("recommendations", "home"), ("picked", "apps"), ("loading", "startup"), ("scanning", "drivers"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
+        {
+            SizeSurface(w, small ? 980 : 1440, small ? 640 : 900);
+            w.CheckOpen(page);
+            w.CheckFloat(part);
+            await Task.Delay(1500);
+            if (part == "loading") { w.CheckFloat(part); await Task.Delay(400); }   // the page filled its list in the meantime
+            Look(Surface(w), Surface(w), $"{part} {(small ? "smallest " : "")}{look}", problems);
+            Picture(Surface(w), 1, Path.Combine(into, $"Z {part}{(small ? " smallest" : "")}.png"));
+        }
+        w.CheckFloat(null);
+        var ask = new Ui.DialogWindow("Create a restore point first?", "Windows can then go back to exactly how it was. It takes about half a minute.\n\nTrapShack also saves the original value of everything it changes.", "Create and continue", "Continue without");
+        // the refresh rate question really counts down, and answers "go back" when nobody does
+        var keep = new Ui.DialogWindow("Keep this refresh rate?", "Your screen now runs at its highest refresh rate. If the picture looks wrong, go back.", "Keep it", "Go back")
+            { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, ShowActivated = false };
+        keep.AnswerAfter(3);
+        async void Film() { await Task.Delay(700); Picture((FrameworkElement)keep.Content, 1, Path.Combine(into, "Keep refresh rate.png")); }
+        Film();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
+        if (keep.ShowDialog() != false || waited.ElapsedMilliseconds is < 2000 or > 6000) problems.Add("the refresh rate question didn't answer itself");
+
+        const string sample = "Checking\r\n-              \r\\              \rComplete";
+        var line = new Ui.TermLine { Text = sample };
+        if (line.DisplayText != "Checking\nComplete" || line.Text != sample)
+            problems.Add("Console progress overwrote output or changed the copied text");
+
+        var term = new Ui.TerminalWindow();
+        term.Term.Command("sfc /scannow"); term.Term.Note("Windows checks its own files."); term.Term.Line("Verification 42% complete.", false, TermKind.Output);
+        term.Term.SetState(Ui.TermState.Running, "Repair Windows files");
+        foreach (var (win, name) in new (Window, string)[] { (ask, "question"), (term, "terminal") })
+        {
+            win.WindowStartupLocation = WindowStartupLocation.Manual; win.Left = -8000; win.Top = 0; win.ShowActivated = false;
+            win.Show();
+            await Task.Delay(500);
+            Look((FrameworkElement)win.Content, (FrameworkElement)win.Content, $"{name} {look}", problems);
+            Picture((FrameworkElement)win.Content, 1, Path.Combine(into, $"Z {name}.png"));
+            term.Term.SetState(Ui.TermState.Done);
+            win.Close();
+        }
+    }
+
+    /// <summary>Finds elements Windows had to cut because their place is too small.</summary>
+    static void CheckPageBackdrop(MainWindow window, bool home, string where, SortedSet<string> problems)
+    {
+        if (window.FindName("PageBackdrop") is not Ui.Backdrop backdrop ||
+            backdrop.Home != home || backdrop.IsHitTestVisible)
+            problems.Add($"{where}: the wrong page backdrop is showing or intercepts input");
+    }
+
+    static void Look(DependencyObject at, FrameworkElement root, string where, SortedSet<string> problems)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+        {
+            var child = VisualTreeHelper.GetChild(at, i);
+            if (child is UIElement { IsVisible: false } or UIElement { Opacity: 0 }) continue;
+            if (child is FrameworkElement f)
+            {
+                // what a screen reader says for it: never nothing, an icon's code, or a class name
+                if (f is ButtonBase { IsEnabled: true } and not RepeatButton or TextBox { IsReadOnly: false })
+                {
+                    var said = System.Windows.Automation.Peers.UIElementAutomationPeer.CreatePeerForElement(f)?.GetName() ?? "";
+                    if (!said.Any(char.IsLetter) || said.Any(c => c >= '\uE000' && c <= '\uF8FF') || said.Contains("TrapShack.") || said.Contains("System."))
+                        problems.Add($"NO NAME {where.Split('@')[0].Trim()}: {f.GetType().Name} {f.Name} {f.ToolTip as string} in {(f.DataContext?.GetType().Name)}");
+                }
+                var text = f switch
+                {
+                    TextBlock { TextTrimming: TextTrimming.None } t => t.Text,
+                    ButtonBase b => b.Content as string ?? b.Name,
+                    _ => null,
+                };
+                if (!string.IsNullOrWhiteSpace(text) && text.Any(char.IsLetter) && f.ActualWidth > 0)
+                {
+                    var clip = LayoutInformation.GetLayoutClip(f);
+                    if (clip != null && (clip.Bounds.Width < f.ActualWidth - 1.5 || clip.Bounds.Height < f.ActualHeight - 1.5))
+                        problems.Add($"{where}: \"{Short(text)}\" is cut");
+                    else if (HiddenByParent(f)) problems.Add($"{where}: \"{Short(text)}\" is cut by the panel around it");
+                    else if (!InScroller(f))
+                    {
+                        var r = f.TransformToAncestor(root).TransformBounds(new Rect(0, 0, f.ActualWidth, f.ActualHeight));
+                        if (r.Right > root.ActualWidth + 2 || r.Bottom > root.ActualHeight + 2 || r.Left < -2) problems.Add($"{where}: \"{Short(text)}\" is outside the window");
+                    }
+                }
+            }
+            Look(child, root, where, problems);
+        }
+    }
+
+    /// <summary>True when something around it is too narrow or too low for it (a scrolling list doesn't count).</summary>
+    static bool HiddenByParent(FrameworkElement f)
+    {
+        for (var p = VisualTreeHelper.GetParent(f); p != null && p is not ScrollContentPresenter; p = VisualTreeHelper.GetParent(p))
+            if (p is FrameworkElement e && LayoutInformation.GetLayoutClip(e) is { } clip)
+            {
+                var r = f.TransformToAncestor(e).TransformBounds(new Rect(0, 0, f.ActualWidth, f.ActualHeight));
+                if (r.Right > clip.Bounds.Right + 1.5 || r.Bottom > clip.Bounds.Bottom + 1.5) return true;
+            }
+        return false;
+    }
+
+    static bool InScroller(DependencyObject o)
+    {
+        for (var p = VisualTreeHelper.GetParent(o); p != null; p = VisualTreeHelper.GetParent(p))
+            if (p is ScrollViewer) return true;
+        return false;
+    }
+
+    static string Short(string s)
+    {
+        s = s.ReplaceLineEndings(" ").Trim();
+        return s.Length > 50 ? s[..50] + "…" : s;
+    }
+
+    static void Picture(FrameworkElement root, double scale, string file)
+    {
+        var bmp = new RenderTargetBitmap((int)(root.ActualWidth * scale), (int)(root.ActualHeight * scale), 96 * scale, 96 * scale, PixelFormats.Pbgra32);
+        bmp.Render(root);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(bmp));
+        using var f = File.Create(file);
+        png.Save(f);
+    }
+}

@@ -1,0 +1,717 @@
+using System.Runtime.InteropServices;
+using System.Globalization;
+using System.Text;
+using Microsoft.Win32;
+
+namespace TrapShack.Core;
+
+/// <summary>
+/// One reversible change. Every action can: describe itself, say whether it is applicable on this PC,
+/// detect whether it is currently applied, capture the original state, apply, and revert.
+/// </summary>
+public abstract class TweakAction
+{
+    public abstract string Describe();
+    public virtual bool IsApplicable() => true;
+    /// <summary>False only for changes inside the signed-in account, which Windows allows without administrator rights.</summary>
+    public virtual bool NeedsAdmin => true;
+    public abstract bool IsApplied();
+    /// <summary>Returns the original state as text (stored so Revert can restore it exactly).</summary>
+    public abstract string? Capture();
+    public abstract void Apply();
+    /// <param name="saved">What Capture returned before the tweak was applied, or null if unknown.</param>
+    public abstract void Revert(string? saved);
+    /// <summary>
+    /// What the self-test compares before applying and after undoing: the setting itself, without things that change on
+    /// their own (whether a service happens to be running, whether a task is "Ready" or "Running" right now).
+    /// </summary>
+    public virtual string? TestState() => Capture();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Registry
+// ---------------------------------------------------------------------------------------------
+
+static class RegText
+{
+    public static string Hive(RegistryHive hive) => hive switch
+    {
+        RegistryHive.LocalMachine => "HKLM",
+        RegistryHive.Users => "HKU",
+        RegistryHive.ClassesRoot => "HKCR",
+        _ => "HKCU",
+    };
+}
+
+public sealed class RegistryAction : TweakAction
+{
+    readonly RegistryHive _hive;
+    readonly string _path;
+    readonly string _name;
+    readonly RegistryValueKind _kind;
+    readonly Func<object> _value;
+    readonly object? _windowsDefault;
+    readonly Func<object?, bool>? _matcher;
+    readonly Func<bool>? _applicable;
+
+    /// <param name="windowsDefault">
+    /// Value to restore if no backup exists (for example the tweak was applied by another tool).
+    /// Null means "delete the value", which is the Windows default for policy keys.
+    /// </param>
+    /// <param name="matcher">
+    /// Optional smarter "is this already applied?" test, for values where several numbers mean the same thing.
+    /// </param>
+    public RegistryAction(RegistryHive hive, string path, string name, object value,
+        RegistryValueKind kind = RegistryValueKind.DWord, object? windowsDefault = null,
+        Func<object?, bool>? matcher = null, Func<bool>? applicable = null)
+        : this(hive, path, name, () => value, kind, windowsDefault, matcher, applicable) { }
+
+    public RegistryAction(RegistryHive hive, string path, string name, Func<object> value,
+        RegistryValueKind kind = RegistryValueKind.DWord, object? windowsDefault = null,
+        Func<object?, bool>? matcher = null, Func<bool>? applicable = null)
+    {
+        _hive = hive; _path = path; _name = name; _value = value; _kind = kind;
+        _windowsDefault = CleanWindows.HasNoValue(ValueKey) ? null : windowsDefault; _matcher = matcher; _applicable = applicable;
+    }
+
+    public RegistryHive Hive => _hive;
+    public string Path => _path;
+    public string ValueName => _name;
+    public RegistryValueKind Kind => _kind;
+    public override bool NeedsAdmin => _hive != RegistryHive.CurrentUser;
+    public override bool IsApplicable() => _applicable?.Invoke() ?? true;
+
+    string HiveName => RegText.Hive(_hive);
+
+    /// <summary>Which registry value this writes, and to what: used to find settings that would fight each other.</summary>
+    public string ValueKey => $"{HiveName}\\{_path}|{_name}".ToLowerInvariant();
+    public string TargetText => Display(_value());
+
+    /// <summary>
+    /// True when this still counts as on with the other one's value. Two settings like that can share a value: whichever
+    /// is applied first, both stay on.
+    /// </summary>
+    public bool AlsoAccepts(RegistryAction other) => _matcher?.Invoke(other._value()) ?? false;
+
+    /// <summary>For the tests: what "Windows default" puts back when there's no backup (null = the value is removed).</summary>
+    public string? DefaultText => _windowsDefault == null ? null : Display(_windowsDefault);
+
+    /// <summary>For the tests: true when the value as Windows has it now equals this setting's Windows default.</summary>
+    public bool CurrentIsDefault(out string current)
+    {
+        var now = RegUtil.Read(_hive, _path, _name);
+        current = now == null ? "(no value)" : Display(now);
+        if (_windowsDefault == null) return now == null;
+        if (now == null) return false;
+        return Same(now, _windowsDefault) || string.Equals(Display(now), Display(_windowsDefault), StringComparison.OrdinalIgnoreCase);
+    }
+
+    public bool IsMachinePolicy =>
+        _hive == RegistryHive.LocalMachine && _path.Contains("\\Policies\\", StringComparison.OrdinalIgnoreCase);
+
+    public override string Describe() => $"{HiveName}\\{_path}  →  {_name} = {Display(_value())}";
+
+    static string Display(object v) => v is byte[] b ? BitConverter.ToString(b).Replace('-', ' ') : v.ToString() ?? "";
+
+    public override bool IsApplied()
+    {
+        var current = RegUtil.Read(_hive, _path, _name);
+        return _matcher != null ? _matcher(current) : Same(current, _value());
+    }
+
+    static bool Same(object? a, object b)
+    {
+        try
+        {
+            return (a, b) switch
+            {
+                (null, _) => false,
+                (byte[] x, byte[] y) => x.AsSpan().SequenceEqual(y),
+                (string x, string y) => string.Equals(x, y, StringComparison.OrdinalIgnoreCase),
+                (int x, int y) => x == y,
+                (long x, long y) => x == y,
+                (string[] x, string[] y) => x.AsSpan().SequenceEqual(y),
+                _ => false,
+            };
+        }
+        catch { return false; }
+    }
+
+    public override string? Capture()
+    {
+        using var b = RegUtil.Base(_hive);
+        using var k = b.OpenSubKey(_path);
+        if (k == null || !k.GetValueNames().Any(n => string.Equals(n, _name, StringComparison.OrdinalIgnoreCase)))
+            return "absent";
+
+        var kind = k.GetValueKind(_name);
+        var v = k.GetValue(_name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+        var payload = v switch
+        {
+            byte[] bytes => Convert.ToBase64String(bytes),
+            string[] multi => string.Join("\n", multi),
+            _ => Convert.ToString(v, CultureInfo.InvariantCulture) ?? "",
+        };
+        return $"{kind}|{payload}";
+    }
+
+    public override void Apply()
+    {
+        using var b = RegUtil.Base(_hive);
+        using var k = b.CreateSubKey(_path, true) ?? throw new InvalidOperationException($"Cannot open {HiveName}\\{_path}");
+        k.SetValue(_name, _value(), _kind);
+    }
+
+    public override void Revert(string? saved)
+    {
+        using var b = RegUtil.Base(_hive);
+
+        if (saved == null)
+        {
+            if (_windowsDefault != null)
+            {
+                using var kd = b.CreateSubKey(_path, true);
+                kd?.SetValue(_name, _windowsDefault, _kind);
+            }
+            else Delete(b);
+            return;
+        }
+
+        if (saved == "absent") { Delete(b); return; }
+
+        var sep = saved.IndexOf('|');
+        if (sep < 0) { Delete(b); return; }
+        var kind = Enum.Parse<RegistryValueKind>(saved[..sep]);
+        var payload = saved[(sep + 1)..];
+
+        object value = kind switch
+        {
+            RegistryValueKind.DWord => int.Parse(payload, CultureInfo.InvariantCulture),
+            RegistryValueKind.QWord => long.Parse(payload, CultureInfo.InvariantCulture),
+            RegistryValueKind.Binary => Convert.FromBase64String(payload),
+            RegistryValueKind.MultiString => payload.Split('\n'),
+            _ => payload,
+        };
+
+        using var k = b.CreateSubKey(_path, true);
+        k?.SetValue(_name, value, kind);
+    }
+
+    void Delete(RegistryKey b)
+    {
+        using var k = b.OpenSubKey(_path, true);
+        k?.DeleteValue(_name, false);
+    }
+}
+
+/// <summary>
+/// Makes a registry value NOT exist (the Windows default for many policy and preference values).
+/// Switching off puts back exactly what was there before.
+/// </summary>
+public sealed class RegistryDeleteAction : TweakAction
+{
+    readonly RegistryHive _hive;
+    readonly string _path;
+    readonly string _name;
+    readonly RegistryAction _inner;
+
+    public RegistryDeleteAction(RegistryHive hive, string path, string name,
+        RegistryValueKind kind = RegistryValueKind.DWord, object? windowsDefault = null)
+    {
+        _hive = hive; _path = path; _name = name;
+        _inner = new RegistryAction(hive, path, name, 0, kind, windowsDefault);
+    }
+
+    public RegistryHive Hive => _hive;
+    public string Path => _path;
+    public override bool NeedsAdmin => _hive != RegistryHive.CurrentUser;
+
+    string HiveName => RegText.Hive(_hive);
+
+    public override string Describe() => $"{HiveName}\\{_path}  →  {_name} removed (Windows default)";
+
+    public string ValueName => _name;
+    public string ValueKey => $"{HiveName}\\{_path}|{_name}".ToLowerInvariant();
+
+    public override bool IsApplied() => RegUtil.Read(_hive, _path, _name) == null;
+
+    public override string? Capture() => _inner.Capture();
+
+    public override void Apply()
+    {
+        using var b = RegUtil.Base(_hive);
+        using var k = b.OpenSubKey(_path, true);
+        k?.DeleteValue(_name, false);
+    }
+
+    public override void Revert(string? saved) => _inner.Revert(saved);
+}
+
+/// <summary>
+/// Sets or clears one bit of a binary registry value (Windows keeps several visual effects as bits of
+/// UserPreferencesMask). Only that bit is touched, so several of these can share one value; switching off puts
+/// exactly that bit back.
+/// </summary>
+public sealed class RegistryBitAction : TweakAction
+{
+    readonly RegistryHive _hive;
+    readonly string _path, _name;
+    readonly int _index;
+    readonly byte _mask;
+    readonly bool _set, _defaultSet;
+
+    /// <param name="set">True sets the bit, false clears it.</param>
+    /// <param name="defaultSet">The bit as Windows ships it (used only if no backup exists).</param>
+    public RegistryBitAction(RegistryHive hive, string path, string name, int byteIndex, byte mask, bool set, bool defaultSet)
+    {
+        _hive = hive; _path = path; _name = name; _index = byteIndex; _mask = mask; _set = set; _defaultSet = defaultSet;
+    }
+
+    public RegistryHive Hive => _hive;
+    public string Path => _path;
+    public override bool NeedsAdmin => _hive != RegistryHive.CurrentUser;
+
+    public string ValueName => _name;
+    string HiveName => RegText.Hive(_hive);
+
+    public override string Describe() => $"{HiveName}\\{_path}  →  {_name} byte {_index} bit 0x{_mask:X2} {(_set ? "on" : "off")}";
+
+    /// <summary>The bit as it is now, or null when the value isn't there.</summary>
+    bool? Bit() => RegUtil.Read(_hive, _path, _name) is byte[] b && b.Length > _index ? (b[_index] & _mask) != 0 : null;
+
+    public override bool IsApplicable() => Bit() != null;
+
+    public override bool IsApplied() => Bit() == _set;
+
+    public override string? Capture() => Bit() switch { true => "1", false => "0", _ => null };
+
+    void Write(bool on)
+    {
+        using var root = RegUtil.Base(_hive);
+        using var k = root.OpenSubKey(_path, true) ?? throw new InvalidOperationException($"Cannot open {HiveName}\\{_path}");
+        if (k.GetValue(_name) is not byte[] b || b.Length <= _index) throw new InvalidOperationException($"{_name} isn't there to change.");
+        b[_index] = (byte)(on ? b[_index] | _mask : b[_index] & ~_mask);
+        k.SetValue(_name, b, RegistryValueKind.Binary);
+    }
+
+    public override void Apply() => Write(_set);
+
+    public override void Revert(string? saved) => Write(saved == null ? _defaultSet : saved == "1");
+}
+
+/// <summary>
+/// Makes a registry key exist or not exist (some Explorer items, such as the folders under This PC, are shown only
+/// while their key is there). Switching off puts back whether it was there.
+/// </summary>
+public sealed class RegistryKeyAction : TweakAction
+{
+    readonly RegistryHive _hive;
+    readonly string _path;
+    readonly bool _present;
+
+    public RegistryKeyAction(RegistryHive hive, string path, bool present) { _hive = hive; _path = path; _present = present; }
+
+    public RegistryHive Hive => _hive;
+    public string Path => _path;
+    public override bool NeedsAdmin => _hive != RegistryHive.CurrentUser;
+
+    string HiveName => RegText.Hive(_hive);
+
+    public override string Describe() => $"{HiveName}\\{_path}  →  key {(_present ? "added" : "removed")}";
+
+    public override bool IsApplied() => RegUtil.KeyExists(_hive, _path) == _present;
+
+    /// <summary>"absent", or "present" followed by the key's own values, so switching off puts back exactly that.</summary>
+    public override string? Capture()
+    {
+        using var root = RegUtil.Base(_hive);
+        using var k = root.OpenSubKey(_path);
+        if (k == null) return "absent";
+        var sb = new StringBuilder("present");
+        foreach (var name in k.GetValueNames())
+        {
+            var kind = k.GetValueKind(name);
+            var v = k.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
+            var payload = v switch
+            {
+                byte[] b => Convert.ToBase64String(b),
+                string[] m => Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join("\n", m))),
+                _ => Convert.ToBase64String(Encoding.UTF8.GetBytes(Convert.ToString(v, CultureInfo.InvariantCulture) ?? "")),
+            };
+            sb.Append('\n').Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(name))).Append('|').Append(kind).Append('|').Append(payload);
+        }
+        return sb.ToString();
+    }
+
+    public override void Apply()
+    {
+        using var root = RegUtil.Base(_hive);
+        if (_present) { using var k = root.CreateSubKey(_path, true); return; }
+        using (var k = root.OpenSubKey(_path))
+        {
+            if (k == null) return;
+            // only a key without sub-keys is removed, so nothing that couldn't be put back is ever lost
+            if (k.SubKeyCount > 0) throw new InvalidOperationException($"{HiveName}\\{_path} has sub-keys, so it was left alone.");
+        }
+        root.DeleteSubKey(_path, false);
+    }
+
+    public override void Revert(string? saved)
+    {
+        using var root = RegUtil.Base(_hive);
+        if (saved == null) saved = _present ? "absent" : "present";
+        if (saved == "absent")
+        {
+            using (var k = root.OpenSubKey(_path)) { if (k == null || k.SubKeyCount > 0) return; }
+            root.DeleteSubKey(_path, false);
+            return;
+        }
+        using var key = root.CreateSubKey(_path, true);
+        foreach (var line in saved.Split('\n').Skip(1))
+        {
+            var parts = line.Split('|');
+            if (parts.Length != 3) continue;
+            var name = Encoding.UTF8.GetString(Convert.FromBase64String(parts[0]));
+            var kind = Enum.Parse<RegistryValueKind>(parts[1]);
+            var raw = Convert.FromBase64String(parts[2]);
+            object value = kind switch
+            {
+                RegistryValueKind.Binary => raw,
+                RegistryValueKind.DWord => int.Parse(Encoding.UTF8.GetString(raw), CultureInfo.InvariantCulture),
+                RegistryValueKind.QWord => long.Parse(Encoding.UTF8.GetString(raw), CultureInfo.InvariantCulture),
+                RegistryValueKind.MultiString => Encoding.UTF8.GetString(raw).Split('\n'),
+                _ => Encoding.UTF8.GetString(raw),
+            };
+            key.SetValue(name, value, kind);
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Services
+// ---------------------------------------------------------------------------------------------
+
+public sealed class ServiceAction : TweakAction
+{
+    public const string Disabled = "disabled";
+    readonly string _name;
+    readonly string _target;
+    readonly string _windowsDefault;
+    readonly Func<bool>? _applicable;
+
+    /// <param name="windowsDefault">
+    /// Startup type Windows ships with (sc.exe words: auto, delayed-auto, demand). Used only if no backup exists.
+    /// </param>
+    /// <param name="applicable">Optional extra condition: when it returns false this part is left out on this PC.</param>
+    public ServiceAction(string serviceName, string targetMode = Disabled, string windowsDefault = "demand", Func<bool>? applicable = null)
+    {
+        _name = serviceName; _target = targetMode; _windowsDefault = windowsDefault; _applicable = applicable;
+    }
+
+    /// <summary>The service this changes (the repair tool leaves services TrapShack manages alone).</summary>
+    public string ServiceName => _name;
+    public string TargetMode => _target;
+    public string WindowsDefault => _windowsDefault;
+    /// <summary>For the tests: the startup type the service has right now (sc.exe words), or null.</summary>
+    public string? CurrentStartMode => CurrentMode();
+
+    string KeyPath => $@"SYSTEM\CurrentControlSet\Services\{_name}";
+
+    public override string Describe() => $"Service \"{_name}\"  →  startup type: {_target}";
+
+    public override bool IsApplicable() => RegUtil.KeyExists(RegistryHive.LocalMachine, KeyPath) && (_applicable?.Invoke() ?? true);
+
+    /// <summary>Current startup mode in the vocabulary sc.exe understands.</summary>
+    string? CurrentMode()
+    {
+        var start = RegUtil.ReadInt(RegistryHive.LocalMachine, KeyPath, "Start");
+        if (start == null) return null;
+        var delayed = RegUtil.ReadInt(RegistryHive.LocalMachine, KeyPath, "DelayedAutostart") == 1;
+        return start switch
+        {
+            0 => "boot",
+            1 => "system",
+            2 => delayed ? "delayed-auto" : "auto",
+            3 => "demand",
+            _ => "disabled",
+        };
+    }
+
+    static string? StartWord(string number) => number switch { "0" => "boot", "1" => "system", "2" => "auto", "3" => "demand", "4" => "disabled", _ => null };
+
+    bool IsRunning() => Shell.Run("sc.exe", $"query {_name}", 15_000).Output.Contains("RUNNING", StringComparison.OrdinalIgnoreCase);
+
+    public override bool IsApplied() => CurrentMode() == _target;
+
+    public override string? Capture() => $"{CurrentMode()}|{(IsRunning() ? 1 : 0)}";
+
+    public override string? TestState() => CurrentMode();
+
+    public override void Apply()
+    {
+        var r = Shell.Run("sc.exe", $"config {_name} start= {_target}", 30_000);
+        if (!r.Ok) throw new InvalidOperationException($"Could not change service {_name}: {(r.Output + r.Error).Trim()}");
+        if (_target == Disabled) Shell.Run("sc.exe", $"stop {_name}", 30_000);
+    }
+
+    public override void Revert(string? saved)
+    {
+        // Without a backup, fall back to the startup type Windows ships with for this service.
+        var mode = _windowsDefault;
+        var wasRunning = false;
+        if (!string.IsNullOrEmpty(saved))
+        {
+            var parts = saved.Split('|');
+            // an older version saved this service as its registry number ("DWord|3")
+            if (parts[0] == "DWord") mode = parts.Length > 1 ? StartWord(parts[1]) ?? mode : mode;
+            else
+            {
+                if (parts[0] is "boot" or "system" or "auto" or "delayed-auto" or "demand" or "disabled") mode = parts[0];
+                wasRunning = parts.Length > 1 && parts[1] == "1";
+            }
+        }
+
+        var r = Shell.Run("sc.exe", $"config {_name} start= {mode}", 30_000);
+        if (!r.Ok) throw new InvalidOperationException($"Could not restore service {_name}: {(r.Output + r.Error).Trim()}");
+        if (wasRunning) Shell.Run("sc.exe", $"start {_name}", 30_000);
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scheduled tasks
+// ---------------------------------------------------------------------------------------------
+
+public sealed class ScheduledTaskAction : TweakAction
+{
+    readonly string _fullPath;
+    readonly bool _shippedOff;
+
+    /// <param name="fullPath">Full task path, e.g. \Microsoft\Windows\Application Experience\ProgramDataUpdater</param>
+    /// <param name="shippedOff">True for a task Windows itself ships switched off.</param>
+    public ScheduledTaskAction(string fullPath, bool shippedOff = false) { _fullPath = fullPath; _shippedOff = shippedOff; }
+
+    public override string Describe() => $"Scheduled task {_fullPath}  →  disabled";
+
+    public override bool IsApplicable() => Caches.TasksValid && Caches.TaskState(_fullPath) != null;
+
+    public override bool IsApplied() => string.Equals(Caches.TaskState(_fullPath), "Disabled", StringComparison.OrdinalIgnoreCase);
+
+    public override string? Capture() => Caches.TaskState(_fullPath);
+
+    public override string? TestState() => Caches.TaskState(_fullPath) is string s
+        ? (string.Equals(s, "Disabled", StringComparison.OrdinalIgnoreCase) ? "Disabled" : "Enabled") : null;
+
+    public override void Apply()
+    {
+        var r = Shell.Run("schtasks.exe", $"/Change /TN \"{_fullPath}\" /DISABLE", 30_000);
+        if (!r.Ok) throw new InvalidOperationException($"Could not disable task {_fullPath}: {(r.Output + r.Error).Trim()}");
+        Caches.SetTaskState(_fullPath, "Disabled");
+    }
+
+    public override void Revert(string? saved)
+    {
+        // Only re-enable tasks that were enabled before we touched them.
+        if (string.Equals(saved, "Disabled", StringComparison.OrdinalIgnoreCase) || (saved == null && _shippedOff)) return;
+        var r = Shell.Run("schtasks.exe", $"/Change /TN \"{_fullPath}\" /ENABLE", 30_000);
+        if (!r.Ok) throw new InvalidOperationException($"Could not re-enable task {_fullPath}: {(r.Output + r.Error).Trim()}");
+        Caches.SetTaskState(_fullPath, saved ?? "Ready");
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Store apps
+// ---------------------------------------------------------------------------------------------
+
+public sealed class AppxAction : TweakAction
+{
+    readonly string[] _patterns;
+
+    public AppxAction(params string[] patterns) => _patterns = patterns;
+
+    public IReadOnlyList<string> Patterns => _patterns;
+
+    public override string Describe() => "Remove apps: " + string.Join(", ", _patterns);
+
+    public override bool IsApplicable() => Caches.AppxValid;
+
+    public override bool IsApplied() => !Caches.AppxMatchesAny(_patterns);
+
+    public override string? Capture() => null;
+
+    public override void Apply()
+    {
+        var here = _patterns.Where(p => Caches.AppxMatchesAny(new[] { p })).ToList();
+        var sb = new StringBuilder();
+        foreach (var p in _patterns)
+        {
+            var q = p.Replace("'", "''");
+            sb.AppendLine($"Get-AppxPackage -AllUsers -Name '{q}' | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue");
+            sb.AppendLine($"Get-AppxProvisionedPackage -Online | Where-Object {{ $_.DisplayName -like '{q}' }} | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null");
+        }
+        var r = Shell.PowerShell(sb.ToString(), 900_000);
+        if (r.ExitCode != 0) Log.Error("App removal reported: " + (r.Error + r.Output).Trim());
+        Caches.RefreshAppx();
+        if (Caches.AppxValid && Caches.AppxMatchesAny(_patterns))
+            throw new InvalidOperationException("Windows kept this app. It may be open, or protected on this version of Windows. Close it and try again.");
+        RemovedApps.Note(here);   // so Debloat apps can offer them back
+    }
+
+    /// <summary>
+    /// Removed Store apps can only come back through the Microsoft Store; the engine tells the user so
+    /// (see Tweak.StoreRestore). Nothing to do here.
+    /// </summary>
+    public override void Revert(string? saved) { }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Anything that needs real code
+// ---------------------------------------------------------------------------------------------
+
+public sealed class CustomAction : TweakAction
+{
+    readonly string _describe;
+    readonly Func<bool> _isApplied;
+    readonly Action _apply;
+    readonly Action<string?>? _revert;
+    readonly Func<string?>? _capture;
+    readonly Func<bool>? _applicable;
+
+    public CustomAction(string describe, Func<bool> isApplied, Action apply,
+        Action<string?>? revert = null, Func<string?>? capture = null, Func<bool>? applicable = null)
+    {
+        _describe = describe; _isApplied = isApplied; _apply = apply;
+        _revert = revert; _capture = capture; _applicable = applicable;
+    }
+
+    public override string Describe() => _describe;
+    public override bool IsApplicable() => _applicable?.Invoke() ?? true;
+    public override bool IsApplied() => _isApplied();
+    public override string? Capture() => _capture?.Invoke();
+    public override void Apply() => _apply();
+    public override void Revert(string? saved) => _revert?.Invoke(saved);
+
+    // code-based changes have no single value to read back; on/off (plus the saved original, when there is one) is the test
+    public override string? TestState() => (_isApplied() ? "on" : "off") + (_capture?.Invoke() is string c ? "|" + c : "");
+}
+
+// ---------------------------------------------------------------------------------------------
+// Power plan values (the same settings the Advanced power options dialog edits)
+// ---------------------------------------------------------------------------------------------
+
+/// <summary>
+/// One setting of the ACTIVE power plan, with separate plugged-in (AC) and on-battery (DC) values.
+/// Reads the plan from the registry (fast) and writes with powercfg, so Windows applies it immediately.
+/// </summary>
+public sealed class PowerCfgAction : TweakAction
+{
+    readonly string _title;
+    readonly string _sub;
+    readonly string _setting;
+    readonly int _ac, _dc, _defAc, _defDc;
+
+    /// <param name="defaultAc">Value Windows uses when the plan has no explicit entry (plugged in).</param>
+    public PowerCfgAction(string title, string subgroupGuid, string settingGuid, int ac, int dc, int defaultAc, int defaultDc)
+    {
+        _title = title; _sub = subgroupGuid; _setting = settingGuid;
+        _ac = ac; _dc = dc; _defAc = defaultAc; _defDc = defaultDc;
+    }
+
+    const string PowerRoot = @"SYSTEM\CurrentControlSet\Control\Power";
+
+    public string Subgroup => _sub;
+    public string Setting => _setting;
+
+    public override string Describe() => $"Power plan  →  {_title}: plugged in {_ac}, on battery {_dc}";
+
+    public override bool IsApplicable() =>
+        RegUtil.KeyExists(RegistryHive.LocalMachine, $@"{PowerRoot}\PowerSettings\{_sub}\{_setting}");
+
+    static string? ActivePlan() =>
+        RegUtil.Read(RegistryHive.LocalMachine, $@"{PowerRoot}\User\PowerSchemes", "ActivePowerScheme") as string;
+
+    /// <summary>
+    /// What Windows uses when a plan has no value of its own: Windows keeps that per built-in plan (custom plans follow
+    /// Balanced). The numbers in this list are only used if Windows doesn't say.
+    /// </summary>
+    (int Ac, int Dc) Defaults(string? plan)
+    {
+        // ask Windows itself first: it also knows the values that came with this processor
+        if (FromWindows(plan) is { } own) return own;
+        const string balanced = "381b4222-f694-41f0-9685-ff5bb260df2e";
+        var root = $@"{PowerRoot}\PowerSettings\{_sub}\{_setting}\DefaultPowerSchemeValues";
+        int? Read(string name) =>
+            (plan == null ? null : RegUtil.ReadInt(RegistryHive.LocalMachine, $@"{root}\{plan}", name))
+            ?? RegUtil.ReadInt(RegistryHive.LocalMachine, $@"{root}\{balanced}", name);
+        return (Read("ACSettingIndex") ?? _defAc, Read("DCSettingIndex") ?? _defDc);
+    }
+
+    [DllImport("powrprof.dll")]
+    static extern uint PowerReadACDefaultIndex(IntPtr root, in Guid personality, in Guid sub, in Guid setting, out uint value);
+
+    [DllImport("powrprof.dll")]
+    static extern uint PowerReadDCDefaultIndex(IntPtr root, in Guid personality, in Guid sub, in Guid setting, out uint value);
+
+    static readonly Guid Balanced = new("381b4222-f694-41f0-9685-ff5bb260df2e");
+
+    (int Ac, int Dc)? FromWindows(string? plan)
+    {
+        try
+        {
+            var sub = new Guid(_sub);
+            var setting = new Guid(_setting);
+            foreach (var p in Guid.TryParse(plan, out var g) && g != Balanced ? new[] { g, Balanced } : new[] { Balanced })
+                if (PowerReadACDefaultIndex(IntPtr.Zero, p, sub, setting, out var ac) == 0
+                    && PowerReadDCDefaultIndex(IntPtr.Zero, p, sub, setting, out var dc) == 0)
+                    return (unchecked((int)ac), unchecked((int)dc));
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException or FormatException) { }
+        return null;
+    }
+
+    (int Ac, int Dc) Current()
+    {
+        var plan = ActivePlan();
+        var def = Defaults(plan);
+        if (plan == null) return def;
+        var path = $@"{PowerRoot}\User\PowerSchemes\{plan}\{_sub}\{_setting}";
+        return (RegUtil.ReadInt(RegistryHive.LocalMachine, path, "ACSettingIndex") ?? def.Ac,
+                RegUtil.ReadInt(RegistryHive.LocalMachine, path, "DCSettingIndex") ?? def.Dc);
+    }
+
+    public override bool IsApplied() { var c = Current(); return c.Ac == _ac && c.Dc == _dc; }
+
+    /// <summary>"ac|dc|plan": the plan is remembered, so undo puts the values back on the plan they came from.</summary>
+    public override string? Capture() { var c = Current(); return $"{c.Ac}|{c.Dc}|{ActivePlan()}"; }
+
+    public override string? TestState() { var c = Current(); return $"{c.Ac}|{c.Dc}"; }
+
+    static void Set(string args)
+    {
+        var r = Shell.Run("powercfg.exe", args, 30_000);
+        if (!r.Ok) throw new InvalidOperationException($"powercfg {args} failed: {(r.Output + r.Error).Trim()}");
+    }
+
+    void Write(int ac, int dc, string plan = "SCHEME_CURRENT")
+    {
+        Set($"/setacvalueindex {plan} {_sub} {_setting} {ac}");
+        Set($"/setdcvalueindex {plan} {_sub} {_setting} {dc}");
+        Set("/setactive SCHEME_CURRENT");   // makes Windows re-read the plan in use
+    }
+
+    public override void Apply() => Write(_ac, _dc);
+
+    public override void Revert(string? saved)
+    {
+        var parts = saved?.Split('|');
+        if (parts is { Length: >= 2 } && int.TryParse(parts[0], out var ac) && int.TryParse(parts[1], out var dc))
+        {
+            // a plan that has been deleted since needs nothing put back
+            var plan = parts.Length > 2 && Guid.TryParse(parts[2], out var g) ? g.ToString() : null;
+            if (plan == null) Write(ac, dc);
+            else if (RegUtil.KeyExists(RegistryHive.LocalMachine, $@"{PowerRoot}\User\PowerSchemes\{plan}")) Write(ac, dc, plan);
+            return;
+        }
+        var def = Defaults(ActivePlan());
+        Write(def.Ac, def.Dc);
+    }
+}

@@ -1,0 +1,82 @@
+<UserControl x:Class="TrapShack.Ui.FpsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="clr-namespace:TrapShack.Ui">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="B2V"/>
+
+        <!-- one check: what it looked at, what it means, and what was measured -->
+        <DataTemplate DataType="{x:Type ui:FpsRowVM}">
+            <Border Style="{StaticResource ListRow}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource RowIcon}">
+                        <ui:SectionIcon Glyph="{Binding Glyph}" Width="22" Height="22" Foreground="{DynamicResource AccentBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,18,0">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource RowTitle}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="2" Text="{Binding Reading}" FontSize="15.5" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource MutedBrush}"
+                               VerticalAlignment="Center" TextAlignment="Right" TextWrapping="Wrap" MaxWidth="190" Margin="0"/>
+                    <Button Grid.Column="3" Style="{StaticResource GhostButton}" Content="{Binding Second}" ToolTip="{Binding SecondTip}" FontSize="14.5" Padding="14,0" Height="34"
+                            Margin="18,0,0,0" VerticalAlignment="Center" Click="OnHide" Visibility="{Binding HasSecond, Converter={StaticResource B2V}}"/>
+                    <Button Grid.Column="4" Style="{StaticResource PrimaryButton}" Content="{Binding Button}" FontSize="14.5" Padding="14,0" Height="34" MinWidth="88"
+                            Margin="10,0,0,0" VerticalAlignment="Center" Click="OnFix" Visibility="{Binding HasFix, Converter={StaticResource B2V}}"/>
+                    <Button Grid.Column="4" Style="{StaticResource GhostButton}" Content="{Binding Button}" FontSize="14.5" Padding="14,0" Height="34" MinWidth="88"
+                            Margin="10,0,0,0" VerticalAlignment="Center" Click="OnFix" Visibility="{Binding HasStep, Converter={StaticResource B2V}}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+
+        <Grid Margin="31,12,31,12">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xEC4A;" Content="FPS check"
+                                     Tag="Is anything holding your games back?"/>
+            </StackPanel>
+            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,14,0,0"/>
+            <Button AutomationProperties.Name="Check again" x:Name="CheckBtn" Grid.Column="1" Style="{StaticResource PrimaryButton}" Height="38" Padding="16,0"
+                    VerticalAlignment="Center" Margin="0,0,309,0" Click="OnCheck">
+                <StackPanel Orientation="Horizontal">
+                    <ui:SectionIcon Glyph="again" Width="19" Height="19" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="Check again"/>
+                </StackPanel>
+            </Button>
+        </Grid>
+
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" Margin="31,0,8,0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Margin="0,0,23,24">
+                <ContentControl Style="{StaticResource ListCard}">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <ui:LiveMark x:Name="Mark" Kind="ring" Glyph="&#xEC4A;" GlyphSize="19" Thickness="3.5" Outline="True" Width="42" Height="42" Margin="0,0,16,0"
+                                     Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
+                            <TextBlock x:Name="PaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock x:Name="PaneDesc" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis"
+                                       ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                        </StackPanel>
+                        <ContentControl x:Name="Pill" Grid.Column="2" Style="{StaticResource CountPill}"><TextBlock x:Name="PillText" FontSize="14" FontWeight="SemiBold"/></ContentControl>
+                    </Grid>
+                </ContentControl>
+                <ui:Shimmer x:Name="Loading" Rows="6" Columns="1" RowHeight="60" Gap="6" Visibility="Collapsed"/>
+                <ItemsControl x:Name="Rows">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6"/></ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                </ItemsControl>
+                <TextBlock FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,12,0,0" TextWrapping="Wrap"
+                           Text="The check only reads. TrapShack can't change the BIOS or move parts, so those steps are yours. Before you change anything in the BIOS, have your BitLocker recovery key at hand if your drive is encrypted: Windows can ask for it afterwards."/>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
