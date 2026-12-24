@@ -21,7 +21,9 @@ public sealed class TweakVM : INotifyPropertyChanged
     }
 
     public string Title => T.Title;
-    public string Summary => T.Summary;
+    /// <summary>Set once by the main window: does this PC run on a battery at times?</summary>
+    public static bool HasBattery { get; set; }
+    public string Summary => HasBattery && T.BatteryNote is { } battery ? T.Summary + " " + battery : T.Summary;
     public string Group => T.Group;
     public string PageKey { get; }
     public bool IsOneShot => T.OneShot;
@@ -46,7 +48,7 @@ public sealed class TweakVM : INotifyPropertyChanged
 
     public string RestoreNote => T.StoreRestore
         ? "To restore: reinstall the apps from the Microsoft Store."
-        : "To restore: switch it off, or use Reset on this page.";
+        : "To restore: switch it off, or use Restore Windows defaults under Quick actions.";
 
     /// <summary>Set once by the main window: does TrapShack hold the original value of this setting?</summary>
     public static Func<Tweak, bool> HasBackup { get; set; } = _ => false;

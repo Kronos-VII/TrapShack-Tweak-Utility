@@ -8,18 +8,19 @@ public sealed record UtilStep(string Label, string File, string Args, bool Unico
 
 /// <summary>
 /// One utility on the Utilities page. Either it runs <see cref="Steps"/> in the built-in terminal, or (when
-/// <see cref="Open"/> is set and there are no steps) it simply opens a Windows tool.
+/// <see cref="Open"/> is set and there are no steps) it simply opens a Windows tool. <see cref="OpenAfter"/> opens when
+/// everything worked, or with <see cref="OpenOnlyIfNeeded"/> only when something didn't.
 /// </summary>
 public sealed record UtilTool(string Id, string Section, string Title, string Desc, string Glyph, UtilStep[] Steps,
     string? Confirm = null, bool Restart = false, string? Open = null, string? OpenArgs = null, string? OpenAfter = null, bool LaptopOnly = false,
-    bool Builtin = false);
+    bool Builtin = false, bool OpenOnlyIfNeeded = false);
 
 /// <summary>A shortcut to a built-in Windows tool.</summary>
 public sealed record WinTool(string Name, string Glyph, string Target, string? Args = null);
 
 /// <summary>
-/// Everything on the Utilities page. All commands are Windows' own tools with their documented switches; nothing is
-/// downloaded. Order inside each utility matters (for example DISM repairs the image before SFC uses it).
+/// Everything on the Utilities page. All commands are Windows' own tools with their documented switches; only Gaming Services is
+/// downloaded, from Microsoft. Order inside each utility matters (for example DISM repairs the image before SFC uses it).
 /// </summary>
 public static class UtilityCatalog
 {
@@ -36,16 +37,25 @@ public static class UtilityCatalog
         ("Checks & reports", "", "See what your PC is doing"),
     };
 
-    // sets one DNS provider (IPv4 and IPv6) on every connected adapter, then clears the cache
+    // The adapters that go to the internet: the real ones that are connected, and a virtual one only when it has a router
+    // (a Hyper-V switch can carry the PC's own connection). A VPN's adapter has none; its DNS belongs to the VPN.
+    const string Online = "$way = @(Get-NetRoute -DestinationPrefix '0.0.0.0/0','::/0' -ErrorAction SilentlyContinue | Where-Object { $_.NextHop -notin '0.0.0.0','::' } | ForEach-Object ifIndex); " +
+        "$up = @(Get-NetAdapter | Where-Object Status -eq 'Up'); $use = @($up | Where-Object { $_.HardwareInterface -or $way -contains $_.ifIndex }); ";
+
+    const string Cloudflare = "'1.1.1.1','1.0.0.1','2606:4700:4700::1111','2606:4700:4700::1001'",
+        Google = "'8.8.8.8','8.8.4.4','2001:4860:4860::8888','2001:4860:4860::8844'",
+        Quad9 = "'9.9.9.9','149.112.112.112','2620:fe::fe','2620:fe::9'";
+
+    // sets one DNS provider (IPv4 and IPv6) on the adapters that go to the internet, then clears the cache
     static UtilTool Dns(string id, string title, string desc, string servers) => new(id, "DNS", title, desc, "\uE774", new[]
     {
-        new UtilStep("Set DNS on connected adapters", PS, Ps(
-            "Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { " +
+        new UtilStep("Set DNS on your internet connection", PS, Ps(Online +
+            "$use | ForEach-Object { " +
             "Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ServerAddresses (" + servers + "); " +
             "Write-Output ($_.Name + ': ' + ((" + servers + ") -join ', ')) }"),
             Judge: RepairVerdict.DnsNow(servers.Split('\'')[1])),
         new UtilStep("Clear the DNS cache", "ipconfig.exe", "/flushdns"),
-    }, Confirm: "This sets " + title + " as the DNS server on every connected network adapter. \"Automatic\" puts Windows' default back.");
+    }, Confirm: "This sets " + title + " as the DNS server on every network adapter that goes to the internet. A VPN keeps its own. \"Automatic\" puts Windows' default back.");
 
     public static readonly UtilTool[] Tools =
     {
@@ -64,15 +74,14 @@ public static class UtilityCatalog
             },
             Confirm: "This takes 10 to 30 minutes and needs an internet connection for the repair step. You can keep using the PC, but leave TrapShack open."),
         new("repair-tweaks", "Repair Windows", "Repair harmful tweaks",
-            "Finds changes other tweak tools and guides make that break Windows or hurt games (disabled core services, bad boot settings, " +
-            "the page file switched off and more) and puts each one back to Windows' default. Shows what it found first; changes nothing unless you say so.",
+            "Finds what other tweak tools and guides change that breaks Windows or hurts games. Shows what it found, then puts it back to Windows' default if you say so.",
             "\uEA18", Array.Empty<UtilStep>(), Builtin: true),
         new("sfc", "Repair Windows", "Quick system file check",
             "Runs System File Checker on its own. Finds and replaces damaged Windows files. About 5 to 15 minutes.",
             "", new[] { new UtilStep("Repair system files", "sfc.exe", "/scannow", Unicode: true, Judge: RepairVerdict.SystemFiles) }),
         new("component-cleanup", "Repair Windows", "Clean up old update files",
             "Removes superseded Windows update components to free space. Installed updates keep working.",
-            "", new[] { new UtilStep("Clean up the component store", "DISM.exe", "/Online /Cleanup-Image /StartComponentCleanup") }),
+            "", new[] { new UtilStep("Clean up the component store", "DISM.exe", "/Online /English /Cleanup-Image /StartComponentCleanup", Judge: RepairVerdict.OldUpdates) }),
         new("wu-reset", "Repair Windows", "Reset Windows Update",
             "For updates that fail or get stuck. Stops the update services, sets aside the download cache, then starts them again.",
             "", new[]
@@ -96,17 +105,26 @@ public static class UtilityCatalog
                 new UtilStep("Start cryptographic services", "net.exe", "start cryptsvc", AnyExitIsFine: true, Judge: RepairVerdict.Started("CryptSvc", "Cryptographic Services")),
                 new UtilStep("Start background transfers", "net.exe", "start bits", AnyExitIsFine: true, Judge: RepairVerdict.Started("BITS", "Background transfers")),
                 new UtilStep("Start Windows Update", "net.exe", "start wuauserv", AnyExitIsFine: true, Judge: RepairVerdict.Started("wuauserv", "Windows Update")),
+                // only once Windows has made itself a new folder; "rd" never follows a link to somewhere else
+                new UtilStep("Remove the old cache", PS, Ps(
+                    "foreach ($p in 'SoftwareDistribution', 'System32\\catroot2') { $new = Join-Path $env:SystemRoot $p; " +
+                    "for ($i = 0; $i -lt 10 -and -not (Test-Path $new); $i++) { Start-Sleep -Seconds 1 }; " +
+                    "if (Test-Path $new) { Get-ChildItem -Path (Split-Path $new) -Directory -Force -ErrorAction SilentlyContinue | " +
+                    "Where-Object { $_.Name -match ('^' + (Split-Path $p -Leaf) + '\\.old\\d{14}$') } | ForEach-Object { " +
+                    "cmd.exe /d /c rd /s /q $_.FullName 2>&1 | Out-Null; " +
+                    "if (Test-Path $_.FullName) { Write-Output ($_.Name + ' is still in use. The next reset removes it.') } else { Write-Output ($_.Name + ' removed') } } } }"),
+                    AnyExitIsFine: true),
             },
-            Confirm: "Windows Update will download its updates again from scratch. Your installed updates and update history stay.", Restart: true),
+            Confirm: "Windows Update will download its updates again from scratch. Your installed updates stay, but the list of past updates in Settings starts empty.", Restart: true),
         new("store-reset", "Repair Windows", "Reset Microsoft Store",
             "Clears the Store's cache, Microsoft's fix for a Store that won't open, load or download.",
-            "", new[] { new UtilStep("Clear the Store cache", "wsreset.exe", "", AnyExitIsFine: true) }),
+            "", new[] { new UtilStep("Clear the Store cache", "wsreset.exe", "", AnyExitIsFine: true, Judge: RepairVerdict.StoreReset) }),
         new("restart-explorer", "Repair Windows", "Restart File Explorer",
             "Fixes a frozen taskbar, Start menu or desktop without restarting the PC.",
             "", new[]
             {
                 new UtilStep("Close File Explorer", "taskkill.exe", "/f /im explorer.exe", AnyExitIsFine: true),
-                new UtilStep("Start File Explorer", "cmd.exe", "/c start \"\" explorer.exe", AnyExitIsFine: true),
+                new UtilStep("Start File Explorer", "cmd.exe", "/c start \"\" explorer.exe", AnyExitIsFine: true, Judge: RepairVerdict.Taskbar),
             }),
 
         // ------------------------------------------------------------------ Network
@@ -143,26 +161,26 @@ public static class UtilityCatalog
             "Pings a public server and a website, so you can see whether the problem is the internet or DNS.",
             "", new[]
             {
-                new UtilStep("Reach the internet (1.1.1.1)", "ping.exe", "-n 4 1.1.1.1", AnyExitIsFine: true),
-                new UtilStep("Reach a website by name", "ping.exe", "-n 4 www.microsoft.com", AnyExitIsFine: true),
+                new UtilStep("Reach the internet (1.1.1.1)", "ping.exe", "-n 4 1.1.1.1", AnyExitIsFine: true, Judge: RepairVerdict.InternetReached),
+                new UtilStep("Reach a website by name", "ping.exe", "-n 4 www.microsoft.com", AnyExitIsFine: true, Judge: RepairVerdict.NameFound),
             }),
         new("net-info", "Network", "Show network details",
             "Lists every adapter with its address, gateway and DNS servers.",
             "", new[] { new UtilStep("Network details", "ipconfig.exe", "/all") }),
 
         // ------------------------------------------------------------------ DNS
-        Dns("dns-cloudflare", "Cloudflare (1.1.1.1)", "Usually the fastest. Doesn't sell or log your lookups long term.",
-            "'1.1.1.1','1.0.0.1','2606:4700:4700::1111','2606:4700:4700::1001'"),
-        Dns("dns-google", "Google (8.8.8.8)", "Fast and very reliable everywhere.",
-            "'8.8.8.8','8.8.4.4','2001:4860:4860::8888','2001:4860:4860::8844'"),
-        Dns("dns-quad9", "Quad9 (9.9.9.9)", "Blocks known malware and phishing sites. Run by a non-profit.",
-            "'9.9.9.9','149.112.112.112','2620:fe::fe','2620:fe::9'"),
+        Dns("dns-cloudflare", "Cloudflare (1.1.1.1)", "Usually the fastest. Doesn't sell or log your lookups long term.", Cloudflare),
+        Dns("dns-google", "Google (8.8.8.8)", "Fast and very reliable everywhere.", Google),
+        Dns("dns-quad9", "Quad9 (9.9.9.9)", "Blocks known malware and phishing sites. Run by a non-profit.", Quad9),
         new("dns-auto", "DNS", "Automatic (Windows default)",
             "Goes back to the DNS servers your router or network hands out. This is how Windows comes.",
             "\uE777", new[]
             {
-                new UtilStep("Reset DNS on connected adapters", PS, Ps(
-                    "Get-NetAdapter | Where-Object Status -eq 'Up' | ForEach-Object { " +
+                // also any other adapter that holds exactly what one of the tools above sets: earlier versions set it on all of them
+                new UtilStep("Reset DNS on your internet connection", PS, Ps(Online +
+                    "$ours = ((" + Cloudflare + ") -join ','), ((" + Google + ") -join ','), ((" + Quad9 + ") -join ','); " +
+                    "$up | Where-Object { $_.ifIndex -in $use.ifIndex -or ((@(Get-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ErrorAction SilentlyContinue | " +
+                    "Sort-Object AddressFamily | ForEach-Object ServerAddresses) -join ',') -in $ours) } | ForEach-Object { " +
                     "Set-DnsClientServerAddress -InterfaceIndex $_.ifIndex -ResetServerAddresses; " +
                     "Write-Output ($_.Name + ': automatic DNS') }")),
                 new UtilStep("Clear the DNS cache", "ipconfig.exe", "/flushdns"),
@@ -194,19 +212,22 @@ public static class UtilityCatalog
                     "else { Write-Output ($s + ' is not on this PC') } }")),
                 new UtilStep("Start Gaming Services", PS, Ps(
                     "foreach ($s in 'GamingServices','GamingServicesNet') { " +
-                    "if (Get-Service -Name $s -ErrorAction SilentlyContinue) { Start-Service -Name $s -ErrorAction SilentlyContinue; Write-Output ($s + ': ' + (Get-Service -Name $s).Status) } " +
-                    "else { Write-Output ($s + ' is not installed. Use Reinstall Gaming Services.') } }"), AnyExitIsFine: true),
+                    "if (Get-Service -Name $s -ErrorAction SilentlyContinue) { if ((Get-Service -Name $s).StartType -eq 'Disabled') { Set-Service -Name $s -StartupType Automatic -ErrorAction SilentlyContinue }; Start-Service -Name $s -ErrorAction SilentlyContinue; Write-Output ($s + ': ' + (Get-Service -Name $s).Status) } " +
+                    "else { Write-Output ($s + ' is not installed') } }"), AnyExitIsFine: true, Judge: RepairVerdict.GamingRunning),
             }),
         new("gaming-services", "Gaming & audio", "Reinstall Gaming Services",
-            "Microsoft's fix when Game Pass games won't install or launch: removes Gaming Services, then opens the Store to install it again.",
+            "Microsoft's fix when Game Pass games won't install or launch: removes Gaming Services, then installs it again from the Microsoft Store.",
             "", new[]
             {
                 new UtilStep("Remove Gaming Services", PS, Ps(
-                    "Get-AppxPackage -AllUsers -Name 'Microsoft.GamingServices' | Remove-AppxPackage -AllUsers -ErrorAction Continue; " +
-                    "Write-Output 'Gaming Services removed. Install it again from the Store page that opens.'"), AnyExitIsFine: true),
+                    "Get-AppxPackage -AllUsers -Name 'Microsoft.GamingServices' | Remove-AppxPackage -AllUsers -ErrorAction Continue"), AnyExitIsFine: true, Judge: RepairVerdict.GamingGone),
+                new UtilStep("Install Gaming Services again", PS, Ps(
+                    "if (Get-Command winget.exe -ErrorAction SilentlyContinue) { " +
+                    "winget.exe install --id 9MWPM2CQNLHN -e --source msstore --silent --accept-package-agreements --accept-source-agreements --disable-interactivity } " +
+                    "else { Write-Output 'The Windows package manager (winget) is not on this PC.' }"), AnyExitIsFine: true, Judge: RepairVerdict.GamingBack),
             },
-            Confirm: "Gaming Services is removed, then the Microsoft Store opens on its page so you can install it again. Your games are not removed.",
-            OpenAfter: "ms-windows-store://pdp/?productid=9MWPM2CQNLHN"),
+            Confirm: "Gaming Services is removed, then installed again from the Microsoft Store. Your games are not removed.",
+            OpenAfter: "ms-windows-store://pdp/?productid=9MWPM2CQNLHN", OpenOnlyIfNeeded: true),
         new("audio-restart", "Gaming & audio", "Restart Windows audio",
             "Fixes no sound, crackling or a missing device without restarting the PC.",
             "", new[]
@@ -223,7 +244,7 @@ public static class UtilityCatalog
         // ------------------------------------------------------------------ Checks & reports
         new("battery-report", "Checks & reports", "Battery health report",
             "Shows your battery's design capacity against what it holds now, and its usage history.",
-            "", new[] { new UtilStep("Create the battery report", "powercfg.exe", "/batteryreport /output \"{temp}\\battery-report.html\"") },
+            "", new[] { new UtilStep("Create the battery report", "powercfg.exe", "/batteryreport /output \"{temp}\\battery-report.html\"", Judge: RepairVerdict.BatteryReport) },
             OpenAfter: "{temp}\\battery-report.html", LaptopOnly: true),
         new("open-reliability", "Checks & reports", "Reliability history", "A timeline of crashes, failed updates and app errors.",
             "", Array.Empty<UtilStep>(), Open: "perfmon.exe", OpenArgs: "/rel"),
@@ -235,24 +256,24 @@ public static class UtilityCatalog
 
     public static readonly WinTool[] WindowsTools =
     {
+        new("Computer Management", "", "compmgmt.msc"),
         new("Device Manager", "", "devmgmt.msc"),
         new("Disk Management", "", "diskmgmt.msc"),
-        new("Services", "", "services.msc"),
-        new("Task Manager", "", "taskmgr.exe"),
+        new("Display", "", "ms-settings:display"),
         new("Event Viewer", "", "eventvwr.msc"),
-        new("Resource Monitor", "", "resmon.exe"),
-        new("System Configuration", "", "msconfig.exe"),
-        new("System Properties", "", "sysdm.cpl"),
         new("Network Connections", "", "ncpa.cpl"),
+        new("Optional Features", "", "optionalfeatures.exe"),
         new("Power Options", "", "powercfg.cpl"),
         new("Programs and Features", "", "appwiz.cpl"),
         new("Registry Editor", "", "regedit.exe"),
-        new("Computer Management", "", "compmgmt.msc"),
-        new("Optional Features", "", "optionalfeatures.exe"),
+        new("Resource Monitor", "", "resmon.exe"),
+        new("Services", "", "services.msc"),
+        new("Startup Apps", "", "ms-settings:startupapps"),
+        new("System Configuration", "", "msconfig.exe"),
+        new("System Properties", "", "sysdm.cpl"),
+        new("Task Manager", "", "taskmgr.exe"),
         new("Windows Security", "", "windowsdefender:"),
         new("Windows Update", "", "ms-settings:windowsupdate"),
-        new("Startup Apps", "", "ms-settings:startupapps"),
-        new("Display", "", "ms-settings:display"),
     };
 
     /// <summary>Fills in {sys} and {temp}.</summary>

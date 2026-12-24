@@ -78,9 +78,15 @@ public static class PrivacyTool
             http.DefaultRequestHeaders.UserAgent.ParseAdd("TrapShack");
             using var resp = http.GetAsync(Url, HttpCompletionOption.ResponseHeadersRead).GetAwaiter().GetResult();
             resp.EnsureSuccessStatusCode();
+            if (IsSame(Cached, resp.Content.Headers.ContentLength, resp.Content.Headers.LastModified) && IsSigned(Cached, out _))
+            {
+                Log.Info("OOSU: the saved copy is the publisher's current one, so it isn't downloaded again");
+                return Cached;
+            }
             using (var src = resp.Content.ReadAsStreamAsync().GetAwaiter().GetResult())
             using (var dst = File.Create(tmp))
-                src.CopyTo(dst);
+                Downloads.CopyAsync(src, dst).GetAwaiter().GetResult();
+            if (resp.Content.Headers.ContentLength is { } full && new FileInfo(tmp).Length != full) throw new InvalidDataException("The download was incomplete.");
 
             if (new FileInfo(tmp).Length < 500_000) throw new InvalidDataException("The download was incomplete.");
             if (!IsSigned(tmp, out var why)) throw new InvalidDataException("The file's signature did not verify: " + why);
@@ -91,15 +97,16 @@ public static class PrivacyTool
         finally { try { if (File.Exists(tmp)) File.Delete(tmp); } catch { } }
     }
 
-    static bool IsSigned(string path, out string reason)
+    /// <summary>The saved copy is the one on the server: just as big, and saved after the publisher put that one there.</summary>
+    internal static bool IsSame(string file, long? size, DateTimeOffset? published) =>
+        size is { } s && published is { } p && new FileInfo(file) is { Exists: true } f && f.Length == s && f.LastWriteTimeUtc > p.UtcDateTime;
+
+    /// <summary>Windows' own check of the signature, and it has to be this publisher's.</summary>
+    internal static bool IsSigned(string path, out string reason)
     {
-        var r = Shell.PowerShell(
-            "$s = Get-AuthenticodeSignature -LiteralPath '" + path.Replace("'", "''") + "'\n" +
-            "Write-Output ($s.Status.ToString() + '|' + $s.SignerCertificate.Subject)", 60_000);
-        var o = r.Output.Trim();
-        reason = o.Length > 0 ? o : r.Error.Trim();
-        return r.Ok && o.StartsWith("Valid|", StringComparison.OrdinalIgnoreCase)
-               && o.Contains("O&O Software", StringComparison.OrdinalIgnoreCase);
+        var (ok, _, message) = Drivers.Signature.Verify(path, "O&O Software GmbH");
+        reason = message;
+        return ok;
     }
 
     /// <summary>Exports the policy hives the tool writes to, so they can be re-imported by double-clicking the .reg files.</summary>

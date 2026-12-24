@@ -115,7 +115,7 @@ try {
         JsonElement root;
         try
         {
-            var r = Shell.PowerShell(Script, 60_000);
+            var r = Shell.AskPowerShell(Script, 60_000);
             if (!r.Ok || string.IsNullOrWhiteSpace(r.Output)) throw new InvalidOperationException(r.Error);
             var json = r.Output.Trim();
             var start = json.IndexOf('{');

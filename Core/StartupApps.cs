@@ -19,6 +19,8 @@ public sealed class StartupEntry
     public string Command { get; init; } = "";
     public string Where { get; set; } = "";          // shown to the user: "Registry (this user)", "Startup folder" ...
     public string? FilePath { get; init; }            // the program (or shortcut) on disk, for its icon and publisher
+    /// <summary>For a shortcut: the program it starts.</summary>
+    internal string? Target { get; init; }
     public string Publisher { get; init; } = "";
     public bool Enabled { get; set; }
     /// <summary>How much Windows measured this program slowing startup, in milliseconds (0 = nothing recorded).</summary>
@@ -28,10 +30,16 @@ public sealed class StartupEntry
     internal RegistryKey ApprovedRoot { get; init; } = Registry.CurrentUser;
     internal string ApprovedSub { get; init; } = "";
     internal string ApprovedName { get; init; } = "";
+    /// <summary>The registry key the entry itself is in. Empty for a shortcut, a Store app and a scheduled one.</summary>
+    internal string RunKey { get; init; } = "";
+    /// <summary>Set when the entry can be saved and put back in full: false for a task that does more than start this program.</summary>
+    internal bool Saveable { get; init; }
+    /// <summary>Its program is gone, so the entry does nothing and can be removed.</summary>
+    public bool Leftover { get; internal set; }
 
     /// <summary>The same entry in the same state, as far as anything on the page shows or does.</summary>
     public bool SameAs(StartupEntry o) =>
-        (Kind, Locked, Name, Command, Where, FilePath, Publisher, Enabled, DelayMs) == (o.Kind, o.Locked, o.Name, o.Command, o.Where, o.FilePath, o.Publisher, o.Enabled, o.DelayMs)
+        (Kind, Locked, Name, Command, Where, FilePath, Publisher, Enabled, DelayMs, Leftover) == (o.Kind, o.Locked, o.Name, o.Command, o.Where, o.FilePath, o.Publisher, o.Enabled, o.DelayMs, o.Leftover)
         && (ApprovedRoot.Name, ApprovedSub, ApprovedName) == (o.ApprovedRoot.Name, o.ApprovedSub, o.ApprovedName);
 }
 
@@ -62,7 +70,7 @@ public static class StartupApps
                     list.Add(new StartupEntry
                     {
                         Name = IsInstaller(cmd) ? Friendly(name, file) + " installer" : Friendly(name, file), Command = cmd, Where = where, FilePath = file, Publisher = PublisherOf(file),
-                        ApprovedRoot = root, ApprovedSub = Approved + approvedName, ApprovedName = name,
+                        ApprovedRoot = root, ApprovedSub = Approved + approvedName, ApprovedName = name, RunKey = sub, Saveable = true,
                     });
                 }
             }
@@ -77,9 +85,10 @@ public static class StartupApps
                 {
                     var fn = Path.GetFileName(f);
                     if (fn.Equals("desktop.ini", StringComparison.OrdinalIgnoreCase)) continue;
+                    var target = ShortcutTarget.Of(f);
                     list.Add(new StartupEntry
                     {
-                        Name = Tidy(Path.GetFileNameWithoutExtension(f)), Command = f, Where = where, FilePath = f, Publisher = PublisherOf(f),
+                        Name = Tidy(Path.GetFileNameWithoutExtension(f)), Command = f, Where = where, FilePath = f, Target = target, Publisher = PublisherOf(target ?? f),
                         ApprovedRoot = root, ApprovedSub = Approved + "StartupFolder", ApprovedName = fn,
                     });
                 }
@@ -96,7 +105,12 @@ public static class StartupApps
         foreach (var e in list) e.Enabled = IsEnabled(e);
         list.AddRange(StartupMore.StoreApps());
         list.AddRange(StartupMore.Scheduled());
-        foreach (var e in list) if (e.Kind != StartupKind.Store && e.FilePath == null && IsGone(e.Command)) e.Where += ", but its program is no longer there";
+        foreach (var e in list) if (e.Kind != StartupKind.Store && e.FilePath == null && IsGone(e.Command))
+            {
+                e.Where += ", but its program is no longer there";
+                e.Leftover = e.Saveable && StartupRemoval.SurelyGone(e.Command);
+            }
+        foreach (var e in list) if (e.Target != null && StartupRemoval.SurelyGone($"\"{e.Target}\"")) e.Where += ", but its program is no longer there";
         ApplyMeasuredDelays(list);
         return list.OrderByDescending(e => e.Enabled).ThenByDescending(e => e.DelayMs).ThenBy(e => e.Name, StringComparer.OrdinalIgnoreCase).ToList();
     }
@@ -181,7 +195,7 @@ public static class StartupApps
         }
         catch { /* the log may be off or empty: no measurements */ }
         foreach (var e in list)
-            if (e.FilePath != null && delays.TryGetValue(Path.GetFileName(e.FilePath), out var ms)) e.DelayMs = ms;
+            if ((e.Target ?? e.FilePath) is { } file && delays.TryGetValue(Path.GetFileName(file), out var ms)) e.DelayMs = ms;
     }
 
     // ------------------------------------------------------------------------------------------ helpers

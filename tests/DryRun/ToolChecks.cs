@@ -109,6 +109,23 @@ static class ToolChecks
     // ------------------------------------------------------------------ ticked apps on Install apps
     public static void Ticked(Action<bool, string> check)
     {
+        // an uninstaller that opens a window waits for a click: it is noticed, also when another program started it. Off the screen, and it closes itself
+        var title = "TrapShackDryRun " + Guid.NewGuid().ToString("N");
+        var script = $"Add-Type -AssemblyName System.Windows.Forms; $f = New-Object System.Windows.Forms.Form; $f.Text = '{title}'; $f.StartPosition = 'Manual'; $f.Location = '-6000,-6000'; $f.ShowInTaskbar = $false; "
+            + "$t = New-Object System.Windows.Forms.Timer; $t.Interval = 3000; $t.Add_Tick({ $f.Close() }); $t.Start(); [void]$f.ShowDialog()";
+        var coded = Convert.ToBase64String(System.Text.Encoding.Unicode.GetBytes(script));
+        using (var parent = Process.Start(new ProcessStartInfo("cmd.exe", $"/d /c ping -n 2 127.0.0.1 >nul & powershell.exe -NoProfile -EncodedCommand {coded}") { UseShellExecute = false, CreateNoWindow = true })!)
+        {
+            var family = new OwnWindow(parent.Id);
+            check(family.Find() == IntPtr.Zero, "a window is noticed before there is one");
+            var saw = IntPtr.Zero;
+            for (var i = 0; i < 100 && saw == IntPtr.Zero && !parent.HasExited; i++) { Thread.Sleep(150); saw = family.Find(); }
+            check(saw != IntPtr.Zero, "an uninstaller's own window isn't noticed");
+            check(new OwnWindow(Environment.ProcessId).Find() == IntPtr.Zero, "a program that was already open counts as one this started");
+            parent.WaitForExit(20_000);
+            check(parent.HasExited && family.Find() == IntPtr.Zero, "a window that closed still counts as open");
+        }
+
         static AppDef A(string name, bool runtime = false) => new(name, name, "", "Utilities", "Acme." + name, false, runtime, null, Array.Empty<string>());
         var all = new[] { A("One"), A("Two"), A("Three"), A("Four") };
         (List<WingetService.Removal> R, List<string> Seen, int Most) Go(Func<AppDef, InstallResult> how, string? stopAt = null, int busyLooks = 0)
@@ -229,6 +246,20 @@ static class ToolChecks
         check(HardwareInfo.NoTpm("none") == "Not found" && HardwareInfo.NoTpm("") == "Couldn't check", "a TPM that couldn't be read counts as missing");
         check(Words.Line("One sentence.") == "One sentence" && Words.Line("Two. Sentences.") == "Two. Sentences." && Words.Line("None") == "None", "the line under a title");
         var at = new DateTime(2026, 1, 3, 14, 5, 0);
+        // the app's dates and numbers on a PC in another language, with the clock that PC uses
+        var before = System.Globalization.CultureInfo.CurrentCulture;
+        var always = System.Globalization.CultureInfo.DefaultThreadCurrentCulture;
+        try
+        {
+            foreach (var (language, clock) in new[] { ("de-DE", "14:05"), ("th-TH", "14:05"), ("ar-SA", "2:05 PM"), ("da-DK", "14:05"), ("tr-TR", "14:05"), ("en-US", "2:05 PM"), ("en-GB", "14:05") })
+            {
+                System.Globalization.CultureInfo.CurrentCulture = new(language, false);
+                AppCulture.Use();
+                var said = $"{Words.Moment(at)} {at:yyyy-MM-dd HH:mm:ss} {1.5:0.0} {-1}";
+                check(said == $"3 Jan 2026, {clock} 2026-01-03 14:05:00 1.5 -1", $"dates and numbers on a PC in {language}: {said}");
+            }
+        }
+        finally { System.Globalization.CultureInfo.CurrentCulture = before; System.Globalization.CultureInfo.DefaultThreadCurrentCulture = always; }
         check(Words.Moment(at) == "3 " + at.ToString("MMM") + " 2026, " + at.ToString("t"), "a date with its time: " + Words.Moment(at));
         check(CleanScan.Format(17L << 30) == 17.0.ToString("0.0") + " GB" && CleanScan.Format(150L << 30) == "150 GB" && CleanScan.Format(5L << 20) == 5.0.ToString("0.0") + " MB", "sizes: " + CleanScan.Format(17L << 30));
     }
@@ -437,6 +468,17 @@ static class ToolChecks
     public static void Heat(Action<bool, string> check)
     {
         check(HeatWatch.CpuLimit("AMD Ryzen 7 5800X3D 8-Core Processor") == 88 && HeatWatch.CpuLimit("AMD Ryzen 7 7800X3D") == 88 && HeatWatch.CpuLimit("AMD Ryzen 7 9800X3D 8-Core Processor") == 95 && HeatWatch.CpuLimit("Intel(R) Core(TM) i9-14900K") == 95, "a processor's limit");
+        check(HeatWatch.CpuLimit("AMD Ryzen 9 7950X3D 16-Core Processor") == 88 && HeatWatch.CpuLimit("AMD Ryzen 9 7945HX3D") == 88 && HeatWatch.CpuLimit("AMD Ryzen 9 9950X3D 16-Core Processor") == 95 && HeatWatch.CpuLimit("AMD Ryzen 9 7950X 16-Core Processor") == 95, "where the big X3D processors count as too hot");
+        int Busy(string cpu, double at, double load)
+        {
+            var w = new HeatWatch(cpu); var n = 0;
+            for (var s = 0; s <= 600; s += 2)
+                if (w.Feed(new DateTime(2026, 1, 1).AddSeconds(s), new[] { new SensorReading("CPU temperature", "", false, Exact: at), new SensorReading("CPU load", "", false, load) }) != null) n++;
+            return n;
+        }
+        const string Big = "AMD Ryzen 9 7950X 16-Core Processor";
+        check(Busy(Big, 95.3, 100) == 0 && Busy(Big, 95.3, 20) == 1 && Busy(Big, 98, 100) == 1, "a Ryzen 7000 at its target warns, or one that is really too hot doesn't");
+        check(Busy("AMD Ryzen 9 7950X3D 16-Core Processor", 89, 100) == 1 && Busy("Intel(R) Core(TM) i9-14900K", 96, 100) == 1 && Busy("AMD Ryzen 7 5800X 8-Core Processor", 96, 100) == 1, "other processors under load");
         // temperature by second, read every so many seconds; returns when it warned
         List<int> Warns(Func<int, double?> cpu, int seconds, int every = 2, string label = "CPU temperature")
         {

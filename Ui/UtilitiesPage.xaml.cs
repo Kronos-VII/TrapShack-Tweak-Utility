@@ -267,7 +267,7 @@ public partial class UtilitiesPage : UserControl
         else if (problems == 0) { Term.Note($"{tool.Title} finished in {took}.", TermKind.Success); Term.SetState(TermState.Done, tool.Title + " finished"); }
         else { Term.Note($"{tool.Title} finished in {took}, with {problems} step{(problems == 1 ? "" : "s")} reporting a problem.", TermKind.Warning); Term.SetState(TermState.Failed, tool.Title + " needs a look"); }
 
-        if (!stopped && tool.OpenAfter != null) CommandRunner.Open(UtilityCatalog.Expand(tool.OpenAfter));
+        if (!stopped && tool.OpenAfter != null && problems > 0 == tool.OpenOnlyIfNeeded) CommandRunner.Open(UtilityCatalog.Expand(tool.OpenAfter));
         if (_win != null) _win.Running = false;
         vm.IsRunning = false;
         foreach (var other in _all) other.Blocked = false;

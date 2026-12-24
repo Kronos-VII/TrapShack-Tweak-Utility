@@ -72,8 +72,11 @@ public static class PlaceSearch
         .GroupBy(x => x.Place.Kind).SelectMany(g => g.OrderBy(x => x.Rank).Take(PerKind)).ToList();
 
     /// <summary>One list for the page: the kinds and the settings, whichever matches best on top.</summary>
-    public static List<object> Order(List<(Place Place, int Rank)> places, List<(TweakVM Vm, int Rank)> settings)
+    public static List<object> Order(List<(Place Place, int Rank)> places, List<(TweakVM Vm, int Rank)> settings, string typed = "")
     {
+        // page by page, the best match first; when several match equally well, the page with that name leads ("power": the Power settings)
+        settings = settings.GroupBy(x => x.Vm.PageTitle).OrderBy(g => g.Min(x => x.Rank))
+                           .ThenBy(g => typed.Length > 0 && g.Key.Contains(typed, StringComparison.OrdinalIgnoreCase) ? 0 : 1).SelectMany(g => g.OrderBy(x => x.Rank)).ToList();
         var order = new[] { Pages, Tools, Troubles, WindowsTools, "", Apps, WinApps };   // "" is where the settings go when all match equally well
         var groups = places.GroupBy(x => x.Place.Kind).Select(g => (Kind: g.Key, Best: g.Min(x => x.Rank), Rows: g.Select(x => (object)x.Place).ToList())).ToList();
         if (settings.Count > 0) groups.Add(("", settings.Min(x => x.Rank), settings.Select(x => (object)x.Vm).ToList()));

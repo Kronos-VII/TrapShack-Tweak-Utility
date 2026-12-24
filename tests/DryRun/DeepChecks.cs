@@ -30,7 +30,7 @@ static class DeepChecks
     {
         var folder = Directory.CreateTempSubdirectory("trapshack-winget-").FullName;
         var exe = Field(typeof(WingetService), "_exe");
-        var (was, shell) = (exe.GetValue(null), Shell.DryRunner);
+        var (was, shell, person) = (exe.GetValue(null), Shell.DryRunner, WingetService.AsPerson);
         var app = new AppDef("nobody-nothing", "Nothing", "", "", "Nobody.Nothing", false, false, null, Array.Empty<string>());
         string Fake(string name, string body) { var f = Path.Combine(folder, name + ".cmd"); File.WriteAllText(f, "@echo off\r\n" + body + "\r\n"); return f; }
         (InstallResult R, double Seconds) Go(string fake, Func<CancellationToken, Task<InstallResult>> run, int? stopAfter = null)
@@ -56,6 +56,70 @@ static class DeepChecks
             check(Go(fails, t => WingetService.UninstallAsync(app, quiet, t)).R.Ok, "an odd exit code counts for more than the app being gone");
             Shell.DryRunner = (_, _) => new(0, "Nothing  Nobody.Nothing  1.0", "");
             check(!Go(fails, t => WingetService.UninstallAsync(app, quiet, t)).R.Ok, "a failed uninstall is called \"Uninstalled\"");
+            // it is here, but winget doesn't know it: its own uninstaller does it
+            var (list, itself) = (WingetService.Installed, WingetService.ByItself);
+            try
+            {
+                TrapShack.Core.Program Entry(string name) => new(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64, name, name, "", "", 0, null, null, null, "x.exe", false);
+                var desk = AppCatalog.All.First(a => a.Id == "rustdesk-rustdesk");
+                var stranger = Fake("stranger", "echo No installed package found\r\nexit /b -1978335212");
+                Shell.DryRunner = (_, _) => new(0, "RustDesk  RustDesk.RustDesk  1.0", "");
+                var ran = new List<string>(); var end = ProgramRemoval.End.Gone;
+                WingetService.ByItself = p => { ran.Add(p.Name); return Task.FromResult(end); };
+                WingetService.Installed = () => new() { Entry("Something else"), Entry("RustDesk") };
+                check(Go(stranger, t => WingetService.UninstallAsync(desk, quiet, t)).R.Ok && ran.SequenceEqual(new[] { "RustDesk" }), "an app winget doesn't know isn't removed by its own uninstaller");
+                end = ProgramRemoval.End.Cancelled;
+                check(Go(stranger, t => WingetService.UninstallAsync(desk, quiet, t)).R is { Ok: false } no && no.Message.Contains("still installed"), "its own uninstaller was closed, and that isn't said");
+                ran.Clear();
+                Go(fails, t => WingetService.UninstallAsync(desk, quiet, t));
+                check(ran.Count == 0, "a second uninstaller starts after one that failed for another reason");
+                WingetService.Installed = () => new() { Entry("RustDesk"), Entry("rustdesk") };
+                check(Go(stranger, t => WingetService.UninstallAsync(desk, quiet, t)).R is { Ok: false } two && two.Message.Contains("Uninstall") && ran.Count == 0, "it guesses which of two programs is meant");
+            }
+            finally { (WingetService.Installed, WingetService.ByItself) = (list, itself); }
+            check(EdgeOps.ReinstallArgs.Contains("--source winget"), "putting Edge back fails while the Microsoft Store can't be reached");
+
+            // what earlier versions of the app left in Temp
+            var net = Path.Combine(folder, ".net", "App");
+            foreach (var d in new[] { "now", "old1", "old2", "busy", "new" }) { Directory.CreateDirectory(Path.Combine(net, d)); File.WriteAllText(Path.Combine(net, d, "a.dll"), "x"); File.WriteAllText(Path.Combine(net, d, "b.dll"), "x"); }
+            Directory.CreateDirectory(Path.Combine(folder, ".net", "Other", "old"));
+            foreach (var d in new[] { "now", "old1", "old2", "busy" }) Directory.SetLastWriteTimeUtc(Path.Combine(net, d), DateTime.UtcNow.AddDays(-9));
+            using (new FileStream(Path.Combine(net, "busy", "b.dll"), FileMode.Open, FileAccess.Read, FileShare.Read))
+                check(Updater.RemoveOldCopies(Path.Combine(net, "now"), DateTime.UtcNow.AddDays(-1)) == 2, "the old copies of the app stay");
+            check(Directory.GetFiles(net, "*", SearchOption.AllDirectories).Length == 6 && File.Exists(Path.Combine(net, "busy", "a.dll")) && Directory.Exists(Path.Combine(folder, ".net", "Other", "old")), "a copy that is in use, a new one or another program's lost files");
+            check(Updater.RemoveOldCopies(null, DateTime.UtcNow) == 0 && Updater.RemoveOldCopies(folder, DateTime.UtcNow) == 0, "it cleans outside its own folder");
+
+            // downloads: everything arrives, and a connection that goes quiet ends instead of hanging the window
+            var whole = Enumerable.Range(0, 300_000).Select(i => (byte)i).ToArray();
+            var got = new MemoryStream(); long last = 0;
+            Downloads.CopyAsync(new MemoryStream(whole), got, d => last = d).GetAwaiter().GetResult();
+            check(got.ToArray().SequenceEqual(whole) && last == whole.Length, "a download loses something");
+            var pipe = new System.IO.Pipelines.Pipe();
+            pipe.Writer.WriteAsync(new byte[1000]).AsTask().GetAwaiter().GetResult();   // then silence
+            var silence = System.Diagnostics.Stopwatch.StartNew(); var gaveUp = "";
+            try { Downloads.CopyAsync(pipe.Reader.AsStream(), new MemoryStream(), patience: TimeSpan.FromMilliseconds(400)).GetAwaiter().GetResult(); }
+            catch (IOException ex) { gaveUp = ex.Message; }
+            check(gaveUp.Contains("stopped half-way") && silence.Elapsed.TotalSeconds < 5, "a stalled download waits for ever");
+
+            // the privacy tool's saved copy is only used again when it is the publisher's current one
+            var kept = Path.Combine(folder, "kept.exe"); File.WriteAllBytes(kept, whole);
+            check(PrivacyTool.IsSame(kept, 300_000, DateTimeOffset.UtcNow.AddDays(-2)) && !PrivacyTool.IsSame(kept, 300_001, DateTimeOffset.UtcNow.AddDays(-2))
+                && !PrivacyTool.IsSame(kept, 300_000, DateTimeOffset.UtcNow.AddDays(1)) && !PrivacyTool.IsSame(kept, null, null) && !PrivacyTool.IsSame(kept + "x", 300_000, DateTimeOffset.UtcNow.AddDays(-2)), "an old copy counts as the current one");
+            check(!PrivacyTool.IsSigned(kept, out var unsigned) && unsigned.Length > 0 && !PrivacyTool.IsSigned(Path.Combine(Environment.SystemDirectory, "notepad.exe"), out _), "a file that isn't the publisher's may run");
+
+            // restore points straight from Windows
+            check(RestorePoints.Made("20261224031500.000000-000").ToUniversalTime() == new DateTime(2026, 12, 24, 3, 15, 0, DateTimeKind.Utc) && RestorePoints.Made("nonsense") == DateTime.MinValue && RestorePoints.Made(null) == DateTime.MinValue, "a restore point gets the wrong time");
+            if (new System.Security.Principal.WindowsPrincipal(System.Security.Principal.WindowsIdentity.GetCurrent()).IsInRole(System.Security.Principal.WindowsBuiltInRole.Administrator)) check(RestorePoints.Direct() != null,   // only an administrator may ask
+                 "Windows doesn't answer about restore points");
+
+            // DNS: only the adapters that go online, and "Automatic" puts every one of ours back
+            foreach (var t in UtilityCatalog.Tools.Where(t => t.Section == "DNS" && t.Steps.Length > 0))
+                check(t.Steps[0].Args.Contains("$_.HardwareInterface -or $way -contains $_.ifIndex") && !t.Steps[0].Args.Contains("Up' | ForEach-Object"), t.Id + " touches adapters that don't go online");
+
+            // removing Windows apps
+            var slow = AppxAction.Script(new[] { "Some.App", "It's*" }, true); var quick = AppxAction.Script(new[] { "Some.App" }, false);
+            check(slow.Split("Get-AppxProvisionedPackage").Length == 2 && !quick.Contains("Get-AppxProvisionedPackage") && slow.Contains("'Some.App','It''s*'"), "the slow list is read more than once, or for nothing");
+            check(AppxAction.WhyKept("HRESULT: 0x80073CFA error 0x80070032").Contains("part of this version") && !AppxAction.WhyKept("0x80073CFA").Contains("part of this version") && AppxAction.WhyKept("0x80073D02").Contains("open"), "why Windows kept an app");
 
             // Stop while its setup runs: a setup that is cut off leaves an app half installed
             Shell.DryRunner = (_, _) => new(NotThere, "", "");
@@ -87,8 +151,39 @@ static class DeepChecks
             var loading = Fake("loading", "echo   10.0 MB / 100 MB\r\nping -n 6 127.0.0.1 >nul\r\necho done > \"" + late + "\"");
             var (stopped, seconds) = Go(loading, t => WingetService.InstallAsync(app, quiet, t), 1000);
             check(stopped.Cancelled && seconds < 4 && !File.Exists(late), $"Stop doesn't stop a download ({seconds:0.0} s)");
+
+            // a setup that refuses administrator rights (Spotify's) runs once more as the signed-in person
+            var tries = Path.Combine(folder, "tries.txt");
+            int Tries() => File.Exists(tries) ? File.ReadAllLines(tries).Length : 0;
+            string Ends(int code) { File.Delete(tries); return Fake("ends", $"echo x>> \"{tries}\"\r\nexit /b {code}"); }
+            var refuses = unchecked((int)0x8A150056);
+            var starts = new List<(string File, string Args)>();
+            void Person(int code, int after = 2) { starts.Clear(); var looks = 0; WingetService.AsPerson = (f, a) => { starts.Add((f, a)); return new(() => true, () => ++looks > after ? code : null, () => { }); }; }
+            Person(0);
+            var asked2 = Go(Ends(refuses), t => WingetService.InstallAsync(app, quiet, t)).R;
+            check(asked2.Ok && Tries() == 1 && starts.Count == 1 && starts[0].Args.Contains("install --id Nobody.Nothing -e --source winget") && starts[0].Args.StartsWith("/d /s /c \"\""),
+                $"a setup that refuses administrator rights isn't run as the signed-in person: {asked2.Message}");
+            Person(0);
+            var updated = Go(Ends(refuses), async t => { var x = await AppUpdates.UpdateAsync(new("Nobody.Nothing", "Nothing", "1", "2", "winget"), quiet, t); return new(x.Ok, x.Message); }).R;
+            check(updated.Ok && starts.Count == 1 && starts[0].Args.Contains("upgrade --id Nobody.Nothing"), "an update that refuses administrator rights isn't run as the signed-in person");
+            Person(refuses);
+            var refused = Go(Ends(refuses), t => WingetService.InstallAsync(app, quiet, t)).R;
+            check(!refused.Ok && starts.Count == 1 && Tries() == 1 && refused.Message.Contains("administrator rights"), $"a setup that refuses both ways: {refused.Message}");
+            WingetService.AsPerson = (_, _) => throw new InvalidOperationException("no desktop");
+            check(!Go(Ends(refuses), t => WingetService.InstallAsync(app, quiet, t)).R.Ok, "a second start that fails isn't told");
+            Person(0);
+            check(!Go(Ends(5), t => WingetService.InstallAsync(app, quiet, t)).R.Ok && starts.Count == 0 && Tries() == 2, "an ordinary failure is run as somebody else, or isn't tried twice");
+
+            // why it didn't work, and a restart that is still needed
+            var missing = Go(Ends(NotThere), t => WingetService.InstallAsync(app, quiet, t));
+            check(!missing.R.Ok && missing.R.Message == WingetService.NotListed && Tries() == 1, $"an app that isn't in the list: {missing.R.Message}, tried {Tries()} times");
+            var restart = Go(Ends(unchecked((int)0x8A150109)), t => WingetService.InstallAsync(app, quiet, t)).R;
+            check(restart is { Ok: true, Restart: true }, "an app that needs a restart doesn't say so");
+            foreach (var (code, word) in new[] { (0x8A150101u, "Close it"), (0x8A150107u, "internet"), (0x8A150105u, "full"), (0x8A150008u, "downloaded"), (0x8A150010u, "this PC"), (0x8A15010Au, "Restart"), (0x8A15003Au, "policy"), (0x8A150011u, "match"), (5u, "0x00000005") })
+                check(WingetService.WhyNot(unchecked((int)code)).Contains(word) && !WingetService.WhyNot(unchecked((int)code)).Contains("pdate it"), $"0x{code:X8} is explained as: {WingetService.WhyNot(unchecked((int)code))}");
+            check(WingetService.OwnPages.All(p => AppCatalog.All.Any(a => a.Id == p.Key) && p.Value.StartsWith("https://")), "an app's own page belongs to nothing");
         }
-        finally { exe.SetValue(null, was); Shell.DryRunner = shell; try { Directory.Delete(folder, true); } catch (IOException) { } }
+        finally { exe.SetValue(null, was); WingetService.AsPerson = person; Shell.DryRunner = shell; try { Directory.Delete(folder, true); } catch (IOException) { } }
     }
 
     // ------------------------------------------------------------------ letters outside English

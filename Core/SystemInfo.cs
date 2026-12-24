@@ -210,7 +210,7 @@ public sealed class SystemInfo
     {
         try
         {
-            var r = Shell.PowerShell(@"
+            var r = Shell.AskPowerShell(@"
 $disk = $null
 try {
   $letter = $env:SystemDrive.TrimEnd(':')

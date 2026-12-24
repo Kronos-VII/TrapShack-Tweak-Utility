@@ -67,7 +67,7 @@ public sealed class ToolVM
     };
     public string Icon => Tool.Kind switch
     {
-        ToolKind.Graphics => "", ToolKind.Chipset => "", ToolKind.Motherboard => "", ToolKind.Laptop => "", _ => "",
+        ToolKind.Graphics => "gpu", ToolKind.Chipset => "", ToolKind.Motherboard => "board", ToolKind.Laptop => "", _ => "",
     };
     public bool HasApp => Tool.App != null;
     public string AppButton => Tool.App != null ? "Open " + Tool.App.Name : "";
@@ -100,9 +100,11 @@ public sealed class SavedVM
         Name = s.Device.Length > 0 ? s.Device : device?.Name is { Length: > 0 } n ? n : s.Provider.Length > 0 ? s.Provider + " driver" : "Driver";
         State = device == null ? "Not connected" : SavedDrivers.SameVersion(device.DriverVersion, s.Version) ? "In use now" : "";
         Now = device?.DriverVersion ?? "";
+        Icon = Glyphs.ForCategory(DriverScanner.Category(device?.Class ?? ""));
     }
     public string Name { get; }
     public string Now { get; }
+    public string Icon { get; }
     public string Sub => $"Version {Saved.Version}" + (Saved.Date is { } d ? $" from {d:MMM yyyy}" : "") + $", saved {Saved.Saved:d MMM yyyy}";
     public string State { get; }
     public bool HasState => State.Length > 0;
@@ -117,6 +119,7 @@ public sealed class DeviceVM
     public string Name => Device.Name;
     public string Sub => string.Join(", ", new[] { DriverScanner.Category(Device.Class), Device.DriverProvider }.Where(s => s.Length > 0));
     public string Version => Device.DriverVersion;
+    public string Icon => Glyphs.ForCategory(DriverScanner.Category(Device.Class));
     public string Date => Device.DriverDate is { } d ? d.ToString("MMM yyyy") : "";
 }
 
@@ -126,6 +129,7 @@ static class Glyphs
     {
         "Network" => "", "Bluetooth" => "", "Audio" => "", "Chipset" => "", "USB" => "",
         "Storage" => "", "Camera" => "", "Input" => "", "Missing driver" => "", "Fingerprint" => "",
-        _ => "",
+        "Graphics" => "gpu", "Monitor" => "\uE7F4", "USB device" => "\uE88E", "Sensors" => "\uE964",
+        _ => "\uE950",
     };
 }

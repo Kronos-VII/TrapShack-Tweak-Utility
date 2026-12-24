@@ -55,6 +55,13 @@ public static class RepairVerdict
             : "Windows couldn't download clean files for the repair. Check the internet connection, run Reset Windows Update, then run this again. If it still fails, repair Windows from Settings > System > Recovery.");
     }
 
+    public static Outcome? OldUpdates(StepResult r) => unchecked((uint)r.Code) switch
+    {
+        3010 => Outcome.Good("The old update files are removed. Restart the PC to finish."),
+        0x800F0806 => Outcome.Bad("Windows is waiting for a restart from an earlier update. Restart the PC, then run this again."),
+        _ => null,
+    };
+
     // ------------------------------------------------------------------ SFC
     public sealed record SfcReading(bool Finished, int Repaired, List<string> Damaged, bool NeedsRestart);
 
@@ -171,6 +178,91 @@ public static class RepairVerdict
         }
         catch (NetworkInformationException) { return null; }
     };
+
+    /// <summary>Real answers to a ping. "TTL=" is the same in every language; "destination unreachable" doesn't have it.</summary>
+    public static int Replies(string output) => Regex.Matches(output, @"\bTTL=\d", RegexOptions.IgnoreCase).Count;
+
+    static bool Connects()
+    {
+        try { using var c = new TcpClient(); return c.ConnectAsync("1.1.1.1", 443).Wait(3000) && c.Connected; }
+        catch (Exception ex) when (ex is AggregateException or SocketException) { return false; }
+    }
+
+    public static Outcome? InternetReached(StepResult r) => InternetReached(Replies(r.Output), Connects);
+    public static Outcome InternetReached(int replies, Func<bool> connects) =>
+        replies >= 4 ? Outcome.Good("The internet answers, and nothing got lost.")
+        : replies > 0 ? Outcome.Bad($"The internet answers, but {4 - replies} of 4 tests got lost. Run Diagnose my network to see where.")
+        : connects() ? Outcome.Good("The internet works. This network only blocks pings.")
+        : Outcome.Bad("The internet doesn't answer. Run Diagnose my network to see where it stops.");
+
+    public static Outcome? NameFound(StepResult r)
+    {
+        // many websites don't answer pings, so what counts is whether the name could be looked up
+        bool found;
+        try { found = System.Net.Dns.GetHostAddresses("www.microsoft.com").Length > 0; } catch (SocketException) { found = false; }
+        return NameFound(found, Connects);
+    }
+    public static Outcome NameFound(bool found, Func<bool> connects) =>
+        found ? Outcome.Good("Website names are found, so DNS works.")
+        : connects() ? Outcome.Bad("The internet works, but website names aren't found: that is a DNS problem. Pick another server under DNS, or run Clear DNS cache.")
+        : Outcome.Bad("Website names can't be looked up without internet.");
+
+    // ------------------------------------------------------------------ Windows' desktop, the Store and Gaming Services
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern IntPtr FindWindow(string kind, string? title);
+
+    /// <summary>Done when the taskbar is really back. Started once more if it isn't.</summary>
+    public static Outcome? Taskbar(StepResult _)
+    {
+        for (var i = 0; i < 40; i++)
+        {
+            if (FindWindow("Shell_TrayWnd", null) != IntPtr.Zero) return Outcome.Good("The taskbar and desktop are back.");
+            if (i == 20) CommandRunner.Open("explorer.exe");
+            Thread.Sleep(500);
+        }
+        return Outcome.Bad("The taskbar didn't come back. Press Ctrl+Shift+Esc, choose Run new task, type explorer and press Enter.");
+    }
+
+    /// <summary>Null when Windows doesn't say.</summary>
+    static bool? HasApp(string package) => AppxList.Read()?.Any(p => p.Name.Equals(package, StringComparison.OrdinalIgnoreCase));
+
+    public static Outcome? StoreReset(StepResult _) => StoreReset(HasApp("Microsoft.WindowsStore"));
+    public static Outcome? StoreReset(bool? here) => here == false ? Outcome.Bad("The Microsoft Store isn't on this PC, so there was nothing to reset.") : null;
+
+    public static Outcome? GamingGone(StepResult _) => GamingGone(HasApp("Microsoft.GamingServices"));
+    public static Outcome? GamingGone(bool? here) => here switch
+    {
+        false => Outcome.Good("Gaming Services is removed."),
+        true => new(TermKind.Warning, "Windows didn't remove Gaming Services. Installing it over the old one instead."),
+        _ => null,
+    };
+
+    public static Outcome? GamingBack(StepResult r) => GamingBack(HasApp("Microsoft.GamingServices") ?? r.Code == 0);
+    public static Outcome? GamingBack(bool? here) => here switch
+    {
+        true => Outcome.Good("Gaming Services is installed."),
+        false => Outcome.Bad("Gaming Services didn't install by itself. Press Get on the Microsoft Store page that opens."),
+        _ => null,
+    };
+
+    public static Outcome? GamingRunning(StepResult _)
+    {
+        try { return GamingRunning(Services().TryGetValue("GamingServices", out var s) ? s.State : null); }
+        catch (Exception ex) { Log.Error("Service check: " + ex.Message); return null; }
+    }
+    public static Outcome GamingRunning(string? state) => state switch
+    {
+        null => new(TermKind.Info, "Gaming Services isn't on this PC. Only Game Pass and Xbox games need it: Reinstall Gaming Services puts it back."),
+        "Running" or "Start Pending" => Outcome.Good("Gaming Services is running."),
+        _ => Outcome.Bad("Gaming Services doesn't start. Run Reinstall Gaming Services."),
+    };
+
+    /// <summary>A report from an earlier time must not be shown as a new one.</summary>
+    public static Outcome? BatteryReport(StepResult r)
+    {
+        var file = new FileInfo(UtilityCatalog.Expand("{temp}\\battery-report.html"));
+        return file.Exists && file.LastWriteTime >= r.Started.AddSeconds(-2) ? Outcome.Good("The report is ready.") : Outcome.Bad("Windows didn't make a battery report.");
+    }
 
     // ------------------------------------------------------------------ services
     /// <summary>"Running", "Stopped"… and "Auto", "Manual", "Disabled" for every service; empty when Windows doesn't answer.</summary>

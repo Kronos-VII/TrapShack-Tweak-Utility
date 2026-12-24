@@ -190,7 +190,7 @@ public static class WindowsUpdateDrivers
 
     public static string Explain(int hr) => (uint)hr switch
     {
-        0x80070422 => "The Windows Update service is turned off, so drivers can't be checked. Set it to Manual (TrapShack Tweak Utility > Optimizations > Update) and scan again.",
+        0x80070422 => "The Windows Update service is turned off, so drivers can't be checked. Turn Windows updates back on (Tweaks > Update) and scan again.",
         0x8024402C or 0x80072EE2 or 0x80072EFD or 0x80072EE7 or 0x8024401C or 0x80244022 => "Couldn't reach Windows Update. Check your internet connection and scan again.",
         0x8024002E or 0x80240438 or 0x8024500C => "Windows Update is blocked on this PC (a policy or firewall), so Microsoft's drivers can't be checked.",
         0x80240016 or 0x8024001E => "Windows is busy with other updates. Try again in a few minutes.",
@@ -248,7 +248,7 @@ public static class WuDriverPolicy
     static void SaveMarker(object? policy, object? state)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(MarkerPath)!);
-        File.WriteAllText(MarkerPath, $"{(policy is int p ? p.ToString() : "-")}|{(state is int s ? s.ToString() : "-")}");
+        SafeFile.Write(MarkerPath, $"{(policy is int p ? p.ToString() : "-")}|{(state is int s ? s.ToString() : "-")}");
     }
 
     /// <summary>Run at start: if an earlier run was cut off while the policy was lifted, put it back now.</summary>
@@ -257,7 +257,7 @@ public static class WuDriverPolicy
         try
         {
             if (!File.Exists(MarkerPath)) return;
-            var parts = File.ReadAllText(MarkerPath).Trim().Split('|');
+            var parts = SafeFile.Read(MarkerPath).Trim().Split('|');
             object? Val(string x) => int.TryParse(x, out var n) ? (object?)n : null;
             Put(PolicyKey, PolicyValue, parts.Length > 0 ? Val(parts[0]) : null);
             Put(StateKey, StateValue, parts.Length > 1 ? Val(parts[1]) : null);

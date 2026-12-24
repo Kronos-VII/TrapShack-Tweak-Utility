@@ -32,7 +32,7 @@ public static partial class Catalog
 
         yield return Mk("privacy.cortana", Category.Privacy, TrackingFeedback,
             "Turn off Cortana",
-            "Policy switch that disables the legacy Cortana assistant.",
+            "Microsoft's old voice assistant no longer runs.",
             Always,
             L(LM(@"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "AllowCortana", 0),
               CU(@"SOFTWARE\Policies\Microsoft\Windows\Windows Search", "AllowCortana", 0)),
@@ -52,14 +52,15 @@ public static partial class Catalog
             detail: "Windows normally waits a few seconds before starting your startup apps. Switching this off removes the setting so Windows uses its default again.");
 
         yield return Mk("perf.no-intel-power-throttling", Category.Performance, SystemGroup,
-            "Turn off Intel power throttling",
+            "Turn off power throttling",
             "Stops Windows slowing background programs to save power.",
             s => s.IsVirtualMachine ? Verdict.No("Not applicable in a virtual machine.")
-               : !s.IsIntelCpu ? Verdict.No("Power throttling is an Intel feature. It does nothing on your CPU.")
+               : !(s.IsIntelCpu || s.IsAmdCpu && s.IsWindows11) ? Verdict.No("Windows doesn't throttle programs this way on your processor.")
                : s.IsLaptop ? Verdict.Warn("On a laptop this costs battery life.")
-               : Verdict.Opt("Harmless on a desktop, and background tools such as game launchers and capture software keep full speed."),
+               : s.IsIntelCpu ? Verdict.Rec("Background tools such as game launchers and capture software keep full speed.")
+               : Verdict.Opt("On a desktop this only matters for programs in efficiency mode, such as background browser tabs. They keep full speed instead."),
             L(LM(@"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", 1)),
-            detail: "Uses Microsoft's own switch for this, PowerThrottlingOff. Restart to feel the difference.",
+            detail: "Uses Microsoft's own switch for this, PowerThrottlingOff. Takes effect after a restart.",
             restart: true);
     }
 
@@ -80,7 +81,7 @@ public static partial class Catalog
     {
         yield return Mk("gaming.windowed-opt", Category.Gaming, GameExperience,
             "Optimizations for windowed games",
-            "Windowed and borderless games use the modern flip presentation model for lower latency.",
+            "Windowed and borderless games show their frames a faster, modern way, so they react sooner.",
             s => s.Build >= 22621 ? Verdict.Rec("Microsoft's own Windows 11 feature, free and safe.") : Verdict.No("Needs Windows 11 version 22H2 or newer."),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\DirectX\UserGpuPreferences", "DirectXUserGlobalSettings",
                 () => WithDirectXSetting("SwapEffectUpgradeEnable", "1"), RegistryValueKind.String, null,

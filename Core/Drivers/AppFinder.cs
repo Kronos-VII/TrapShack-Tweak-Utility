@@ -28,7 +28,7 @@ public static class AppFinder
         _startApps = new();
         try
         {
-            var r = Shell.PowerShell("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" +
+            var r = Shell.AskPowerShell("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" +
                                      "ConvertTo-Json -Compress -InputObject @(Get-StartApps | ForEach-Object { [pscustomobject]@{ n = $_.Name; id = $_.AppID } })", 60_000);
             var text = r.Output.Trim();
             var start = text.IndexOf('[');

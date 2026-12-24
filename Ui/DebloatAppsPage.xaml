@@ -139,7 +139,7 @@
                                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                             </StackPanel>
                             <StackPanel x:Name="FoundPart" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <TextBlock Text="On this PC" FontSize="14.5" Foreground="{DynamicResource SoftTextBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="FoundLabel" Text="On this PC" FontSize="14.5" Foreground="{DynamicResource SoftTextBrush}" VerticalAlignment="Center"/>
                                 <TextBlock x:Name="StatFound" FontSize="14.5" FontWeight="SemiBold" Margin="8,0,20,0" VerticalAlignment="Center"/>
                                 <Button Style="{StaticResource MiniButton}" Content="Tick the safe ones" VerticalAlignment="Center" Margin="0,0,20,0" Click="OnPickSafe"
                                         ToolTip="Picks the apps that are safe for everyone to remove. Core, optional and warned apps are left alone."/>
@@ -168,14 +168,15 @@
         </Grid>
 
         <!-- what is picked, and the button for it -->
-        <StackPanel x:Name="PickBar" Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="36,10,36,16" Visibility="Collapsed">
-            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0" MaxWidth="270">
+        <Grid x:Name="PickBar" Grid.Row="2" Margin="31,10,31,16" Visibility="Collapsed">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
                 <TextBlock x:Name="PickText" Typography.NumeralAlignment="Tabular" FontSize="17" FontWeight="SemiBold" TextAlignment="Right"/>
                 <TextBlock x:Name="PickSub" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,2,0,0" TextAlignment="Right" TextTrimming="CharacterEllipsis"
                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
             </StackPanel>
-            <Button Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClear" Margin="0,0,10,0"/>
-            <Button x:Name="RemoveBtn" Style="{StaticResource DestructiveButton}" Height="38" Padding="20,0" Click="OnRemoveClick" MinWidth="150"/>
-        </StackPanel>
+            <Button Grid.Column="1" Content="Clear" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Click="OnClear" Margin="0,0,10,0"/>
+            <Button x:Name="RemoveBtn" Grid.Column="2" Style="{StaticResource DestructiveButton}" Height="38" Padding="20,0" Click="OnRemoveClick" MinWidth="150"/>
+        </Grid>
     </Grid>
 </UserControl>

@@ -99,14 +99,14 @@ public static partial class Catalog
 
         yield return Mk("clean.widgets", Category.Debloat, Deep,
             "Remove Widgets",
-            "Removes the Widgets runtime and web experience pack.",
+            "Uninstalls the board with news, weather and other widgets.",
             s => W11(s, Verdict.Opt()),
             L(new AppxAction("Microsoft.WidgetsPlatformRuntime", "MicrosoftWindows.Client.WebExperience")),
             detail: "Reinstall from the Microsoft Store if you want them back.", store: true);
 
         yield return Mk("clean.store-search", Category.Debloat, Deep,
             "Stop Store results in Start search",
-            "Denies access to the Store search database so Store suggestions stop appearing.",
+            "Searching in Start no longer suggests apps from the Microsoft Store.",
             Sometimes,
             L(new CustomAction(
                 "Deny Everyone access to the Store search database (restore removes the rule)",

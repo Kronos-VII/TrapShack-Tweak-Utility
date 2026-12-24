@@ -52,7 +52,7 @@ public static partial class Catalog
               LM(WuKey, "DeferQualityUpdates", 1),
               LM(WuKey, "DeferQualityUpdatesPeriodInDays", 7)),
             detail: "Delays feature updates by a year and quality updates by a week, and sets Windows to ask before downloading updates. Security updates keep coming. " +
-                    "It also clears any update pause or disable policy that was set, so it undoes \"Disable Windows Update completely\". If your Windows version is close to end of support, update manually first.");
+                    "It also clears any update pause or disable policy that was set, so it undoes \"Turn off Windows Update completely\". If your Windows version is close to end of support, update manually first.");
 
         yield return Mk("updates.delivery-optimization", Category.Updates, Behaviour,
             "Don't share updates with other PCs",

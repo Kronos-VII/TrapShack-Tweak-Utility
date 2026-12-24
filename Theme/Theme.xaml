@@ -154,12 +154,12 @@
     <!-- dividers that fade out at both ends -->
     <Style x:Key="RuleV" TargetType="Rectangle">
         <Setter Property="Width" Value="1"/>
-        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="SnapsToDevicePixels" Value="False"/>   <!-- in a small window snapping rounded some of these lines away -->
         <Setter Property="Fill" Value="{DynamicResource FadeRuleV}"/>
     </Style>
     <Style x:Key="RuleH" TargetType="Rectangle">
         <Setter Property="Height" Value="1"/>
-        <Setter Property="SnapsToDevicePixels" Value="True"/>
+        <Setter Property="SnapsToDevicePixels" Value="False"/>
         <Setter Property="Fill" Value="{DynamicResource FadeRuleH}"/>
     </Style>
 
@@ -395,7 +395,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root">
-                        <Border x:Name="Bd" Background="{DynamicResource CardHoverFillBrush}" CornerRadius="10"/>
+                        <Border x:Name="Bd" Background="{DynamicResource CardHoverFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="10"/>
                         <Border x:Name="Hov" Background="{DynamicResource Ink_0DFFFFFF}" CornerRadius="10" Opacity="0"/>
                         <Border x:Name="Prs" Background="{DynamicResource PressBrush}" CornerRadius="10" Opacity="0"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
@@ -714,9 +714,9 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root">
-                        <Border x:Name="Bd" Background="{DynamicResource CardHoverFillBrush}" CornerRadius="8"/>
+                        <Border x:Name="Bd" Background="{DynamicResource CardHoverFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="8"/>
                         <Border x:Name="Hov" Background="{DynamicResource Ink_0DFFFFFF}" CornerRadius="8" Opacity="0"/>
-                        <Border x:Name="Prs" Background="{DynamicResource PressBrush}" CornerRadius="10" Opacity="0"/>
+                        <Border x:Name="Prs" Background="{DynamicResource PressBrush}" CornerRadius="8" Opacity="0"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,4"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -1038,6 +1038,27 @@
         <Setter Property="Height" Value="36"/>
         <Setter Property="Margin" Value="18,0,16,0"/>
     </Style>
+    <!-- a part of the page: its name, how many, a fading line, and what you can do with all of it -->
+    <Style x:Key="PartHead" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Margin" Value="4,0,0,8"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="HeaderedContentControl">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <TextBlock Text="{TemplateBinding Header}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
+                        <TextBlock x:Name="Count" Grid.Column="1" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="10,1,0,0" VerticalAlignment="Center"/>
+                        <Rectangle Grid.Column="2" Style="{StaticResource RuleH}" VerticalAlignment="Center" Margin="14,2,0,0"/>
+                        <ContentPresenter Grid.Column="3" VerticalAlignment="Center" Margin="0,-5"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="Count" Property="Visibility" Value="Collapsed"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="GroupHead" TargetType="ToggleButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -1045,12 +1066,14 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Bd" Height="30" CornerRadius="8" Padding="4,0,14,0" Margin="0,2,0,4" Background="Transparent">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Text="{TemplateBinding Content}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding Count}" FontSize="14" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="10,2,0,0"/>
-                            <TextBlock x:Name="Chev" Text="&#xE70E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="12,3,0,0"/>
-                        </StackPanel>
+                    <Border x:Name="Bd" Height="30" CornerRadius="8" Padding="4,0,0,0" Margin="0,2,0,4" Background="Transparent">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock Text="{TemplateBinding Content}" FontSize="16" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Count}" FontSize="14" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="10,2,0,0"/>
+                            <TextBlock x:Name="Chev" Grid.Column="2" Text="&#xE70E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="12,3,0,0"/>
+                            <Rectangle Grid.Column="3" Style="{StaticResource RuleH}" VerticalAlignment="Center" Margin="14,2,0,0"/>
+                        </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chev" Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
@@ -1304,7 +1327,6 @@
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
                     <StackPanel Orientation="Horizontal">
-                        <Rectangle Width="1" Height="20" Fill="{DynamicResource CardEdgeBrush}" Margin="0,0,16,0"/>
                         <Border CornerRadius="16" BorderThickness="1" BorderBrush="{DynamicResource CardEdgeBrush}" Background="{DynamicResource CardFillBrush}" Padding="7,0,12,0">
                             <StackPanel Orientation="Horizontal">
                                 <Grid Width="18" Height="18" Margin="0,0,9,0" VerticalAlignment="Center">

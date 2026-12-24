@@ -213,18 +213,19 @@ public partial class DriversPage : UserControl
 
         var board = res.Tools.Where(t => t.Kind is ToolKind.Motherboard or ToolKind.Laptop).Select(t => new ToolVM(t)).ToList();
         BoardList.ItemsSource = board;
-        BoardLabel.Text = pc.IsLaptop ? "Laptop & BIOS" : pc.IsOemSystem ? "Your PC & BIOS" : "Motherboard & BIOS";
+        BoardHead.Header = pc.IsLaptop ? "Laptop & BIOS" : pc.IsOemSystem ? "Your PC & BIOS" : "Motherboard & BIOS";
         SecBoard.Visibility = board.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         ShowPeripherals();
 
         var last = InstallHistory.Verify(pc);
         LastList.ItemsSource = last.Select(c => new LastVM(c)).ToList();
-        LastWhen.Text = last.Count > 0 ? $"{last[0].Entry.When:d MMM}, {last[0].Entry.When:t}" : "";
+        LastHead.Tag = last.Count > 0 ? $"{last[0].Entry.When:d MMM}, {last[0].Entry.When:t}" : null;
         SecLast.Visibility = last.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         UpToDateList.ItemsSource = res.UpToDate.Select(d => new DeviceVM(d)).ToList();
-        UpToDateCount.Text = res.UpToDate.Count.ToString();
+        UpToDateToggle.Tag = res.UpToDate.Count.ToString();
+        SecUpToDate.Visibility = res.UpToDate.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
         EmptyState.Visibility = Visibility.Collapsed;
         Results.Visibility = Visibility.Visible;
@@ -247,6 +248,13 @@ public partial class DriversPage : UserControl
     {
         var on = SelectAll.IsChecked == true;
         foreach (var o in _offers) o.IsSelected = on;
+    }
+
+    void OnAllWords(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (e.Handled) return;
+        SelectAll.IsChecked = SelectAll.IsChecked != true;
+        OnSelectAll(sender, e);
     }
 
     void UpdateSelection()
@@ -281,13 +289,13 @@ public partial class DriversPage : UserControl
         if (ignored.Count == 0) _showIgnoredOffers = false;
         ShowIgnoredOffers.Visibility = ignored.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowIgnoredOffers.Content = _showIgnoredOffers ? "Hide ignored" : $"Ignored ({ignored.Count})";
-        IgnoredOffersBox.Visibility = _showIgnoredOffers ? Visibility.Visible : Visibility.Collapsed;
+        IgnoredOffersList.Visibility = _showIgnoredOffers ? Visibility.Visible : Visibility.Collapsed;
 
         UpdateCount = _offers.Count;
         Counted?.Invoke();
-        OfferCount.Text = _offers.Count > 0 ? _offers.Count.ToString() : "";
+        OfferHead.Tag = _offers.Count > 0 ? _offers.Count.ToString() : null;
         AllGood.Visibility = _offers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        SelectAll.Visibility = _offers.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        AllPart.Visibility = _offers.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         UpdateSelection();
     }
 
@@ -328,13 +336,13 @@ public partial class DriversPage : UserControl
 
         PeripheralList.ItemsSource = active;
         IgnoredList.ItemsSource = ignored;
-        PeriphCount.Text = active.Count > 0 ? active.Count.ToString() : "";
+        PeriphHead.Tag = active.Count > 0 ? active.Count.ToString() : null;
         PeriphNone.Visibility = active.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         PeriphNone.Text = ignored.Count > 0 ? "Nothing to do here." : "All your gear has its software. Nothing to do here.";
         if (ignored.Count == 0) _showIgnored = false;
         ShowIgnored.Visibility = ignored.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowIgnored.Content = _showIgnored ? "Hide ignored" : $"Ignored ({ignored.Count})";
-        IgnoredBox.Visibility = _showIgnored && ignored.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        IgnoredList.Visibility = _showIgnored && ignored.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         // nothing at all to show: the whole section stays out of the way
         SecPeripherals.Visibility = missing.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -547,7 +555,7 @@ public partial class DriversPage : UserControl
     void ShowSaved(List<SavedVM> rows)
     {
         SavedList.ItemsSource = rows;
-        SavedCount.Text = rows.Count.ToString();
+        SavedToggle.Tag = rows.Count.ToString();
         SecSaved.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -629,18 +637,37 @@ public partial class DriversPage : UserControl
     /// <summary>Example rows for the pictures of this page; nothing is scanned or installed.</summary>
     internal void ShowExample()
     {
-        EmptyState.Visibility = Visibility.Collapsed; Results.Visibility = Visibility.Visible;
-        foreach (var part in new FrameworkElement[] { SecChipset, SecBoard, SecPeripherals }) part.Visibility = Visibility.Collapsed;
-        _offers.Clear();
-        _offers.Add(new OfferVM(new DriverOffer { DeviceName = "Realtek High Definition Audio", Category = "Audio", Provider = "Realtek", SizeBytes = 42_000_000, CurrentVersion = "6.0.9618.1",
-            NewVersion = "6.0.9743.1", CurrentDate = new DateTime(2024, 2, 1), NewDate = new DateTime(2025, 6, 1), VerifiedBy = "Microsoft verified", Description = "Example notes from the maker." }) { ShowInfo = true });
-        _offers.Add(new OfferVM(new DriverOffer { DeviceName = "Intel(R) Wi-Fi 6E AX211 160MHz", Category = "Network", Provider = "Intel", SizeBytes = 18_000_000, CurrentVersion = "22.200.0.6",
-            NewVersion = "23.60.1.2", CurrentDate = new DateTime(2023, 1, 1), NewDate = new DateTime(2025, 3, 1), VerifiedBy = "Microsoft verified" }));
-        OfferCount.Text = "2";
+        MakerTool Maker(ToolKind kind, string title, string detail, string app, string button) => new() { Kind = kind, Title = title, Detail = detail, AppName = app, Url = "https://example.com", UrlLabel = button };
+        DeviceInfo Device(string name, string cls, string by, string version, int year, int month) => new() { Name = name, Class = cls, DriverProvider = by, DriverVersion = version, DriverDate = new DateTime(year, month, 1) };
+        Show(new ScanResult
+        {
+            Pc = FromSystem(SystemInfo.Current), WindowsUpdateOk = true, ScannedAt = DateTime.Now,
+            Offers =
+            {
+                new DriverOffer { DeviceName = "Realtek High Definition Audio", Category = "Audio", Provider = "Realtek", SizeBytes = 42_000_000, CurrentVersion = "6.0.9618.1", NewVersion = "6.0.9743.1",
+                    CurrentDate = new DateTime(2024, 2, 1), NewDate = new DateTime(2025, 6, 1), VerifiedBy = "Microsoft verified", Description = "Example notes from the maker.", InfoUrl = "https://example.com" },
+                new DriverOffer { DeviceName = "Intel(R) Wi-Fi 6E AX211 160MHz", Category = "Network", Provider = "Intel", SizeBytes = 18_000_000, CurrentVersion = "22.200.0.6", NewVersion = "23.60.1.2",
+                    CurrentDate = new DateTime(2023, 1, 1), NewDate = new DateTime(2025, 3, 1), VerifiedBy = "Microsoft verified" },
+            },
+            Tools =
+            {
+                Maker(ToolKind.Graphics, "NVIDIA GeForce RTX 5070 Ti", "Driver 610.62 from Dec 2025. The NVIDIA App checks for newer ones. TrapShack never installs graphics drivers from Windows Update.", "NVIDIA App", "Get the NVIDIA App"),
+                Maker(ToolKind.Motherboard, "Example B850 board", "BIOS 1.20 from Mar 2025. BIOS updates come from the board's maker only.", "", "Open support page"),
+                Maker(ToolKind.Peripheral, "Example mouse", "Its software sets the buttons, lights and polling rate.", "Example app", "Get the app"),
+            },
+            UpToDate =
+            {
+                Device("Realtek PCIe 2.5GbE Family Controller", "net", "Realtek", "10.77.1104.2025", 2025, 11), Device("Standard NVM Express Controller", "scsiadapter", "Microsoft", "10.0.26100.1", 2006, 6),
+                Device("Intel(R) Wireless Bluetooth(R)", "bluetooth", "Intel", "23.60.0.1", 2025, 3),
+            },
+        });
+        _offers[0].ShowInfo = true; UpToDateToggle.IsChecked = true;
+        LastList.ItemsSource = new[] { new LastVM(new(new("", "AMD chipset", "", "7.02.13.148", "7.06.04.129", null, DateTime.Now), true, "In use")) };
+        LastHead.Tag = "today"; SecLast.Visibility = Visibility.Visible;
         SavedDriver Old(string name, string version, int year, int month, int daysAgo) => new("", DateTime.Today.AddDays(-daysAgo), name, "", version, new DateTime(year, month, 1), "");
-        DeviceInfo Now(string version) => new() { DriverVersion = version };
-        ShowSaved(new() { new(Old("Realtek PCIe 2.5GbE Family Controller", "10.68.815.2023", 2023, 8, 12), Now("10.77.1104.2025")),
-                          new(Old("Intel(R) Wireless Bluetooth(R)", "22.200.0.2", 2023, 1, 40), Now("23.60.0.1")),
+        DeviceInfo Now(string version, string cls) => new() { DriverVersion = version, Class = cls };
+        ShowSaved(new() { new(Old("Realtek PCIe 2.5GbE Family Controller", "10.68.815.2023", 2023, 8, 12), Now("10.77.1104.2025", "net")),
+                          new(Old("Intel(R) Wireless Bluetooth(R)", "22.200.0.2", 2023, 1, 40), Now("23.60.0.1", "bluetooth")),
                           new(Old("Logitech USB camera", "1.4.4.0", 2022, 5, 71), null) });
         SavedToggle.IsChecked = true;
         UpdateSelection();

@@ -9,7 +9,7 @@ namespace TrapShack.Core;
 /// <summary>One progress report from a running install.</summary>
 public sealed record DlProgress(string Phase, double Fraction, long Done, long Total);
 
-public sealed record InstallResult(bool Ok, string Message, bool Cancelled = false);
+public sealed record InstallResult(bool Ok, string Message, bool Cancelled = false, bool Restart = false);
 
 /// <summary>
 /// Installs and removes apps through winget (the Windows package manager) and works out which of them are already installed.
@@ -101,7 +101,7 @@ public static class WingetService
             var names = ReadUninstallNames();
             if (PresentByFiles(a) || PresentByRegistry(a, names) || AppDetect.Present(a, names)) return true;
             if (!Available) return null;
-            var r = Shell.Run(Exe!, $"list --id {a.Winget} -e --accept-source-agreements --disable-interactivity", 60_000);
+            var r = Shell.Ask(Exe!, $"list --id {a.Winget} -e --accept-source-agreements --disable-interactivity", 60_000);
             return r.Ok && r.Output.Contains(a.Winget, StringComparison.OrdinalIgnoreCase) ? true : r.ExitCode == NotFound ? false : null;
         }
         catch (Exception ex) { Log.Error($"Looking for {a.Name}: {ex.Message}"); return null; }
@@ -123,7 +123,7 @@ public static class WingetService
     static HashSet<string>? ReadWingetTokens()
     {
         if (!Available) return null;
-        var r = Shell.Run(Exe!, "list --accept-source-agreements --disable-interactivity", 120_000);
+        var r = Shell.Ask(Exe!, "list --accept-source-agreements --disable-interactivity", 120_000);
         if (string.IsNullOrWhiteSpace(r.Output)) return null;
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var raw in r.Output.Split('\n'))
@@ -263,13 +263,15 @@ public static class WingetService
         for (var attempt = 1; attempt <= 2; attempt++)
         {
             if (ct.IsCancellationRequested) return new InstallResult(false, "Stopped", true);
-            var (code, text, cancelled) = await RunStreamingAsync(args, progress, ct);
+            var (code, text, cancelled) = await RunAsync(args, progress, ct);
             if (cancelled) return new InstallResult(false, "Stopped", true);
             if (code == 0 || code == AlreadyInstalled || code == NoUpdate) return new InstallResult(true, "Installed");
-            last = Summarise(text, code);
-            Log.Error($"winget install {a.Winget} attempt {attempt} exited {code}: {last}");
+            if (AppUpdates.NeedsRestart(code)) return new InstallResult(true, "Installed. Restart to finish.", Restart: true);
+            last = WhyNot(code);
+            Log.Error($"winget install {a.Winget} attempt {attempt} exited 0x{code:X8}: {Summarise(text, code)}");
             // Some installers report an odd code but the app is there.
             if (await Task.Run(() => IsInstalled(a))) return new InstallResult(true, "Installed");
+            if (code is NotFound or RefusesAdmin) break;   // a second try gets the same answer
             if (attempt == 1)
             {
                 progress.Report(new DlProgress("Retrying…", 0, 0, 0));
@@ -279,10 +281,35 @@ public static class WingetService
         return new InstallResult(false, last);
     }
 
+    /// <summary>Where an app can still be had when Windows' package list doesn't have it: its maker's own page.</summary>
+    public static readonly Dictionary<string, string> OwnPages = new() { ["rustdesk-rustdesk"] = "https://rustdesk.com/" };
+
+    const int RefusesAdmin = unchecked((int)0x8A150056);
+    internal const string NotListed = "Windows' package list doesn't have it right now.";
+
+    /// <summary>Why an app didn't install, and what to do. The codes are winget's own ("winget error 0x8A150101").</summary>
+    public static string WhyNot(int code) => unchecked((uint)code) switch
+    {
+        0x8A150014 => NotListed,
+        0x8A150008 or 0x80072EE7 or 0x80072EFD or 0x80072EE2 => "It couldn't be downloaded. Check the internet connection, then try again.",
+        0x8A150010 or 0x8A150113 => "Its maker has no version for this PC.",
+        0x8A150104 or 0x8A150110 => "Something it needs didn't install. Try again.",
+        0x8A150106 => "There isn't enough free memory. Close some programs, then try again.",
+        0x8A15010D or 0x8A15010E => "Another version of it is already on this PC.",
+        0x8A150056 => "Its setup refuses administrator rights, and it couldn't be started without them. Get it from its own website.",
+        0x8A15003A => AppUpdates.Why(unchecked((int)0x8A15010F)),
+        0x8A150101 or 0x8A150102 or 0x8A150103 or 0x8A150105 or 0x8A150107 or 0x8A15010A or 0x8A15010C or 0x8A15010F or 0x8A150111 or 0x8A150011 => AppUpdates.Why(code),
+        _ => $"Its setup reported a problem (0x{unchecked((uint)code):X8}). Try again, or get it from its own website.",
+    };
+
     public static async Task<InstallResult> UninstallAsync(AppDef a, IProgress<DlProgress> progress, CancellationToken ct)
     {
         var args = $"uninstall --id {a.Winget} -e{SourceFlag(a)} --silent --accept-source-agreements --disable-interactivity";
-        var (code, text, cancelled) = await RunStreamingAsync(args, progress, ct);
+        using var over = new CancellationTokenSource();
+        Task? look = null;
+        var (code, text, cancelled) = await RunStreamingAsync(args, progress, ct, id => look = Task.Run(() => WatchAsync(new OwnWindow(id), progress, over.Token)));
+        over.Cancel();
+        if (look != null) await look;
         if (cancelled) return new InstallResult(false, "Stopped", true);
         // some uninstallers hand over to a copy of themselves and report "done" early: it only counts once it is really gone
         for (var i = 0; i < (code == 0 ? 10 : 1); i++)
@@ -294,7 +321,46 @@ public static class WingetService
         }
         if (code == 0) { Log.Error($"winget uninstall {a.Winget} finished, but it is still there"); return new InstallResult(false, "Its uninstaller finished without removing it, or is still open."); }
         Log.Error($"winget uninstall {a.Winget} exited {code}: {Summarise(text, code)}");
-        return new InstallResult(false, Summarise(text, code));
+        if (code != NotFound) return new InstallResult(false, Summarise(text, code));
+        // it is here, but winget doesn't know it (it came from its own website, for example): its own uninstaller can do it
+        var own = await Task.Run(() => Entry(a, Installed()));
+        if (own == null) return new InstallResult(false, "Windows' package list doesn't recognise it. Look for it under Uninstall.");
+        Log.Info($"Uninstalling {a.Name} with its own uninstaller");
+        var end = await ByItself(own);
+        return new InstallResult(end is ProgramRemoval.End.Gone or ProgramRemoval.End.Restart, ProgramRemoval.Say(end, a.Name), Restart: end == ProgramRemoval.End.Restart);
+    }
+
+    /// <summary>The phase that says an uninstaller opened a window of its own. Many have no silent way and wait there for a click.</summary>
+    public const string OwnWindowOpen = "Its own window is open";
+
+    static async Task WatchAsync(OwnWindow family, IProgress<DlProgress> progress, CancellationToken over)
+    {
+        var last = IntPtr.Zero;
+        try
+        {
+            while (!over.IsCancellationRequested)
+            {
+                await Task.Delay(700, over);
+                var now = family.Find();
+                if (now == last) continue;
+                if (now != IntPtr.Zero) { OwnWindow.ToFront(now); progress.Report(new DlProgress(OwnWindowOpen, 0, 0, 0)); }
+                else progress.Report(new DlProgress("Uninstalling", 0, 0, 0));
+                last = now;
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex) { Log.Error("Looking for the uninstaller's window: " + ex.Message); }
+    }
+
+    /// <summary>The dry-run tests put pretend ones here.</summary>
+    internal static Func<List<Program>> Installed = Programs.List;
+    internal static Func<Program, Task<ProgramRemoval.End>> ByItself = p => ProgramRemoval.RunAsync(p, CancellationToken.None);
+
+    /// <summary>The one program in Windows' own list that is this app. Null when there is none, or more than one it could be.</summary>
+    internal static Program? Entry(AppDef a, List<Program> programs)
+    {
+        var hits = programs.Where(p => PresentByRegistry(a, new() { p.Name }) || AppDetect.Hints.TryGetValue(a.Id, out var h) && h.Names.IsMatch(p.Name.Trim())).ToList();
+        return hits.Count == 1 ? hits[0] : null;
     }
 
     /// <summary>How one of several went. No result: it was never started.</summary>
@@ -305,9 +371,10 @@ public static class WingetService
     /// off an uninstaller that is under way: that could leave an app half removed.
     /// </summary>
     public static async Task<List<Removal>> UninstallAllAsync(IReadOnlyList<AppDef> apps, CancellationToken stop, Action<int>? begun = null, Action<int, InstallResult>? ended = null,
-        Func<AppDef, Task<InstallResult>>? remove = null, Func<bool>? windowsBusy = null, int tick = 500)
+        Func<AppDef, Task<InstallResult>>? remove = null, Func<bool>? windowsBusy = null, int tick = 500, IProgress<DlProgress>? progress = null)
     {
-        remove ??= a => UninstallAsync(a, new Progress<DlProgress>(_ => { }), CancellationToken.None);
+        progress ??= new Progress<DlProgress>(_ => { });
+        remove ??= a => UninstallAsync(a, progress, CancellationToken.None);
         windowsBusy ??= ProgramRemoval.InstallerBusy;
         var all = new List<Removal>();
         for (var i = 0; i < apps.Count; i++)
@@ -350,10 +417,38 @@ public static class WingetService
         return (long)(v * unit.ToUpperInvariant() switch { "KB" => 1024.0, "MB" => 1048576.0, "GB" => 1073741824.0, _ => 1.0 });
     }
 
-    /// <summary>Runs winget with these options, for the parts of the app that read its answer themselves.</summary>
-    internal static Task<(int Code, string Text, bool Cancelled)> RunAsync(string args, IProgress<DlProgress> progress, CancellationToken ct) => RunStreamingAsync(args, progress, ct);
+    /// <summary>Starts a program with the signed-in person's own rights. The dry-run tests put a pretend one here.</summary>
+    internal static Func<string, string, ProgramRemoval.Running> AsPerson = (file, args) => ProgramRemoval.Start(file, args, asUser: true);
 
-    static async Task<(int Code, string Text, bool Cancelled)> RunStreamingAsync(string args, IProgress<DlProgress> progress, CancellationToken ct)
+    /// <summary>
+    /// Runs winget with these options. A few setups (Spotify's) refuse administrator rights, which TrapShack has: those run
+    /// once more with the signed-in person's own.
+    /// </summary>
+    internal static async Task<(int Code, string Text, bool Cancelled)> RunAsync(string args, IProgress<DlProgress> progress, CancellationToken ct)
+    {
+        var r = await RunStreamingAsync(args, progress, ct);
+        if (r.Cancelled || r.Code != RefusesAdmin || Exe == null) return r;
+        if (ct.IsCancellationRequested) return (-1, "", true);
+        Log.Info("Its setup refuses administrator rights: running it as the signed-in person");
+        progress.Report(new DlProgress("Installing", 1, 0, 0));
+        try
+        {
+            // another account's folder is closed to this person, who has a winget of their own
+            var exe = Privileges.OtherSignedInUser() == null ? Exe : "winget.exe";
+            var run = await Task.Run(() => AsPerson(Shell.SystemTool("cmd.exe"), $"/d /s /c \"\"{exe}\" {args}\""));
+            try
+            {
+                // only winget itself is waited for: the app it installs may already be open
+                int? code;
+                while ((code = run.Code()) == null) await Task.Delay(300, CancellationToken.None);
+                return (code.Value, "", false);
+            }
+            finally { run.Close(); }
+        }
+        catch (Exception ex) { Log.Error("Running winget as the signed-in person: " + ex.Message); return r; }
+    }
+
+    static async Task<(int Code, string Text, bool Cancelled)> RunStreamingAsync(string args, IProgress<DlProgress> progress, CancellationToken ct, Action<int>? started = null)
     {
         if (Exe == null) return (-1, "winget is not available on this PC", false);
         var psi = new ProcessStartInfo(Exe, args)
@@ -385,6 +480,7 @@ public static class WingetService
         {
             p = Process.Start(psi);
             if (p == null) return (-1, "Could not start winget", false);
+            started?.Invoke(p.Id);
             using var reg = ct.Register(Stop);
             progress.Report(new DlProgress("Preparing…", 0, 0, 0));
 

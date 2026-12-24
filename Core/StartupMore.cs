@@ -179,6 +179,7 @@ public static class StartupMore
             {
                 Kind = StartupKind.Task, Name = TaskName(name, file), Command = command, FilePath = file, Publisher = StartupApps.PublisherOf(file),
                 Where = signIn ? "Scheduled for when you sign in" : "Scheduled for when Windows starts", ApprovedSub = path, ApprovedName = path, Enabled = (bool)task.Enabled,
+                Saveable = (int)plan.Actions.Count == 1 && CanSave((int)plan.Principal.LogonType),
             };
         }
         return null;
@@ -207,5 +208,38 @@ public static class StartupMore
         dynamic task = folder.GetTask(path);
         task.Enabled = on;
         return (bool)folder.GetTask(path).Enabled == on ? null : "Windows kept the old setting.";
+    }
+
+    // ------------------------------------------------------------------------------------------ removing one and putting it back
+    /// <summary>Signed-in person, group or Windows' own account. A task with a saved password can't be made again without it.</summary>
+    static bool CanSave(int logon) => logon is 3 or 4 or 5;
+
+    internal static bool HasTask(string path)
+    {
+        try { Scheduler().GetFolder("\\").GetTask(path); return true; }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException) { return false; }
+    }
+
+    /// <summary>Everything about a task, as Task Scheduler itself writes it down. Null when it isn't there.</summary>
+    internal static RemovedStartup? CopyTask(string path)
+    {
+        if (IsWindowsTask(path) || !HasTask(path)) return null;
+        dynamic task = Scheduler().GetFolder("\\").GetTask(path);
+        dynamic plan = task.Definition;
+        int logon = plan.Principal.LogonType;
+        if ((int)plan.Actions.Count != 1 || !CanSave(logon) || Entry((object)task) is not { } e) return null;
+        return new RemovedStartup { Command = e.Command, TaskPath = path, TaskXml = (string)task.Xml, TaskRights = (string)task.GetSecurityDescriptor(4), TaskLogon = logon };   // 4 = who may use it
+    }
+
+    internal static void DeleteTask(string path)
+    {
+        if (IsWindowsTask(path)) throw new InvalidOperationException("This one belongs to Windows.");
+        Scheduler().GetFolder("\\").DeleteTask(path, 0);
+    }
+
+    internal static void CreateTask(RemovedStartup r)
+    {
+        // 2 = make a new one, never replace; the account it runs as is part of its text
+        Scheduler().GetFolder("\\").RegisterTask(r.TaskPath, r.TaskXml, 2, null, null, r.TaskLogon, r.TaskRights);
     }
 }

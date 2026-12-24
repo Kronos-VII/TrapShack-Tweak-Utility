@@ -80,7 +80,7 @@ public static partial class Catalog
 
         yield return Mk("extra.location", Category.Debloat, Essential,
             "Turn off location tracking",
-            "Denies location access system-wide and stops the location service.",
+            "Apps can no longer ask Windows where this PC is, and the location service stops.",
             Sometimes,
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\location", "Value", "Deny", RegistryValueKind.String, "Allow"),
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Sensor\\Overrides\\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}", "SensorPermissionState", 0, RegistryValueKind.DWord, 1),

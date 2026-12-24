@@ -47,10 +47,10 @@ public static partial class Catalog
 
         yield return Mk("opt.no-fullscreen-optimizations", Category.Gaming, "Graphics",
             "Turn off fullscreen optimizations",
-            "Can fix stutter in some older fullscreen games. Most games run best with it on.",
+            "Can fix stutter in some older fullscreen games. Leave it off for most games.",
             s => Verdict.Opt(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"System\GameConfigStore", @"GameDVR_FSEBehaviorMode", 2, RegistryValueKind.DWord, 0)),
-            detail: "Can fix stutter in some older fullscreen games. Most games run best with it on. Windows normally shows a fullscreen game as a borderless window, which makes Alt+Tab quick. Try this only if one game stutters.");
+            detail: "Can fix stutter in some older fullscreen games. Leave it off for most games. Windows normally shows a fullscreen game as a borderless window, which makes Alt+Tab quick. Try this only if one game stutters.");
 
         yield return Mk("opt.no-desktop-composition-effects", Category.Gaming, "Graphics",
             "Turn off desktop composition effects",
@@ -99,14 +99,14 @@ public static partial class Catalog
             "Buttons and controls appear without animating.",
             s => Verdict.Rec(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"UserPreferencesMask", 4, 0x02, false, true)),
-            detail: "Buttons and controls appear without animating. This covers buttons, check boxes and lists in ordinary programs.", restart: true);
+            detail: "Buttons and controls appear without animating. This covers buttons, check boxes and lists in ordinary programs.");
 
         yield return Mk("opt.no-minimise-maximise-animations", Category.Performance, "Visual effects",
             "Turn off minimise and maximise animations",
             "Windows open, close and minimise instantly.",
             s => Verdict.Rec(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Control Panel\Desktop\WindowMetrics", @"MinAnimate", @"0", RegistryValueKind.String, @"1")),
-            detail: "Windows open, close and minimise instantly. You see it each time a window shrinks to the taskbar or fills the screen.", restart: true);
+            detail: "Windows open, close and minimise instantly. You see it each time a window shrinks to the taskbar or fills the screen.");
 
         yield return Mk("opt.no-taskbar-animations", Category.Performance, "Visual effects",
             "Turn off taskbar animations",
@@ -127,21 +127,21 @@ public static partial class Catalog
             "Menus appear instantly.",
             s => Verdict.Rec(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"UserPreferencesMask", 0, 0x02, false, true)),
-            detail: "Menus appear instantly. Applies to the classic menus most desktop programs use.", restart: true);
+            detail: "Menus appear instantly. Applies to the classic menus most desktop programs use.");
 
         yield return Mk("opt.no-tooltip-fade-slide", Category.Performance, "Visual effects",
             "Turn off tooltip fade and slide",
             "Tooltips appear instantly.",
             s => Verdict.Rec(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"UserPreferencesMask", 1, 0x08, false, true)),
-            detail: "Tooltips appear instantly. Tooltips are the small explanations beside the pointer.", restart: true);
+            detail: "Tooltips appear instantly. Tooltips are the small explanations beside the pointer.");
 
         yield return Mk("opt.no-fading-menu-items-click", Category.Performance, "Visual effects",
             "Turn off fading menu items after a click",
             "Menus close straight away after you click.",
             s => Verdict.Rec(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"UserPreferencesMask", 1, 0x04, false, true)),
-            detail: "Menus close straight away after you click. Normally the item you picked lingers for a moment.", restart: true);
+            detail: "Menus close straight away after you click. Normally the item you picked lingers for a moment.");
 
         yield return Mk("opt.keep-taskbar-thumbnail-previews-saved", Category.Performance, "Visual effects",
             "Keep taskbar thumbnail previews saved",
@@ -155,14 +155,14 @@ public static partial class Catalog
             "No shadow under the cursor.",
             s => Verdict.Rec(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"UserPreferencesMask", 1, 0x20, false, true)),
-            detail: "No shadow under the cursor. The pointer can look sharper this way on a white page.", restart: true);
+            detail: "No shadow under the cursor. The pointer can look sharper this way on a white page.");
 
         yield return Mk("opt.no-shadows-under-windows", Category.Performance, "Visual effects",
             "Turn off shadows under windows",
             "Windows are drawn without drop shadows.",
             s => Verdict.Rec(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"UserPreferencesMask", 2, 0x04, false, true)),
-            detail: "Windows are drawn without drop shadows. Overlapping windows are harder to tell apart without them.", restart: true);
+            detail: "Windows are drawn without drop shadows. Overlapping windows are harder to tell apart without them.");
 
         yield return Mk("opt.show-icons-instead-thumbnails", Category.Performance, "Visual effects",
             "Show icons instead of thumbnails",
@@ -183,21 +183,21 @@ public static partial class Catalog
             "Windows don't redraw their contents while you move them.",
             s => Verdict.Opt(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"DragFullWindows", @"0", RegistryValueKind.String, @"1")),
-            detail: "Windows don't redraw their contents while you move them. The contents appear again when you let go.", restart: true);
+            detail: "Windows don't redraw their contents while you move them. The contents appear again when you let go.");
 
         yield return Mk("opt.no-drop-down-list-animation", Category.Performance, "Visual effects",
             "Turn off drop-down list animation",
             "Drop-down lists open instantly.",
             s => Verdict.Rec(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"UserPreferencesMask", 0, 0x04, false, true)),
-            detail: "Drop-down lists open instantly. These are the lists that unfold from a box with an arrow.", restart: true);
+            detail: "Drop-down lists open instantly. These are the lists that unfold from a box with an arrow.");
 
         yield return Mk("opt.no-smooth-scrolling-lists", Category.Performance, "Visual effects",
             "Turn off smooth scrolling in lists",
             "Lists jump straight to the new position.",
             s => Verdict.Rec(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Control Panel\Desktop", @"UserPreferencesMask", 0, 0x08, false, true)),
-            detail: "Lists jump straight to the new position. Web pages and most modern apps scroll the way they did.", restart: true);
+            detail: "Lists jump straight to the new position. Web pages and most modern apps scroll the way they did.");
 
         yield return Mk("opt.no-drop-shadows-desktop-icon-labels", Category.Performance, "Visual effects",
             "Turn off drop shadows on desktop icon labels",
@@ -509,19 +509,19 @@ public static partial class Catalog
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"FolderContentsInfoTip", 0, RegistryValueKind.DWord, null)),
             detail: "Hovering a folder no longer shows its size and file count. Adding it up can take a moment for big folders.");
 
-        yield return Mk("cz.full-path-in-title-bar", Category.Customize, "File Explorer",
-            "Show the full path in the title bar",
-            "Explorer windows show the whole folder path, not just the folder's name.",
+        yield return Choice("Folder path in the title bar", "Full path", Mk("cz.full-path-in-title-bar", Category.Customize, "File Explorer",
+            "Folder path in the title bar: Full path",
+            "How Explorer windows name the folder they show.",
             s => Verdict.Rec(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState", @"FullPath", 1, RegistryValueKind.DWord, 0)),
-            detail: "Explorer windows show the whole folder path, not just the folder's name. On Windows 11 you see it on the tab and when you hover the taskbar button.");
+            detail: "The full path is the whole way to a folder, not just its name. On Windows 11 you see it on the tab and when you hover the taskbar button. Windows shows only the name."));
 
-        yield return Mk("cz.folder-name-in-title-bar", Category.Customize, "File Explorer",
-            "Don't show the full path in the title bar",
-            "Explorer windows show only the folder name in the title bar.",
+        yield return Choice("Folder path in the title bar", "Folder name only (default)", Mk("cz.folder-name-in-title-bar", Category.Customize, "File Explorer",
+            "Folder path in the title bar: Folder name only (default)",
+            "How Explorer windows name the folder they show.",
             s => Verdict.Opt(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState", @"FullPath", 0, RegistryValueKind.DWord, 0)),
-            detail: "Explorer windows show only the folder name in the title bar. You still see where you are in the address bar.");
+            detail: "The full path is the whole way to a folder, not just its name. On Windows 11 you see it on the tab and when you hover the taskbar button. Windows shows only the name."));
 
         yield return Mk("cz.show-empty-drives", Category.Customize, "File Explorer",
             "Show empty drives",
@@ -572,19 +572,19 @@ public static partial class Catalog
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 2, RegistryValueKind.DWord, null)),
             detail: "Drives show their names without C:, D: and so on. The letters still work when you type them.");
 
-        yield return Mk("cz.colour-for-encrypted-files", Category.Customize, "File Explorer",
-            "Colour encrypted and compressed files",
-            "File names show in green when encrypted and in blue when compressed.",
+        yield return Choice("Encrypted and compressed files", "In colour", Mk("cz.colour-for-encrypted-files", Category.Customize, "File Explorer",
+            "Encrypted and compressed files: In colour",
+            "The colour of their names in File Explorer.",
             s => Verdict.Rec(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ShowEncryptCompressedColor", 1)),
-            detail: "File names show in green when encrypted and in blue when compressed. The files themselves don't change.");
+            detail: "In colour, encrypted files have green names and compressed ones blue. The files themselves don't change. Windows shows both in the normal colour."));
 
-        yield return Mk("cz.no-colour-for-encrypted-files", Category.Customize, "File Explorer",
-            "Don't colour encrypted or compressed files",
-            "Encrypted (green) and compressed (blue) files use normal colours.",
+        yield return Choice("Encrypted and compressed files", "Normal colour (default)", Mk("cz.no-colour-for-encrypted-files", Category.Customize, "File Explorer",
+            "Encrypted and compressed files: Normal colour (default)",
+            "The colour of their names in File Explorer.",
             s => Verdict.Opt(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ShowEncryptCompressedColor", 0)),
-            detail: "Encrypted (green) and compressed (blue) files use normal colours. The files stay encrypted or compressed as they were.");
+            detail: "In colour, encrypted files have green names and compressed ones blue. The files themselves don't change. Windows shows both in the normal colour."));
 
         yield return Mk("cz.no-pop-up-descriptions", Category.Customize, "File Explorer",
             "Turn off pop-up descriptions",
@@ -789,7 +789,7 @@ public static partial class Catalog
             "The taskbar slides away until you point at the bottom of the screen.",
             s => Verdict.Opt(),
             L(new RegistryBitAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\StuckRects3", @"Settings", 8, 0x01, true, false)),
-            detail: "The taskbar slides away until you point at the bottom of the screen. Gives you a little more room, for example on a laptop screen.", restart: true);
+            detail: "The taskbar slides away until you point at the bottom of the screen. Gives you a little more room, for example on a laptop screen.");
 
         yield return Choice("Taskbar preview delay", "Instant", Mk("cz.taskbar-preview-delay.instant", Category.Customize, "Taskbar & clock",
             "Taskbar preview delay: Instant",
@@ -920,11 +920,11 @@ public static partial class Catalog
 
         yield return Mk("cz.hide-widgets-button", Category.Customize, "Taskbar & clock",
             "Hide the Widgets button",
-            "Removes news, weather and widgets from the taskbar (by policy).",
+            "Removes news, weather and widgets from the taskbar.",
             s => !s.IsWindows11 ? Verdict.No("This setting only exists on Windows 11.") : Verdict.Rec(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Dsh", @"AllowNewsAndInterests", 0, RegistryValueKind.DWord, 1),
               new RegistryAction(RegistryHive.LocalMachine, @"Software\Policies\Microsoft\Dsh", @"AllowNewsAndInterests", 0, RegistryValueKind.DWord, 1)),
-            detail: "Removes news, weather and widgets from the taskbar (by policy). Win+W no longer opens the board either.", restart: true);
+            detail: "Removes news, weather and widgets from the taskbar. Win+W no longer opens the board either.", restart: true);
 
         yield return Mk("cz.hide-news-interests", Category.Customize, "Taskbar & clock",
             "Hide News and Interests",

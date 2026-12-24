@@ -19,7 +19,7 @@ public partial class GearPage : UserControl
     static readonly (string Key, string Title, string Glyph, string Desc)[] Tests =
     {
         ("mouse", "Mouse", "\uE962", "Move it in quick circles on this page to see how often it really reports"),
-        ("keys", "Keyboard", "\uE765", "Press every key once. A key that stays dark isn't coming through"),
+        ("keys", "Keyboard", "\uE765", "Press every key once. A key that doesn't light up isn't coming through"),
         ("pad", "Controller", "\uE7FC", "Move both sticks and press every button"),
         ("screen", "Screen", "monitor", "The screen's true refresh rate, how motion looks, and dead pixels"),
         ("sound", "Sound & mic", "\uE767", "Left and right, and how your microphone sounds to others"),

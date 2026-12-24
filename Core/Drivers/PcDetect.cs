@@ -47,7 +47,7 @@ $dev = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.DeviceID -and $_.Pr
 
     public static PcProfile Read()
     {
-        var r = Shell.PowerShell(Script, 300_000);
+        var r = Shell.AskPowerShell(Script, 300_000);
         var json = r.Output.Trim();
         var start = json.IndexOf('{');
         if (start < 0) throw new InvalidOperationException("Windows didn't return the device list. " + r.Error.Trim());

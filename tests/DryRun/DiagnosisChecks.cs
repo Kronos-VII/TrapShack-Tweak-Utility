@@ -31,8 +31,30 @@ static class DiagnosisChecks
         Is(RepairVerdict.SystemFiles(0, RepairVerdict.ReadSfc(new[] { L(1, "Unable to complete Verify and Repair transaction because some of the files that need to be repaired are in use. A reboot is required to complete this operation."), L(2, "Verify complete") }, t)), true, "files in use");
         Is(RepairVerdict.SystemFiles(0, RepairVerdict.ReadSfc(Array.Empty<string>(), t)), null, "no log must not read as fine");
         foreach (var (code, problem) in new (int, bool?)[] { (0, false), (1, false), (2, false), (3, true), (11, true), (-1, null) }) Is(RepairVerdict.DriveScan(R(code)), problem, "chkdsk code " + code);
-        foreach (var id in new[] { "repair-system", "sfc", "chkdsk", "wu-reset", "net-quick", "audio-restart", "dns-google" })
+        foreach (var id in new[] { "repair-system", "sfc", "chkdsk", "wu-reset", "net-quick", "audio-restart", "dns-google", "component-cleanup", "store-reset", "restart-explorer", "net-test", "xbox-fix", "gaming-services", "battery-report" })
             check(UtilityCatalog.Tools.First(u => u.Id == id).Steps.Any(s => s.Judge != null), $"{id} doesn't check what it achieved");
+        Is(RepairVerdict.OldUpdates(R(unchecked((int)0x800F0806))), true, "old updates while a restart is waiting");
+        Is(RepairVerdict.OldUpdates(R(3010)), false, "old updates, restart to finish");
+        Is(RepairVerdict.OldUpdates(R(0)), null, "old updates removed");
+        // ping in German, and a router that says "unreachable" with code 0
+        check(RepairVerdict.Replies("Antwort von 1.1.1.1: Bytes=32 Zeit=9ms TTL=57\nAntwort von 1.1.1.1: Bytes=32 Zeit=9ms TTL=57") == 2 && RepairVerdict.Replies("Reply from 192.168.1.2: Destination host unreachable.") == 0, "ping answers are counted wrongly");
+        Is(RepairVerdict.InternetReached(4, () => false), false, "all pings answered");
+        Is(RepairVerdict.InternetReached(3, () => true), true, "one ping lost");
+        Is(RepairVerdict.InternetReached(0, () => true), false, "only pings are blocked");
+        Is(RepairVerdict.InternetReached(0, () => false), true, "no internet");
+        Is(RepairVerdict.NameFound(true, () => false), false, "name found");
+        check(RepairVerdict.NameFound(false, () => true) is { Problem: true } dns && dns.Text.Contains("DNS problem") && !RepairVerdict.NameFound(false, () => false).Text.Contains("DNS problem"), "a lost connection is blamed on DNS");
+        Is(RepairVerdict.StoreReset(false), true, "resetting a Store that isn't there");
+        Is(RepairVerdict.StoreReset(true), null, "resetting the Store");
+        Is(RepairVerdict.StoreReset((bool?)null), null, "Windows doesn't say whether the Store is there");
+        Is(RepairVerdict.GamingGone(true), false, "Gaming Services stayed: the next step repairs it");
+        check(RepairVerdict.GamingGone(true)!.Kind == TermKind.Warning, "Gaming Services that stayed is called removed");
+        Is(RepairVerdict.GamingBack(false), true, "Gaming Services isn't back");
+        Is(RepairVerdict.GamingBack(true), false, "Gaming Services is back");
+        Is(RepairVerdict.GamingRunning("Stopped"), true, "Gaming Services doesn't start");
+        Is(RepairVerdict.GamingRunning("Running"), false, "Gaming Services runs");
+        Is(RepairVerdict.GamingRunning((string?)null), false, "a PC without Gaming Services is fine");
+        check(UtilityCatalog.Tools.Where(u => u.OpenAfter != null).All(u => u.OpenOnlyIfNeeded == (u.Id == "gaming-services")), "a page opens at the wrong time");
         check(UtilityCatalog.Tools.Count(u => u.Builtin) == 5 && UtilityCatalog.Tools.Select(u => u.Id).Distinct().Count() == UtilityCatalog.Tools.Length, "the built-in tools don't add up");
 
         // ---- the PC

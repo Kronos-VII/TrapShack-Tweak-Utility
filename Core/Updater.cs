@@ -104,15 +104,7 @@ public static class Updater
         var total = resp.Content.Headers.ContentLength ?? 0;
         await using (var src = await resp.Content.ReadAsStreamAsync())
         await using (var dst = File.Create(file))
-        {
-            var buf = new byte[81920]; long done = 0; int n;
-            while ((n = await src.ReadAsync(buf)) > 0)
-            {
-                await dst.WriteAsync(buf.AsMemory(0, n));
-                done += n;
-                progress.Report((done, total));
-            }
-        }
+            await Downloads.CopyAsync(src, dst, done => progress.Report((done, total)));
         var length = new FileInfo(file).Length;
         if (length < 1_000_000 || (info.Size > 0 && length != info.Size))
         {
@@ -314,5 +306,37 @@ public static class Updater
                     if (File.Exists(f)) File.Delete(f);
         }
         catch { /* still in use: cleared at the next start */ }
+        try
+        {
+            using var me = System.Diagnostics.Process.GetCurrentProcess();
+            var mine = me.Modules.Cast<System.Diagnostics.ProcessModule>().Select(m => m.FileName).FirstOrDefault(f => Path.GetFileName(f).Equals("wpfgfx_cor3.dll", StringComparison.OrdinalIgnoreCase));
+            if (RemoveOldCopies(Path.GetDirectoryName(mine), DateTime.UtcNow.AddDays(-1)) is var n and > 0) Log.Quiet($"Removed what {n} earlier version(s) of TrapShack left in the Temp folder");
+        }
+        catch (Exception ex) { Log.Quiet("Earlier versions' files: " + ex.Message); }
+    }
+
+    /// <summary>
+    /// Every version unpacks a few of its files into a folder of its own, Temp\.net\(its name)\(a code), and nothing ever
+    /// removes the ones of earlier versions. Only folders beside the one in use are looked at. A copy that is running
+    /// can't be renamed, so it stays whole.
+    /// </summary>
+    internal static int RemoveOldCopies(string? inUse, DateTime olderThan)
+    {
+        if (inUse == null || Directory.GetParent(inUse) is not { Exists: true, Parent.Name: ".net" } all) return 0;   // not the one-file app
+        var gone = 0;
+        foreach (var d in all.GetDirectories())
+        {
+            if (d.FullName.Equals(Path.GetFullPath(inUse), StringComparison.OrdinalIgnoreCase) || d.LastWriteTimeUtc > olderThan
+                || (d.Attributes & FileAttributes.ReparsePoint) != 0) continue;
+            try
+            {
+                var aside = d.Name.EndsWith(".old") ? d.FullName : d.FullName + ".old";
+                if (aside != d.FullName) Directory.Move(d.FullName, aside);
+                Directory.Delete(aside, true);
+                gone++;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }   // another copy is using it
+        }
+        return gone;
     }
 }

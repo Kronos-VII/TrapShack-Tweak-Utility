@@ -10,20 +10,20 @@ public static partial class Catalog
     {
         yield return Mk("opt.gpu-priority-games", Category.Gaming, "Graphics",
             "GPU priority for games",
-            "Sets the GPU priority Windows gives games to 8. Off is 2.",
+            "Makes sure games have GPU priority 8, the value Windows ships with.",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "GPU Priority", 8, RegistryValueKind.DWord, 2)),
-            detail: "Gives games a higher GPU scheduling priority: 8 when on, 2 when off. Some PCs already have 8 from Windows, so this can be on from the start. Restore puts your previous value back.");
+            L(new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\Windows NT\\CurrentVersion\\Multimedia\\SystemProfile\\Tasks\\Games", "GPU Priority", 8, RegistryValueKind.DWord, 8)),
+            detail: "Windows itself gives games GPU priority 8, so this is usually on from the start. It puts 8 back when another program changed it. Microsoft's own documentation says Windows doesn't use this value yet, so don't expect a difference. Restore puts your previous value back.");
 
         yield return Mk("opt.no-advertising-id", Category.Privacy, "Privacy & security",
             "Turn off the advertising ID",
-            "Stops apps using a unique advertising ID to personalize ads.",
+            "Apps no longer get an ID of yours to pick ads with.",
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\AdvertisingInfo", "Enabled", 0, RegistryValueKind.DWord, 1),
               new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\CPSS\\Store\\AdvertisingInfo", "Value", 0, RegistryValueKind.DWord, 1),
               new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Windows\\AdvertisingInfo", "DisabledByGroupPolicy", 1, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\AdvertisingInfo", "DisabledByGroupPolicy", 1, RegistryValueKind.DWord, null)),
-            detail: "Stops apps using a unique advertising ID to personalize ads. Restore puts your previous values back.");
+            detail: "Apps no longer get an ID of yours to pick ads with. Restore puts your previous values back.");
 
         yield return Mk("opt.no-personal-typing-dictionary", Category.Privacy, "Speech & inking",
             "Stop the personal typing dictionary",
@@ -80,6 +80,6 @@ public static partial class Catalog
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "ExcludeWUDriversInQualityUpdate", 1, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "ExcludeWUDriversInQualityUpdate", 1, RegistryValueKind.DWord, null)),
-            detail: "Applies the \"Do not include drivers with Windows Updates\" policy. Install graphics and other drivers from the maker's own site or Install apps instead. Restore removes the policy.");
+            detail: "Applies the \"Do not include drivers with Windows Updates\" policy. Install graphics and other drivers from the maker's own site or with the Drivers page instead. Restore removes the policy.");
     }
 }

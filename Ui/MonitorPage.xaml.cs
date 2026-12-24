@@ -128,7 +128,7 @@ public partial class MonitorPage : UserControl
 
     public void Init(SystemInfo sys)
     {
-        _cpu = string.IsNullOrWhiteSpace(sys.Cpu) ? "Processor" : sys.Cpu;
+        _cpu = string.IsNullOrWhiteSpace(sys.Cpu) ? "Processor" : MainWindow.ShortPart(sys.Cpu);
         _gpus = sys.Gpus.ToList();
         if (sys.RamGb > 0) _ram = $"{sys.RamGb:0.#} GB usable";
     }

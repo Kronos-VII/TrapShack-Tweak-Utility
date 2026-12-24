@@ -33,6 +33,7 @@ public partial class MainWindow
         foreach (var list in new[] { "Safe", "Advanced" }) yield return ("debloat:" + list, "Debloat - " + list);
         foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimize - " + PageDefs.Get(key).Title);
         yield return ("winapps", "Debloat apps");
+        yield return ("winapps:ticked", "Debloat apps - Ticked");
         yield return ("winapps:removed", "Debloat apps - Removed");
         yield return ("apps", "Apps");
         yield return ("apps:list", "Apps - All apps");
@@ -113,6 +114,7 @@ public partial class MainWindow
         }
         if (key == "health:history") { SelectNav("health"); HealthPanel.ShowExample("history"); return; }
         if (key == "drivers:saved") { SelectNav("drivers"); DriversPanel.ShowExample(); return; }
+        if (key == "winapps:ticked") { SelectNav("winapps"); DebloatAppsPanel.ShowTickedExample(); return; }
         if (key == "winapps:removed") { SelectNav("winapps"); DebloatAppsPanel.ShowRemovedExample(); return; }
         if (key == "restore:backups") { SelectNav("restore"); RestorePanel.ShowBackupsExample(); return; }
         if (key == "health") { SelectNav("health"); HealthPanel.ShowExample("now"); return; }
@@ -133,6 +135,33 @@ public partial class MainWindow
         if (key == "temps" && !CheckMotion) MonitorPanel.ShowExample();
         if (key == "search") SearchAllBox.Text = "power";   // shows that search finds settings across every page
     }
+
+    /// <summary>The Quick actions menu and the details of three settings, for the pictures. Nothing is pressed.</summary>
+    internal IEnumerable<(string Name, FrameworkElement Panel)> CheckPanels()
+    {
+        UpdateQuickCounts();
+        var menu = (FrameworkElement)QuickPop.Child;
+        QuickPop.Child = null;
+        _checkMenu = menu;
+        yield return ("quick actions", menu);
+        var i = 0;
+        foreach (var v in _vms.Where(v => v.PageKey == _cat && !v.T.OneShot).OrderByDescending(v => v.T.Actions.Count).Take(1)
+                     .Concat(_vms.Where(v => v.PageKey == _cat && v.T.RestartRequired).Take(1)).Concat(_vms.Where(v => v.PageKey == _cat && v.HasNote).Take(1)))
+            yield return ($"details {++i}", new System.Windows.Controls.ContentPresenter { Content = v, ContentTemplate = (DataTemplate)FindResource("InfoPopupBody") });
+    }
+
+    /// <summary>Every heading and row of the open category, in the order they show, to read through.</summary>
+    internal IEnumerable<string> CheckOutline()
+    {
+        foreach (var g in CategoryGroups(_page!, _rail.First(r => r.Key == _cat)))
+        {
+            yield return $"  [{g.Title}] {g.Count}";
+            foreach (var r in g.Rows) yield return "     " + (r is ChoiceVM c ? "{" + c.Title + "}" : ((TweakVM)r).T.Title);
+        }
+    }
+
+    FrameworkElement? _checkMenu;
+    internal void CheckPanelsDone() => QuickPop.Child = _checkMenu;
 
     /// <summary>Shows one of the parts that float over a page, with example text, for the pictures. Nothing is run.</summary>
     internal void CheckFloat(string? part)
@@ -158,6 +187,7 @@ public partial class MainWindow
                 AppsPanel.PickBar.Visibility = Visibility.Visible; AppsPanel.PickText.Text = "3 apps ticked";
                 AppsPanel.PickSub.Text = "EA app, Ubisoft Connect, Rockstar Games Launcher"; AppsPanel.InstallBtn.Content = "Install 3"; break;
             case "loading": StartupPanel.Loading.Visibility = Visibility.Visible; StartupPanel.Tiles.ItemsSource = null; break;
+            case "removed": StartupPanel.ShowRemovedExample(); break;
             case "drivers": DriversPanel.ShowExample(); break;
             case "scanning": DriversPanel.ShowScanExample(true); break;
             case "splash": SetSplash("Reading what is already applied", 0.7); Splash.Visibility = Visibility.Visible; break;

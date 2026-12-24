@@ -13,6 +13,10 @@ public abstract class TweakAction
 {
     public abstract string Describe();
     public virtual bool IsApplicable() => true;
+    /// <summary>Whether a saved original can still be put back, also when this part no longer counts on this PC.</summary>
+    public virtual bool CanPutBack() => IsApplicable();
+    /// <summary>True while Windows doesn't say whether this part exists, so "not here" can't be believed.</summary>
+    public virtual bool Unknown => false;
     /// <summary>False only for changes inside the signed-in account, which Windows allows without administrator rights.</summary>
     public virtual bool NeedsAdmin => true;
     public abstract bool IsApplied();
@@ -80,6 +84,7 @@ public sealed class RegistryAction : TweakAction
     public RegistryValueKind Kind => _kind;
     public override bool NeedsAdmin => _hive != RegistryHive.CurrentUser;
     public override bool IsApplicable() => _applicable?.Invoke() ?? true;
+    public override bool CanPutBack() => true;
 
     string HiveName => RegText.Hive(_hive);
 
@@ -426,6 +431,8 @@ public sealed class ServiceAction : TweakAction
 
     public override bool IsApplicable() => RegUtil.KeyExists(RegistryHive.LocalMachine, KeyPath) && (_applicable?.Invoke() ?? true);
 
+    public override bool CanPutBack() => RegUtil.KeyExists(RegistryHive.LocalMachine, KeyPath);
+
     /// <summary>Current startup mode in the vocabulary sc.exe understands.</summary>
     string? CurrentMode()
     {
@@ -499,6 +506,8 @@ public sealed class ScheduledTaskAction : TweakAction
 
     public override bool IsApplicable() => Caches.TasksValid && Caches.TaskState(_fullPath) != null;
 
+    public override bool Unknown => !Caches.TasksValid;
+
     public override bool IsApplied() => string.Equals(Caches.TaskState(_fullPath), "Disabled", StringComparison.OrdinalIgnoreCase);
 
     public override string? Capture() => Caches.TaskState(_fullPath);
@@ -546,20 +555,48 @@ public sealed class AppxAction : TweakAction
     public override void Apply()
     {
         var here = _patterns.Where(p => Caches.AppxMatchesAny(new[] { p })).ToList();
-        var sb = new StringBuilder();
-        foreach (var p in _patterns)
-        {
-            var q = p.Replace("'", "''");
-            sb.AppendLine($"Get-AppxPackage -AllUsers -Name '{q}' | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue");
-            sb.AppendLine($"Get-AppxProvisionedPackage -Online | Where-Object {{ $_.DisplayName -like '{q}' }} | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null");
-        }
-        var r = Shell.PowerShell(sb.ToString(), 900_000);
+        var r = Shell.PowerShell(Script(_patterns, Caches.MayBeProvisioned(_patterns)), 900_000);
         if (r.ExitCode != 0) Log.Error("App removal reported: " + (r.Error + r.Output).Trim());
         Caches.RefreshAppx();
         if (Caches.AppxValid && Caches.AppxMatchesAny(_patterns))
-            throw new InvalidOperationException("Windows kept this app. It may be open, or protected on this version of Windows. Close it and try again.");
+        {
+            Log.Error($"Still there after removing it ({string.Join(", ", _patterns)}): {(r.Output + r.Error).Trim()}");
+            throw new InvalidOperationException(WhyKept(r.Output + r.Error));
+        }
         RemovedApps.Note(here);   // so Debloat apps can offer them back
     }
+
+    /// <summary>
+    /// First off the list for new accounts (afterwards Windows can't find it there any more), then off every account. What is still there afterwards gets a second try the way Microsoft describes it for apps that
+    /// come as a bundle, and a last one for this account only. Windows' reason is printed when it still says no.
+    /// </summary>
+    /// <param name="provisioned">False when Windows wouldn't install any of these for a new account: asking takes seconds.</param>
+    internal static string Script(IEnumerable<string> patterns, bool provisioned)
+    {
+        var names = string.Join(",", patterns.Select(p => "'" + p.Replace("'", "''") + "'"));
+        return $$"""
+            $names = @({{names}})
+            {{(provisioned ? "$new = @(Get-AppxProvisionedPackage -Online)" : "$new = @()")}}
+            foreach ($n in $names) {
+              $Error.Clear()
+              $new | Where-Object { $_.DisplayName -like $n } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null
+              Get-AppxPackage -AllUsers -Name $n | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
+              if (Get-AppxPackage -AllUsers -Name $n) { Get-AppxPackage -AllUsers -Name $n -PackageTypeFilter Bundle | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue }
+              if (Get-AppxPackage -Name $n) { Get-AppxPackage -Name $n | Remove-AppxPackage -ErrorAction SilentlyContinue }
+              if (Get-AppxPackage -AllUsers -Name $n) { foreach ($e in $Error) { 'WHY ' + $e.Exception.Message } }
+            }
+            exit 0
+            """;
+    }
+
+    /// <summary>What to tell about an app Windows kept, from the error it gave.</summary>
+    internal static string WhyKept(string said) =>
+        said.Contains("0x80070032", StringComparison.OrdinalIgnoreCase)
+            ? "This app is a part of this version of Windows, so Windows doesn't let it be removed."
+        : said.Contains("0x80073D02", StringComparison.OrdinalIgnoreCase) ? "The app is open. Close it and try again."
+        : said.Contains("0x80073CF3", StringComparison.OrdinalIgnoreCase) || said.Contains("0x80073D19", StringComparison.OrdinalIgnoreCase)
+            ? "Another app or account still uses it. Restart the PC and try again."
+        : "Windows kept this app. It may be open, or protected on this version of Windows. Close it and try again.";
 
     /// <summary>
     /// Removed Store apps can only come back through the Microsoft Store; the engine tells the user so

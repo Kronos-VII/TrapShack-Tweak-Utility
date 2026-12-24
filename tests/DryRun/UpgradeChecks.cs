@@ -25,6 +25,56 @@ static class UpgradeChecks
         check(StartupMore.Sources("Plain name", "A.B_1_x64__p").Any() == false, "a plain name needs no looking up");
         check(StartupApps.IsGone(@"""C:\no such folder\x.exe"" -a") && !StartupApps.IsGone("notepad.exe") && !StartupApps.IsGone(Environment.SystemDirectory + @"\notepad.exe /x") && !StartupApps.IsGone(@"\\server\x.exe"), "a program that is gone");
 
+        // a shortcut in the Startup folder: which program it starts, also when that program is gone
+        var made = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TrapShackDryRun " + Guid.NewGuid().ToString("N"));
+        System.IO.Directory.CreateDirectory(made);
+        try
+        {
+            string Link(string name, string target)
+            {
+                var file = System.IO.Path.Combine(made, name + ".lnk");
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("WScript.Shell")!)!;
+                dynamic link = shell.CreateShortcut(file);
+                link.TargetPath = target;
+                link.Save();
+                return file;
+            }
+            var notepad = System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe");
+            check(string.Equals(ShortcutTarget.Of(Link("here", notepad)), notepad, StringComparison.OrdinalIgnoreCase), "a shortcut's program isn't read");
+            check(ShortcutTarget.Of(Link("gone", @"C:\no such folder\old.exe")) == @"C:\no such folder\old.exe", "a shortcut to a program that is gone isn't read");
+            check(System.Threading.Tasks.Task.Run(() => ShortcutTarget.Of(System.IO.Path.Combine(made, "here.lnk"))).Result != null, "a shortcut isn't read in the background");
+            System.IO.File.WriteAllText(System.IO.Path.Combine(made, "broken.lnk"), "not a shortcut");
+            check(ShortcutTarget.Of(System.IO.Path.Combine(made, "broken.lnk")) == null && ShortcutTarget.Of(notepad) == null, "something that isn't a shortcut was read as one");
+        }
+        finally { System.IO.Directory.Delete(made, true); }
+
+        // removing a leftover entry and putting it back, on a pretend key of our own
+        const string own = @"Software\TrapShackDryRun\Leftover", ownRun = own + @"\Run", ownFlags = own + @"\Approved";
+        try
+        {
+            StartupEntry Pretend(string command, bool leftover = true) => new() { Name = "Old thing", Command = command, ApprovedName = "Old", ApprovedSub = ownFlags, RunKey = ownRun, Saveable = true, Leftover = leftover };
+            object? Get(string key) { using var k = Registry.CurrentUser.OpenSubKey(key); return k?.GetValue("Old", null, RegistryValueOptions.DoNotExpandEnvironmentNames); }
+            const string gone = @"""%SystemDrive%\no such folder\old.exe"" -tray";
+            var flag = new byte[] { 3, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8 };
+            using (var k = Registry.CurrentUser.CreateSubKey(ownRun)) k.SetValue("Old", gone, RegistryValueKind.ExpandString);
+            using (var k = Registry.CurrentUser.CreateSubKey(ownFlags)) k.SetValue("Old", flag, RegistryValueKind.Binary);
+            check(StartupRemoval.Remove(Pretend(gone, false)) != null && Get(ownRun) != null, "an entry that isn't a leftover was removed");
+            check(StartupRemoval.Remove(Pretend(gone)) == null && Get(ownRun) == null && Get(ownFlags) == null, "removing a leftover entry");
+            var saved = StartupRemoval.All().Single(r => r.Name == "Old thing");
+            using (var k = Registry.CurrentUser.CreateSubKey(ownRun)) k.SetValue("Old", "newer.exe");
+            check(StartupRemoval.PutBack(saved) != null && (string?)Get(ownRun) == "newer.exe" && StartupRemoval.All().Count == 1, "putting back wrote over a newer entry");
+            using (var k = Registry.CurrentUser.CreateSubKey(ownRun)) k.DeleteValue("Old");
+            check(StartupRemoval.PutBack(saved) == null && StartupRemoval.All().Count == 0, "putting it back");
+            using (var k = Registry.CurrentUser.OpenSubKey(ownRun)) check((string?)Get(ownRun) == gone && k!.GetValueKind("Old") == RegistryValueKind.ExpandString, "the entry came back different");
+            check(Get(ownFlags) is byte[] now && now.SequenceEqual(flag), "its on/off switch came back different");
+            check(StartupRemoval.PutBack(saved) != null, "one entry was put back twice");
+            // the program came back in the meantime
+            using (var k = Registry.CurrentUser.CreateSubKey(ownRun)) k.SetValue("Old", Environment.SystemDirectory + @"\notepad.exe");
+            check(StartupRemoval.Remove(Pretend(gone)) != null && Get(ownRun) != null, "an entry whose program exists was removed");
+        }
+        finally { Registry.CurrentUser.DeleteSubKeyTree(own, false); try { Registry.CurrentUser.DeleteSubKey(@"Software\TrapShackDryRun", false); } catch { } }
+        check(StartupMore.CopyTask(@"\Microsoft\Windows\Defrag\ScheduledDefrag") == null, "Windows' own task could be removed");
+
         // the switch itself, on a pretend app of our own
         const string pretend = @"Software\TrapShackDryRun\PretendStartup";
         try

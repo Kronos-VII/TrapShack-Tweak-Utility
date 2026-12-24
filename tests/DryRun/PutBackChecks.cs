@@ -28,6 +28,15 @@ static class PutBackChecks
         check(SavedDrivers.Find(Inf, "second", new[] { Dev("first", @"PCI\VEN_10EC&DEV_8125"), Dev("second", @"PCI\VEN_10EC&DEV_8125") })?.Device.InstanceId == "second", "of two the same, the one it was saved from");
         check(SavedDrivers.SameVersion("1.2.3", "1.2.3.0") && !SavedDrivers.SameVersion("", "") && !SavedDrivers.SameVersion("1.2.3", "1.2.4"), "comparing versions");
 
+        // two rounds before one restart: both are checked after it; what is from before the last restart isn't, and a device counts once
+        DriverOffer Offer(string id, string to) => new() { Id = id, DeviceName = id, NewVersion = to };
+        InstallHistory.Save(new[] { Offer("lan", "1.0"), Offer("audio", "2.0") });
+        InstallHistory.Save(new[] { Offer("gpu", "3.0"), Offer("LAN", "1.1") });
+        var kept = InstallHistory.Load();
+        check(string.Join(" ", kept.Select(e => e.Id + e.To)) == "gpu3.0 LAN1.1 audio2.0", "installed in two rounds, remembered: " + string.Join(" ", kept.Select(e => e.Id + e.To)));
+        check(InstallHistory.Joined(new() { kept[0] }, new() { kept[2] with { When = DateTime.Now.AddDays(-9) } }, DateTime.Now.AddDays(-1)).Count == 1, "a driver from before the last restart is still waited for");
+        InstallHistory.Clear();
+
         // the copies on disk: a described one, one from before that existed, a repeat and a broken one
         var folder = Path.Combine(Log.Dir, "Drivers", "Backups");
         void Copy(string day, string oem, string inf) { var d = Path.Combine(folder, day, oem); Directory.CreateDirectory(d); File.WriteAllText(Path.Combine(d, "driver.inf"), inf); }
@@ -185,6 +194,9 @@ static class PutBackChecks
             // going back many times never pushes out the backups made before settings
             for (var i = 0; i < 24; i++) { var f = System.IO.Path.Combine(RegBackup.Folder, $"2026-02-{i + 1:00} 10-00-00 before going back.reg"); File.WriteAllText(f, "x"); made.Add(f); }
             made.Add(RegBackup.CreateBefore(old));
+            // two in the same second: both stay
+            string one = RegBackup.CreateBefore(old), two = RegBackup.CreateBefore(old); made.Add(one); made.Add(two);
+            check(one != two && File.Exists(one) && File.Exists(two), "a second backup in the same second replaced the first");
             check(File.Exists(old) && RegBackup.List().Count(b => b.Name.EndsWith("before going back")) == 20, "the older backup is still there after pruning");
             var odd = System.IO.Path.Combine(RegBackup.Folder, "odd.reg"); File.WriteAllText(odd, "[HKEY_NOWHERE\\x]\r\n\"a\"=\"b\"\r\n"); made.Add(odd);
             var refused = false; try { RegBackup.CreateBefore(odd); } catch (NotSupportedException) { refused = true; }

@@ -129,7 +129,7 @@ public sealed class ChoiceVM : Notify
         get
         {
             var def = Options.FirstOrDefault(o => o.IsDefault)?.Label;
-            return $"{Options.Count} choices" + (def != null ? $", Windows default: {def.Replace(" (default)", "")}" : "");
+            return $"{Options.Count} choices" + (def is not (null or "Default" or "Windows default") ? $", Windows default: {def.Replace(" (default)", "")}" : "");
         }
     }
 

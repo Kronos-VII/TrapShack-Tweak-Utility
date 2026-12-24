@@ -68,10 +68,15 @@ public partial class AppsPage
         watch.Tick += (_, _) => { if (dock.CancelRequested) cts.Cancel(); };
         watch.Start();
         var results = new List<WingetService.Removal>();
+        var plain = queue.Count > 1 ? "Stop starts no more of them" : "Uninstalling";
+        var heard = new Progress<DlProgress>(p =>
+        {
+            if (_removing && p.Phase is (WingetService.OwnWindowOpen or "Uninstalling")) dock.SetStepProgress(0.4, p.Phase == WingetService.OwnWindowOpen ? "Its own window is open. Follow the steps there" : plain);
+        });
         try
         {
             results = await WingetService.UninstallAllAsync(queue.Select(a => a.Def).ToList(), cts.Token,
-                i => { dock.StartStep(i, queue[i].Name); dock.SetStepProgress(0.4, queue.Count > 1 ? "Stop starts no more of them" : "Uninstalling"); queue[i].Phase = "Uninstalling…"; },
+                i => { dock.StartStep(i, queue[i].Name); dock.SetStepProgress(0.4, plain); queue[i].Phase = "Uninstalling…"; },
                 (i, r) =>
                 {
                     var a = queue[i];
@@ -79,7 +84,7 @@ public partial class AppsPage
                     a.Failed = !r.Ok; a.Phase = r.Ok ? "" : "Couldn't uninstall it";
                     if (r.Ok) a.Installed = false;
                     dock.EndStep(i);
-                });
+                }, progress: heard);
         }
         catch (Exception ex) { Log.Error("Uninstall run failed: " + ex); }
         finally

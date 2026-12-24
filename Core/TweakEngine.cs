@@ -49,6 +49,7 @@ public sealed class TweakEngine
     public void Apply(Tweak t, Action<int>? onStep = null)
     {
         Log.Info($"Apply {t.Id}");
+        AskAgain(t);
         var actions = ApplicableActions(t);
         if (actions.Count == 0) throw new TweakException("This doesn't apply to your PC, so nothing was changed.");
         RequireAdmin(actions.Select(x => x.Action));
@@ -175,7 +176,14 @@ public sealed class TweakEngine
     public string? Revert(Tweak t, Action<int>? onStep = null)
     {
         Log.Info($"Revert {t.Id}");
-        var actions = ApplicableActions(t);
+        AskAgain(t);
+        // Also the parts that were changed back when they counted here and no longer do (a feature or a Windows version
+        // that came or went since): what was saved for them is put back as well.
+        bool Saved(int i) => State.Get(Key(t, i)) is { } s && s != AlreadySet;
+        var actions = t.Actions.Select((a, i) => (Action: a, Index: i))
+            .Where(x => x.Action.IsApplicable() || (Saved(x.Index) && x.Action.CanPutBack())).ToList();
+        // and the ones Windows won't tell about right now keep their backup for another try
+        var unknown = Enumerable.Range(0, t.Actions.Count).Where(i => t.Actions[i].Unknown && Saved(i)).ToList();
         RequireAdmin(actions.Select(x => x.Action));
 
         // Applying records every part. With records for some parts only, the others were never TrapShack's: they were added
@@ -208,6 +216,10 @@ public sealed class TweakEngine
             }
         }
 
+        if (unknown.Count > 0)
+            throw new TweakException("Windows' list of scheduled tasks couldn't be read, so " + (unknown.Count == 1 ? "one task" : $"{unknown.Count} tasks") +
+                " couldn't be put back yet. The backup is kept, so restart the PC and switch it off again." + (errors.Count > 0 ? " " + errors[0] : ""));
+
         if (errors.Count > 0)
             throw new TweakException(errors.Count == actions.Count
                 ? errors[0]
@@ -215,9 +227,17 @@ public sealed class TweakEngine
 
         State.RemovePrefix(t.Id + "/");
         if (t.StoreRestore) return "These apps were removed from Windows itself. To get them back, reinstall them from the Microsoft Store.";
+        if (restored > 0 && actions.All(x => x.Action is RegistryAction r && r.IsApplied() && r.CurrentIsDefault(out _)))
+            return "It is back to Windows' own value. That is the same as this setting, so it still shows as on.";
         if (restored == 0 && leftAlone > 0)
             return "This was already set before TrapShack (or by another switch that shares it), so it was left as it is. Switch it off once more to set Windows' default.";
         return null;
+    }
+
+    /// <summary>When Windows didn't say earlier which scheduled tasks there are, it is asked once more before anything is decided on that.</summary>
+    static void AskAgain(Tweak t)
+    {
+        if (Shell.DryRunner == null && t.Actions.Any(a => a.Unknown)) Caches.RefreshTasks();
     }
 
     static void RequireAdmin(IEnumerable<TweakAction> actions)

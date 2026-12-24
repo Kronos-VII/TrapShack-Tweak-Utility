@@ -101,13 +101,13 @@
                             <TextBlock Text="{Binding Label}" FontSize="13.5" FontWeight="SemiBold"/>
                         </StackPanel>
                     </Border>
-                    <ToggleButton x:Name="InfoBtn" Grid.Column="3" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="{Binding Title, StringFormat='Details for {0}'}" Margin="0,0,22,0" VerticalAlignment="Center"/>
+                    <ToggleButton x:Name="InfoBtn" Grid.Column="3" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="{Binding Title, StringFormat='Details for {0}'}" Margin="0,0,10,0" VerticalAlignment="Center"/>
                     <Popup Grid.Column="3" IsOpen="{Binding IsChecked, ElementName=InfoBtn, Mode=TwoWay}" PlacementTarget="{Binding ElementName=InfoBtn}"
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4">
                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource InfoPopupBody}"/>
                     </Popup>
-                    <Grid Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="48" Margin="0,0,18,0">
-                        <ToggleButton Style="{StaticResource Switch}" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title}"
+                    <Grid Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="64" Margin="0,0,18,0">
+                        <ToggleButton Style="{StaticResource Switch}" HorizontalAlignment="Right" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title}"
                                       ToolTip="{Binding StateTip, Mode=OneWay}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding IsSwitch, Converter={StaticResource B2V}}" Click="OnSwitchClick"/>
                         <Button Style="{StaticResource MiniButton}" Content="Run" MinWidth="64" MinHeight="30" FontSize="14" IsEnabled="{Binding CanToggle}"
                                 Visibility="{Binding IsOneShot, Converter={StaticResource B2V}}" Click="OnRunNowClick"/>
@@ -144,7 +144,7 @@
             </GroupStyle.ContainerStyle>
             <GroupStyle.HeaderTemplate>
                 <DataTemplate>
-                    <TextBlock Text="{Binding Name}" FontSize="18" FontWeight="Bold" Margin="4,10,0,8"/>
+                    <HeaderedContentControl Style="{StaticResource PartHead}" Header="{Binding Name}" Margin="4,10,0,8"/>
                 </DataTemplate>
             </GroupStyle.HeaderTemplate>
         </GroupStyle>
@@ -402,8 +402,15 @@
                     <StackPanel x:Name="SetProfiles" Visibility="Collapsed">
                     <Border Style="{StaticResource GlassCard}" Padding="24,20">
                         <StackPanel>
-                            <TextBlock Text="Save your settings" Style="{StaticResource CardTitle}"/>
-                            <TextBlock x:Name="ProfileHolds" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                            <DockPanel>
+                                <Border Style="{StaticResource RowIcon}" Width="54" Height="54" Margin="0,0,22,0">
+                                    <ui:SectionIcon Glyph="&#xE896;" Width="32" Height="32" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Save your settings" Style="{StaticResource CardTitle}"/>
+                                    <TextBlock x:Name="ProfileHolds" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </DockPanel>
                             <Grid Margin="0,14,0,0">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,12,0">
@@ -419,15 +426,18 @@
                             <TextBlock x:Name="ProfileSaved" FontSize="15" Foreground="{DynamicResource TextBrush}" Margin="2,10,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
                         </StackPanel>
                     </Border>
-                    <Border Style="{StaticResource GlassCard}" Padding="24,20" Margin="0,10,0,0">
+                    <Border Style="{StaticResource GlassCard}" Padding="24,20" Margin="0,14,0,0">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,16,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource RowIcon}" Width="54" Height="54" Margin="0,0,22,0">
+                                <ui:SectionIcon Glyph="&#xE8B7;" Width="32" Height="32" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock Text="Load a profile" Style="{StaticResource CardTitle}"/>
                                 <TextBlock x:Name="ProfileStatus" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"
                                            Text="You see everything in the file first, and choose what to turn on."/>
                             </StackPanel>
-                            <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Choose a file" Height="40" Padding="18,0" VerticalAlignment="Center" Click="OnImportProfile"/>
+                            <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="Choose a file" Height="40" Padding="18,0" VerticalAlignment="Center" Click="OnImportProfile"/>
                         </Grid>
                     </Border>
 
@@ -475,24 +485,30 @@
                     <StackPanel x:Name="SetSafety" Visibility="Collapsed">
                     <Border Style="{StaticResource GlassCard}" Padding="24,20">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,20,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource RowIcon}" Width="54" Height="54" Margin="0,0,22,0">
+                                <ui:SectionIcon Glyph="&#xE81C;" Width="32" Height="32" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
                                 <TextBlock Text="Restore point question" Style="{StaticResource CardTitle}"/>
                                 <TextBlock x:Name="RpSettingNote" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <Button Grid.Column="1" Style="{StaticResource GhostButton}" Content="Ask me again" VerticalAlignment="Center"
+                            <Button Grid.Column="2" Style="{StaticResource GhostButton}" Content="Ask me again" VerticalAlignment="Center"
                                     Click="OnAskRestorePointAgain"/>
                         </Grid>
                     </Border>
                     <Border Style="{StaticResource GlassCard}" Padding="24,20" Margin="0,14,0,0">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <StackPanel Margin="0,0,20,0">
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource RowIcon}" Width="54" Height="54" Margin="0,0,22,0">
+                                <ui:SectionIcon Glyph="&#xE9CA;" Width="32" Height="32" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
                                 <TextBlock Text="Too hot warning" Style="{StaticResource CardTitle}"/>
                                 <TextBlock Text="One quiet Windows notification when your processor or graphics card stays too hot for three minutes. Only while TrapShack is open, and never twice within an hour."
                                            FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextWrapping="Wrap"/>
                             </StackPanel>
-                            <ToggleButton AutomationProperties.Name="Too hot warning" x:Name="HeatCheck" Grid.Column="1" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                            <ToggleButton AutomationProperties.Name="Too hot warning" x:Name="HeatCheck" Grid.Column="2" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                           Checked="OnHeatToggled" Unchecked="OnHeatToggled"/>
                         </Grid>
                     </Border>
@@ -1199,7 +1215,7 @@
 
             <!-- ============ QUICK ACTIONS MENU (one menu, shared by every page that has the button) ============ -->
             <Popup x:Name="QuickPop" Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="6">
-                <Border Background="{DynamicResource PopupFillBrush}" BorderBrush="{DynamicResource PopupEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="8" Width="340">
+                <Border Background="{DynamicResource PopupFillBrush}" BorderBrush="{DynamicResource PopupEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="8" Width="420">
                     <StackPanel>
                         <TextBlock x:Name="QuickScope" Text="Quick actions" Style="{StaticResource Eyebrow}" Margin="12,8,0,8"/>
 
@@ -1207,11 +1223,11 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0">
-                                    <TextBlock Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <ui:SectionIcon Glyph="tick" Width="17" Height="17" Foreground="{DynamicResource AccentHotBrush}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Apply recommended" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                                    <TextBlock x:Name="QuickApplySub" Text="Turn on the settings picked for this PC" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
+                                    <TextBlock x:Name="QuickApplySub" Text="Turn on the settings picked for this PC" TextWrapping="Wrap" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
                                 </StackPanel>
                                 <Border Grid.Column="2" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
                                     <TextBlock x:Name="QuickApplyCount" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
@@ -1223,11 +1239,11 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource Ink_FF1D1D24}" Margin="0,0,12,0">
-                                    <TextBlock Text="&#xE7A7;" FontFamily="{StaticResource IconFont}" FontSize="18" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <ui:SectionIcon Glyph="undo" Width="18" Height="18" Foreground="{DynamicResource MutedBrush}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock Text="Restore Windows defaults" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
-                                    <TextBlock x:Name="QuickResetSub" Text="Put the changed settings back" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
+                                    <TextBlock x:Name="QuickResetSub" Text="Put the changed settings back" TextWrapping="Wrap" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
                                 </StackPanel>
                                 <Border Grid.Column="2" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
                                     <TextBlock x:Name="QuickResetCount" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>

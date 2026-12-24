@@ -16,11 +16,15 @@ public sealed class HeatWatch
     sealed class Part { public DateTime? Since, Last, Warned, CoolSince; public double Top; public bool Armed = true; }
     readonly Dictionary<string, Part> _parts = new();
     readonly double _cpuLimit;
+    readonly bool _aimsForLimit;
 
-    public HeatWatch(string cpu) => _cpuLimit = CpuLimit(cpu);
+    public HeatWatch(string cpu) { _cpuLimit = CpuLimit(cpu); _aimsForLimit = AimsForLimit(cpu); }
 
-    /// <summary>Where "warm because it works hard" ends. Most processors slow down at 95 to 105 °C; the first X3D ones already at 89 or 90.</summary>
-    public static double CpuLimit(string cpu) => Regex.IsMatch(cpu, @"\b[57]\d00X3D", RegexOptions.IgnoreCase) ? 88 : 95;
+    /// <summary>An ordinary Ryzen 7000 speeds up until it reaches 95 °C: with much to do that is how it was made to run.</summary>
+    public static bool AimsForLimit(string cpu) => Regex.IsMatch(cpu, @"\bRyzen \d 7\d{3}(?!H?X3D)", RegexOptions.IgnoreCase);
+
+    /// <summary>Where "warm because it works hard" ends. Most processors slow down at 95 to 105 °C; the X3D ones before the 9000 series already at 89 or 90.</summary>
+    public static double CpuLimit(string cpu) => Regex.IsMatch(cpu, @"\b[57]\d{3}H?X3D", RegexOptions.IgnoreCase) ? 88 : 95;
     /// <summary>Graphics cards slow down between 83 and 100 °C, and normally stay well under this.</summary>
     public const double GpuLimit = 88;
 
@@ -28,10 +32,14 @@ public sealed class HeatWatch
     public (string Title, string Text)? Feed(DateTime now, IEnumerable<SensorReading> readings)
     {
         (string, string)? warn = null;
-        foreach (var r in readings)
+        var all = readings.ToList();
+        var busy = _aimsForLimit && all.Any(r => r.Label == "CPU load" && r.Pct >= 60);
+        foreach (var r in all)
         {
             var cpu = r.Label == "CPU temperature";
             if (!cpu && !(r.Label.StartsWith("GPU") && r.Label.EndsWith(" temperature")) || r.Exact is not { } t || t is <= 0 or > 150) continue;
+            // at its target and working hard: normal. Over it, or this warm with little to do, still counts
+            if (cpu && busy && t < _cpuLimit + 2) t = Math.Min(t, _cpuLimit - 3);
             if (Judge(r.Label, now, t, cpu ? _cpuLimit : GpuLimit) is { } top)
                 warn ??= ($"Your {(cpu ? "processor" : "graphics card")} is too hot",
                     $"It has been at up to {top:0} °C for {Long.TotalMinutes:0} minutes. Check that its fans turn and that no dust blocks the air.");

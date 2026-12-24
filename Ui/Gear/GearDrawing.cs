@@ -256,9 +256,11 @@ public sealed class PadView : GearDrawing
     void Buttons(DrawingContext d, PadState s, Rect r)
     {
         var names = PadReader.ButtonsOf(s.Kind);
-        var columns = r.Width > 620 ? 5 : 4;
+        // as many to a row as fill every row, if the names still fit
+        var columns = new[] { 5, 6, 7, 8 }.FirstOrDefault(c => names.Length % c == 0 && (r.Width - 8 * (c - 1)) / c >= 78);
+        if (columns == 0) columns = r.Width > 620 ? 5 : 4;
         var rows = (names.Length + columns - 1) / columns;
-        double gap = 8, w = (r.Width - gap * (columns - 1)) / columns, h = Math.Min(44, (r.Height - gap * (rows - 1)) / rows);
+        double gap = 8, w = (r.Width - gap * (columns - 1)) / columns, h = Math.Min(rows < 3 ? 56 : 44, (r.Height - gap * (rows - 1)) / rows);
         if (w < 20 || h < 10) return;
         for (var i = 0; i < names.Length; i++)
         {
@@ -341,6 +343,6 @@ public sealed class MotionStrip : GearDrawing
         y += 6;
         double gap = 4, w = (ActualWidth - gap * (Squares - 1)) / Squares;
         for (var i = 0; i < Squares; i++)
-            d.DrawRoundedRectangle(Ink(i == _picture % Squares ? "AccentBrush" : "KeyFillBrush"), null, new Rect(i * (w + gap), y, w, 26), 3, 3);
+            d.DrawRoundedRectangle(Ink(i == _picture % Squares ? "AccentBrush" : "BarTrackBrush"), null, new Rect(i * (w + gap), y, w, 26), 3, 3);
     }
 }

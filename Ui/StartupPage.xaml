@@ -10,7 +10,7 @@
             <Border x:Name="Row" Style="{StaticResource ListRow}" ToolTip="{Binding Tip}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Border Style="{StaticResource RowIcon}">
                         <Grid>
@@ -40,7 +40,10 @@
                                      Fill="{Binding Foreground, RelativeSource={RelativeSource Self}}"/>
                         <TextBlock Text="{Binding ImpactShort}" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="104"/>
                     </StackPanel>
-                    <ToggleButton AutomationProperties.Name="{Binding Name}" Grid.Column="3" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                    <!-- only on an entry whose program is gone, and on one that was removed -->
+                    <Button Grid.Column="3" Style="{StaticResource MiniButton}" Content="{Binding Action}" ToolTip="{Binding ActionTip}" VerticalAlignment="Center" Margin="0,0,14,0"
+                            IsEnabled="{Binding NotBusy}" Visibility="{Binding HasAction, Converter={StaticResource B2V}}" Click="OnAction"/>
+                    <ToggleButton AutomationProperties.Name="{Binding Name}" Grid.Column="4" Visibility="{Binding HasSwitch, Converter={StaticResource B2V}}" Style="{StaticResource Switch}" VerticalAlignment="Center"
                                   IsChecked="{Binding Enabled, Mode=OneWay}" IsEnabled="{Binding NotBusy}" Click="OnSwitch"/>
                 </Grid>
             </Border>
@@ -59,7 +62,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel Margin="0,0,20,0">
                 <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE7E8;" Content="Startup apps"
-                                     Tag="Programs that open with Windows, Store apps and scheduled ones too. Switching one off can always be undone."/>
+                                     Tag="Everything that opens with Windows. Switching one off can always be undone."/>
             </StackPanel>
             <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,14,0,0"/>
             <Grid Grid.Column="1" Width="249" Margin="0,0,309,0" VerticalAlignment="Center">

@@ -14,7 +14,7 @@ public static class PageDefs
     // Glyphs are Segoe Fluent Icons / Segoe MDL2 Assets code points.
     public static readonly List<PageDef> All = new()
     {
-        new("debloat", "Debloat", "Turn off what you don't use. Every advanced switch explains itself first.", "\uE74D", Debloat),
+        new("debloat", "Debloat", "Turn off what you don't use. Each one says what it does.", "\uE74D", Debloat),
         new("winapps", "Debloat apps", "Remove the apps Windows came with. Each one is labelled, and the ones Windows needs are locked.", "\uE7B8", Debloat),
         new("apps", "Apps", "Install game launchers, the runtimes games need, and everyday apps.", "\uE71D", Debloat),
 
@@ -22,7 +22,7 @@ public static class PageDefs
         new("gaming", "Gaming & Performance", "Low-risk changes for a snappier PC, matched to your hardware.", "\uE7FC", Optimizations),
         new("privacy", "Privacy & Security", "Telemetry, Windows AI, app permissions and security options.", "\uE72E", Optimizations),
         new("notifications", "Notifications", "Which Windows notifications and nags you see.", "\uE7E7", Optimizations),
-        new("power", "Power", "Power plan and sleep, plugged in and on battery.", "\uE7E8", Optimizations),
+        new("power", "Power", "Power plan, sleep, screen and buttons.", "\uE7E8", Optimizations),
         new("sound", "Sound", "System sounds, startup sound and audio ducking.", "\uE767", Optimizations),
         new("updates", "Update", "When and how Windows updates, keeping security patches.", "\uE895", Optimizations),
         new("customize", "Customization", "Start, taskbar, File Explorer, windows and shortcuts, the way you like them.", "\uE771", Optimizations),

@@ -20,25 +20,31 @@ public static class InstallHistory
     {
         var list = installed.Select(o => new Entry(o.Id, o.DeviceName, o.Source.ToString(), o.CurrentVersion, o.NewVersion, o.NewDate, DateTime.Now)).ToList();
         if (list.Count == 0) return;
+        // drivers from an earlier round that still wait for the same restart are checked after it too
+        list = Joined(list, Load(), DateTime.Now.AddMilliseconds(-Environment.TickCount64));
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true }));
+            SafeFile.Write(FilePath, JsonSerializer.Serialize(list, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch (Exception ex) { Log.Error("[Drivers] Couldn't save install history: " + ex.Message); }
     }
 
+    /// <summary>The new ones first, then those installed since the PC started, each device once.</summary>
+    internal static List<Entry> Joined(List<Entry> now, List<Entry> before, DateTime started) =>
+        now.Concat(before.Where(e => e.When >= started)).DistinctBy(e => e.Id, StringComparer.OrdinalIgnoreCase).ToList();
+
     public static List<Entry> Load()
     {
-        try { return File.Exists(FilePath) ? JsonSerializer.Deserialize<List<Entry>>(File.ReadAllText(FilePath)) ?? new() : new(); }
-        catch { return new(); }
+        try { return File.Exists(FilePath) ? JsonSerializer.Deserialize<List<Entry>>(SafeFile.Read(FilePath)) ?? new() : new(); }
+        catch (Exception ex) { Log.Error("[Drivers] Couldn't read install history: " + ex.Message); return new(); }
     }
 
     /// <summary>A device whose older driver was put back on purpose is no longer waiting for the new one.</summary>
     public static void Forget(string id)
     {
         var left = Load().Where(e => !e.Id.Equals(id, StringComparison.OrdinalIgnoreCase)).ToList();
-        try { if (left.Count == 0) Clear(); else File.WriteAllText(FilePath, JsonSerializer.Serialize(left, new JsonSerializerOptions { WriteIndented = true })); }
+        try { if (left.Count == 0) Clear(); else SafeFile.Write(FilePath, JsonSerializer.Serialize(left, new JsonSerializerOptions { WriteIndented = true })); }
         catch (Exception ex) { Log.Error("[Drivers] Couldn't save install history: " + ex.Message); }
     }
 

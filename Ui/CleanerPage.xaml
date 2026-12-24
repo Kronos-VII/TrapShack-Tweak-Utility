@@ -81,7 +81,7 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel Margin="0,0,20,0">
                 <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xEA99;" Content="PC Cleaner"
-                                     Tag="Temporary files and caches, found with the safe cleaning rules only. Nothing is deleted until you press Clean."/>
+                                     Tag="Temporary files and caches. Nothing is deleted until you press Clean."/>
             </StackPanel>
             <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,14,0,0"/>
             <Grid Grid.Column="1" Width="249" Margin="0,0,309,0" VerticalAlignment="Center">

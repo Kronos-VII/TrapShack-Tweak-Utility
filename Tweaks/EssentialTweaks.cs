@@ -69,7 +69,7 @@ public static partial class Catalog
     {
         yield return Mk("advanced.disable-ipv6", Category.Debloat, AdvancedGroup,
             "Turn off IPv6",
-            "Turns IPv6 off completely. Microsoft recommends \"Prefer IPv4\" (Network page) instead.",
+            "Turns IPv6 off completely. Microsoft recommends \"Prefer IPv4 over IPv6\" instead.",
             s => Verdict.Warn("Some Windows features and apps, including Xbox networking and Remote Assistance, use IPv6. Try \"Prefer IPv4\" first."),
             L(LM(@"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters", "DisabledComponents", 255)),
             detail: "Sets DisabledComponents to 0xFF. Do not combine with \"Prefer IPv4\": they use the same setting, so turn only one on. Takes effect after a restart.",
@@ -102,7 +102,7 @@ public static partial class Catalog
             "Removes the Gallery entry from the File Explorer sidebar.",
             s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("Gallery only exists in Windows 11 22H2 and newer."),
             L(CU(@"Software\Classes\CLSID\{e88865ea-0e1c-4e20-9aa6-edcd0212c87c}", "System.IsPinnedToNameSpaceTree", 0)),
-            detail: "Unpins Gallery for your account. The Home entry is left alone, and \"Open File Explorer to This PC\" is on the Customization page.",
+            detail: "Unpins Gallery for your account. The Home entry is left alone, and \"File Explorer opens to\" is on the Customization page.",
             signOut: true);
 
         yield return Mk("advanced.utc-clock", Category.Debloat, AdvancedGroup,

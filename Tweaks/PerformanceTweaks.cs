@@ -72,18 +72,18 @@ public static partial class Catalog
             "Stop splitting svchost.exe",
             "Keeps Windows services together in fewer svchost processes instead of one process per service.",
             s => s.RamGb >= 8
-                ? Verdict.Rec($"You have {s.RamGb:0.#} GB of RAM, plenty for this.")
-                : s.RamGb >= 4
-                    ? Verdict.Warn("With under 8 GB of RAM, splitting services actually saves memory. Leave this off.")
-                    : Verdict.No("Needs at least 4 GB of RAM."),
+                ? Verdict.Rec("Fewer processes, and a little less memory used.")
+                : s.RamKb > 3670016   // up to 3.5 GB Windows never splits them
+                    ? Verdict.Warn("It saves a little memory, but services that share a process also stop together when one of them crashes. Your choice.")
+                    : Verdict.No("Windows already keeps them together on a PC with this much memory."),
             L(new RegistryAction(
                 RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control", "SvcHostSplitThresholdInKB",
                 () => (int)Math.Min((ulong)int.MaxValue, SystemInfo.Current.RamKb + 1_048_576UL),
                 RegistryValueKind.DWord, 3670016,   // Windows' own value: 0x380000 KB (3.5 GB)
                 matcher: v => v is int i && i >= 0 && (ulong)i >= SystemInfo.Current.RamKb)),
             detail: "Windows splits services into separate processes only when RAM is above SvcHostSplitThresholdInKB (3.5 GB by default). " +
-                    "Setting it to just above your installed RAM merges them again, which means a tidier Task Manager. " +
-                    "It does not make games faster. Takes effect after a restart.",
+                    "Setting it to just above your installed RAM merges them again, which means a tidier Task Manager and slightly less memory used. " +
+                    "The other side: services in one process also stop together when one of them crashes. It does not make games faster. Takes effect after a restart.",
             restart: true);
     }
 

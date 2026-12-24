@@ -19,6 +19,7 @@ public partial class App : Application
 
     protected override void OnStartup(StartupEventArgs e)
     {
+        AppCulture.Use();
         Ui.InfoBoxes.SetUp();
         CodeStartedAfter = (long)(DateTime.Now - System.Diagnostics.Process.GetCurrentProcess().StartTime).TotalMilliseconds;
         if (LayoutTest) { base.OnStartup(e); return; }

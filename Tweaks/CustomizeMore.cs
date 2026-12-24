@@ -144,20 +144,20 @@ public static partial class Catalog
             "Shows the Recycle Bin in File Explorer's list on the left, so you can reach it from any folder.", Sometimes,
             L(CU(@"Software\Classes\CLSID\{645FF040-5081-101B-9F08-00AA002F954E}", "System.IsPinnedToNameSpaceTree", 1)), signOut: true);
         yield return Mk("cz.explorer-confirm-delete", Category.Customize, ExplorerGroup, "Ask before deleting files",
-            "Windows asks \u201cAre you sure?\u201d before a file goes to the Recycle Bin.", Sometimes,
+            "Windows asks \"Are you sure?\" before a file goes to the Recycle Bin.", Sometimes,
             L(CU(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "ConfirmFileDelete", 1)),
-            detail: "Sets Windows' own policy \u201cDisplay confirmation dialog when deleting files\u201d. Sign out and back in to see it.", signOut: true);
+            detail: "Sets Windows' own policy \"Display confirmation dialog when deleting files\". Sign out and back in to see it.", signOut: true);
         yield return Mk("cz.explorer-copy-details", Category.Customize, ExplorerGroup, "Always show copy details",
             "The copy window opens with its speed graph and time left, instead of the small version.", Sometimes,
             L(CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\OperationStatusManager", "EnthusiastMode", 1)));
-        yield return Mk("cz.take-ownership-menu", Category.Customize, "Context menu", "Add \u201cTake ownership\u201d to the right-click menu",
+        yield return Mk("cz.take-ownership-menu", Category.Customize, "Context menu", "Add \"Take ownership\" to the right-click menu",
             "Right-click a file or folder that Windows won't let you change to make it yours.", Always,
             L(OwnershipEntry(@"SOFTWARE\Classes\*\shell\runas", OwnFile).Concat(OwnershipEntry(@"SOFTWARE\Classes\Directory\shell\runas", OwnFolder)).ToArray()),
             detail: "It asks for administrator rights each time and only runs when you pick it. Don't use it on Windows' own folders: Windows relies on their permissions, and switching this off doesn't give files back to their old owner.");
         yield return Mk("cz.explorer-no-store-open-with", Category.Customize, "Context menu", "Don't offer the Store for unknown files",
-            "\u201cOpen with\u201d no longer suggests looking for an app in the Microsoft Store.", Sometimes,
+            "\"Open with\" no longer suggests looking for an app in the Microsoft Store.", Sometimes,
             L(LM(@"SOFTWARE\Policies\Microsoft\Windows\Explorer", "NoUseStoreOpenWith", 1)),
-            detail: "Sets Windows' own policy \u201cTurn off access to the Store\u201d for the Open with window. The Store itself keeps working.");
+            detail: "Sets Windows' own policy \"Turn off access to the Store\" for the Open with window. The Store itself keeps working.");
 
         // ---------------------------------------------------------------- Windows and snapping
         yield return Mk("cz.drag-tray-off", Category.Customize, windows, "Turn off the drag tray",

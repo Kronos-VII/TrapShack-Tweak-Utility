@@ -34,8 +34,7 @@ public static partial class Catalog
             "Taskbar and window previews appear as soon as you point at them.",
             Always,
             L(CUs(@"Control Panel\Mouse", "MouseHoverTime", "1", "400")),
-            detail: "Sets the hover delay to 1 ms instead of the default 400 ms. Takes effect after you sign out and in.",
-            signOut: true);
+            detail: "Sets the hover delay to the shortest Windows takes, 10 ms, instead of the default 400 ms. Takes effect straight away.");
 
         yield return Mk("more.overlay-compat", Category.Gaming, "Gaming",
             "Turn off Multiplane Overlay",

@@ -31,10 +31,15 @@ static class Program
     [STAThread]
     static int Main(string[] args)
     {
+        if (args.Contains("--details")) { Console.OutputEncoding = Encoding.UTF8; foreach (var t in Catalog.Build()) Console.WriteLine($"{t.Id}\t{t.Title}\t{t.Summary}\t{t.Detail}"); return 0; }   // every explanation, to read through
         if (args.Contains("--ids")) { foreach (var t in Catalog.Build()) Console.WriteLine(t.Id); return 0; }   // makes tweak-ids.txt
-        if (args.Contains("--words")) { Console.OutputEncoding = Encoding.UTF8; foreach (var t in Catalog.Build()) Console.WriteLine($"{t.Id}\t{t.Title}\t{t.Summary}"); return 0; }   // every setting's words, to read through
+        if (args.Contains("--words")) { Console.OutputEncoding = Encoding.UTF8; foreach (var t in Catalog.Build()) Console.WriteLine($"{t.Id}\t{t.Title}\t{t.Summary}\t{Icon(TrapShack.Ui.TweakGlyph.For(t))}\t{t.ChoiceGroup}\t{TrapShack.Ui.PageDefs.KeyOf(t)}\t{t.Group}"); static string Icon(string g) => g.Length == 1 ? ((int)g[0]).ToString("X4") : g; return 0; }   // every setting's words, to read through
         if (args.Contains("--latency")) { LatencyChecks.Real(); return 0; }   // looks at this PC's hardware, changes nothing
         if (args.Length >= 2 && args[0] == "--pictures") return Pictures.Take(args[1], args.Contains("--quick"));
+        // as on a PC set to another language: other dates, decimals and letters. TS_CULTURE=tr-TR and the like
+        if (Environment.GetEnvironmentVariable("TS_CULTURE") is { Length: > 0 } culture)
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.CurrentCulture = new(culture);
+        AppCulture.Use();   // as the app itself does at its start
         if (args.Contains("--health")) { Log.Dir = System.IO.Directory.CreateTempSubdirectory("ts-health-").FullName; HealthChecks.Real(); return 0; }
         if (args.Contains("--diagnose")) { Log.Dir = System.IO.Directory.CreateTempSubdirectory("ts-diag-").FullName; DiagnosisChecks.Real(); return 0; }
         if (args.Contains("--gear")) return GearChecks.Real();   // the gear tests on this PC's own screens; no microphone, no sound
@@ -198,6 +203,12 @@ static class Program
         var expected = File.ReadAllLines(file).Where(l => l.Length > 0).ToList();
         var ids = all.Select(t => t.Id).ToHashSet();
         foreach (var id in expected) Check(ids.Contains(id), $"{id} has disappeared from the app");
+        // every setting has a heading and a place on its own page, and the layout names nothing that isn't there
+        foreach (var t in all.Where(t => TrapShack.Ui.PageDefs.KeyOf(t) != "debloat"))
+            Check(Catalog.PlaceOf(TrapShack.Ui.PageDefs.KeyOf(t), t.Id) != null, $"{t.Id} has no place on the {TrapShack.Ui.PageDefs.KeyOf(t)} page (PageLayout.cs)");
+        foreach (var (page, heading, placed) in Catalog.PageLayout)
+            foreach (var id in placed)
+                Check(all.Any(t => TrapShack.Ui.PageDefs.KeyOf(t) == page && (id.EndsWith('.') ? t.ChoiceGroup != null && t.Id.StartsWith(id) : t.Id == id)), $"{page} > {heading} lists {id}, which isn't on that page");
         foreach (var dup in all.GroupBy(t => t.Id).Where(g => g.Count() > 1)) Check(false, $"two settings are called {dup.Key}");
         // everyday words find something, and a short word isn't matched inside another one
         var searchable = all.Select(x => new TrapShack.Ui.TweakVM(x, Verdict.Rec())).ToList();
@@ -361,6 +372,55 @@ static class Program
             engine.Revert(t);
             Check(Now(second) == "0", "undoing a setting saved by an older version also changed the part that was added later");
             Check(Now((RegistryAction)t.Actions[0]) == null, "undoing a setting saved by an older version didn't put its own part back");
+        });
+
+        // applied while Windows' task list could be read, undone while it can't: the task's original must not be forgotten
+        Safely("undo while the task list can't be read", () =>
+        {
+            Sandbox.Reset();
+            const string task = @"\Test\Undo";
+            var tasks = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [task] = "Ready" };
+            var here = true;
+            var t = new Tweak { Id = "test.undo-parts", Category = Category.Debloat, Title = "t", Summary = "s" };
+            t.Actions.Add(new RegistryAction(Microsoft.Win32.RegistryHive.CurrentUser, @"Software\UndoParts", "Always", 1));
+            t.Actions.Add(new RegistryAction(Microsoft.Win32.RegistryHive.CurrentUser, @"Software\UndoParts", "Sometimes", 1, applicable: () => here));
+            t.Actions.Add(new ScheduledTaskAction(task));
+            Caches.DryRun(tasks, new());
+            var engine = new TweakEngine();
+            engine.Apply(t);
+            Check(engine.IsApplied(t) && Caches.TaskState(task) == "Disabled", "undo parts: not on after applying");
+            here = false;
+            Caches.DryRunTasksUnread();
+            var told = "";
+            try { engine.Revert(t); } catch (TweakException ex) { told = ex.Message; }
+            Check(RegUtil.Read(Microsoft.Win32.RegistryHive.CurrentUser, @"Software\UndoParts", "Sometimes") == null, "undo parts: a value that doesn't count on this PC any more was left behind");
+            Check(engine.State.Get(t.Id + "/2") == "Ready", "undo parts: the original of a task that couldn't be read was forgotten");
+            Check(told.Length > 10, "undo parts: nothing was said about the task that couldn't be put back");
+            Caches.DryRun(tasks, new());
+            new TweakEngine().Revert(t);
+            Check(Caches.TaskState(task) == "Ready" && !new TweakEngine().HasBackup(t), "undo parts: trying again didn't put the task back");
+
+            // a service that has been uninstalled since has nothing left to put back, and isn't listed as changed for ever
+            Caches.DryRun(tasks, new());
+            engine = new TweakEngine();
+            engine.Apply(t);
+            Caches.DryRun(new(StringComparer.OrdinalIgnoreCase), new());
+            engine.Revert(t);
+            Check(!engine.HasBackup(t), "undo parts: a task that is gone keeps the setting listed as changed");
+        });
+
+        // Windows is told about exactly the values a setting changes, and never from these tests
+        Safely("telling Windows about a change", () =>
+        {
+            Check(string.Join(",", LiveSettings.Plan(new[] { Get("custom.mouse-accel") }).Tell.Select(l => l.Name)) == "Mouse acceleration", "live: mouse acceleration isn't handed over once");
+            Check(LiveSettings.Plan(new[] { Get("custom.file-ext") }) is { Tell.Count: 0 } p && p.Say.Contains("ShellState"), "live: File Explorer isn't told about file extensions");
+            Check(LiveSettings.Plan(new[] { Get("cz.no-transparency") }).Say.SequenceEqual(new[] { "ImmersiveColorSet" }), "live: windows aren't told about transparency");
+            Check(LiveSettings.Plan(new[] { Get("extra.services") }) is { Tell.Count: 0, Say.Count: 0 }, "live: services are called out to every window");
+            var covered = LiveSettings.Plan(all).Tell;
+            Check(covered.Count == LiveSettings.All.Count, "live: nothing uses " + string.Join(", ", LiveSettings.All.Except(covered).Select(l => l.Name)));
+            // every bit the app changes in this value has its own call
+            foreach (var t in all.Where(t => t.Actions.OfType<RegistryBitAction>().Any(a => a.ValueName == "UserPreferencesMask")))
+                Check(LiveSettings.Plan(new[] { t }).Tell.Count > 0, $"live: {t.Id} only counts after signing in again");
         });
 
         Safely("two different originals", () =>
@@ -800,11 +860,22 @@ static class Program
     {
         Check(Pc("AMD Ryzen 9 9950X3D").HasDualCcdX3D && Pc("AMD Ryzen 9 7945HX3D").HasDualCcdX3D && !Pc().HasDualCcdX3D && Pc().HasX3D, "X3D processors aren't recognised correctly");
         Check(!Pc("AMD Ryzen 7 7700X").HasX3D && !Pc("AMD Ryzen 9 9950X").HasDualCcdX3D, "an ordinary Ryzen is taken for an X3D");
+        var throttling = all.First(t => t.Id == "perf.no-intel-power-throttling");
+        Fit Throttling(SystemInfo pc) => Recommended.Judge(throttling, pc).Fit;
+        Check(Throttling(Pc("Intel(R) Core(TM) i7")) == Fit.Recommended && Throttling(Pc()) == Fit.Optional && Throttling(Pc(build: 19045)) == Fit.Unavailable && Throttling(Pc("Intel(R) Core(TM) i7", laptop: true)) == Fit.Caution, "power throttling isn't judged by the processor and Windows");
         Check(Pc("Intel(R) Core(TM) i7").IsIntelCpu && Pc().IsAmdCpu, "the processor maker isn't recognised");
         Check(Pc(ramGb: 8).IsLowRam && !Pc(ramGb: 16).IsLowRam && !Pc(ramGb: 32).IsLowRam, "low memory isn't recognised");
         Check(Pc().HasNvidiaGpu && Pc(gpu: "AMD Radeon RX 9070 XT").HasAmdDiscreteGpu && Pc(gpu: "Intel(R) Arc(TM) B580").HasIntelArcGpu, "graphics cards aren't recognised");
 
         Check(Pc(edition: "Core").IsHome && !Pc().IsHome && !Pc(build: 19045).IsWindows11 && Pc(build: 22631).IsWindows11, "the Windows version or edition isn't recognised");
+        // what an explanation promises about "recommended" is what the buttons do
+        foreach (var t in all)
+        {
+            var ever = Pcs().Any(pc => Recommended.Judge(t, pc).Fit == Fit.Recommended);
+            var text = t.Detail ?? "";
+            if (text.Contains("Part of the recommended set") || text.Contains("Recommended for most PCs")) Check(ever, $"{t.Id} says it is recommended, but no PC gets it from a button");
+            if (text.Contains("never applies this automatically")) Check(!ever, $"{t.Id} says it is never applied automatically, but a button does");
+        }
         // a setting that doesn't suit a PC always says why
         foreach (var pc in Pcs())
             foreach (var t in all)

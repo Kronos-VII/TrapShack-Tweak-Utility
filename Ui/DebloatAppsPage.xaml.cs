@@ -212,6 +212,8 @@ public partial class DebloatAppsPage : UserControl
     {
         var live = _all.Where(a => !a.Removed).ToList();
         StatFound.Text = _loaded ? Words.Count(live.Count, "app") : "Checking…";
+        // the count at the end of the card already says it while every app is on show
+        StatFound.Visibility = FoundLabel.Visibility = _loaded && (Tiles.ItemsSource as List<WinAppVM>)?.Count == live.Count ? Visibility.Collapsed : Visibility.Visible;
         var p = Picked;
         PickBar.Visibility = p.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PickText.Text = $"{p.Count} app{(p.Count == 1 ? "" : "s")} ticked";
@@ -237,6 +239,13 @@ public partial class DebloatAppsPage : UserControl
 
     /// <summary>The first list again, for the pictures.</summary>
     internal void ShowAll() { _kind = "All apps"; Refresh(); }
+
+    /// <summary>Every app that can go, ticked: the longest the line beside the button gets.</summary>
+    internal void ShowTickedExample()
+    {
+        ShowAll();
+        foreach (var a in _all.Where(a => !a.Locked && !a.Removed)) a.Selected = true;
+    }
 
     /// <summary>Made-up removed apps for the pictures of this page.</summary>
     internal void ShowRemovedExample()
@@ -279,6 +288,7 @@ public partial class DebloatAppsPage : UserControl
             queue.Select(a => (a.Name, a.Def.Appx.Split('|')[0])).ToList(), true);
 
         int ok = 0, bad = 0, left = 0;
+        string? why = null;
         try
         {
             for (var i = 0; i < queue.Count; i++)
@@ -293,7 +303,7 @@ public partial class DebloatAppsPage : UserControl
                         new AppxAction(a.Def.Appx.Split('|')).Apply();
                         return !Caches.AppxMatchesAny(a.Def.Appx.Split('|'));
                     }
-                    catch (Exception ex) { Log.Error("Removing " + a.Name + " failed: " + ex.Message); return false; }
+                    catch (Exception ex) { Log.Error("Removing " + a.Name + " failed: " + ex.Message); why ??= a.Name + ": " + ex.Message; return false; }
                 });
                 a.Busy = false;
                 if (removed) { ok++; a.Removed = true; dock.EndStep(i); }
@@ -304,7 +314,7 @@ public partial class DebloatAppsPage : UserControl
 
         var off = queue.Where(a => a.Removed).Select(a => a.Name).ToList();
         if (off.Count > 0) Journal.Add(Journal.Change, off.Count == 1 ? off[0] + " removed" : $"{off.Count} Windows apps removed", off.Count == 1 ? null : string.Join(", ", off));
-        var note = (queue.Count == 1 && ok == 1 ? $"{off[0]} is removed." : $"{ok} of {Words.Count(queue.Count, "app")} removed.") + (bad > 0 ? $" {bad} couldn't be removed: Windows may be using {(bad == 1 ? "it" : "them")}." : "") +
+        var note = (queue.Count == 1 && ok == 1 ? $"{off[0]} is removed." : $"{ok} of {Words.Count(queue.Count, "app")} removed.") + (bad > 0 ? $" {bad} couldn't be removed. {why ?? "Windows still lists " + (bad == 1 ? "it." : "them.")}" : "") +
                    (left > 0 ? $" {left} not started, and still ticked." : "");
         if (ok > 0) { _gone = await Task.Run(ReadGone); _ = LoadLogosAsync(_gone); }
         dock.Finish(left > 0 ? "Stopped" : bad == 0 ? "Removed" : ok > 0 ? "Some were removed" : "Couldn't remove " + (bad == 1 ? "it" : "them"), note, ok, bad, bad == 0 && left == 0);

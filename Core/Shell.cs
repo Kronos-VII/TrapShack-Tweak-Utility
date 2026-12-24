@@ -31,7 +31,10 @@ public static class Shell
         throw new FileNotFoundException($"{file} isn't part of this Windows.", file);
     }
 
-    static Result Run(string file, string args, int timeoutMs, bool echo)
+    /// <summary>A command that only looks something up. The console shows it only when it fails, so what it changes stays readable.</summary>
+    public static Result Ask(string file, string args, int timeoutMs) => Run(file, args, timeoutMs, echo: false, asks: true);
+
+    static Result Run(string file, string args, int timeoutMs, bool echo, bool asks = false)
     {
         if (DryRunner != null) return DryRunner(Path.GetFileName(file), args);
         if (echo) Log.Echo($"> {Path.GetFileName(file)} {(args.Length > 160 ? args[..160] + "…" : args)}");
@@ -60,7 +63,7 @@ public static class Shell
         var result = new Result(p.ExitCode,
             finished || stdout.IsCompletedSuccessfully ? Decode(stdout.Result, CommandRunner.Oem) : "",
             finished || stderr.IsCompletedSuccessfully ? Decode(stderr.Result, CommandRunner.Oem) : "");
-        EchoOutput(result);
+        if (!asks || !result.Ok) EchoOutput(result);
         return result;
     }
 
@@ -94,15 +97,20 @@ public static class Shell
     }
 
     /// <summary>Runs a Windows PowerShell 5.1 script (always present on Windows 10/11).</summary>
-    public static Result PowerShell(string script, int timeoutMs = 300_000)
+    public static Result PowerShell(string script, int timeoutMs = 300_000) => PowerShell(script, timeoutMs, asks: false);
+
+    /// <summary>A script that only looks something up; see <see cref="Ask"/>.</summary>
+    public static Result AskPowerShell(string script, int timeoutMs = 300_000) => PowerShell(script, timeoutMs, asks: true);
+
+    static Result PowerShell(string script, int timeoutMs, bool asks)
     {
         if (DryRunner != null) return DryRunner("powershell.exe", script);
         // without the second line it answers in an old code page, which turns "ü" or "č" into something else
         var full = "$ProgressPreference='SilentlyContinue'\ntry { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch { }\n" + script;
-        foreach (var line in script.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(8))
+        if (!asks) foreach (var line in script.Split('\n', StringSplitOptions.RemoveEmptyEntries).Take(8))
             Log.Echo("PS> " + (line.Trim().Length > 150 ? line.Trim()[..150] + "…" : line.Trim()));
         return Run("powershell.exe",
-            "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -OutputFormat Text -Command " + Quote(full), timeoutMs, echo: false);
+            "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -OutputFormat Text -Command " + Quote(full), timeoutMs, echo: false, asks);
     }
 
     /// <summary>

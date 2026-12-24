@@ -23,6 +23,15 @@ public static class Privileges
 
     public static bool IsAdmin => DryRunAdmin ?? Admin.Value;
 
+    /// <summary>Whether this account has a second set of rights without the administrator's: only while User Account Control is in force.</summary>
+    internal static bool HasUserAccountControl()
+    {
+        using var id = WindowsIdentity.GetCurrent();
+        return GetTokenInformation(id.Token, 18, out var kind, sizeof(int), out _) && kind != 1;   // TokenElevationType; 1 is "default": no second set
+    }
+
+    [DllImport("advapi32.dll", SetLastError = true)] static extern bool GetTokenInformation(IntPtr token, int what, out int value, int size, out int needed);
+
     /// <summary>
     /// The signed-in account when it isn't the account TrapShack runs as (a standard user who typed another account's
     /// administrator password), or null. Personal settings would then go to the wrong account, so the app says so.

@@ -75,26 +75,26 @@ public static partial class Catalog
             detail: "Windows stops loading often-used apps into memory ahead of time. Meant for SSDs; a hard drive is better off with it. Recommended only when Windows is on an SSD.", risk: Risk.Advanced);
 
         yield return Mk("opt.printing-on-demand", Category.Performance, "System services",
-            "Print Spooler Service",
+            "Don't start the print service with Windows",
             "The print service no longer starts with Windows. Only for PCs that never print.",
             _ => Verdict.Warn("Printing stops working until the spooler is started. Only use if you never print."),
             L(new ServiceAction("Spooler", "demand", "auto")),
-            detail: "The print service no longer starts with Windows. Only for PCs that never print. TrapShack never applies this automatically.", restart: true, risk: Risk.Advanced);
+            detail: "The print service no longer starts with Windows. Only for PCs that never print. Windows calls it \"Print Spooler\". TrapShack never applies this automatically.", restart: true, risk: Risk.Advanced);
 
         yield return Mk("opt.phone-linking-on-demand", Category.Performance, "System services",
-            "Connected Devices Platform Service",
+            "Start phone linking only when it's needed",
             "The service behind phone linking and nearby sharing starts only when something needs it.",
             Always,
             L(new ServiceAction("CDPSvc", "demand", "delayed-auto"),
               new ServiceAction("CDPUserSvc", "demand", "auto")),
-            detail: "The service behind phone linking and nearby sharing starts only when something needs it. Part of the recommended set.", restart: true, confirm: "Night light may stop working, and Phone Link, nearby sharing and the shared clipboard can take a moment longer to connect. Leave this off if you use Night light.");
+            detail: "The service behind phone linking and nearby sharing starts only when something needs it. Windows calls it \"Connected Devices Platform Service\". Part of the recommended set.", restart: true, confirm: "Night light may stop working, and Phone Link, nearby sharing and the shared clipboard can take a moment longer to connect. Leave this off if you use Night light.");
 
         yield return Mk("opt.vr-headset-on-demand", Category.Performance, "System services",
-            "Windows Mixed Reality OpenXR Service",
-            "Starts only when a Windows Mixed Reality headset needs it.",
+            "Start Mixed Reality only when it's needed",
+            "Its service starts only when a Windows Mixed Reality headset needs it.",
             Always,
             L(new ServiceAction("MixedRealityOpenXRSvc", "demand", "demand")),
-            detail: "Starts only when a Windows Mixed Reality headset needs it. Recommended for most PCs.", restart: true);
+            detail: "Its service starts only when a Windows Mixed Reality headset needs it. Windows calls it \"Windows Mixed Reality OpenXR Service\". Recommended for most PCs.", restart: true);
 
         yield return Mk("opt.no-ai-fabric-service", Category.Performance, "System services",
             "Windows AI Fabric Service",
@@ -125,11 +125,11 @@ public static partial class Catalog
             detail: "Windows no longer sends Microsoft figures on how well its programs run. Recommended for most PCs.");
 
         yield return Mk("opt.no-mar-backup-task", Category.Privacy, "Telemetry scheduled tasks",
-            "Turn off the MAR backup task",
+            "Turn off the program list backup task",
             "Windows no longer keeps a spare list of the programs you installed",
             Always,
             L(new ScheduledTaskAction("\\Microsoft\\Windows\\Application Experience\\MareBackup")),
-            detail: "Windows no longer keeps a spare list of the programs you installed. Recommended for most PCs.");
+            detail: "Windows no longer keeps a spare list of the programs you installed. Windows calls it \"MareBackup\". Recommended for most PCs.");
 
         yield return Mk("opt.no-startup-app-task", Category.Privacy, "Telemetry scheduled tasks",
             "Turn off the Startup App task",
@@ -224,7 +224,7 @@ public static partial class Catalog
             _ => Verdict.Warn("A security setting: Windows would stop asking before programs make admin-level changes, which lowers protection from malware. Never applied automatically."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System", "ConsentPromptBehaviorAdmin", 0, RegistryValueKind.DWord, 5),
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\System", "PromptOnSecureDesktop", 0, RegistryValueKind.DWord, 1)),
-            detail: "Programs get administrator rights without Windows asking you first. Part of the recommended set. Windows stops asking for your permission before admin-level changes.", risk: Risk.Advanced);
+            detail: "Programs get administrator rights without Windows asking you first, so malware you open gets them too. TrapShack never applies this automatically.", risk: Risk.Advanced);
 
         yield return Mk("opt.no-bitlocker-automatic-encryption", Category.Privacy, "Security",
             "Turn off BitLocker automatic encryption",
@@ -243,12 +243,12 @@ public static partial class Catalog
             detail: "Windows no longer runs its maintenance tasks while the PC is idle, so they can't start in the middle of something. That includes drive optimizing (TRIM on an SSD) and system diagnostics. Windows updates and Defender's live protection carry on.", risk: Risk.Advanced);
 
         yield return Mk("opt.no-smart-app-control", Category.Privacy, "Security",
-            "Smart App Control",
-            "Turns off Smart App Control, which blocks apps Windows doesn't trust.",
+            "Turn off Smart App Control",
+            "Windows no longer blocks apps it doesn't know or trust.",
             _ => Verdict.Warn("Turns off Smart App Control for good. Windows cannot switch it back on without a reset."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\CI\\Policy", "VerifiedAndReputablePolicyState", 0, RegistryValueKind.DWord, 2)),
             confirm: "This can't be undone: once Smart App Control is off, Windows only lets it back on after a reset or reinstall.",
-            detail: "Turns off Smart App Control, which blocks apps Windows doesn't trust. TrapShack never applies this automatically.", risk: Risk.Advanced);
+            detail: "Windows no longer blocks apps it doesn't know or trust. TrapShack never applies this automatically.", risk: Risk.Advanced);
 
         yield return Mk("opt.allow-own-powershell-scripts", Category.Privacy, "Security",
             "Allow your own PowerShell scripts",
@@ -256,7 +256,7 @@ public static partial class Catalog
             _ => Verdict.Warn("A security setting: lets local PowerShell scripts run (downloaded ones must be signed). Never applied automatically."),
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell", "ExecutionPolicy", "RemoteSigned", RegistryValueKind.String, "Restricted"),
               new RegistryAction(RegistryHive.LocalMachine, "Software\\Microsoft\\PowerShell\\1\\ShellIds\\Microsoft.PowerShell", "ExecutionPolicy", "RemoteSigned", RegistryValueKind.String, "Restricted")),
-            detail: "Lets PowerShell scripts made on this PC run. Downloaded ones still need a signature. Part of the recommended set.", risk: Risk.Advanced);
+            detail: "Lets PowerShell scripts made on this PC run. Downloaded ones still need a signature. TrapShack never applies this automatically.", risk: Risk.Advanced);
 
         yield return Mk("opt.no-suggested-apps-sharing", Category.Privacy, "Ads & promotional content",
             "Turn off suggested apps when sharing",
@@ -354,14 +354,14 @@ public static partial class Catalog
             "Apps can no longer read your name, picture and other account details.",
             _ => Verdict.Rec("Apps can no longer read your name and account picture."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\userAccountInformation", "Value", "Deny", RegistryValueKind.String, "Allow")),
-            detail: "Apps can no longer read your name, picture and other account details. TrapShack never applies this automatically.", risk: Risk.Advanced);
+            detail: "Apps can no longer read your name, picture and other account details. Part of the recommended set.", risk: Risk.Advanced);
 
         yield return Mk("opt.block-apps-reading-other-apps-diagnostic", Category.Privacy, "App permissions",
             "Block apps from reading other apps' diagnostic info",
             "Apps can no longer see diagnostic details of the other apps you run.",
             _ => Verdict.Rec("Task Manager-style apps lose access to other apps' diagnostics."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\appDiagnostics", "Value", "Deny", RegistryValueKind.String, "Allow")),
-            detail: "Apps can no longer see diagnostic details of the other apps you run. TrapShack never applies this automatically.", risk: Risk.Advanced);
+            detail: "Apps can no longer see diagnostic details of the other apps you run. Part of the recommended set.", risk: Risk.Advanced);
 
         yield return Mk("opt.no-recall-snapshots", Category.Privacy, "Windows AI",
             "Turn off Recall snapshots",
@@ -518,10 +518,10 @@ public static partial class Catalog
 
         yield return Mk("opt.no-edge-copilot-page-reading-cdp", Category.Privacy, "Microsoft Edge AI",
             "Stop Edge Copilot reading pages (CDP)",
-            "Copilot can no longer read pages in Edge through its developer interface (CDP).",
+            "Closes a second way for Copilot to read pages: Edge's developer interface (CDP).",
             Always,
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Edge", "CopilotCDPPageContext", 0, RegistryValueKind.DWord, null)),
-            detail: "Copilot can no longer read pages in Edge through its developer interface (CDP). Recommended for most PCs.");
+            detail: "Closes a second way for Copilot to read pages: Edge's developer interface (CDP). Recommended for most PCs.");
 
         yield return Mk("opt.no-edge-copilot-page-reading", Category.Privacy, "Microsoft Edge AI",
             "Stop Edge Copilot reading pages",

@@ -188,6 +188,11 @@ Repair-WinGetPackageManager -AllUsers
 
     sealed class Hear(Action<DlProgress> on) : IProgress<DlProgress> { public void Report(DlProgress p) => on(p); }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern IntPtr FindWindowW(string kind, string title);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr GetDlgItem(IntPtr window, int id);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool PostMessageW(IntPtr window, uint message, IntPtr w, IntPtr l);
+
     static void WithWinget(Action<Row> add)
     {
         OnlyInSandbox();
@@ -205,6 +210,17 @@ Repair-WinGetPackageManager -AllUsers
         }
         var seen = WingetService.DetectInstalled();
         add(new(W, "The list shows both as installed", seen.Contains(zip.Id) && seen.Contains(notes.Id) ? "PASS" : "FAIL", string.Join(", ", seen)));
+
+        // its setup refuses administrator rights. The Sandbox gives everything those unless User Account Control was switched on in it
+        var music = App("spotify-spotify");
+        var refused = Install(music, _ => { }, CancellationToken.None);
+        // what is in force now, not the setting: another step here puts that back on, which only counts after a restart
+        var control = Privileges.HasUserAccountControl();
+        add(new(W, "Install an app whose setup refuses administrator rights", refused.Ok ? WingetService.IsInstalled(music) ? "PASS" : "FAIL" : control ? "FAIL" : refused.Message.Contains("administrator rights") ? "PASS" : "FAIL",
+            $"{refused.Message}; {Is(music)}{(control ? "" : "; everything here runs as administrator, so it can only say why")}"));
+        // no longer in Windows' package list: says so
+        var gone = Install(App("rustdesk-rustdesk"), _ => { }, CancellationToken.None);
+        add(new(W, "Install an app Windows' package list doesn't have", gone.Ok ? "INFO" : gone.Message == WingetService.NotListed ? "PASS" : "FAIL", gone.Ok ? "it is in the list again" : gone.Message));
 
         // Stop while it downloads: ends at once, nothing is installed
         using (var stop = new CancellationTokenSource())
@@ -237,7 +253,19 @@ Repair-WinGetPackageManager -AllUsers
             var ok = r[0].Gone && !WingetService.IsInstalled(keys) && r[1].Result == null && WingetService.IsInstalled(zip);
             add(new(W, "Uninstall several, Stop during the first", ok ? "PASS" : "FAIL", $"{keys.Name}: {r[0].Result?.Message ?? "not started"}; {zip.Name}: {r[1].Result?.Message ?? "not started"}; {Is(keys)}, {Is(zip)}"));
         }
-        var all = WingetService.UninstallAllAsync(new[] { zip, notes }, CancellationToken.None).GetAwaiter().GetResult();
+        // WinRAR has no silent way: its uninstaller asks "Continue?" in a window, and somebody has to click Yes
+        var asked = 0; string front = "";
+        var answer = new Hear(p =>
+        {
+            if (p.Phase != WingetService.OwnWindowOpen) return;
+            var question = FindWindowW("#32770", "Uninstall WinRAR");
+            if (question == IntPtr.Zero) return;
+            asked++;
+            front = GetForegroundWindow() == question ? "it was brought to the front" : "it couldn't be brought to the front";
+            PostMessageW(GetDlgItem(question, 6), 0x00F5, IntPtr.Zero, IntPtr.Zero);   // Yes
+        });
+        var all = WingetService.UninstallAllAsync(new[] { zip, notes }, CancellationToken.None, progress: answer).GetAwaiter().GetResult();
+        add(new(W, "An uninstaller that waits for a click is noticed", asked == 1 ? "PASS" : asked == 0 && all[0].Gone ? "INFO" : "FAIL", asked == 0 ? "it didn't ask anything this time" : $"noticed {asked} time(s); {front}"));
         add(new(W, "Uninstall several at once", all.All(r => r.Gone) && !WingetService.IsInstalled(zip) && !WingetService.IsInstalled(notes) ? "PASS" : "FAIL",
             string.Join("\n", all.Select(r => $"{r.App.Name}: {r.Result?.Message ?? "not started"}; {Is(r.App)}"))));
         var again = WingetService.UninstallAsync(zip, new Hear(_ => { }), CancellationToken.None).GetAwaiter().GetResult();

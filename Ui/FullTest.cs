@@ -1,4 +1,5 @@
 using System.IO;
+using System.Windows.Automation;
 using System.Text;
 using System.Text.Json;
 using System.Windows;
@@ -295,6 +296,114 @@ public static class FullTest
             }
             finally { Shell.Run("schtasks.exe", $"/Delete /F /TN \"{name}\"", 30_000); }
         });
+        Step("Startup apps: leftover entries", () =>
+        {
+            const string run = @"Software\Microsoft\Windows\CurrentVersion\Run", flags = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+            const string key = "TrapShack leftover", task = "TrapShack leftover task", exe = @"C:\no such folder\gone.exe";
+            Shell.Run("schtasks.exe", $"/Create /F /SC ONLOGON /TN \"{task}\" /TR \"{exe}\" /RL HIGHEST", 30_000);
+            using (var k = Registry.CurrentUser.CreateSubKey(run)) k.SetValue(key, $"\"{exe}\" -x");
+            try
+            {
+                foreach (var name in new[] { key, "\\" + task })
+                {
+                    StartupEntry? Find() => StartupApps.Read().FirstOrDefault(e => e.ApprovedName == name);
+                    var first = Find();
+                    if (first is not { Leftover: true }) { Add(new(F, "Startup apps: leftover entry " + name, "FAIL", first == null ? "not listed" : "not seen as a leftover")); continue; }
+                    StartupApps.SetEnabled(first, false);
+                    var before = first.Kind == StartupKind.Task ? StartupMore.CopyTask(name) : null;
+                    var err = StartupRemoval.Remove(Find()!);
+                    var gone = Find() == null;
+                    var saved = StartupRemoval.All().FirstOrDefault(r => r.ValueName == name || r.TaskPath == name);
+                    var err2 = saved == null ? "no copy was saved" : StartupRemoval.PutBack(saved);
+                    var back = Find();
+                    var after = first.Kind == StartupKind.Task ? StartupMore.CopyTask(name) : null;
+                    // Windows writes the same permissions down in its own order, and notes them in the task's text
+                    static string Text(RemovedStartup? r) => System.Text.RegularExpressions.Regex.Replace(r?.TaskXml ?? "", @"\s*<SecurityDescriptor>.*?</SecurityDescriptor>", "");
+                    static string Rights(RemovedStartup? r) => string.Join(" ", System.Text.RegularExpressions.Regex.Matches(r?.TaskRights ?? "", @"\([^)]*\)").Select(m => m.Value).Order(StringComparer.Ordinal));
+                    var same = Text(before) == Text(after) && Rights(before) == Rights(after);
+                    Add(new(F, "Startup apps: leftover entry " + name, err == null && gone && err2 == null && back is { Enabled: false } && back.Command == first.Command && same ? "PASS" : "FAIL",
+                        $"removed: {gone} {err}; put back: {back != null} {err2}; still off: {back?.Enabled == false}; the same: {same}" + (same ? "" : $"\n{before?.TaskXml}\n{before?.TaskRights}\n---\n{after?.TaskXml}\n{after?.TaskRights}")));
+                }
+            }
+            finally
+            {
+                Shell.Run("schtasks.exe", $"/Delete /F /TN \"{task}\"", 30_000);
+                foreach (var where in new[] { run, flags }) try { using var k = Registry.CurrentUser.OpenSubKey(where, true); k?.DeleteValue(key, false); } catch { }
+            }
+        });
+        Step("Settings count straight away", () =>
+        {
+            // every value Windows can be told: switched on by the app, in use without signing out, and in use as it was after switching off
+            var said = new List<string>();
+            var wrong = new List<string>();
+            var seen = new HashSet<string>();
+            foreach (var t in tweaks.Where(t => !t.OneShot && engine.IsAvailable(t)))
+            {
+                var live = LiveSettings.Plan(new[] { t }).Tell;
+                if (live.Count == 0) continue;
+                try
+                {
+                    if (engine.IsApplied(t)) { engine.Revert(t); if (engine.IsApplied(t)) engine.Revert(t); LiveSettings.Tell(new[] { t }); }
+                    var before = live.Select(l => l.InUse()).ToList();
+                    engine.Apply(t); LiveSettings.Tell(new[] { t });
+                    var on = live.Select(l => (Use: l.InUse(), Want: l.Saved())).ToList();
+                    engine.Revert(t); LiveSettings.Tell(new[] { t });
+                    for (var i = 0; i < live.Count; i++)
+                    {
+                        var after = live[i].InUse();
+                        said.Add($"{t.Id}, {live[i].Name}: {before[i]}, on {on[i].Use}, off {after}");
+                        if (on[i].Use != on[i].Want || after != live[i].Saved()) wrong.Add($"{t.Id}, {live[i].Name}: on {on[i].Use} instead of {on[i].Want}, off {after} instead of {live[i].Saved()}");
+                        if (on[i].Use != before[i] && after == before[i]) seen.Add(live[i].Name);
+                    }
+                }
+                catch (Exception ex) { wrong.Add($"{t.Id}: {ex.Message}"); }
+            }
+            Add(new(F, "Settings count straight away", wrong.Count == 0 && seen.Count > 0 ? "PASS" : "FAIL",
+                $"{seen.Count} of {LiveSettings.All.Count} kinds seen changing and going back without signing out" + string.Concat(wrong.Select(w => "\nWRONG " + w)) + "\n" + string.Join("\n", said)));
+        });
+        Step("An open folder shows it straight away", () =>
+        {
+            // a folder that is already open, read from File Explorer itself: file extensions and hidden files come and go in it
+            var folder = Path.Combine(Path.GetTempPath(), "TrapShack folder");
+            Directory.CreateDirectory(folder);
+            File.WriteAllText(Path.Combine(folder, "shown.bat"), "");   // a kind of file every Windows knows: only those can lose their extension
+            File.WriteAllText(Path.Combine(folder, "hidden.bat"), "");
+            File.SetAttributes(Path.Combine(folder, "hidden.bat"), FileAttributes.Hidden);
+            CommandRunner.Open(folder);
+            string Names()
+            {
+                // the names as they are drawn on the screen
+                try
+                {
+                    var window = AutomationElement.RootElement.FindFirst(TreeScope.Children, new PropertyCondition(AutomationElement.ClassNameProperty, "CabinetWClass"));
+                    var items = window?.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.AutomationIdProperty, "System.ItemNameDisplay"));
+                    var names = items?.Cast<AutomationElement>().Select(i => ((ValuePattern)i.GetCurrentPattern(ValuePattern.Pattern)).Current.Value).Where(n => n.StartsWith("shown") || n.StartsWith("hidden")).OrderBy(n => n).ToList();
+                    if (names is { Count: > 0 }) return string.Join(" ", names);
+                }
+                catch { /* still opening, or being drawn again */ }
+                return "not open";
+            }
+            string Soon(string not) { var now = Names(); for (var i = 0; i < 20 && now == not; i++) { Thread.Sleep(250); now = Names(); } return now; }
+            var start = Soon("not open");
+            var said = new List<string> { "at first: " + start };
+            var good = start != "not open";
+            foreach (var id in new[] { "custom.file-ext", "custom.hidden-files" })
+            {
+                var t = T(id)!;
+                if (engine.IsApplied(t)) { engine.Revert(t); if (engine.IsApplied(t)) engine.Revert(t); LiveSettings.Tell(new[] { t }); Thread.Sleep(2000); }
+                var off = Names();
+                engine.Apply(t);
+                Thread.Sleep(2500);
+                var alone = Names();
+                LiveSettings.Tell(new[] { t });
+                var on = Soon(off);
+                engine.Revert(t); LiveSettings.Tell(new[] { t });
+                var back = Soon(on);
+                said.Add($"{t.Title}: off [{off}], on without telling Windows [{alone}], on [{on}], off again [{back}]");
+                good &= on != off && back == off;
+            }
+            Add(new(F, "An open folder shows it straight away", good ? "PASS" : "FAIL", string.Join("\n", said)));
+        });
         Step("DNS speed test", () =>
         {
             var times = Task.Run(() => DnsSpeed.MeasureAsync(DnsSpeed.Servers.Select(s => s.Server))).Result;
@@ -581,6 +690,7 @@ public static class FullTest
         foreach (var tool in UtilityCatalog.Tools.Where(t => last.Contains(t.Id)))
             Step(tool.Title, () => Add(RunUtility(U, tool, sys, longRepairs)));
         if (only == "apps") steps = steps.Take(quick).ToList();
+        if (only == "live") steps = steps.Where(s => s.Name.EndsWith("straight away")).ToList();
 
         // ---------------------------------------------------------------- run them
         for (var i = 0; i < steps.Count; i++)
@@ -699,6 +809,16 @@ public static class FullTest
             if (tool.Id == "dns-auto" && (servers.Contains("1.1.1.1") || servers.Contains("8.8.8.8") || servers.Contains("9.9.9.9"))) problems.Add($"afterwards the adapters still use {servers}");
             dnsCheck = "adapters now use " + (servers.Length > 0 ? servers : "the network's own DNS");
         }
+        if (tool.Id == "wu-reset")
+        {
+            var windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+            var old = Directory.GetDirectories(windows, "SoftwareDistribution.old*").Concat(Directory.GetDirectories(Path.Combine(windows, "System32"), "catroot2.old*")).ToList();
+            if (old.Count > 0) problems.Add("left behind: " + string.Join(", ", old));
+            if (!Directory.Exists(Path.Combine(windows, "SoftwareDistribution"))) problems.Add("Windows has no update cache afterwards");
+        }
+        // the Sandbox has no Microsoft Store and can't install from it: the tools have to say so
+        if (problems.Count == 1 && tool.Id is ("store-reset" or "gaming-services") && !(AppxList.Read()?.Any(a => a.Name == "Microsoft.WindowsStore") ?? true) && (problems.FirstOrDefault() ?? "").Contains("Microsoft Store"))
+            return new(part, tool.Title, "PASS", "there is no Microsoft Store here, and it says so: " + problems[0]);
         return problems.Count == 0
             ? new(part, tool.Title, "PASS", $"{tool.Steps.Length} step{(tool.Steps.Length == 1 ? "" : "s")} finished in {Took(clock.Elapsed)}" + (dnsCheck != null ? "; " + dnsCheck : ""))
             : new(part, tool.Title, "FAIL", string.Join("\n", problems));

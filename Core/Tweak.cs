@@ -34,6 +34,8 @@ public sealed class Tweak
     public required string Title { get; init; }
     /// <summary>One line shown on the card.</summary>
     public required string Summary { get; init; }
+    /// <summary>What it does while on battery. Only shown on a PC that has one.</summary>
+    public string? BatteryNote { get; set; }
     /// <summary>Longer explanation shown in the hover tooltip.</summary>
     public string? Detail { get; init; }
     public Risk Risk { get; init; } = Risk.Safe;

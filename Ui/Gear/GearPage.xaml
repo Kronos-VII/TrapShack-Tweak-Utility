@@ -159,30 +159,46 @@
 
                     <!-- sound -->
                     <StackPanel x:Name="SoundPane" Visibility="Collapsed">
-                        <Border Style="{StaticResource Panel}" Padding="18,14,18,6">
+                        <Border Style="{StaticResource Panel}" Padding="18,16">
                             <StackPanel>
-                                <TextBlock Text="Headset or speakers" Style="{StaticResource RowTitle}"/>
-                                <TextBlock Style="{StaticResource Said}" Margin="0,2,0,12" Text="Each button plays two short notes. If the left one comes from the right, the headset is on backwards or its sides are swapped."/>
-                                <WrapPanel>
-                                    <Button Style="{StaticResource Do}" Content="Left" Tag="L" Click="OnTone"/>
-                                    <Button Style="{StaticResource Do}" Content="Right" Tag="R" Click="OnTone"/>
-                                    <Button Style="{StaticResource Do}" Content="Both" Tag="LR" Click="OnTone"/>
-                                    <Button Style="{StaticResource Do}" Content="Choose another device" Click="OnSoundSettings"/>
-                                </WrapPanel>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource RowIcon}" Width="54" Height="54" Margin="0,0,18,0">
+                                        <ui:SectionIcon Glyph="&#xE767;" Width="30" Height="30" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock Text="Headset or speakers" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Style="{StaticResource Said}" Margin="0,2,0,0" Text="Each button plays two short notes. If the left one comes from the right, the headset is on backwards or its sides are swapped."/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button Style="{StaticResource Do}" Margin="0,0,8,0" Content="Left" Tag="L" Click="OnTone"/>
+                                        <Button Style="{StaticResource Do}" Margin="0,0,8,0" Content="Right" Tag="R" Click="OnTone"/>
+                                        <Button Style="{StaticResource Do}" Margin="0,0,8,0" Content="Both" Tag="LR" Click="OnTone"/>
+                                        <Button Style="{StaticResource Do}" Margin="0" Content="Choose another device" Click="OnSoundSettings"/>
+                                    </StackPanel>
+                                </Grid>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource Panel}" Margin="0,6,0,0" Padding="18,14,18,6">
+                        <Border Style="{StaticResource Panel}" Margin="0,6,0,0" Padding="18,16">
                             <StackPanel>
-                                <TextBlock Text="Microphone" Style="{StaticResource RowTitle}"/>
-                                <TextBlock x:Name="MicSaid" Style="{StaticResource Said}" Margin="0,2,0,12"/>
-                                <Border Height="14" CornerRadius="7" Background="{DynamicResource BarTrackBrush}" Margin="0,0,0,14">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource RowIcon}" Width="54" Height="54" Margin="0,0,18,0">
+                                        <ui:SectionIcon Glyph="&#xE720;" Width="30" Height="30" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
+                                        <TextBlock Text="Microphone" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock x:Name="MicSaid" Style="{StaticResource Said}" Margin="0,2,0,0"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="MicFix" Style="{StaticResource Do}" Margin="0,0,8,0" Content="Open microphone settings" Click="OnMicSettings"/>
+                                        <Button x:Name="MicPlay" Style="{StaticResource Do}" Margin="0,0,8,0" Content="Play it back" IsEnabled="False" Click="OnMicPlay"/>
+                                        <Button x:Name="MicBtn" Style="{StaticResource DoFirst}" Margin="0" Content="Record" MinWidth="88" Click="OnMic"/>
+                                    </StackPanel>
+                                </Grid>
+                                <Border Height="14" CornerRadius="7" Background="{DynamicResource BarTrackBrush}" Margin="0,16,0,2">
                                     <Border x:Name="MicBar" HorizontalAlignment="Left" Width="0" CornerRadius="7" Background="{DynamicResource AccentBrush}"/>
                                 </Border>
-                                <WrapPanel>
-                                    <Button x:Name="MicBtn" Style="{StaticResource DoFirst}" Content="Record" MinWidth="88" Click="OnMic"/>
-                                    <Button x:Name="MicPlay" Style="{StaticResource Do}" Content="Play it back" IsEnabled="False" Click="OnMicPlay"/>
-                                    <Button x:Name="MicFix" Style="{StaticResource Do}" Content="Open microphone settings" Click="OnMicSettings"/>
-                                </WrapPanel>
                             </StackPanel>
                         </Border>
                     </StackPanel>

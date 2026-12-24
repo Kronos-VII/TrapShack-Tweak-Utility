@@ -23,7 +23,7 @@ public static class PreFlight
 
         var wuOff = WindowsUpdateDrivers.ServiceDisabled();
         list.Add(new("Windows Update service", !wuOff, true, wuOff
-            ? "The Windows Update service is disabled. Set it to Manual (TrapShack Tweak Utility > Optimizations > Update), then try again."
+            ? "The Windows Update service is disabled. Turn Windows updates back on (Tweaks > Update), then try again."
             : "Available"));
 
         var power = OnMains(pc);

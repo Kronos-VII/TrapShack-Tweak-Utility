@@ -18,12 +18,22 @@ public static class RegBackup
 
     public static string Folder => Path.Combine(Log.Dir, "Backups");
 
+    /// <summary>A name that is still free: two backups in the same second must not replace each other.</summary>
+    static string NewFile(string label)
+    {
+        for (var at = DateTime.Now; ; at = at.AddSeconds(1))
+        {
+            var file = Path.Combine(Folder, $"{at:yyyy-MM-dd HH-mm-ss} {label}.reg");
+            if (!File.Exists(file)) return file;
+        }
+    }
+
     /// <summary>Saves the backup, reads it back and returns the file. Throws when it can't be saved.</summary>
     public static string Create(IEnumerable<Tweak> tweaks, string label)
     {
         Directory.CreateDirectory(Folder);
         var safe = string.Concat(label.Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-')).Trim();
-        var file = Path.Combine(Folder, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {safe}.reg");
+        var file = NewFile(safe);
         var text = Build(tweaks);
         SafeFile.Write(file, text, Encoding.Unicode);   // the encoding regedit itself uses
         if (File.ReadAllText(file, Encoding.Unicode) != text)
@@ -88,7 +98,7 @@ public static class RegBackup
             foreach (var n in values) sb.Append(n.Length == 0 ? "@" : Quote(n)).Append('=').Append(ReadValue(h, path, n)).Append("\r\n");
         }
         Directory.CreateDirectory(Folder);
-        var made = Path.Combine(Folder, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {BeforeLabel}.reg");
+        var made = NewFile(BeforeLabel);
         var text = sb.ToString();
         SafeFile.Write(made, text, Encoding.Unicode);
         if (File.ReadAllText(made, Encoding.Unicode) != text) throw new IOException("The registry backup couldn't be read back after saving.");
@@ -123,7 +133,7 @@ public static class RegBackup
         }
         if (!any) return null;
         Directory.CreateDirectory(Folder);
-        var file = Path.Combine(Folder, $"{DateTime.Now:yyyy-MM-dd HH-mm-ss} {label}.reg");
+        var file = NewFile(label);
         var text = sb.ToString();
         SafeFile.Write(file, text, Encoding.Unicode);
         if (File.ReadAllText(file, Encoding.Unicode) != text) throw new IOException("The registry backup couldn't be read back after saving.");

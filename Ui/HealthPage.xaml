@@ -76,7 +76,7 @@
                                 Visibility="{Binding CanUndo, Converter={StaticResource B2V}}" ToolTip="Puts these settings back as they were. You're asked first"/>
                     </Grid>
                     <ItemsControl ItemsSource="{Binding Settings}" Margin="0,0,0,8" Focusable="False">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" Gap="6"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" Gap="6" Margin="0,0,-24,0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid MinHeight="26" Margin="0,0,24,0">

@@ -10,7 +10,14 @@ namespace TrapShack.Ui;
 public sealed class StartupVM : Notify
 {
     public StartupVM(StartupEntry e) { E = e; }
+    /// <summary>One that was removed and can be put back.</summary>
+    public StartupVM(RemovedStartup r) : this(new StartupEntry { Name = r.Name, Command = r.Command, Where = $"Removed on {r.When:d MMMM yyyy}. Its program was no longer there" }) { Removed = r; }
     public StartupEntry E { get; }
+    public RemovedStartup? Removed { get; }
+    public bool HasSwitch => Removed == null;
+    public bool HasAction => Removed != null || E.Leftover;
+    public string Action => Removed != null ? "Put back" : "Remove";
+    public string ActionTip => Removed != null ? "Puts this entry back as it was" : "Removes this leftover entry. You can put it back under Removed";
     public string Name => E.Name;
     public string Sub => string.IsNullOrEmpty(E.Publisher) || E.Where.Length == 0 ? E.Where : E.Publisher + ", " + (E.Where.StartsWith("Microsoft") ? E.Where : char.ToLowerInvariant(E.Where[0]) + E.Where[1..]);
     public string Tip => E.Command;
@@ -35,7 +42,7 @@ public sealed class StartupVM : Notify
 /// <summary>The Startup apps page.</summary>
 public partial class StartupPage : UserControl
 {
-    List<StartupVM> _all = new();
+    List<StartupVM> _all = new(), _removed = new();
     readonly Dictionary<string, ImageSource?> _icons = new(StringComparer.OrdinalIgnoreCase);
     bool _loading;
     string _bootText = "";
@@ -52,7 +59,8 @@ public partial class StartupPage : UserControl
         Loading.Visibility = _all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         try
         {
-            var (items, boot) = await Task.Run(() => (StartupApps.Read(), StartupApps.LastBootTime()));
+            var (items, boot, removed) = await Task.Run(() => (StartupApps.Read(), StartupApps.LastBootTime(), StartupRemoval.All()));
+            _removed = removed.Select(r => new StartupVM(r)).ToList();
             var before = _all;
             _all = items.Select(e => before.FirstOrDefault(v => v.E.SameAs(e)) ?? new StartupVM(e)).ToList();   // a program that hasn't changed keeps its row
             foreach (var vm in _all) if (vm.E.FilePath is { } fp && _icons.TryGetValue(fp, out var known)) vm.Icon = known;
@@ -96,13 +104,15 @@ public partial class StartupPage : UserControl
         ("Slow to start", "\uEC4A", "Programs Windows measured slowing your startup down"),
         ("Switched on", "\uE73E", "Programs that open with Windows right now"),
         ("Switched off", "\uE711", "Programs you've stopped from opening with Windows"),
+        ("Removed", "\uE81C", "Leftover entries you removed. Put one back any time"),
     };
     string _view = "All programs";
     readonly List<RailVM> _rail = new();
     bool _building;
 
-    static bool In(string view, StartupVM v) => view switch
+    static bool In(string view, StartupVM v) => v.Removed != null ? view == "Removed" : view switch
     {
+        "Removed" => false,
         "Slow to start" => v.E.DelayMs >= 400,
         "Switched on" => v.E.Enabled,
         "Switched off" => !v.E.Enabled,
@@ -123,12 +133,13 @@ public partial class StartupPage : UserControl
     void Refresh()
     {
         var q = Search.Text.Trim();
+        if (_view == "Removed" && _removed.Count == 0) _view = "All programs";
         _rail.Clear();
-        foreach (var v in Views)
-            _rail.Add(new RailVM { Key = v.Key, Title = v.Key, Glyph = v.Glyph, Count = _all.Count(x => In(v.Key, x)).ToString(), Selected = q.Length == 0 && v.Key == _view });
+        foreach (var v in Views.Where(v => v.Key != "Removed" || _removed.Count > 0))   // only once there is something in it
+            _rail.Add(new RailVM { Key = v.Key, Title = v.Key, Glyph = v.Glyph, Count = CountOf(v.Key), Selected = q.Length == 0 && v.Key == _view });
         _building = true; Rail.ItemsSource = null; Rail.ItemsSource = _rail; _building = false;
 
-        var shown = _all.Where(v => q.Length > 0
+        var shown = _all.Concat(_removed).Where(v => q.Length > 0
                 ? v.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || v.Sub.Contains(q, StringComparison.OrdinalIgnoreCase)
                 : In(_view, v))
             .OrderByDescending(v => v.E.DelayMs).ThenByDescending(v => v.E.Enabled).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase).ToList();
@@ -143,6 +154,8 @@ public partial class StartupPage : UserControl
         UpdateChips();
     }
 
+    string CountOf(string view) => (view == "Removed" ? _removed.Count : _all.Count(x => In(view, x))).ToString();
+
     /// <summary>For Home: the delay the enabled programs added to the last start, how many of them are slow, and how many are on.</summary>
     public (int Ms, int Slow, int On)? Added { get; private set; }
     public event Action? Counted;
@@ -155,7 +168,7 @@ public partial class StartupPage : UserControl
         StatBoot.Text = _bootText;
         StatBoot.Visibility = StatBootLabel.Visibility = _bootText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;   // many PCs don't record it
         StatOn.Text = $"{on} of {_all.Count}";
-        foreach (var r in _rail) r.Count = _all.Count(x => In(r.Key, x)).ToString();
+        foreach (var r in _rail) r.Count = CountOf(r.Key);
     }
 
     void OnSearchChanged(object sender, TextChangedEventArgs e)
@@ -215,5 +228,27 @@ public partial class StartupPage : UserControl
         vm.Refresh();
         tb.SetCurrentValue(ToggleButton.IsCheckedProperty, vm.Enabled);   // the switch shows the real state (keeps its binding)
         UpdateChips();
+    }
+
+    /// <summary>Removes a leftover entry, or puts a removed one back.</summary>
+    async void OnAction(object sender, RoutedEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is not StartupVM { NotBusy: true } vm) return;
+        vm.NotBusy = false;
+        var err = await Task.Run(() => vm.Removed is { } gone ? StartupRemoval.PutBack(gone) : StartupRemoval.Remove(vm.E));
+        vm.NotBusy = true;
+        if (err != null)
+        {
+            Log.Error($"Startup entry {vm.Name}: {err}");
+            if (Window.GetWindow(this) is Window win) Dialogs.Info(win, vm.Name, (vm.Removed != null ? "This couldn't be put back. " : "This couldn't be removed. ") + err);
+        }
+        await LoadAsync();
+    }
+
+    /// <summary>For the pictures: one removed entry, made up.</summary>
+    internal void ShowRemovedExample()
+    {
+        _removed = new() { new(new RemovedStartup { Name = "Old program", When = new DateTime(2026, 1, 3, 14, 5, 0) }) };
+        _view = "Removed"; Refresh();
     }
 }

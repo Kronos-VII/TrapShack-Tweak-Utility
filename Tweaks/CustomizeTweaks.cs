@@ -89,7 +89,7 @@ public static partial class Catalog
             "See .exe, .pdf, .jpg. Helps you spot disguised files.",
             Always,
             L(CU(Adv, "HideFileExt", 0, 1)),
-            detail: "Security-minded and used by every tech guide: it stops \"invoice.pdf.exe\" passing as a document.");
+            detail: "It stops \"invoice.pdf.exe\" passing as a document.");
 
         yield return Mk("custom.hidden-files", Category.Customize, ExplorerGroup,
             "Show hidden files and folders",
@@ -106,8 +106,7 @@ public static partial class Catalog
             L(CUs(@"Control Panel\Mouse", "MouseSpeed", "0", "1"),
               CUs(@"Control Panel\Mouse", "MouseThreshold1", "0", "6"),
               CUs(@"Control Panel\Mouse", "MouseThreshold2", "0", "10")),
-            detail: "Preferred by most gamers because aim becomes predictable. Takes effect after you sign out and back in.",
-            signOut: true);
+            detail: "Preferred by most gamers because aim becomes predictable. Takes effect straight away.");
 
         yield return Mk("custom.numlock", Category.Customize, InputGroup,
             "Turn Num Lock on at startup",
@@ -133,8 +132,7 @@ public static partial class Catalog
             "Dragging a window to the screen edge no longer resizes it.",
             Sometimes,
             L(CUs(@"Control Panel\Desktop", "WindowArrangementActive", "0", "1")),
-            detail: "Disables snap entirely. Use the next two cards instead if you only dislike the pop-ups.",
-            signOut: true);
+            detail: "Disables snap entirely. If only the pop-ups bother you, use the switches for app suggestions and the snap layout pop-up instead.");
 
         // ---------------------------------------------------------------- Behaviour
         yield return Mk("custom.detailed-bsod", Category.Customize, BehaviourGroup,
@@ -154,7 +152,7 @@ public static partial class Catalog
 
         yield return Mk("custom.startup-sound", Category.Customize, BehaviourGroup,
             "Turn off the Windows startup sound",
-            "Silent boot.",
+            "Windows starts without its chime.",
             Sometimes,
             L(LM(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Authentication\LogonUI\BootAnimation", "DisableStartupSound", 1, 1),
               LM(@"SOFTWARE\Microsoft\Windows\CurrentVersion\EditionOverrides", "UserSetting_DisableStartupSound", 1, 0)),

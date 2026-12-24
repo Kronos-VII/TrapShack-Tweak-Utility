@@ -66,7 +66,7 @@ public static class AppUpdates
         0x8A15010A => "Restart the PC, then try again.",
         0x8A15010C => "Its setup was cancelled.",
         0x8A15010F => "A policy on this PC doesn't allow it.",
-        0x8A150056 => "It doesn't update with administrator rights. Update it from inside the app.",
+        0x8A150056 => "Its setup refuses administrator rights. Update it from inside the app.",
         0x8A150011 => "The download didn't match what its maker published, so it wasn't installed. Try again in a day.",
         0x8A15002B or 0x8A15004F => "Its newer version doesn't fit this PC or how it was installed. Update it from inside the app, or skip it.",
         _ => $"Its setup reported a problem (0x{unchecked((uint)code):X8}). Update it from inside the app, or skip it.",

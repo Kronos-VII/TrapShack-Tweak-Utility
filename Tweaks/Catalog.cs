@@ -90,6 +90,8 @@ public static partial class Catalog
 
     const string Adv = @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced";
 
+    static Tweak OnBattery(this Tweak t, string note) { t.BatteryNote = note; return t; }
+
     static Verdict Always(SystemInfo _) => Verdict.Rec();
     static Verdict Sometimes(SystemInfo _) => Verdict.Opt();
 }

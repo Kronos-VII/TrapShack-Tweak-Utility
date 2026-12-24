@@ -141,7 +141,7 @@
         </DataTemplate>
 
         <DataTemplate DataType="{x:Type ui:RowHead}">
-            <TextBlock Text="{Binding Text}" FontSize="16" FontWeight="Bold" Margin="4,8,0,2"/>
+            <HeaderedContentControl Style="{StaticResource PartHead}" Header="{Binding Text}" Margin="4,8,0,2"/>
         </DataTemplate>
     </UserControl.Resources>
 
@@ -216,7 +216,7 @@
                     </ItemsControl>
                     </Border>
                     <TextBlock FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,12,0,0" TextWrapping="Wrap"
-                               Text="The tools use Windows' own programs with their documented options, or checks built into TrapShack. No other software is downloaded."/>
+                               Text="The tools use Windows' own programs with their documented options, or checks built into TrapShack. The only download is Gaming Services, from the Microsoft Store."/>
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>

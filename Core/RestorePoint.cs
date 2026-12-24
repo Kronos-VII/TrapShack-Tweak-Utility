@@ -3,9 +3,10 @@ namespace TrapShack.Core;
 public static class RestorePoint
 {
     /// <summary>PowerShell itself can be blocked (a policy, an antivirus): that is an answer too, not a crash.</summary>
-    internal static Shell.Result Ask(string script, int timeoutMs)
+    /// <param name="quiet">Only looks something up: the console doesn't show the answer.</param>
+    internal static Shell.Result Ask(string script, int timeoutMs, bool quiet = false)
     {
-        try { return Shell.PowerShell(script, timeoutMs); }
+        try { return quiet ? Shell.AskPowerShell(script, timeoutMs) : Shell.PowerShell(script, timeoutMs); }
         catch (Exception ex) { Log.Error("PowerShell didn't start: " + ex.Message); return new(-1, "", ex.Message); }
     }
 
@@ -71,12 +72,45 @@ public static class RestorePoints
         return r.Ok ? (true, "System Restore is on for the Windows drive.") : (false, (r.Error + r.Output).Trim());
     }
 
-    public static List<RestorePointInfo> List()
+    static string KindOf(int type) => type switch
+    {
+        0 => "App installed", 1 => "App removed", 10 => "Driver installed", 12 => "Settings changed",
+        13 => "Cancelled", _ => "Restore point",
+    };
+
+    public static List<RestorePointInfo> List() => Direct() ?? ByPowerShell();
+
+    /// <summary>Asked straight from Windows, the same place Get-ComputerRestorePoint reads, without waiting for PowerShell to start. Null: no answer.</summary>
+    internal static List<RestorePointInfo>? Direct()
+    {
+        try
+        {
+            using var search = new System.Management.ManagementObjectSearcher(new System.Management.ManagementScope(@"root\default"),
+                new System.Management.ObjectQuery("SELECT SequenceNumber, Description, RestorePointType, CreationTime FROM SystemRestore"),
+                new System.Management.EnumerationOptions { Timeout = TimeSpan.FromSeconds(20) });
+            using var found = search.Get();
+            var list = new List<RestorePointInfo>();
+            foreach (System.Management.ManagementBaseObject p in found)
+                using (p)
+                    list.Add(new(Convert.ToUInt32(p["SequenceNumber"]), p["Description"] as string ?? "", Made(p["CreationTime"] as string), KindOf(Convert.ToInt32(p["RestorePointType"]))));
+            return list.OrderByDescending(p => p.Created).ToList();
+        }
+        catch (Exception ex) { Log.Quiet("Restore points: asking PowerShell instead (" + ex.Message.Trim() + ")"); return null; }
+    }
+
+    /// <summary>"20261224031500.000000-000" is Windows' way to write a time in UTC.</summary>
+    internal static DateTime Made(string? text)
+    {
+        try { return text == null ? DateTime.MinValue : DateTime.SpecifyKind(System.Management.ManagementDateTimeConverter.ToDateTime(text), DateTimeKind.Local); }
+        catch (ArgumentOutOfRangeException) { return DateTime.MinValue; }
+    }
+
+    static List<RestorePointInfo> ByPowerShell()
     {
         var r = RestorePoint.Ask(
             "$p = @(Get-ComputerRestorePoint -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ " +
             "Seq = [uint32]$_.SequenceNumber; Desc = [string]$_.Description; Type = [int]$_.RestorePointType; " +
-            "Time = $_.ConvertToDateTime($_.CreationTime).ToString('o') } }); ConvertTo-Json -InputObject $p -Compress", 60_000);
+            "Time = $_.ConvertToDateTime($_.CreationTime).ToString('o') } }); ConvertTo-Json -InputObject $p -Compress", 60_000, quiet: true);
         var list = new List<RestorePointInfo>();
         try
         {
@@ -85,16 +119,11 @@ public static class RestorePoints
             using var doc = System.Text.Json.JsonDocument.Parse(text);
             foreach (var e in doc.RootElement.EnumerateArray())
             {
-                var type = e.GetProperty("Type").GetInt32();
                 list.Add(new RestorePointInfo(
                     e.GetProperty("Seq").GetUInt32(),
                     e.GetProperty("Desc").GetString() ?? "",
                     DateTime.TryParse(e.GetProperty("Time").GetString(), null, System.Globalization.DateTimeStyles.RoundtripKind, out var t) ? t : DateTime.MinValue,
-                    type switch
-                    {
-                        0 => "App installed", 1 => "App removed", 10 => "Driver installed", 12 => "Settings changed",
-                        13 => "Cancelled", _ => "Restore point",
-                    }));
+                    KindOf(e.GetProperty("Type").GetInt32())));
             }
         }
         catch (Exception ex) { Log.Error("Reading restore points failed: " + ex.Message); }

@@ -219,17 +219,42 @@ static class Pictures
     {
         Directory.CreateDirectory(into);
         foreach (var small in new[] { true, false })
-        foreach (var (part, page) in new[] { ("recommendations", "home"), ("picked", "apps"), ("loading", "startup"), ("scanning", "drivers"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
+        foreach (var (part, page) in new[] { ("recommendations", "home"), ("picked", "apps"), ("loading", "startup"), ("removed", "startup"), ("scanning", "drivers"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
         {
             SizeSurface(w, small ? 980 : 1440, small ? 640 : 900);
             w.CheckOpen(page);
             w.CheckFloat(part);
             await Task.Delay(1500);
-            if (part == "loading") { w.CheckFloat(part); await Task.Delay(400); }   // the page filled its list in the meantime
+            if (part is "loading" or "removed") { w.CheckFloat(part); await Task.Delay(400); }   // the page filled its list in the meantime
             Look(Surface(w), Surface(w), $"{part} {(small ? "smallest " : "")}{look}", problems);
             Picture(Surface(w), 1, Path.Combine(into, $"Z {part}{(small ? " smallest" : "")}.png"));
         }
         w.CheckFloat(null);
+        var outline = new List<string>();
+        foreach (var area in new[] { "gaming", "privacy", "notifications", "power", "sound", "updates", "customize", "debloat:Safe", "debloat:Advanced" })
+        {
+            w.CheckOpen(area);
+            await Task.Delay(300);
+            outline.Add(area);
+            outline.AddRange(w.CheckOutline());
+        }
+        File.WriteAllLines(Path.Combine(into, "Z outline.txt"), outline);
+        // the menus and panels that open from a button, on the two pages with settings
+        SizeSurface(w, 1440, 900);
+        foreach (var page in new[] { "gaming", "debloat" })
+        {
+            w.CheckOpen(page);
+            await Task.Delay(600);
+            foreach (var (name, panel) in w.CheckPanels())
+            {
+                System.Windows.Documents.TextElement.SetFontFamily(panel, w.FontFamily); System.Windows.Documents.TextElement.SetForeground(panel, w.Foreground);   // as it has them in the window
+                panel.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+                panel.Arrange(new Rect(panel.DesiredSize));
+                panel.UpdateLayout();
+                Picture(panel, 1.5, Path.Combine(into, $"Z {page} {name}.png"));
+            }
+            w.CheckPanelsDone();
+        }
         var ask = new Ui.DialogWindow("Create a restore point first?", "Windows can then go back to exactly how it was. It takes about half a minute.\n\nTrapShack also saves the original value of everything it changes.", "Create and continue", "Continue without");
         // the refresh rate question really counts down, and answers "go back" when nobody does
         var keep = new Ui.DialogWindow("Keep this refresh rate?", "Your screen now runs at its highest refresh rate. If the picture looks wrong, go back.", "Keep it", "Go back")

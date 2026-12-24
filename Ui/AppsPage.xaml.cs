@@ -376,6 +376,8 @@ public partial class AppsPage : UserControl
         watch.Start();
 
         int ok = 0, bad = 0, stopped = 0;
+        var reasons = new List<string>();
+        var waiting = new List<string>();   // installed, but only usable after a restart
         try
         {
             await Task.Run(WingetService.RefreshSources);
@@ -392,12 +394,17 @@ public partial class AppsPage : UserControl
                 {
                     ok++; a.Phase = ""; a.Failed = false;
                     a.Installed = true;            // also un-ticks it
+                    if (res.Restart) waiting.Add(a.Name);
                     dock.EndStep(i);
                 }
                 else if (res.Cancelled) { stopped++; a.Phase = ""; dock.EndStep(i); }
                 else
                 {
-                    bad++; a.Failed = true; a.Phase = "Didn't install";
+                    bad++; a.Failed = true; a.Phase = res.Message;
+                    var why = res.Message;
+                    if (why == WingetService.NotListed && WingetService.OwnPages.TryGetValue(a.Def.Id, out var page) && CommandRunner.Open(page))
+                        why += " Its own website is open in your browser, so you can get it there.";
+                    reasons.Add($"{a.Name}: {why}");
                     dock.EndStep(i);
                 }
             }
@@ -413,7 +420,7 @@ public partial class AppsPage : UserControl
         var added = queue.Where(a => a.Installed).Select(a => a.Name).ToList();
         if (added.Count > 0) Journal.Add(Journal.Change, added.Count == 1 ? $"{added[0]} installed" : $"TrapShack installed {added.Count} apps", added.Count == 1 ? null : string.Join(", ", added.Take(6)) + (added.Count > 6 ? $" and {added.Count - 6} more" : ""));
         var note = bad == 0 && stopped == 0 ? "Everything installed."
-            : bad > 0 ? $"{ok} installed, {bad} didn't. They stay ticked so you can retry."
+            : bad > 0 ? $"{ok} installed, {bad} didn't. They stay ticked so you can retry.\n" + string.Join("\n", reasons.Take(3)) + (reasons.Count > 3 ? $"\n…and {reasons.Count - 3} more, shown in the list." : "")
             : $"{ok} installed, the rest were stopped.";
         dock.Finish(ok > 0 && bad == 0 ? "Done" : bad > 0 ? "Finished with problems" : "Stopped", note, ok, bad, bad == 0);
 
@@ -421,6 +428,7 @@ public partial class AppsPage : UserControl
         UpdateSectionCounters();
         UpdateStats();
         ScanFinished?.Invoke();
+        if (waiting.Count > 0) _host.SuggestRestart(waiting.Count == 1 ? $"{waiting[0]} needs a restart to finish." : $"{waiting.Count} apps need a restart to finish.");
     }
 
     static void ShowProgress(ProgressDock dock, AppCardVM a, DlProgress p)

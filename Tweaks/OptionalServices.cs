@@ -156,7 +156,7 @@ public static partial class Catalog
             "Runs the touch keyboard, pen input, handwriting and the emoji panel (Win+.).",
             s => s.IsLaptop ? Verdict.Warn("On a laptop or tablet this can break the touch keyboard, handwriting and the emoji panel (Win+.).") : Verdict.Warn("Can stop you typing in Start, Search and Store apps on some Windows versions."),
             L(new ServiceAction("TabletInputService", "disabled", "demand")),
-            detail: "Runs the touch keyboard, pen input, handwriting and the emoji panel (Win+.). Without it on-screen keyboards stop working, which is fine on a desktop with no touchscreen, pen or gamepad typing. Part of the recommended set. Switching it off again gives the service back the start setting it had.");
+            detail: "Runs the touch keyboard, pen input, handwriting and the emoji panel (Win+.). Without it on-screen keyboards stop working, which is fine on a desktop with no touchscreen, pen or gamepad typing. TrapShack never applies this automatically. Switching it off again gives the service back the start setting it had.");
 
         yield return Mk("opt.no-telephony-service", Category.Performance, "System services",
             "Turn off Telephony Service",

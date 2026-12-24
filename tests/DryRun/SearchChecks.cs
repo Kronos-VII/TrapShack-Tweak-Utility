@@ -37,6 +37,8 @@ static class SearchChecks
             else check(top == want, $"\"{q}\" puts {top} first");
             check(order.Count == found.Count + hits.Count, $"\"{q}\" lost results on the way");
         }
+        // of settings that match equally well, the page with that name comes first
+        check((PlaceSearch.Order(new(), vms.Select(v => (v, SettingSearch.Rank(v, "power"))).Where(x => x.Item2 < 4).ToList(), "power")[0] as TweakVM)?.PageTitle == "Power", "\"power\" doesn't put the Power settings first");
         foreach (var q in new[] { "taskbar", "telemetry" })
             check(PlaceSearch.Order(PlaceSearch.Find(places, q), vms.Select(v => (v, SettingSearch.Rank(v, q))).Where(x => x.Item2 < 4).ToList()).OfType<TweakVM>().Any(), $"\"{q}\" lost its settings");
         check(!PlaceSearch.Find(places, "launcher").Any(f => f.Place.Kind == PlaceSearch.Apps && !f.Place.Title.Contains("launcher", StringComparison.OrdinalIgnoreCase)), "an app is found by its description");

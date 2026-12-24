@@ -22,6 +22,9 @@ public static class Caches
         lock (Gate) { _tasks = tasks; _appx = apps; TasksValid = AppxValid = true; }
     }
 
+    /// <summary>The dry-run tests: as if Windows wouldn't say which scheduled tasks there are.</summary>
+    internal static void DryRunTasksUnread() { lock (Gate) { _tasks = new(StringComparer.OrdinalIgnoreCase); TasksValid = false; } }
+
     public static void Refresh() => Parallel.Invoke(RefreshTasks, RefreshAppx);
 
     public static void RefreshTasks()
@@ -32,7 +35,7 @@ public static class Caches
             var fast = TasksViaScheduler();
             if (fast is { Count: > 0 }) { lock (Gate) { _tasks = fast; TasksValid = true; } return; }
 
-            var r = Shell.PowerShell("Get-ScheduledTask | ForEach-Object { $_.TaskPath + $_.TaskName + '|' + $_.State }");
+            var r = Shell.AskPowerShell("Get-ScheduledTask | ForEach-Object { $_.TaskPath + $_.TaskName + '|' + $_.State }");
             var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var raw in r.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries))
             {
@@ -106,7 +109,7 @@ public static class Caches
                 lock (Gate) { _appx = all; _appxHome = folders; AppxValid = true; }
                 return;
             }
-            var r = Shell.PowerShell(
+            var r = Shell.AskPowerShell(
                 "Get-AppxPackage -AllUsers | ForEach-Object { 'I|' + $_.Name + '|' + $_.InstallLocation }" +
                 (provisioned == null ? "\nGet-AppxProvisionedPackage -Online | ForEach-Object { 'P|' + $_.DisplayName }" : ""));
             if (provisioned != null) r = r with { Output = r.Output + "\n" + string.Join("\n", provisioned.Select(p => "P|" + p)) };
@@ -153,6 +156,10 @@ public static class Caches
         }
         return null;
     }
+
+    /// <summary>Whether Windows would install any of these for a new account. True as well when its list can't be read.</summary>
+    internal static bool MayBeProvisioned(IEnumerable<string> patterns) =>
+        ProvisionedViaRegistry() is not { } names || patterns.Any(p => names.Any(n => Regex.IsMatch(n, "^" + Regex.Escape(p).Replace("\\*", ".*") + "$", RegexOptions.IgnoreCase)));
 
     /// <summary>True when any installed or provisioned package matches one of the wildcard patterns.</summary>
     public static bool AppxMatchesAny(IEnumerable<string> patterns)

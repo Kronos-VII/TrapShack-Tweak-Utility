@@ -54,7 +54,7 @@ public sealed class CleanRuleVM : Notify
             var parts = new List<string>();
             if (_scan.Files.Count > 0) parts.Add(_scan.Files.Count == 1 ? "1 file" : $"{_scan.Files.Count:N0} files");
             if (_scan.Registry.Count > 0) parts.Add(_scan.Registry.Count == 1 ? "1 registry item" : $"{_scan.Registry.Count:N0} registry items");
-            return string.Join(", ", parts);
+            return string.Join(", ", parts) + (CleanNotes.For(Rule.Name) is { } what ? ". " + what : "");   // what it is, where the name doesn't say
         }
     }
     public void RaiseSize() { Raise(nameof(SizeText)); Raise(nameof(Sub)); }
@@ -64,7 +64,7 @@ public sealed class CleanRuleVM : Notify
 public sealed class CleanCategoryVM : Notify
 {
     public string Name { get; init; } = "";
-    public string Title => Name;
+    public string Title => Name == "Developer Tools" ? "Developer tools" : Name;   // like every other name in the app
     public string Glyph { get; init; } = "";
     public int Order { get; init; }
     public List<CleanRuleVM> Rules { get; init; } = new();

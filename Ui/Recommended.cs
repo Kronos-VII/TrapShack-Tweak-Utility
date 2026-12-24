@@ -55,8 +55,8 @@ public static class Recommended
         "essential.no-wi-fi-sense", "privacy.language-list", "privacy.error-reporting", "privacy.cortana", "perf.startup-delay",
         "gaming.xbox-button", "custom.startup-sound", "updates.delay-features", "updates.delivery-optimization",
         "ai.recall-policy", "ai.copilot", "perf.background-apps", "essential.storage-sense", "extra.activity",
-        // gaming: power throttling off (only offered on Intel desktops) and mouse acceleration off
-        "perf.no-intel-power-throttling", "custom.mouse-accel",
+        // gaming: mouse acceleration off
+        "custom.mouse-accel",
         // hibernation off (desktops; laptops keep their warning)
         "essential.hibernation",
         // telemetry tasks, AI in Notepad, and SysMain (only offered on SSDs with enough memory)
@@ -76,6 +76,8 @@ public static class Recommended
     /// </summary>
     public static readonly HashSet<string> HardwareChecked = new()
     {
+        // power throttling: recommended on Intel desktops, a choice on AMD
+        "perf.no-intel-power-throttling",
         "gaming.hags", "gaming.windowed-opt", "gaming.game-dvr", "gaming.refresh-rate", "gaming.nvidia-low-latency",
         // only where the browser is installed, or Windows has the feature
         "browsers.edge-background", "browsers.chrome-background", "debloat.no-resume-phone",

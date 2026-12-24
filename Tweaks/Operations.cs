@@ -78,13 +78,16 @@ public static class EdgeOps
                 "Windows blocked the removal on this build, so Edge was left in place. Nothing was broken.");
     }
 
+    /// <summary>Always says where to look: otherwise winget installs nothing at all while the Microsoft Store can't be reached.</summary>
+    internal const string ReinstallArgs = "install --id Microsoft.Edge --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity";
+
     public static void Reinstall()
     {
         var r = Shell.Run(WingetService.Exe ?? throw new InvalidOperationException("Windows Package Manager isn't on this PC. Download Edge from microsoft.com/edge."),
-            "install --id Microsoft.Edge --exact --silent --accept-package-agreements --accept-source-agreements", 600_000);
-        if (!r.Ok)
-            throw new InvalidOperationException(
-                "Could not reinstall Edge automatically. Download it from microsoft.com/edge.");
+            ReinstallArgs, 1_800_000);   // about 200 MB: a slow connection needs its time
+        if (r.Ok || IsInstalled()) return;
+        Log.Error($"Edge reinstall exited 0x{r.ExitCode:X8}: {(r.Output + r.Error).Trim()}");
+        throw new InvalidOperationException("Edge didn't install. " + WingetService.WhyNot(r.ExitCode).Replace("get it from its own website", "download it from microsoft.com/edge"));
     }
 }
 

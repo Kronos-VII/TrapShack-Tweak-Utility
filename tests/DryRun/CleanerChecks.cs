@@ -13,6 +13,7 @@ static class CleanerChecks
     {
         // event logs stay unticked, and Disk Cleanup leaves the ways back alone
         var rules = CleanRules.Bundled();
+        foreach (var name in CleanNotes.All.Keys) check(rules.Any(r => r.Name == name), $"PC Cleaner explains \"{name}\", which isn't in its list");
         check(rules.Any(r => r.EventLogs), "no rule is marked as event logs");
         foreach (var r in rules.Where(r => r.StartsUnticked)) check(!new TrapShack.Ui.CleanRuleVM(r).Checked, $"{r.Name} starts ticked");
         check(rules.Count(r => r.EventLogs) < 5, "too many rules are marked as event logs");

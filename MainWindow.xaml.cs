@@ -106,6 +106,7 @@ public partial class MainWindow : Window, IPageHost
             if (!CheckMode)
                 try { _engine.AdoptRetired(Catalog.Retired, tweaks); }
                 catch (Exception ex) { Log.Error("Moving merged settings' originals: " + ex.Message); }   // still saved where they were; tried again next start
+            TweakVM.HasBattery = _sys.IsLaptop;
             _vms = tweaks.Select(t => new TweakVM(t, Judge(t))).ToList(); Step("settings list");
 
             TweakVM.HasBackup = _engine.HasBackup;
@@ -194,7 +195,7 @@ public partial class MainWindow : Window, IPageHost
             _engine.State.Remove(TweakEngine.PendingKey);
             return;
         }
-        var err = await Task.Run(() => { try { _engine.RevertSaved(tweak); return null; } catch (Exception ex) { return ex.Message; } });
+        var err = await Task.Run(() => { try { _engine.RevertSaved(tweak); LiveSettings.Tell(new[] { tweak }); return null; } catch (Exception ex) { return ex.Message; } });
         if (vm != null) vm.SetOn(await Task.Run(() => _engine.IsApplied(vm.T)));
         else _ = SilentRecheckAsync();
         _engine.State.Remove(TweakEngine.PendingKey);   // only now: closing the app on the question asks again next time
@@ -689,7 +690,7 @@ public partial class MainWindow : Window, IPageHost
                                            hits.Count > 0 ? $"{Words.Count(hits.Count, "setting")}, {hitsOn} on" : "" }.Where(t => t.Length > 0));
         SearchAllMark.Visibility = hits.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         SearchAllMark.Level = hits.Count == 0 ? -1 : (double)hitsOn / hits.Count;
-        var view = new ListCollectionView(PlaceSearch.Order(places, hits));
+        var view = new ListCollectionView(PlaceSearch.Order(places, hits, q));
         view.GroupDescriptions.Add(new ResultGroups());
         SearchAllList.ItemsSource = view;
     }
@@ -738,7 +739,7 @@ public partial class MainWindow : Window, IPageHost
         {
             foreach (var area in PageDefs.AreaOrder.Concat(PageDefs.All.Where(p => p.Section == PageDefs.Optimizations).Select(p => p.Key)).Distinct())
             {
-                var items = pageItems.Where(v => v.PageKey == area).ToList();
+                var items = pageItems.Where(v => v.PageKey == area).OrderBy(v => Catalog.PlaceOf(area, v.T.Id)?.Place ?? int.MaxValue).ToList();
                 if (items.Count == 0) continue;
                 var pd = PageDefs.Get(area);
                 list.Add(new RailItem { Key = area, Title = pd.Title, Glyph = pd.Glyph, Items = items, Desc = pd.Subtitle });
@@ -793,56 +794,6 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>One block of rows in the right-hand pane, with an optional small heading.</summary>
     public sealed record PaneGroup(string Title, string Count, bool ShowTitle, List<object> Rows);
 
-    /// <summary>The order of the groups on the Customization page.</summary>
-    static readonly string[] CustomizeOrder =
-    {
-        "Start menu", "Taskbar & clock", "Desktop", "File Explorer", "Navigation pane", "This PC folders", "Context menu", "Windows and snapping", "Lock screen",
-        "Mouse & keyboard", "Accessibility shortcuts", "Appearance", "Windows behaviour", "Devices",
-    };
-
-    /// <summary>Order of the groups inside an Optimizations area: gaming and performance first, AI, services and updates last.</summary>
-    /// <summary>The heading a group is shown under on its page. Groups too small to stand alone join the one they belong with.</summary>
-    static readonly Dictionary<string, string> Sections = new()
-    {
-        ["gaming|Game experience"] = "Gaming", ["gaming|Gaming"] = "Gaming",
-        ["gaming|System"] = "System & responsiveness", ["gaming|Responsiveness"] = "System & responsiveness",
-        ["gaming|Performance tweaks"] = "System & responsiveness", ["gaming|Network"] = "System & responsiveness",
-        ["privacy|Tracking & feedback"] = "Tracking & feedback", ["privacy|Diagnostics & feedback"] = "Tracking & feedback",
-        ["privacy|Telemetry & tracking"] = "Tracking & feedback", ["privacy|Speech & inking"] = "Tracking & feedback",
-        ["privacy|Privacy & security"] = "App permissions", ["privacy|App permissions"] = "App permissions",
-        ["privacy|Microsoft Edge AI"] = "AI in Edge & Office", ["privacy|Microsoft Office AI"] = "AI in Edge & Office",
-        ["power|Processor Power Management"] = "Processor",
-        ["power|Sleep"] = "Sleep, screen & buttons", ["power|Power Buttons and Lid"] = "Sleep, screen & buttons",
-        ["power|Display"] = "Sleep, screen & buttons", ["power|Hard Disk"] = "Sleep, screen & buttons",
-        ["power|Desktop Background Settings"] = "Sleep, screen & buttons", ["power|Start Menu"] = "Sleep, screen & buttons",
-        ["power|System"] = "Sleep, screen & buttons",
-        ["power|USB settings"] = "Graphics & devices", ["power|PCI Express"] = "Graphics & devices",
-        ["power|Multimedia Settings"] = "Graphics & devices", ["power|Intel(R) Graphics Settings"] = "Graphics & devices",
-        ["power|AMD Power Slider"] = "Graphics & devices", ["power|ATI PowerPlay"] = "Graphics & devices",
-        ["power|Switchable Graphics"] = "Graphics & devices",
-        ["customize|Context menu"] = "File Explorer",
-        ["customize|Mouse & keyboard"] = "Mouse, keyboard & accessibility", ["customize|Devices"] = "Mouse, keyboard & accessibility",
-        ["customize|Accessibility shortcuts"] = "Mouse, keyboard & accessibility",
-        ["customize|Lock screen"] = "Desktop & lock screen", ["customize|Desktop"] = "Desktop & lock screen",
-        ["customize|Windows behaviour"] = "Windows & snapping", ["customize|Windows and snapping"] = "Windows & snapping",
-    };
-
-    static string SectionOf(string area, string group) => Sections.TryGetValue(area + "|" + group, out var s) ? s : group;
-
-    static int GroupRank(string name)
-    {
-        var c = Array.IndexOf(CustomizeOrder, name);
-        if (c >= 0) return 100 + c;   // these groups only appear on the Customization page
-        var n = " " + name.ToLowerInvariant() + " ";
-        if (n.Contains("gam") || n.Contains("graphic") || n.Contains("gpu")) return 0;
-        if (n.Contains("performance") || n == " system ") return 1;
-        if (n.Contains("visual") || n.Contains("display")) return 2;
-        if (n.Contains(" ai ") || n.Contains("copilot") || n.Contains("recall")) return 8;
-        if (n.Contains("update")) return 9;
-        if (n.Contains("service") || n.Contains("scheduled") || n.Contains("task")) return 7;
-        return 5;
-    }
-
     void ApplyPageView()
     {
         if (_page == null || _vms == null) return;
@@ -889,13 +840,12 @@ public partial class MainWindow : Window, IPageHost
         if (cat == null) return groups;
         if (page.Key == PageDefs.OptimizationsPage.Key)
         {
-            // an area: its groups, gaming and performance first, each with a small heading
-            var names = cat.Items.Select(v => v.Group).Distinct().Select((g, i) => (g, i)).OrderBy(x => GroupRank(x.g)).ThenBy(x => x.i)
-                                 .Select(x => SectionOf(cat.Key, x.g)).Distinct().ToList();
-            foreach (var g in names)
+            // an area: its headings and settings in the order PageLayout.cs gives; one that has no place yet goes last
+            var placed = cat.Items.Select(v => (Vm: v, At: Catalog.PlaceOf(cat.Key, v.T.Id) ?? ("More settings", int.MaxValue))).ToList();
+            foreach (var g in placed.GroupBy(x => x.At.Item1))
             {
-                var rows = BuildRows(cat.Items.Where(v => SectionOf(cat.Key, v.Group) == g), _ => true, "");
-                if (rows.Count > 0) groups.Add(new PaneGroup(g, rows.Count.ToString(), names.Count > 1, rows));
+                var rows = BuildRows(g.Select(x => x.Vm), _ => true, "");
+                if (rows.Count > 0) groups.Add(new PaneGroup(g.Key, rows.Count.ToString(), true, rows));
             }
             groups = Tidy(groups);
         }
@@ -1395,7 +1345,7 @@ public partial class MainWindow : Window, IPageHost
     }
 
     /// <summary>"AMD Ryzen 7 9800X3D 8-Core Processor" is shown as "AMD Ryzen 7 9800X3D".</summary>
-    static string ShortPart(string name) => System.Text.RegularExpressions.Regex.Replace(
+    internal static string ShortPart(string name) => System.Text.RegularExpressions.Regex.Replace(
         System.Text.RegularExpressions.Regex.Replace(name, @"\((R|TM|C)\)|\bCPU\b|@.*$|\b\d+-Core\b|\bProcessor\b|\bwith Radeon.*$", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase), @"\s+", " ").Trim();
 
     // =============================================================================================
@@ -1558,9 +1508,12 @@ public partial class MainWindow : Window, IPageHost
         string? error = null, hint = null;
 
         // settings that would undo this one are put back first, so only one of them is ever in effect
+        var switchedOff = new List<TweakVM>();
         foreach (var o in clashing)
         {
-            error ??= (await Task.Run(() => TryRevert(o.T))).Error;
+            if (error != null) break;
+            error = (await Task.Run(() => TryRevert(o.T))).Error;
+            if (error == null) switchedOff.Add(o);
             o.SetOn(await Task.Run(() => _engine.IsApplied(o.T)));
         }
 
@@ -1578,17 +1531,24 @@ public partial class MainWindow : Window, IPageHost
                     Log.Error($"{(wantOn ? "Apply" : "Revert")} {vm.T.Id}: {ex}");
                 }
             });
+        // it didn't work, so the ones that made room for it come back on
+        if (wantOn && error != null)
+            foreach (var o in switchedOff)
+            {
+                await Task.Run(() => TryApply(o.T));
+                o.SetOn(await Task.Run(() => _engine.IsApplied(o.T)));
+            }
         if (wantOn && error == null && !KeepsPicture(vm))
         {
             await Task.Run(() => TryRevert(vm.T));
             wantOn = false;
         }
+        await Task.Run(() => LiveSettings.Tell(switchedOff.Select(o => o.T).Append(vm.T)));
         // read it back from Windows to be sure the change stuck
         var isOn = await Task.Run(() => _engine.IsApplied(vm.T));
         vm.SetOn(isOn);
         var verified = error == null && isOn == wantOn;
 
-        var needsRestart = wantOn && verified && (vm.T.RestartRequired || vm.T.SignOutRequired);
         vm.SetBusy(false);
         _busy = false;
 
@@ -1607,7 +1567,8 @@ public partial class MainWindow : Window, IPageHost
             SetStatus((wantOn ? "Applied: " : "Restored: ") + vm.T.Title);
             if (verified) Journal.Add(Journal.Change, (wantOn ? "Turned on: " : "Turned off: ") + vm.T.Title, ids: wantOn && !vm.T.OneShot ? new[] { vm.T.Id } : null);
             if (verified && wantOn) _engine.State.Remove(KeepWindowsKey + vm.T.Id);   // switched on on purpose
-            if (needsRestart) _restartIds.Add(vm.T.Id);
+            foreach (var o in switchedOff) NoteRestart(o);
+            if (verified) NoteRestart(vm);
         }
         RefreshViews();
         QueueRestartPrompt();
@@ -1653,7 +1614,7 @@ public partial class MainWindow : Window, IPageHost
     }
 
     DateTime _quickClosed = DateTime.MinValue;
-    const double QuickWidth = 340;
+    const double QuickWidth = 420;
 
     void OnQuickActions(object sender, RoutedEventArgs e)
     {
@@ -1768,7 +1729,7 @@ public partial class MainWindow : Window, IPageHost
         // still to apply means BitLocker really is encrypting this drive, so the window says what happens
         steps.AddRange(todo.Select(v => (v.T.Title, v.T.Id == "clean.bitlocker"
             ? "Your drive is decrypted in the background. The PC stays usable; it can take an hour or more."
-            : v.T.Summary)));
+            : v.Summary)));
         var firstRow = steps.Count - todo.Count;
         Apply.Begin(putBack ? "Turning your settings back on" : profileName != null ? $"Turning on \u201c{profileName}\u201d" : "Applying recommended settings", steps, true);
 
@@ -1842,7 +1803,7 @@ public partial class MainWindow : Window, IPageHost
             if (verified)
             {
                 good++;
-                if (vm.T.RestartRequired || vm.T.SignOutRequired) _restartIds.Add(vm.T.Id);
+                NoteRestart(vm);
                 cleanupStarted |= vm.T.Id == DiskCleanupId;
                 decrypting |= vm.T.Id == "clean.bitlocker";
                 Apply.EndStep(row);
@@ -1860,6 +1821,7 @@ public partial class MainWindow : Window, IPageHost
         var tried = todo.Take(ran).Where(v => !v.T.OneShot).ToList();
         var now = await Task.Run(() => tried.AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(v => { try { return _engine.IsApplied(v.T); } catch { return v.IsOn; } }).ToList());
         for (var i = 0; i < tried.Count; i++) if (tried[i].IsOn != now[i]) tried[i].SetOn(now[i]);
+        await Task.Run(() => LiveSettings.Tell(tried.Select(v => v.T)));
         var leftOut = LeaveOutWhatThisPcCant(tried);
         foreach (var v in cantUse) Log.Info($"Left out: {v.T.Title}. {v.V.Note ?? "Not on this PC"}");   // the console shows why
         var note = $"{good} changed" + (failed > 0 ? $", {failed} didn't work" : "") + (cancelled ? $", {todo.Count - ran} not reached" : "") +
@@ -1946,7 +1908,7 @@ public partial class MainWindow : Window, IPageHost
         HideRestartBar();
         _busy = true;
         Apply.Begin(toDefaults ? "Back to Windows defaults" : "Undoing your changes",
-            todo.Select(v => (v.T.Title, v.T.Summary)).ToList(), true);
+            todo.Select(v => (v.T.Title, v.Summary)).ToList(), true);
 
         int restored = 0, failed = 0, ranCount = 0;
         var problems = new List<string>();
@@ -1964,7 +1926,7 @@ public partial class MainWindow : Window, IPageHost
             if (error == null && (!isOn || leftAsItWas))
             {
                 restored++;
-                if (vm.T.RestartRequired || vm.T.SignOutRequired) _restartIds.Add(vm.T.Id);
+                if (!isOn) NoteRestart(vm);
                 Apply.EndStep(i);
             }
             else
@@ -1975,6 +1937,7 @@ public partial class MainWindow : Window, IPageHost
             }
         }
 
+        await Task.Run(() => LiveSettings.Tell(todo.Take(ranCount).Select(v => v.T)));
         var stopped = Apply.CancelRequested && ranCount < todo.Count;
         var note = $"{restored} put back" + (failed > 0 ? $", {failed} didn't work" : "") + (stopped ? $", {todo.Count - ranCount} not reached" : "") + ".";
         if (failed > 0) note += "\n" + string.Join("\n", problems.Take(3)) + (problems.Count > 3 ? $"\n…and {problems.Count - 3} more, listed in the console." : "");
@@ -2122,6 +2085,15 @@ public partial class MainWindow : Window, IPageHost
     /// Shows the restart prompt only after every queued change has finished and the progress panel has had a moment
     /// on screen, so nobody clicks it by accident while work is still running.
     /// </summary>
+    /// <summary>
+    /// A setting that counts after a restart was switched, on or off. Switched back before that restart, nothing is
+    /// waiting for one any more: Windows is still running the way it was.
+    /// </summary>
+    void NoteRestart(TweakVM vm)
+    {
+        if ((vm.T.RestartRequired || vm.T.SignOutRequired) && !_restartIds.Remove(vm.T.Id)) _restartIds.Add(vm.T.Id);
+    }
+
     async void QueueRestartPrompt()
     {
         if (_busy || _restartIds.Count == 0) return;
@@ -2612,6 +2584,8 @@ public partial class MainWindow : Window, IPageHost
     {
         var vms = _vms.Where(v => !v.T.OneShot).ToList();
         var now = await Task.Run(() => vms.AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(v => { try { return _engine.IsApplied(v.T); } catch { return v.IsOn; } }).ToList());
+        var turned = vms.Where((v, i) => v.IsOn != now[i]).Select(v => v.T).ToList();
+        await Task.Run(() => LiveSettings.Tell(turned));
         for (var i = 0; i < vms.Count; i++)
         {
             if (vms[i].IsOn != now[i]) vms[i].SetOn(now[i]);
