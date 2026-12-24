@@ -136,6 +136,7 @@ opt.no-paint-background-removal
 opt.no-input-insights
 opt.no-copilot-nudges
 opt.no-ai-consumer-content
+opt.no-edge-sidebar
 opt.no-edge-copilot-page-reading-cdp
 opt.no-edge-copilot-page-reading
 opt.no-edge-copilot-page-reading-work
@@ -153,6 +154,7 @@ opt.no-copilot-word
 opt.no-copilot-excel
 opt.no-copilot-onenote
 opt.no-office-ai-content-safety
+opt.no-pop-up-notifications
 opt.no-notification-sounds
 opt.hide-notifications-lock-screen
 opt.hide-reminders-calls-lock-screen
@@ -165,6 +167,7 @@ opt.no-voice-activation-apps
 opt.no-last-used-voice-activation
 opt.no-accessibility-activation-sounds
 opt.no-accessibility-warning-sounds
+opt.no-device-extra-installers
 opt.no-early-updates
 opt.no-early-restart
 opt.no-updates-on-limited-data
@@ -241,6 +244,7 @@ privacy.language-list
 privacy.error-reporting
 privacy.cortana
 perf.background-apps
+opt.search-only-when-needed
 perf.startup-delay
 perf.no-intel-power-throttling
 gaming.game-dvr
@@ -380,6 +384,7 @@ cz.icon-cache-size.large-4-096-icons
 cz.icon-cache-size.very-large
 cz.keep-thumbnail-cache
 cz.hide-folder-size-folder-tooltips
+cz.full-path-in-title-bar
 cz.folder-name-in-title-bar
 cz.show-empty-drives
 cz.show-lnk-extension-shortcuts
@@ -387,6 +392,7 @@ cz.ask-before-merging-folders-same-name
 cz.show-protected-windows-system-files
 cz.open-folder-windows-separate-process
 cz.reopen-folders-at-sign-in
+cz.colour-for-encrypted-files
 cz.no-colour-for-encrypted-files
 cz.no-pop-up-descriptions
 cz.no-file-previews-preview-pane
@@ -459,6 +465,7 @@ cz.clock-with-seconds
 cz.taskbar-all-desktops
 cz.accent-start-taskbar
 cz.accent-title-bars
+cz.no-transparency
 cz.shortcut-arrow
 cz.explorer-opens-to.home-default
 cz.explorer-opens-to.this-pc
@@ -469,6 +476,7 @@ cz.explorer-no-duplicate-drives
 cz.explorer-recycle-bin-in-sidebar
 cz.explorer-confirm-delete
 cz.explorer-copy-details
+cz.take-ownership-menu
 cz.explorer-no-store-open-with
 cz.drag-tray-off
 cz.snap-groups-off

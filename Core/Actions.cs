@@ -398,13 +398,16 @@ public sealed class ServiceAction : TweakAction
     readonly string _target;
     readonly string _windowsDefault;
     readonly Func<bool>? _applicable;
+    readonly bool _disabledCounts;
 
     /// <param name="windowsDefault">
     /// Startup type Windows ships with (sc.exe words: auto, delayed-auto, demand). Used only if no backup exists.
     /// </param>
     /// <param name="applicable">Optional extra condition: when it returns false this part is left out on this PC.</param>
-    public ServiceAction(string serviceName, string targetMode = Disabled, string windowsDefault = "demand", Func<bool>? applicable = null)
+    /// <param name="disabledCounts">A service that is switched off altogether also counts as done, so this never turns it back on.</param>
+    public ServiceAction(string serviceName, string targetMode = Disabled, string windowsDefault = "demand", Func<bool>? applicable = null, bool disabledCounts = false)
     {
+        _disabledCounts = disabledCounts;
         _name = serviceName; _target = targetMode; _windowsDefault = windowsDefault; _applicable = applicable;
     }
 
@@ -412,6 +415,8 @@ public sealed class ServiceAction : TweakAction
     public string ServiceName => _name;
     public string TargetMode => _target;
     public string WindowsDefault => _windowsDefault;
+    /// <summary>True when the service being switched off altogether also counts as this being on.</summary>
+    public bool DisabledCounts => _disabledCounts;
     /// <summary>For the tests: the startup type the service has right now (sc.exe words), or null.</summary>
     public string? CurrentStartMode => CurrentMode();
 
@@ -441,7 +446,7 @@ public sealed class ServiceAction : TweakAction
 
     bool IsRunning() => Shell.Run("sc.exe", $"query {_name}", 15_000).Output.Contains("RUNNING", StringComparison.OrdinalIgnoreCase);
 
-    public override bool IsApplied() => CurrentMode() == _target;
+    public override bool IsApplied() => CurrentMode() is { } mode && (mode == _target || (_disabledCounts && mode == Disabled));
 
     public override string? Capture() => $"{CurrentMode()}|{(IsRunning() ? 1 : 0)}";
 

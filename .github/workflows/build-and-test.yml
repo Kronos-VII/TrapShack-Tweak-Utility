@@ -12,9 +12,9 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v5
         with:
           dotnet-version: '10.0.x'
 
@@ -41,7 +41,7 @@ jobs:
           if (Test-Path $report) { Get-Content $report -TotalCount 60 } else { Write-Host '::error::The self-test wrote no report.' }
           if ($p.ExitCode -ne 0) { Write-Host '::warning::The self-test found something to fix. Download the report below.' }
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: TrapShack build and self-test

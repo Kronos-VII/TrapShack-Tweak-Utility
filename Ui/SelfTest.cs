@@ -165,6 +165,8 @@ public static class SelfTest
                 engine.Apply(t);
                 if (!On()) return R("FAIL", "was on; after switching it off and on again it no longer reads as on");
             }
+            // a service that was off altogether counted as on; off and on again rightly gives the setting's own startup type
+            if (wasOn) before.RemoveAll(x => x.A is ServiceAction { DisabledCounts: true } && x.State == ServiceAction.Disabled);
             var after = Snapshot();
             var diff = Diff(before, after, onlyChanged: true);
             return diff.Length == 0 ? R("PASS", wasOn ? "was already on; off and on again restored every value" : null)

@@ -95,7 +95,9 @@ public static partial class Catalog
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\Explorer", @"DisableSearchBoxSuggestions", 1, RegistryValueKind.DWord, null),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", @"AllowCortana", 0, RegistryValueKind.DWord, null),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Windows Search", @"CortanaConsent", 0, RegistryValueKind.DWord, null),
-                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", @"BingSearchEnabled", 0, RegistryValueKind.DWord, null))),
+                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", @"BingSearchEnabled", 0, RegistryValueKind.DWord, null),
+                // newer versions of Windows have a switch of their own for web results
+                new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", @"IsWebSuggestionsEnabled", 0, RegistryValueKind.DWord, null, applicable: HasNewStartSwitches))),
         Mk("debloat.hide-all-apps-start", Category.Debloat, "", @"Hide ""All apps"" in Start", @"Removes the All apps list from the Start menu. Apps stay installed; you find them by searching.",
             s => s.Build >= 26200 ? Verdict.Opt() : Verdict.No("Needs Windows 11 25H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", @"NoStartMenuMorePrograms", 1, RegistryValueKind.DWord, null))),
@@ -175,16 +177,16 @@ public static partial class Catalog
                 new RegistryDeleteAction(RegistryHive.CurrentUser, @"Software\Policies\Microsoft\Windows\CloudContent", @"DisableSpotlightCollectionOnDesktop", RegistryValueKind.DWord, null),
                 new RegistryDeleteAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\HideDesktopIcons\NewStartPanel", @"{2cc5ca98-6485-489a-920e-b3e88a6ccce3}", RegistryValueKind.DWord, null)))),
         Choice(@"Taskbar search", @"Search box (default)", Mk("debloat.search-on-taskbar.search-box-default", Category.Debloat, "", @"Taskbar search: Search box (default)", @"Taskbar search: Search box (default).",
-            s => W11(s, Verdict.Opt()), L(
+            Sometimes, L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", @"SearchboxTaskbarMode", 2, RegistryValueKind.DWord, null)))),
         Choice(@"Taskbar search", @"Icon and label", Mk("debloat.search-on-taskbar.icon-and-label", Category.Debloat, "", @"Taskbar search: Icon and label", @"Taskbar search: Icon and label.",
             s => W11(s, Verdict.Opt()), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", @"SearchboxTaskbarMode", 3, RegistryValueKind.DWord, null)))),
         Choice(@"Taskbar search", @"Icon only", Mk("debloat.search-on-taskbar.icon-only", Category.Debloat, "", @"Taskbar search: Icon only", @"Taskbar search: Icon only.",
-            s => W11(s, Verdict.Opt()), L(
+            Sometimes, L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", @"SearchboxTaskbarMode", 1, RegistryValueKind.DWord, null)))),
         Choice(@"Taskbar search", @"Hidden", Mk("debloat.search-on-taskbar.hidden", Category.Debloat, "", @"Taskbar search: Hidden", @"Taskbar search: Hidden.",
-            s => W11(s, Verdict.Opt()), L(
+            Always, L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Search", @"SearchboxTaskbarMode", 0, RegistryValueKind.DWord, null)))),
         Choice(@"Combine taskbar buttons", @"Always (default)", Mk("debloat.combine-taskbar-buttons.always-default", Category.Debloat, "", @"Combine taskbar buttons: Always (default)", @"Combine taskbar buttons: Always (default).",
             s => W11(s, Verdict.Opt()), L(
@@ -214,16 +216,16 @@ public static partial class Catalog
             s => W11(s, Verdict.Opt()), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"MMTaskbarMode", 2, RegistryValueKind.DWord, null)))),
         Choice(@"Browser tabs in Alt+Tab", @"Don't show tabs", Mk("debloat.browser-tabs-alt-tab.none", Category.Debloat, "", @"Browser tabs in Alt+Tab: Don't show tabs", @"Browser tabs in Alt+Tab: Don't show tabs.",
-            s => W11(s, Verdict.Opt()), L(
+            s => s.Build >= 19042 ? Verdict.Rec() : Verdict.No("Needs Windows 10 20H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"MultiTaskingAltTabFilter", 3, RegistryValueKind.DWord, null)))),
         Choice(@"Browser tabs in Alt+Tab", @"3 most recent (default)", Mk("debloat.browser-tabs-alt-tab.three", Category.Debloat, "", @"Browser tabs in Alt+Tab: 3 most recent (default)", @"Browser tabs in Alt+Tab: 3 most recent (default).",
-            s => W11(s, Verdict.Opt()), L(
+            s => s.Build >= 19042 ? Verdict.Opt() : Verdict.No("Needs Windows 10 20H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"MultiTaskingAltTabFilter", 2, RegistryValueKind.DWord, null)))),
         Choice(@"Browser tabs in Alt+Tab", @"5 most recent", Mk("debloat.browser-tabs-alt-tab.five", Category.Debloat, "", @"Browser tabs in Alt+Tab: 5 most recent", @"Browser tabs in Alt+Tab: 5 most recent.",
-            s => W11(s, Verdict.Opt()), L(
+            s => s.Build >= 19042 ? Verdict.Opt() : Verdict.No("Needs Windows 10 20H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"MultiTaskingAltTabFilter", 1, RegistryValueKind.DWord, null)))),
         Choice(@"Browser tabs in Alt+Tab", @"20 most recent", Mk("debloat.browser-tabs-alt-tab.twenty", Category.Debloat, "", @"Browser tabs in Alt+Tab: 20 most recent", @"Browser tabs in Alt+Tab: 20 most recent.",
-            s => W11(s, Verdict.Opt()), L(
+            s => s.Build >= 19042 ? Verdict.Opt() : Verdict.No("Needs Windows 10 20H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"MultiTaskingAltTabFilter", 0, RegistryValueKind.DWord, null)))),
         Choice(@"Drive letters", @"After the name (default)", Mk("debloat.drive-letters.after-name", Category.Debloat, "", @"Drive letters: After the name (default)", @"Drive letters: After the name (default).",
             Sometimes, L(
@@ -238,15 +240,22 @@ public static partial class Catalog
             Sometimes, L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 2, RegistryValueKind.DWord, null)))),
         Choice(@"All apps view in Start", @"By category (default)", Mk("debloat.all-apps-view-start.category", Category.Debloat, "", @"All apps view in Start: By category (default)", @"All apps view in Start: By category (default).",
-            s => s.Build >= 26200 ? Verdict.Opt() : Verdict.No("Needs a newer version of Windows 11."), L(
+            s => AllAppsViews(s, Verdict.Opt()), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start", @"AllAppsViewMode", 0, RegistryValueKind.DWord, null)))),
         Choice(@"All apps view in Start", @"Grid", Mk("debloat.all-apps-view-start.grid", Category.Debloat, "", @"All apps view in Start: Grid", @"All apps view in Start: Grid.",
-            s => s.Build >= 26200 ? Verdict.Opt() : Verdict.No("Needs a newer version of Windows 11."), L(
+            s => AllAppsViews(s, Verdict.Opt()), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start", @"AllAppsViewMode", 1, RegistryValueKind.DWord, null)))),
         Choice(@"All apps view in Start", @"List", Mk("debloat.all-apps-view-start.list", Category.Debloat, "", @"All apps view in Start: List", @"All apps view in Start: List.",
-            s => s.Build >= 26200 ? Verdict.Opt() : Verdict.No("Needs a newer version of Windows 11."), L(
+            s => AllAppsViews(s, Verdict.Rec()), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start", @"AllAppsViewMode", 2, RegistryValueKind.DWord, null)))),
     };
+
+    /// <summary>The Start and search switches Windows 11 got with builds 26100.9445 and 26200.9445.</summary>
+    static bool HasNewStartSwitches() => SystemInfo.Current is var s && (s.Build >= 26300 || (s.Build is 26100 or 26200 && s.Ubr >= 9445));
+
+    /// <summary>The new Start menu, with its All apps views, came to 24H2 with update 7171.</summary>
+    static Verdict AllAppsViews(SystemInfo s, Verdict ok) =>
+        s.Build >= 26200 || (s.Build >= 26100 && s.Ubr >= 7171) ? ok : Verdict.No("Needs a newer version of Windows 11.");
 
     static Tweak Choice(string group, string label, Tweak t) { t.ChoiceGroup = group; t.ChoiceLabel = label; return t; }
 }

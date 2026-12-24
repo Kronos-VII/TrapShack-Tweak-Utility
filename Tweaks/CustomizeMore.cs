@@ -113,6 +113,9 @@ public static partial class Catalog
             "Colours Start and the taskbar with your Windows accent colour. Works in dark mode.", Sometimes, L(CU(Personalize, "ColorPrevalence", 1)));
         yield return Mk("cz.accent-title-bars", Category.Customize, "Desktop", "Accent colour on title bars",
             "Colours window title bars and borders with your Windows accent colour.", Sometimes, L(CU(@"Software\Microsoft\Windows\DWM", "ColorPrevalence", 1)));
+        yield return Mk("cz.no-transparency", Category.Customize, "Desktop", "Turn off transparency effects",
+            "The taskbar, Start and other windows are solid instead of see-through.", Always, L(CU(Personalize, "EnableTransparency", 0, 1)),
+            detail: "The same switch as Transparency effects in Windows' own Settings. A little less work for the graphics card.");
         yield return Mk("cz.shortcut-arrow", Category.Customize, "Desktop", "Remove the arrow on shortcuts",
             "Desktop shortcuts lose the small arrow in the corner.", Always,
             L(new CustomAction($"{BlankIcon}  →  an empty icon is saved (restore deletes it)",
@@ -147,6 +150,10 @@ public static partial class Catalog
         yield return Mk("cz.explorer-copy-details", Category.Customize, ExplorerGroup, "Always show copy details",
             "The copy window opens with its speed graph and time left, instead of the small version.", Sometimes,
             L(CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\OperationStatusManager", "EnthusiastMode", 1)));
+        yield return Mk("cz.take-ownership-menu", Category.Customize, "Context menu", "Add \u201cTake ownership\u201d to the right-click menu",
+            "Right-click a file or folder that Windows won't let you change to make it yours.", Always,
+            L(OwnershipEntry(@"SOFTWARE\Classes\*\shell\runas", OwnFile).Concat(OwnershipEntry(@"SOFTWARE\Classes\Directory\shell\runas", OwnFolder)).ToArray()),
+            detail: "It asks for administrator rights each time and only runs when you pick it. Don't use it on Windows' own folders: Windows relies on their permissions, and switching this off doesn't give files back to their old owner.");
         yield return Mk("cz.explorer-no-store-open-with", Category.Customize, "Context menu", "Don't offer the Store for unknown files",
             "\u201cOpen with\u201d no longer suggests looking for an app in the Microsoft Store.", Sometimes,
             L(LM(@"SOFTWARE\Policies\Microsoft\Windows\Explorer", "NoUseStoreOpenWith", 1)),
@@ -182,6 +189,22 @@ public static partial class Catalog
 
     static string DuplicateDrives(string root) =>
         root + @"Microsoft\Windows\CurrentVersion\Explorer\Desktop\NameSpace\DelegateFolders\{F5FB2C77-0E2F-4A16-A381-3E560C68BC83}";
+
+    // takeown wants "yes" as a letter in Windows' own language, and refuses any other one straight away
+    static string OwnFolder => "cmd.exe /c " + string.Join(" || ", "YJOSTKAIE".Select(yes => $"takeown /f \"%1\" /r /skipsl /d {yes}")) +
+                                       " & icacls \"%1\" /grant *S-1-3-4:F /t /c /l /q";
+    const string OwnFile = "cmd.exe /c takeown /f \"%1\" && icacls \"%1\" /grant *S-1-3-4:F /c /l /q";
+
+    /// <summary>One right-click entry. Windows itself asks for administrator rights for a verb with this name.</summary>
+    static TweakAction[] OwnershipEntry(string key, string command) => new TweakAction[]
+    {
+        new RegistryKeyAction(RegistryHive.LocalMachine, key, true),
+        LMs(key, "", "Take ownership"),
+        LMs(key, "HasLUAShield", ""),
+        LMs(key, "NoWorkingDirectory", ""),
+        new RegistryKeyAction(RegistryHive.LocalMachine, key + @"\command", true),
+        LMs(key + @"\command", "", command),
+    };
 
     static readonly string BlankIcon = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "blank.ico");
 

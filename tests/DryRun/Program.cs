@@ -129,6 +129,7 @@ static class Program
             Section("Undo data and profiles from earlier versions", () => EarlierNames(all));
             Section("Action rules", ActionRules);
             Section("Apply recommended", () => HomeSet(all));
+            Section("Settings that depend on the Windows version or on what is there", () => WindowsVersions(all));
             Section("Hardware rules", () => Hardware(all));
             Section("Latency settings on pretend hardware", () => LatencyChecks.Run(Check, Safely, (cpu, gpu, laptop) => Pc(cpu, gpu, laptop)));
             Section("PC Cleaner: files, links and read-only", () => CleanerChecks.Files(Check));
@@ -689,6 +690,82 @@ static class Program
     static bool InHome(Tweak t, SystemInfo pc) =>
         Recommended.Judge(t, pc).Fit == Fit.Recommended && PageDefs.KeyOf(t) != "customize" && !Recommended.PersonalChoice.Contains(t.Id);
 
+    static void WindowsVersions(List<Tweak> all)
+    {
+        Tweak T(string id) => all.First(t => t.Id == id);
+        var before = SystemInfo.Current;
+        try
+        {
+            // the switches newer builds have of their own: written there, left alone elsewhere, and gone after undo
+            foreach (var (build, ubr, has) in new[] { (26100, 9444, false), (26100, 9445, true), (26200, 9445, true), (26200, 9000, false), (26300, 1, true), (22631, 9999, false), (19045, 9999, false) })
+                foreach (var (id, path, name) in new[] { ("cz.hide-recent-files-start", @"Software\Microsoft\Windows\CurrentVersion\Start", "ShowSuggestedFiles"),
+                                                         ("debloat.no-bing-copilot-windows-search", @"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsWebSuggestionsEnabled") })
+                {
+                    Sandbox.Reset();
+                    SystemInfo.Current = Pc(build: build); SystemInfo.Current.Ubr = ubr;
+                    var e = new TweakEngine();
+                    e.Apply(T(id));
+                    Check(e.IsApplied(T(id)), $"{id} doesn't read as on, on {build}.{ubr}");
+                    Check((RegUtil.ReadInt(RegistryHive.CurrentUser, path, name) == 0) == has, $"{name} is wrong on {build}.{ubr}");
+                    e.Revert(T(id));
+                    Check(RegUtil.Read(RegistryHive.CurrentUser, path, name) == null && !e.IsApplied(T(id)), $"{name} stays after undo on {build}.{ubr}");
+                }
+            foreach (var (build, ubr, ok) in new[] { (26100, 7170, false), (26100, 7171, true), (26200, 1, true), (22631, 9999, false) })
+            {
+                var pc = Pc(build: build); pc.Ubr = ubr;
+                Check(Recommended.Judge(T("debloat.all-apps-view-start.list"), pc).Fit == (ok ? Fit.Recommended : Fit.Unavailable), $"the All apps list is judged wrong on {build}.{ubr}");
+            }
+
+            // Windows Search: indexing that is switched off altogether is never turned back on
+            const string search = @"SYSTEM\CurrentControlSet\Services\WSearch";
+            foreach (var start in new[] { 2, 3, 4 })
+            {
+                Sandbox.Reset();
+                Sandbox.Set(RegistryHive.LocalMachine, search, "Start", start);
+                Sandbox.Set(RegistryHive.LocalMachine, search, "DelayedAutostart", 1);
+                var e = new TweakEngine();
+                e.Apply(T("opt.search-only-when-needed"));
+                Check(RegUtil.ReadInt(RegistryHive.LocalMachine, search, "Start") == (start == 4 ? 4 : 3) && e.IsApplied(T("opt.search-only-when-needed")), $"Windows Search went from {start} to something wrong");
+                e.Revert(T("opt.search-only-when-needed"));
+                Check(RegUtil.ReadInt(RegistryHive.LocalMachine, search, "Start") == start, $"Windows Search isn't back at {start}");
+            }
+
+            // the right-click entry: nothing stays behind, and an entry another program had comes back as it was
+            foreach (var root in new[] { @"SOFTWARE\Classes\*\shell\runas", @"SOFTWARE\Classes\Directory\shell\runas" })
+                foreach (var foreign in new[] { false, true })
+                {
+                    Sandbox.Reset();
+                    if (foreign) { Sandbox.Set(RegistryHive.LocalMachine, root, "", "Other"); Sandbox.Set(RegistryHive.LocalMachine, root + @"\command", "", "other.exe"); }
+                    var e = new TweakEngine();
+                    e.Apply(T("cz.take-ownership-menu"));
+                    Check(e.IsApplied(T("cz.take-ownership-menu")) && RegUtil.ReadString(RegistryHive.LocalMachine, root + @"\command", "")!.StartsWith("cmd.exe /c takeown /f \"%1\""), "the right-click entry isn't there");
+                    e.Revert(T("cz.take-ownership-menu"));
+                    Check(RegUtil.KeyExists(RegistryHive.LocalMachine, root) == foreign, $"{root}: {(foreign ? "another program's entry is gone" : "an empty entry stays")} after undo");
+                    if (foreign) Check(RegUtil.ReadString(RegistryHive.LocalMachine, root + @"\command", "") == "other.exe" && RegUtil.ReadString(RegistryHive.LocalMachine, root, "") == "Other", "another program's entry isn't put back");
+                }
+
+            // tray icons on Windows 11: every icon shows, a new one switches it off again, and undo puts each one back
+            Sandbox.Reset();
+            SystemInfo.Current = Pc();
+            const string tray = @"Control Panel\NotifyIconSettings";
+            var icons = T(TrayIcons.SettingId);
+            var engine = new TweakEngine();
+            Check(!engine.IsAvailable(icons), "tray icons are offered where Windows has none");
+            void Icon(string id, int? shown) { Sandbox.Set(RegistryHive.CurrentUser, $@"{tray}\{id}", "ExecutablePath", "x.exe"); if (shown is { } v) Sandbox.Set(RegistryHive.CurrentUser, $@"{tray}\{id}", "IsPromoted", v); }
+            int? Shown(string id) => RegUtil.ReadInt(RegistryHive.CurrentUser, $@"{tray}\{id}", "IsPromoted");
+            Icon("1", 1); Icon("2", 0); Icon("3", null);
+            Sandbox.Set(RegistryHive.CurrentUser, tray + @"\4", "Other", 1);   // not an icon
+            Check(!engine.IsApplied(icons), "hidden tray icons read as shown");
+            engine.Apply(icons);
+            Check(engine.IsApplied(icons) && Shown("1") == 1 && Shown("2") == 1 && Shown("3") == 1 && Shown("4") == null, "not every tray icon shows");
+            Icon("5", null);
+            Check(!engine.IsApplied(icons), "a new, hidden tray icon goes unnoticed");
+            engine.Apply(icons); engine.Revert(icons);
+            Check(Shown("1") == 1 && Shown("2") == 0 && Shown("3") == 0 && Shown("5") == null, "tray icons aren't back as they were");
+        }
+        finally { SystemInfo.Current = before; }
+    }
+
     static void HomeSet(List<Tweak> all)
     {
         var byId = all.ToDictionary(t => t.Id);
@@ -699,6 +776,8 @@ static class Program
             Check(set.Count > 100, $"Apply recommended is nearly empty on {pc.Cpu}");
             Check(!set.Any(t => t.Actions.Any(a => Regex.IsMatch(a.Describe(), "DeviceGuard|HypervisorEnforced"))), "Apply recommended touches VBS or Memory integrity");
             Check(!set.Any(t => HardwareRules.HardwareReason(t, pc) != null), "Apply recommended ignores a hardware rule");
+            foreach (var id in new[] { "opt.search-only-when-needed", "opt.no-edge-sidebar", "opt.no-device-extra-installers", "opt.no-automatic-maintenance" }.Concat(pc.IsLaptop ? Array.Empty<string>() : new[] { "opt.power.screen-off", "opt.power.sleep-when-idle" }))
+                Check(set.Any(t => t.Id == id), $"Apply recommended leaves out {id} on {pc.Cpu}");
         }
         if (Environment.GetEnvironmentVariable("TS_DUMP") is { } dumpTo)
             System.IO.File.WriteAllLines(dumpTo, all.SelectMany(t => t.Actions.Select((x, n) => string.Join("\t", t.Id, n, x.GetType().Name,

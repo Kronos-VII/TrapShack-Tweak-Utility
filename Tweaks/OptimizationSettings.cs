@@ -238,9 +238,9 @@ public static partial class Catalog
         yield return Mk("opt.no-automatic-maintenance", Category.Privacy, "Security",
             "Turn off Automatic Maintenance",
             "Windows no longer runs its maintenance tasks while the PC is idle.",
-            _ => Verdict.Warn("Stops scheduled maintenance (updates, defrag, diagnostics)."),
+            _ => Verdict.Rec("Windows also stops optimizing your drives by itself. Do that now and then with Windows' own Optimize Drives."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\Maintenance", "MaintenanceDisabled", 1, RegistryValueKind.DWord, 0)),
-            detail: "Windows no longer runs its maintenance tasks while the PC is idle. TrapShack never applies this automatically.", risk: Risk.Advanced);
+            detail: "Windows no longer runs its maintenance tasks while the PC is idle, so they can't start in the middle of something. That includes drive optimizing (TRIM on an SSD) and system diagnostics. Windows updates and Defender's live protection carry on.", risk: Risk.Advanced);
 
         yield return Mk("opt.no-smart-app-control", Category.Privacy, "Security",
             "Smart App Control",
@@ -509,6 +509,13 @@ public static partial class Catalog
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent", "DisableConsumerAccountStateContent", 1, RegistryValueKind.DWord, null)),
             detail: "Stops AI-picked content and suggestions tied to your Microsoft account. Recommended for most PCs.");
 
+        yield return Mk("opt.no-edge-sidebar", Category.Privacy, "Microsoft Edge AI",
+            "Turn off the Edge sidebar",
+            "Edge no longer shows the bar with Copilot and other apps on its right side.",
+            Always,
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Edge", "HubsSidebarEnabled", 0, RegistryValueKind.DWord, null)),
+            detail: "Uses Microsoft's own Edge policy for the sidebar. Restart Edge to see it.");
+
         yield return Mk("opt.no-edge-copilot-page-reading-cdp", Category.Privacy, "Microsoft Edge AI",
             "Stop Edge Copilot reading pages (CDP)",
             "Copilot can no longer read pages in Edge through its developer interface (CDP).",
@@ -631,6 +638,13 @@ public static partial class Catalog
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Policies\\Microsoft\\office\\16.0\\common\\ai", "contentsafetyserviceenabled", 0, RegistryValueKind.DWord, null)),
             detail: "Office no longer sends alt text, rewrites and summaries through its AI content check. Recommended for most PCs.");
 
+        yield return Mk("opt.no-pop-up-notifications", Category.Customize, "Notifications",
+            "Turn off pop-up notifications",
+            "Apps no longer show pop-ups in the corner of the screen.",
+            _ => Verdict.Rec("This covers every app, so chat messages, calendar reminders and Windows Security stop popping up too."),
+            L(CU(@"Software\Microsoft\Windows\CurrentVersion\PushNotifications", "ToastEnabled", 0, 1)),
+            detail: "The same switch as Notifications in Windows' own Settings. The programs themselves keep working; only their pop-ups stop. Switch it off here to get them back.");
+
         yield return Mk("opt.no-notification-sounds", Category.Customize, "Notifications",
             "Turn off notification sounds",
             "Notifications arrive without a sound.",
@@ -715,6 +729,13 @@ public static partial class Catalog
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "Control Panel\\Accessibility", "Warning Sounds", 0, RegistryValueKind.DWord, 1)),
             detail: "No warning sounds from the accessibility features. Recommended for most PCs.");
+
+        yield return Mk("opt.no-device-extra-installers", Category.Updates, "Update behaviour",
+            "Stop devices installing extra software",
+            "Plugging in a mouse or keyboard no longer starts its maker's own installer.",
+            Always,
+            L(LM(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Device Installer", "DisableCoInstallers", 1, 0)),
+            detail: "Windows skips the add-on installers that some drivers bring along. The driver itself still installs, and you can get the maker's app from its website.");
 
         yield return Mk("opt.no-early-updates", Category.Updates, "Update behaviour",
             "Wait for updates like everyone else",

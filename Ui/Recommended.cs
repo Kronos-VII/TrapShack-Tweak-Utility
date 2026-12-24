@@ -39,6 +39,8 @@ public static class Recommended
         "debloat.hide-chat-meet-now-taskbar",
         "custom.file-ext",
         "debloat.no-network-asleep",
+        // File Explorer opens on This PC, without the Home and Gallery entries
+        "essential.hide-home", "advanced.hide-gallery",
     };
 
     /// <summary>
@@ -65,7 +67,7 @@ public static class Recommended
     public static readonly HashSet<string> CustomizeRecommended = new()
     {
         "custom.sticky-keys", "custom.taskview", "custom.hidden-files", "custom.dark-theme", "custom.classic-menu",
-        "essential.long-paths", "clean.start-recommended",
+        "essential.long-paths", "clean.start-recommended", "extra.no-sign-in-blur",
     };
 
     /// <summary>

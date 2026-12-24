@@ -1210,7 +1210,7 @@ public partial class MainWindow : Window, IPageHost
     const string SeenOnKey = "app.seen-on/";
     // Settings an update of TrapShack improved: they were on, but now read as off until their new part is applied too.
     // Home says so in one line, once per update that improves something (raise the number to say it again).
-    const string ImprovedKey = "app.improved/2";
+    const string ImprovedKey = "app.improved/3";
     static readonly string[] ImprovedNow =
     {
         "extra.hide-settings-home-page", "debloat.no-game-bar-pop-ups", "updates.delay-features",
@@ -1219,7 +1219,7 @@ public partial class MainWindow : Window, IPageHost
         "opt.power.cpu-speed-up-point", "opt.power.cpu-slow-down-point",
         "opt.power.cpu-cores-awake", "opt.power.changing-wallpaper", "opt.power.screen-off",
         "opt.power.usb-hub-wait", "debloat.no-windows-ai-service", "extra.telemetry", "debloat.no-bing-copilot-windows-search", "debloat.no-network-asleep",
-        "ai.copilot", "ai.recall-policy", "clean.store-search", "clean.start-recommended", "custom.classic-menu", "perf.startup-delay",
+        "ai.copilot", "ai.recall-policy", "clean.store-search", "clean.start-recommended", "custom.classic-menu", "perf.startup-delay", "cz.hide-recent-files-start",
     };
     List<TweakVM> _improved = new();
 
@@ -1266,7 +1266,7 @@ public partial class MainWindow : Window, IPageHost
         var newlySeen = new List<string>();
         foreach (var v in _vms)
         {
-            if (v.T.OneShot) continue;
+            if (v.T.OneShot || v.T.Id == TrayIcons.SettingId) continue;   // a new program's tray icon starts hidden: that isn't Windows changing it back
             var seenKey = SeenOnKey + v.T.Id;
             if (v.IsOn)
             {

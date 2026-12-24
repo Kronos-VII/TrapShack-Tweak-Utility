@@ -13,8 +13,8 @@
   <a href="#questions">Questions</a>
 </p>
 
-<p align="center"><a href="docs/showcase.mp4"><img src="docs/showcase.gif" alt="A tour of the app, from the opening screen to the light theme" width="100%"></a></p>
-<p align="center"><sub>Click the tour to watch it as a sharper video.</sub></p>
+<p align="center"><img src="docs/showcase.gif" alt="A tour of the app, from the opening screen to the light theme" width="100%"></p>
+<p align="center"><sub><a href="https://github.com/Kronos-VII/TrapShack-Tweak-Utility/raw/main/docs/showcase.mp4">Download the tour as a video</a> (MP4, 7 MB)</sub></p>
 
 ## Get started
 

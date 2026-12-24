@@ -60,6 +60,14 @@ public static partial class Catalog
             L(new ServiceAction("WSearch", ServiceAction.Disabled, "delayed-auto")),
             detail: "Stops and disables the Windows Search service. Outlook and other apps that use the Windows index for search will be slower. Restore sets the service back to its original startup type.");
 
+        yield return Mk("opt.search-only-when-needed", Category.Performance, Responsiveness,
+            "Start Windows Search only when it's needed",
+            "The search service waits until something searches, instead of starting with Windows.",
+            Always,
+            L(new ServiceAction("WSearch", "demand", "delayed-auto", disabledCounts: true)),
+            detail: "Sets the Windows Search service to start on demand. The first search after a restart can take a moment longer. It also counts as on when indexing is switched off altogether, and leaves that alone.",
+            restart: true);
+
         yield return Mk("perf.svchost-split", Category.Performance, Responsiveness,
             "Stop splitting svchost.exe",
             "Keeps Windows services together in fewer svchost processes instead of one process per service.",

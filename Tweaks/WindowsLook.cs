@@ -298,7 +298,9 @@ public static partial class Catalog
             "Hide recent files in Start",
             "Recently opened files no longer appear in Start's Recommended section.",
             s => Verdict.Rec(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"Start_TrackDocs", 0, RegistryValueKind.DWord, 1)),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"Start_TrackDocs", 0, RegistryValueKind.DWord, 1),
+              // newer versions of Windows have a switch of their own for it
+              new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start", @"ShowSuggestedFiles", 0, RegistryValueKind.DWord, null, applicable: HasNewStartSwitches)),
             detail: "Recently opened files no longer appear in Start's Recommended section. Handy when others can see your screen. Jump lists and Quick Access can lose their recent files too.");
 
         yield return Choice("Shortcut names", "Add \" - Shortcut\" (default)", Mk("cz.shortcut-names.add-shortcut", Category.Customize, "Desktop",
@@ -507,6 +509,13 @@ public static partial class Catalog
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"FolderContentsInfoTip", 0, RegistryValueKind.DWord, null)),
             detail: "Hovering a folder no longer shows its size and file count. Adding it up can take a moment for big folders.");
 
+        yield return Mk("cz.full-path-in-title-bar", Category.Customize, "File Explorer",
+            "Show the full path in the title bar",
+            "Explorer windows show the whole folder path, not just the folder's name.",
+            s => Verdict.Rec(),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\CabinetState", @"FullPath", 1, RegistryValueKind.DWord, 0)),
+            detail: "Explorer windows show the whole folder path, not just the folder's name. On Windows 11 you see it on the tab and when you hover the taskbar button.");
+
         yield return Mk("cz.folder-name-in-title-bar", Category.Customize, "File Explorer",
             "Don't show the full path in the title bar",
             "Explorer windows show only the folder name in the title bar.",
@@ -562,6 +571,13 @@ public static partial class Catalog
             s => Verdict.Opt(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"ShowDriveLettersFirst", 2, RegistryValueKind.DWord, null)),
             detail: "Drives show their names without C:, D: and so on. The letters still work when you type them.");
+
+        yield return Mk("cz.colour-for-encrypted-files", Category.Customize, "File Explorer",
+            "Colour encrypted and compressed files",
+            "File names show in green when encrypted and in blue when compressed.",
+            s => Verdict.Rec(),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ShowEncryptCompressedColor", 1)),
+            detail: "File names show in green when encrypted and in blue when compressed. The files themselves don't change.");
 
         yield return Mk("cz.no-colour-for-encrypted-files", Category.Customize, "File Explorer",
             "Don't colour encrypted or compressed files",
@@ -876,8 +892,9 @@ public static partial class Catalog
         yield return Mk("cz.always-show-all-system-tray-icons", Category.Customize, "Taskbar & clock",
             "Always show all system tray icons",
             "Every tray icon sits on the taskbar instead of the overflow menu.",
-            s => s.IsWindows11 ? Verdict.No("Only on Windows 10.") : Verdict.Rec(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"EnableAutoTray", 0, RegistryValueKind.DWord, 1)),
+            s => Verdict.Rec(),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"EnableAutoTray", 0, RegistryValueKind.DWord, 1, applicable: () => !SystemInfo.Current.IsWindows11),
+              TrayIcons.ShowAll()),
             detail: "Every tray icon sits on the taskbar instead of the overflow menu. Pick single icons in Settings > Personalization > Taskbar if this shows too many.", restart: true);
 
         yield return Mk("cz.hide-copilot-companion-button", Category.Customize, "Taskbar & clock",
