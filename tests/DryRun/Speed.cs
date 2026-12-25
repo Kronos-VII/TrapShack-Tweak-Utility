@@ -80,6 +80,17 @@ static class Speed
         GC.Collect(); GC.WaitForPendingFinalizers(); GC.Collect();
         me.Refresh();
         Console.WriteLine($"memory: {me.PrivateMemorySize64 / 1048576} MB");
+
+        // opening pages again and again must not pile anything up
+        (long Kept, int Handles) Now() { for (var i = 0; i < 3; i++) { GC.Collect(); GC.WaitForPendingFinalizers(); } me.Refresh(); return (GC.GetTotalMemory(true) / 1024, me.HandleCount); }
+        for (var set = 0; set < 4; set++)
+        {
+            for (var round = 0; round < 8; round++)
+                foreach (var key in pages.Where(p => known.Contains(p) || p == "settings")) { w.CheckOpen(key); await w.Dispatcher.InvokeAsync(() => { }, DispatcherPriority.ApplicationIdle); }
+            await Task.Delay(1500);
+            var (kept, handles) = Now();
+            Console.WriteLine($"after opening every page {(set + 1) * 8} more times: {kept} KB kept, {handles} handles");
+        }
         w.CheckClose();
     }
 }

@@ -52,6 +52,11 @@
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="92"/><ColumnDefinition Width="82"/>
                     </Grid.ColumnDefinitions>
+                    <!-- the same click for the keyboard and screen readers; it has no look of its own -->
+                    <Button Grid.ColumnSpan="4" Margin="-4,0,8,0" Cursor="Hand" FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"
+                            Visibility="{Binding CanOpen, Converter={StaticResource B2V}}" Click="OnDriveOpen">
+                        <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"/></ControlTemplate></Button.Template>
+                    </Button>
                     <Border Style="{StaticResource RowIcon}">
                         <ui:SectionIcon Glyph="{Binding Glyph}" Width="22" Height="22" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>

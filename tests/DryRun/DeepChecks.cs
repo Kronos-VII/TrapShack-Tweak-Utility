@@ -262,10 +262,10 @@ static class DeepChecks
         check(on == false, "one setting that can't be read for a moment stops the whole run");
     }
 
-    static Tweak Setting(string id, Func<bool> isOn)
+    static Tweak Setting(string id, Func<bool> isOn, Action? apply = null)
     {
-        var t = new Tweak { Id = id, Category = default, Title = "Example", Summary = "Example." };
-        t.Actions.Add(new CustomAction("example", isOn, () => { }));
+        var t = new Tweak { Id = id, Category = default, Title = "Example " + id, Summary = "Example." };
+        t.Actions.Add(new CustomAction("example", isOn, apply ?? (() => { })));
         return t;
     }
 
@@ -291,6 +291,40 @@ static class DeepChecks
         foreach (var p in problems) Console.WriteLine("  FAIL: " + p);
         Console.WriteLine(problems.Count == 0 ? "PASSED: the window stays usable when things go wrong" : $"FAILED: {problems.Count}");
         Environment.Exit(Math.Min(problems.Count, 100));
+        return 0;
+    }
+
+    static IEnumerable<T> Under<T>(DependencyObject at) where T : DependencyObject
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(at); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(at, i);
+            if (c is T t) yield return t;
+            foreach (var x in Under<T>(c)) yield return x;
+        }
+    }
+
+    delegate bool EachWindow(IntPtr window, IntPtr extra);
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern bool EnumThreadWindows(uint thread, EachWindow each, IntPtr extra);
+    [System.Runtime.InteropServices.DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [System.Runtime.InteropServices.DllImport("user32.dll")] static extern IntPtr SendMessageW(IntPtr window, int msg, IntPtr w, IntPtr l);
+    [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern bool ShutdownBlockReasonQuery(IntPtr window, System.Text.StringBuilder why, ref uint room);
+
+    /// <summary>Only for Windows Sandbox: the window is busy for 40 seconds and notes every second that it is still there, while somebody signs out.</summary>
+    public static int SignOut(string file)
+    {
+        Log.Dir = Directory.CreateTempSubdirectory("trapshack-deep-").FullName;
+        Assembly.SetEntryAssembly(typeof(App).Assembly);
+        App.LayoutTest = true; MainWindow.CheckMode = true;
+        var app = new App();
+        app.InitializeComponent();
+        app.Dispatcher.BeginInvoke(async () =>
+        {
+            var w = new MainWindow(); w.Show(); await w.CheckReady.Task;
+            for (var i = 0; i < 90; i++) { Field(typeof(MainWindow), "_busy").SetValue(w, i < 40); File.AppendAllText(file, $"{DateTime.Now:HH:mm:ss} {(i < 40 ? "busy" : "idle")}\r\n"); await Task.Delay(1000); }
+        });
+        app.Run();
+        File.AppendAllText(file, $"{DateTime.Now:HH:mm:ss} closed\r\n");
         return 0;
     }
 
@@ -327,12 +361,155 @@ static class DeepChecks
         check(vm.CanToggle && !host.Busy, "a switch stays grey after something went wrong");
         busy.SetValue(w, false);
 
+        // looking for a program that isn't there is no error in the console
+        var said = new List<string>(); void Hear(string line) => said.Add(line);
+        Log.Console += Hear;
+        Shell.Ask("cmd.exe", "/c echo No installed package found& exit /b -1978335212", 20_000);
+        check(!said.Any(l => l.Contains("exit code")), "the console shows an error code when a program simply isn't installed: " + string.Join(" / ", said));
+        said.Clear(); Shell.Ask("cmd.exe", "/c exit /b 5", 20_000);
+        check(said.Any(l => l.Contains("exit code 5")), "the console no longer shows a lookup that really failed");
+        Log.Console -= Hear;
+
+        // several settings in one go: what counts is how they are at the end, not right after each one
+        var last = ""; var ready = false;
+        TweakVM Shares(string id) => new(Setting(id, () => last == id, () => last = id), Verdict.Rec());
+        var (firstOne, secondOne) = (Shares("deep.first"), Shares("deep.second"));
+        var late = new TweakVM(Setting("deep.late", () => ready), Verdict.Rec()); var helper = new TweakVM(Setting("deep.helper", () => ready, () => ready = true), Verdict.Rec());
+        var clash = (Dictionary<string, List<TweakVM>>)Field(typeof(MainWindow), "_clash").GetValue(w)!;
+        clash["deep.first"] = new() { secondOne }; clash["deep.second"] = new() { firstOne };
+        var run = (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne, secondOne }, false, false, "Example")!;
+        await run; await Settle();
+        var told = ((TextBlock)host.Dock.FindName("SubText")).Text;
+        check(!firstOne.IsOn && secondOne.IsOn && told.StartsWith("1 changed, 1 didn't work") && !told.Contains("Every change was read back"), "a setting another one switched off again is counted as applied: " + told);
+        check(told.Contains(secondOne.T.Title), "it doesn't say which setting got in the way: " + told);
+        check(firstOne.V.Fit == Fit.Recommended && !told.Contains("work on this PC"), "a setting another one switched off is taken for one this PC can't use");
+        host.Dock.Dismiss();
+        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { late, helper }, false, false, "Example")!; await Settle();
+        told = ((TextBlock)host.Dock.FindName("SubText")).Text;
+        check(late.IsOn && told.StartsWith("2 changed.") && told.Contains("Every change was read back"), "a setting that Windows reports a moment later is counted as failed: " + told);
+        clash.Remove("deep.first"); clash.Remove("deep.second"); host.Dock.Dismiss(); busy.SetValue(w, false);
+
+        // signing out: Windows asks every window of the app, the hidden one WPF makes too
+        var mine = new List<IntPtr>();
+        EnumThreadWindows(GetCurrentThreadId(), (h, _) => { mine.Add(h); return true; }, IntPtr.Zero);
+        var main = new System.Windows.Interop.WindowInteropHelper(w).Handle;
+        busy.SetValue(w, true);
+        var ended = false; Application.Current.Exit += (_, _) => ended = true;
+        var no = mine.Count(h => SendMessageW(h, 0x11, IntPtr.Zero, new IntPtr(unchecked((int)0x80000000))) == IntPtr.Zero);
+        check(no >= 2, $"signing out in the middle of a change isn't held back ({no} of {mine.Count} windows said no)");
+        await Settle();
+        check(!ended && w.IsVisible, "signing out in the middle of a change closes the app");
+        var why = new System.Text.StringBuilder(256); var room = (uint)why.Capacity;
+        check(ShutdownBlockReasonQuery(main, why, ref room) && why.ToString().Contains("finished"), "Windows can't say why signing out has to wait");
+        busy.SetValue(w, false); await Task.Delay(5600); room = 256;
+        check(!ShutdownBlockReasonQuery(main, why, ref room), "signing out is still held back after the change is done");
+        check(SendMessageW(main, 0x11, IntPtr.Zero, IntPtr.Zero) != IntPtr.Zero, "signing out is held back with nothing running");
+        Field(typeof(MainWindow), "_closeConfirmed").SetValue(w, false);
+
         // drivers are installing: nothing else may start, and the other way round
         w.CheckOpen("drivers"); await Settle();
         var drivers = (DriversPage)typeof(MainWindow).GetProperty("DriversPanel", Any)!.GetValue(w)!;
         var installing = typeof(DriversPage).GetProperty("IsInstalling")!;
         installing.SetValue(drivers, true);
         check(host.Busy, "uninstalling, cleaning and repairs can start while drivers are being installed");
+        // a restart with a countdown closes programs by force, so it would cut the install in half
+        var ran = new List<string>();
+        Shell.DryRunner = (file, args) => { ran.Add(file + " " + args); return new(0, "", ""); };
+        var armed = Field(typeof(MainWindow), "_restartArmed");
+        Call(typeof(MainWindow), w, "OnHomeRestart", w, new RoutedEventArgs()); await Settle();
+        check(w.RestartBar.Visibility != Visibility.Visible && armed.GetValue(w) is false, "the Dashboard offers a restart while drivers are being installed");
+        armed.SetValue(w, true);
+        Call(typeof(MainWindow), w, "OnRestartNow", w, new RoutedEventArgs()); await Settle();
+        check(!ran.Any(r => r.Contains("shutdown")), "Windows can be restarted while drivers are being installed");
+        armed.SetValue(w, false); w.RestartBar.Visibility = Visibility.Collapsed; Shell.DryRunner = null;
+        // with the keyboard alone: a question in the panel has the keyboard, and Tab stays in it
+        Call(typeof(DriversPage), drivers, "OpenPanel", "Example", "Example"); 
+        var asked = (Task<bool>)Call(typeof(DriversPage), drivers, "Ask", "Restart later", "Restart now")!; await Settle();
+        var overlay = (FrameworkElement)drivers.FindName("Overlay");
+        check(System.Windows.Input.FocusManager.GetFocusedElement(w) is Button { Content: "Restart later" }, "a question on the Drivers page can't be answered with the keyboard right away");
+        check(System.Windows.Input.KeyboardNavigation.GetTabNavigation(overlay) == System.Windows.Input.KeyboardNavigationMode.Cycle, "Tab leaves the question for the page it covers");
+        Call(typeof(DriversPage), drivers, "OnPanelSecondary", w, new RoutedEventArgs()); await asked; overlay.Visibility = Visibility.Collapsed;
+        w.CheckOpen("cleaner:drive"); await Settle(); await Settle();
+        var cleaner = (FrameworkElement)typeof(MainWindow).GetField("_cleanerPage", Any)!.GetValue(w)!;
+        var openers = Under<Button>((ItemsControl)cleaner.FindName("DriveRows")).Where(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Open ")).ToList();
+        check(openers.Count > 0 && openers.All(b => b.Focusable && b.IsTabStop && b.FocusVisualStyle != null), "a folder on the drive can only be opened with the mouse");
+        if (openers.Count > 0)
+        {
+            var node = Field(typeof(CleanerPage), "_node"); var was = node.GetValue(cleaner);
+            openers[0].Focus(); openers[0].RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Settle();
+            check(node.GetValue(cleaner) != was, "Enter on a folder doesn't open it");
+            check(System.Windows.Input.FocusManager.GetFocusedElement(w) is Button { Name: "DriveUp" }, "the keyboard loses its place when a folder opens");
+            ((Button)cleaner.FindName("DriveUp")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Settle();
+            check(node.GetValue(cleaner) == was && System.Windows.Input.FocusManager.GetFocusedElement(w) is Button { IsVisible: true }, $"the keyboard loses its place when you go back (same folder {node.GetValue(cleaner) == was}, on {System.Windows.Input.FocusManager.GetFocusedElement(w)} {(System.Windows.Input.FocusManager.GetFocusedElement(w) as FrameworkElement)?.Name} {(System.Windows.Input.FocusManager.GetFocusedElement(w) as UIElement)?.IsVisible})");
+        }
+        w.CheckOpen("drivers"); await Settle();
+
+        // a warning about a startup program is about that program, not about letters that happen to be in its path
+        string? Warns(string name, string publisher, string command) => (string?)Call(typeof(StartupPage), null, "StartupWarning", new StartupVM(new StartupEntry { Name = name, Publisher = publisher, Command = command }));
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        foreach (var (name, publisher, command) in new[] { ("Notes", "Somebody", @"C:\Users\melanie\AppData\Local\Notes\Notes.exe"), ("Notes", "Somebody", @"C:\Notes\Notes.exe --open-at-login"), ("Notes", "Somebody", @"C:\Notes\bin\amd64\Notes.exe"),
+                     ("Freelance Timer", "Somebody", @"C:\Timer\Timer.exe"), ("IntelliNotes", "Somebody", @"C:\Notes\Notes.exe"), ("Notes", "Somebody", @"C:\Notes\Notes.exe --reset"), ("Notes", "Somebody", home + @"\Razer files\Notes.exe") })
+            check(Warns(name, publisher, command) == null, $"{name} ({command}) gets the warning of something else: {Warns(name, publisher, command)}");
+        foreach (var (name, publisher, command, word) in new[] { ("Bitdefender Agent", "Bitdefender", @"C:\Program Files\Bitdefender\bdagent.exe", "security software"), ("Windows Security notification icon", "Microsoft Corporation", @"C:\Windows\System32\SecurityHealthSystray.exe", "Windows Security's"),
+                     ("egui", "ESET", @"C:\Program Files\ESET\ESET Security\ecmds.exe", "security software"), ("Realtek HD Audio Universal Service", "Realtek Semiconductor", @"C:\Windows\System32\RtkAudUService64.exe", "sound"),
+                     ("Logitech G HUB", "Logitech, Inc.", @"C:\Program Files\LGHUB\system_tray\lghub_system_tray.exe", "mouse"), ("LogiOptions", "", @"C:\Program Files\LogiOptionsPlus\logioptionsplus.exe", "mouse"), ("Elan touch", "ELAN Microelectronics", @"C:\Program Files\Elantech\ETDCtrl.exe", "touchpad"),
+                     ("AMDNoiseSuppression", "Advanced Micro Devices", @"C:\Windows\System32\AMD\ANR\AMDNoiseSuppression.exe", "graphics"), ("igfxTray", "Intel Corporation", @"C:\Windows\System32\igfxTray.exe", "graphics"), ("iCUE", "Corsair", @"C:\Program Files\Corsair\iCUE.exe", "mouse"),
+                     ("OneDrive", "Microsoft Corporation", home + @"\AppData\Local\Microsoft\OneDrive\OneDrive.exe", "syncing"), ("WavesSvc", "Waves Audio Ltd.", @"C:\Windows\System32\WavesSvc64.exe", "sound"), ("Synaptics TouchPad", "Synaptics", @"C:\Program Files\Synaptics\SynTPEnh.exe", "touchpad"),
+                     ("Malwarebytes", "Malwarebytes", @"C:\Program Files\Malwarebytes\mbamtray.exe", "security software"), ("Razer Synapse", "Razer Inc.", @"C:\Program Files\Razer\Synapse.exe", "mouse"), ("Avast Antivirus", "AVAST Software", @"C:\Program Files\Avast\AvLaunch.exe", "security software") })
+            check(Warns(name, publisher, command)?.Contains(word) == true, $"{name} gets the wrong warning, or none: {Warns(name, publisher, command)}");
+
+        // an entry removed while the icons are still coming in
+        var startup = new StartupPage(); Task? second = null; var counted = 0;
+        startup.Counted += () =>
+        {
+            if (counted++ > 0) return;
+            File.WriteAllText(Path.Combine(Log.Dir, "startup-removed.json"), System.Text.Json.JsonSerializer.Serialize(new[] { new RemovedStartup { Name = "Old program", Command = @"C:\gone.exe", When = DateTime.Now } }));
+            second = startup.LoadAsync();
+        };
+        await startup.LoadAsync(); if (second != null) await second;
+        check(((System.Collections.ICollection)Field(typeof(StartupPage), "_removed").GetValue(startup)!).Count == 1, "a startup entry removed while the page still loads stays on the page");
+        File.Delete(Path.Combine(Log.Dir, "startup-removed.json"));
+
+        // a graphics card that stops answering (its driver was replaced, a laptop switched it off)
+        var temps = new MonitorPage(); var parts = (List<MonitorDeviceVM>)Field(typeof(MonitorPage), "_devices").GetValue(temps)!;
+        SensorReading At(string part, double v) => new(part + " temperature", $"{v:0} °C", false, Exact: v);
+        Call(typeof(MonitorPage), temps, "Apply", new List<SensorReading> { At("CPU", 50), At("GPU", 81) }, 1.0);
+        Call(typeof(MonitorPage), temps, "Apply", new List<SensorReading> { At("CPU", 51) }, 2.0);
+        check(parts.First(p => p.Key == "CPU").Big == "51" && parts.First(p => p.Key == "GPU") is { Big: "—", Level: "none" }, "a graphics card that no longer answers keeps showing its last temperature: " + parts.First(p => p.Key == "GPU").Big);
+
+        // switching between dark and light: nothing keeps the colours of the other look
+        System.Windows.Media.Color Now(string key) => ((System.Windows.Media.SolidColorBrush)Application.Current.Resources[key]).Color;
+        static System.Windows.Media.Color? Of(object? brush) => (brush as System.Windows.Media.SolidColorBrush)?.Color;
+        var icon = new System.Windows.Media.Imaging.WriteableBitmap(4, 4, 96, 96, System.Windows.Media.PixelFormats.Bgra32, null); icon.Freeze();
+        w.CheckOpen("apps"); await Settle(); w.CheckOpen("winapps"); await Settle();
+        var appsPage = (AppsPage)Field(typeof(MainWindow), "_appsPage").GetValue(w)!; appsPage.ShowUninstall(); await Settle();
+        var lettered = ((List<ProgramVM>)Field(typeof(AppsPage), "_programs").GetValue(appsPage)!).First(a => a.Art.NeedsRealIcon);
+        lettered.Art.UseRealIcon(icon);
+        var winApps = (List<WinAppVM>)Field(typeof(DebloatAppsPage), "_all").GetValue(Field(typeof(MainWindow), "_debloatAppsPage").GetValue(w))!;
+        var winApp = new WinAppVM(WinAppCatalog.All[0]) { Photo = icon }; winApps.Add(winApp);
+        var toldTile = false; winApp.PropertyChanged += (_, e) => toldTile |= e.PropertyName == nameof(WinAppVM.TileBg);
+        var dock = ((IPageHost)w).Dock; dock.Begin("Example", new[] { ("One", ""), ("Two", "") }, true); dock.StartStep(0);
+        Call(typeof(ProgressDock), dock, "OnCancel", w, new RoutedEventArgs()); dock.SetStepProgress(0.5, "40%");
+        check(((TextBlock)dock.FindName("SubText")).Text.StartsWith("Stopping"), "after Stop, the progress panel goes back to saying it is busy with the step");
+        dock.Finish("Example", "Example", 1, 1, false); await Settle();
+        var wasLight = TrapShack.Ui.ThemeMode.IsLight; TrapShack.Ui.ThemeMode.Apply(!wasLight); await Settle();
+        check(Of(lettered.Art.Tile) == Now("CardHoverBrush"), "Uninstall: the tile behind a program's own icon keeps the colour of the other look");
+        check(toldTile && Of(winApp.TileBg) == Now("CardHoverBrush"), "Debloat apps: the tile behind an app's icon keeps the colour of the other look");
+        check(Of(((TextBlock)dock.FindName("PercentText")).Foreground) == Now("MutedBrush") && Of(((TextBlock)dock.FindName("Glyph")).Foreground) == Now("AmberBrush"), "the result in the progress panel keeps the colours of the other look");
+        TrapShack.Ui.ThemeMode.Apply(wasLight); winApps.Remove(winApp); dock.Dismiss(); await Settle();
+
+        // memory and drives went quiet too; and a part that comes back shows its figures again
+        Call(typeof(MonitorPage), temps, "Apply", new List<SensorReading> { At("GPU", 60), new("RAM used", "15.1 / 31.6 GB", false, 48) }, 3.0);
+        check(parts.First(p => p.Key == "GPU").Big == "60" && parts.First(p => p.Key == "CPU").Level == "none" && parts.First(p => p.Key == "RAM").Level == "ok", "a part that answers again, or one that stopped");
+
+        // done, and the panel waits for its button: closing the app or signing out is fine again
+        var answer = Field(typeof(DriversPage), "_decision");
+        string? Waits() => (string?)Call(typeof(MainWindow), w, "WaitWhy");
+        bool Stays() { var e = new System.ComponentModel.CancelEventArgs(); Call(typeof(MainWindow), w, "OnWindowClosing", w, e); return e.Cancel; }
+        check(Waits() != null && Stays(), "the app can be closed while drivers are being installed");
+        answer.SetValue(drivers, new TaskCompletionSource<bool>());
+        check(Waits() == null && !Stays(), "the app says drivers are installing when it only waits for a button");
+        answer.SetValue(drivers, null);
         installing.SetValue(drivers, false);
         check(!host.Busy, "the app stays busy after the drivers are done");
         busy.SetValue(w, true);

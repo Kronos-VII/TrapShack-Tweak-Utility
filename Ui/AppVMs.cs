@@ -37,9 +37,11 @@ public sealed class TileArt : Notify
     {
         if (!NeedsRealIcon) return;
         _real = img;
-        Tile = Application.Current?.TryFindResource("CardHoverBrush") as Brush ?? Tile;
+        Recolour();
         Raise(nameof(RealIcon)); Raise(nameof(RealVisible)); Raise(nameof(MonoVisible));
     }
+    /// <summary>The tile behind a real icon follows the dark or light look.</summary>
+    public void Recolour() { if (_real != null) Tile = Application.Current?.TryFindResource("CardHoverBrush") as Brush ?? Tile; }
     public Visibility RealVisible => _real != null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility PhotoVisible => Photo != null ? Visibility.Visible : Visibility.Collapsed;
     public Visibility IconVisible => Photo == null && HasIcon ? Visibility.Visible : Visibility.Collapsed;
@@ -235,6 +237,8 @@ public sealed class WinAppVM : Notify
         get => _photo;
         set { if (Set(ref _photo, value)) { Raise(nameof(HasPhoto)); Raise(nameof(NoPhoto)); Raise(nameof(TileBg)); } }
     }
+    /// <summary>The tile behind the app's icon follows the dark or light look.</summary>
+    public void Recolour() => Raise(nameof(TileBg));
     TileArt? _art;
     /// <summary>The same brand logo the Apps page uses, for apps that are on both pages (Spotify, Teams ...). Wins over the package icon.</summary>
     public TileArt? Art

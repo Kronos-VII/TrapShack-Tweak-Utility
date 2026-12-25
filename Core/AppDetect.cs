@@ -38,6 +38,7 @@ static class AppDetect
         ["openrgb-openrgb"] = H(@"^OpenRGB\b", PF + @"\OpenRGB\OpenRGB.exe"),
         ["maxon-cinebenchr23"] = H(@"^Cinebench R23\b"),
         ["obsproject-obsstudio"] = H(@"^OBS Studio\b", PF + @"\obs-studio\bin\64bit\obs64.exe"),
+        ["amazon-corretto-25-jdk"] = H(@"^Amazon Corretto( Development Kit)?.*\b25\b", PF + @"\Amazon Corretto\jdk25*"),
         ["amazon-corretto-21-jdk"] = H(@"^Amazon Corretto( Development Kit)?.*\b21\b", PF + @"\Amazon Corretto\jdk21*"),
         ["discord-discord"] = H(@"^Discord$", LAD + @"\Discord\Update.exe"),
         ["telegram-telegramdesktop"] = H(@"^Telegram Desktop\b", AD + @"\Telegram Desktop\Telegram.exe", PF + @"\Telegram Desktop\Telegram.exe"),
@@ -72,6 +73,7 @@ static class AppDetect
         ["microsoft-visualstudiocode"] = H(@"^Microsoft Visual Studio Code\b", LAD + @"\Programs\Microsoft VS Code\Code.exe", PF + @"\Microsoft VS Code\Code.exe"),
         ["git-git"] = H(@"^Git( version .*)?$", PF + @"\Git\cmd\git.exe"),
         ["github-githubdesktop"] = H(@"^GitHub Desktop$", LAD + @"\GitHubDesktop\GitHubDesktop.exe"),
+        ["python-python-3-14"] = H(@"^Python 3\.14\.", LAD + @"\Programs\Python\Python314\python.exe", PF + @"\Python314\python.exe"),
         ["python-python-3-13"] = H(@"^Python 3\.13\.", LAD + @"\Programs\Python\Python313\python.exe", PF + @"\Python313\python.exe"),
         ["microsoft-powershell"] = H(@"^PowerShell 7\b", PF + @"\PowerShell\7\pwsh.exe"),
     };

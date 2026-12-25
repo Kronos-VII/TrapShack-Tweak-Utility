@@ -13,8 +13,7 @@ namespace TrapShack.Ui;
 /// </summary>
 public partial class ProgressDock : UserControl
 {
-    Brush Ok => (Brush)FindResource("AccentBrush");
-    Brush Warn => (Brush)FindResource("AmberBrush");
+    const string Ok = "AccentBrush", Warn = "AmberBrush";   // by name, so they follow the colours when those change
 
     readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(30) };
     readonly List<string> _names = new();
@@ -93,8 +92,8 @@ public partial class ProgressDock : UserControl
         Visibility = Visibility.Visible;
         if (_consoleOn) ShowConsole(true);
         ConsoleTerm.SetState(TermState.Running, title);
-        SetBarColor((Brush)Application.Current.Resources["AccentBrush"]);
-        PercentText.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
+        SetBarColor(Ok);
+        PercentText.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         Card.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
         Slide.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
@@ -125,7 +124,7 @@ public partial class ProgressDock : UserControl
     /// <summary>Progress inside the step that is running (a download, say): fraction 0-1 and a short line such as "48 of 120 MB, 40%".</summary>
     public void SetStepProgress(double fraction, string? detail)
     {
-        if (_running < 0 || _finished) return;
+        if (_running < 0 || _finished || CancelRequested) return;   // after Stop the line keeps saying that it is stopping
         _stepFrac = Math.Clamp(fraction, 0, 1);
         SubText.Text = string.IsNullOrEmpty(detail) ? _stepName : _stepName + ", " + detail;
         Retarget();
@@ -145,7 +144,7 @@ public partial class ProgressDock : UserControl
         SpinRot.BeginAnimation(RotateTransform.AngleProperty, null);
         Spin.Visibility = Visibility.Collapsed;
         Glyph.Text = bad ? "" : "";
-        Glyph.Foreground = bad ? Warn : Ok;
+        Glyph.SetResourceReference(TextBlock.ForegroundProperty, bad ? Warn : Ok);
         Glyph.Visibility = Visibility.Visible;
         CancelBtn.Visibility = Visibility.Collapsed;
         CloseBtn.Visibility = bad || !autoClose ? Visibility.Visible : Visibility.Collapsed;
@@ -155,10 +154,10 @@ public partial class ProgressDock : UserControl
         _closed?.TrySetResult();   // the page is free again straight away; the panel just stays up for a moment
     }
 
-    void SetBarColor(Brush brush)
+    void SetBarColor(string brush)
     {
         Bar.ApplyTemplate();
-        if (Bar.Template.FindName("PART_Indicator", Bar) is Border ind) ind.Background = brush;
+        if (Bar.Template.FindName("PART_Indicator", Bar) is Border ind) ind.SetResourceReference(Border.BackgroundProperty, brush);
     }
 
     void Tick()
@@ -167,11 +166,9 @@ public partial class ProgressDock : UserControl
         if (Math.Abs(_target - _shown) < 0.2) _shown = _target;
         Bar.Value = _shown / 100.0;
         PercentText.Text = $"{(int)Math.Round(_shown)}%";
-        if (_finished)
-        {
-            PercentText.Foreground = (Brush)Application.Current.Resources["MutedBrush"];
-            if (_autoClose && DateTime.Now - _finishedAt > TimeSpan.FromSeconds(8)) Hide();
-        }
+        if (!_finished) return;
+        if (!_autoClose) { if (_shown == _target) _timer.Stop(); }   // it waits for its Close button: nothing moves any more
+        else if (DateTime.Now - _finishedAt > TimeSpan.FromSeconds(8)) Hide();
     }
 
     public void Dismiss() => Hide();

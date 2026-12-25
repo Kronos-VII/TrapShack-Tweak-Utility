@@ -34,8 +34,15 @@ public static class AppUpdates
             if (cells[1].Contains('…') || cells[1].Contains(' ')) continue;
             list.Add(new(cells[1], cells[0].TrimEnd('…'), cells[2], cells[3], cells[4]));
         }
-        return list.GroupBy(u => u.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
+        return list.Where(u => !Older(u)).GroupBy(u => u.Id, StringComparer.OrdinalIgnoreCase).Select(g => g.First()).ToList();
     }
+
+    /// <summary>
+    /// Epic has a new launcher that counts from 0.1 again. winget can't tell it from the old one (1.3.210.0) and offers the
+    /// old one as its "update", which would replace the new one.
+    /// </summary>
+    static bool Older(AppUpdate u) =>
+        u.Id.Equals("EpicGames.EpicGamesLauncher", StringComparison.OrdinalIgnoreCase) && !Regex.IsMatch(u.Installed, @"^1(\.\d+){3}$");
 
     /// <summary>Asks winget what has a newer version. Null when it couldn't say (no internet, no winget).</summary>
     public static async Task<List<AppUpdate>?> ListAsync(CancellationToken ct = default)

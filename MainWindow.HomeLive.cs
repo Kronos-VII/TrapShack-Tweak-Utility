@@ -76,7 +76,7 @@ public partial class MainWindow
         HomeOsTile.ToolTip = _sys.OsName;
         var cpu = ShortPart(_sys.Cpu);
         if (cpu.Length > 0) { HomeCpuName.Text = WithoutMaker(cpu); HomeCpuTile.ToolTip = _sys.Cpu; }
-        var gpu = _sys.Gpus.FirstOrDefault() ?? "";
+        var gpu = _sys.MainGpu;
         HomeGpuTile.Visibility = gpu.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
         if (gpu.Length > 0) { HomeGpuName.Text = WithoutMaker(ShortPart(gpu)); HomeGpuTile.ToolTip = gpu; }
         if (_sys.RamGb > 0) HomeRamTile.ToolTip = $"{Math.Round(_sys.RamGb)} GB memory";

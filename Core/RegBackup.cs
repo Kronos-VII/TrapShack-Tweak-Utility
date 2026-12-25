@@ -256,7 +256,7 @@ public static class RegBackup
         using var k = b.OpenSubKey(path);
         var value = k?.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
         if (k == null || value == null) return "-";
-        return k.GetValueKind(name) switch
+        return (value is long ? RegistryValueKind.QWord : value is byte[] && k.GetValueKind(name) != RegistryValueKind.None ? RegistryValueKind.Binary : k.GetValueKind(name)) switch
         {
             RegistryValueKind.String => ((string)value).AsSpan().IndexOfAny('\r', '\n') >= 0 ? Hex("hex(1)", Utf16((string)value)) : Quote((string)value),
             RegistryValueKind.DWord => "dword:" + ((int)value).ToString("x8", CultureInfo.InvariantCulture),

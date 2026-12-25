@@ -40,6 +40,27 @@ public sealed class OwnWindow
 
     public static void ToFront(IntPtr window) => SetForegroundWindow(window);
 
+    /// <summary>TrapShack is started while it is open already: that window comes to the front. False when there is none to show.</summary>
+    public static bool ShowOpenCopy()
+    {
+        var kind = $"HwndWrapper[{AppDomain.CurrentDomain.FriendlyName};";   // how WPF names this app's windows, whatever its file is called
+        var main = IntPtr.Zero;
+        EnumWindows((h, _) =>
+        {
+            GetWindowThreadProcessId(h, out var id);
+            if (id == Environment.ProcessId || !IsWindowVisible(h) || GetWindow(h, 4) != IntPtr.Zero || GetWindowTextLengthW(h) == 0) return true;   // 4 = the window it belongs to
+            var name = new StringBuilder(256);
+            GetClassNameW(h, name, name.Capacity);
+            if (!name.ToString().StartsWith(kind, StringComparison.Ordinal)) return true;
+            main = h;
+            return false;
+        }, IntPtr.Zero);
+        if (main == IntPtr.Zero) return false;
+        if (IsIconic(main)) ShowWindow(main, 9);   // 9 = as it was before it was minimised
+        SetForegroundWindow(GetLastActivePopup(main));   // a question it is asking lies on top
+        return true;
+    }
+
     void Grow()
     {
         var links = Processes();
@@ -77,6 +98,10 @@ public sealed class OwnWindow
     [DllImport("user32.dll")] static extern int GetWindowTextLengthW(IntPtr window);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassNameW(IntPtr window, StringBuilder name, int length);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, uint which);
+    [DllImport("user32.dll")] static extern IntPtr GetLastActivePopup(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window, int how);
     [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(uint what, uint process);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr snapshot, ref PROCESSENTRY32W entry);
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr snapshot, ref PROCESSENTRY32W entry);

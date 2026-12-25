@@ -40,7 +40,7 @@ public partial class MainWindow
 
             _update = info;
             // Settings shows it as well, with its Install button
-            UpdStatus.Foreground = (Brush)FindResource("AmberBrush");
+            UpdStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AmberBrush");
             UpdStatus.Text = "A new version is ready to install.";
             UpdInstall.Visibility = Visibility.Visible;
 
@@ -70,7 +70,7 @@ public partial class MainWindow
         _updateInstalling = true;
         UpdInstall.IsEnabled = false; UpdCheck.IsEnabled = false;
         UpdBar.Value = 0; UpdBar.Visibility = Visibility.Visible;
-        UpdStatus.Foreground = (Brush)FindResource("MutedBrush");
+        UpdStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedBrush");
         ShowBusy("Downloading the update…");
         try
         {
@@ -94,7 +94,7 @@ public partial class MainWindow
         {
             Log.Error("Update failed: " + ex.Message);
             HideBusy();
-            UpdStatus.Foreground = (Brush)FindResource("MutedBrush");
+            UpdStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedBrush");
             UpdStatus.Text = "The update didn't work: " + ex.Message;
             UpdBar.Visibility = Visibility.Collapsed;
             UpdInstall.IsEnabled = true; UpdCheck.IsEnabled = true;

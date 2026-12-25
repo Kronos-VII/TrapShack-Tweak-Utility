@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -44,7 +45,7 @@ public partial class StartupPage : UserControl
 {
     List<StartupVM> _all = new(), _removed = new();
     readonly Dictionary<string, ImageSource?> _icons = new(StringComparer.OrdinalIgnoreCase);
-    bool _loading;
+    bool _loading, _again;
     string _bootText = "";
 
     public StartupPage() { InitializeComponent(); }
@@ -53,7 +54,7 @@ public partial class StartupPage : UserControl
 
     public async Task LoadAsync()
     {
-        if (_loading) return;
+        if (_loading) { _again = true; return; }   // something changed meanwhile: read once more afterwards
         _loading = true;
         // the list from last time stays on screen while it's re-read, so the page is ready at once
         Loading.Visibility = _all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -77,6 +78,7 @@ public partial class StartupPage : UserControl
         }
         catch (Exception ex) { Log.Error("Startup apps: " + ex.Message); Empty.Text = "Couldn't read the startup programs: " + ex.Message; Empty.Visibility = Visibility.Visible; }
         finally { _loading = false; Loading.Visibility = Visibility.Collapsed; }
+        if (_again) { _again = false; await LoadAsync(); }
     }
 
     /// <summary>A Store app's own icon file.</summary>
@@ -180,20 +182,23 @@ public partial class StartupPage : UserControl
     /// <summary>What a startup item does that people would miss, matched on its name, publisher and command.</summary>
     static string? StartupWarning(StartupVM vm)
     {
-        var t = (vm.Name + " " + vm.E.Publisher + " " + vm.E.Command).ToLowerInvariant();
-        if (t.Contains("securityhealth") || t.Contains("windows security") || t.Contains("defender"))
+        // the program and its maker only: a folder with somebody's name, or an option such as "--open-at-login", says nothing about it
+        var files = Regex.Matches(vm.E.Command, @"[^\\/""]+\.(?:exe|dll)\b|(?<=\\Program Files(?: \(x86\))?\\|%ProgramFiles(?:\(x86\))?%\\)[^\\/""]+", RegexOptions.IgnoreCase).Select(m => m.Value);
+        var t = (vm.Name + " | " + vm.E.Publisher + " | " + string.Join(" | ", files)).ToLowerInvariant();
+        bool Has(string starts) => Regex.IsMatch(t, @"\b(?:" + starts + ")");
+        if (Has("securityhealth|windows security|windows defender"))
             return "This is Windows Security's tray icon and alerts. Protection keeps running, but you won't see warnings about threats or problems.";
-        if (t.Contains("antivirus") || t.Contains("malwarebytes") || t.Contains("avast") || t.Contains("norton") || t.Contains("bitdefender") || t.Contains("kaspersky") || t.Contains("eset") || t.Contains("mcafee"))
+        if (t.Contains("antivirus") || Has(@"malwarebytes|avast|norton|bitdefender|kaspersky|eset\b|mcafee"))
             return "This looks like security software. Switching it off can leave the PC unprotected until you open it yourself.";
-        if (t.Contains("realtek") || t.Contains("rtkaud") || t.Contains("nahimic") || t.Contains("waves") || t.Contains("dolby") || t.Contains("audio"))
+        if (t.Contains("audio") || Has("realtek|rtkaud|nahimic|waves|dolby"))
             return "This is part of your sound driver. Audio effects, jack detection or the sound control app may stop working.";
-        if (t.Contains("synaptics") || t.Contains("elan") || t.Contains("touchpad") || t.Contains("precision"))
+        if (t.Contains("touchpad") || Has(@"synaptics|elan\b|elantech|precision"))
             return "This is part of your touchpad driver. Gestures and touchpad settings may stop working.";
         if (t.Contains("onedrive") || t.Contains("dropbox") || t.Contains("google drive") || t.Contains("icloud"))
             return "Your files stop syncing until you open the app yourself.";
-        if (t.Contains("nvidia") || t.Contains("amd") || t.Contains("radeon") || t.Contains("intel") || t.Contains("igfx"))
+        if (Has("nvidia|amd(?!64)|radeon|intel(?!li)|igfx"))
             return "This belongs to your graphics or chipset driver. Its control panel, hotkeys or overlay may stop working until you open it.";
-        if (t.Contains("logi") || t.Contains("razer") || t.Contains("corsair") || t.Contains("steelseries") || t.Contains("icue") || t.Contains("armoury") || t.Contains("openrgb") || t.Contains("signalrgb"))
+        if (Has("logi(?!n|c)|razer|corsair|steelseries|icue|armoury|openrgb|signalrgb"))
             return "This runs your mouse, keyboard or lighting software. Custom buttons, DPI and RGB settings may not load until you open it.";
         if (t.Contains("process lasso"))
             return "This keeps Process Lasso's rules for your programs working.";

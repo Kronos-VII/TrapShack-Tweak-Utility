@@ -44,6 +44,7 @@ static class Program
         if (args.Contains("--diagnose")) { Log.Dir = System.IO.Directory.CreateTempSubdirectory("ts-diag-").FullName; DiagnosisChecks.Real(); return 0; }
         if (args.Contains("--gear")) return GearChecks.Real();   // the gear tests on this PC's own screens; no microphone, no sound
         if (args.Contains("--tools-here")) return ToolChecks.Real(args);   // the new tools on this PC; only reads
+        if (Array.IndexOf(args, "--sign-out") is >= 0 and var so) return DeepChecks.SignOut(args[so + 1]);   // Sandbox only
         if (args.Contains("--deep-window")) return DeepChecks.Window();   // things going wrong in the real window; nothing is run or changed
         if (args.Contains("--places")) return Places.Run();   // opens everything the search can find
         if (args.Contains("--speed")) return Speed.Run();   // how long each page takes to open
@@ -68,6 +69,7 @@ static class Program
                 Section("Getting removed apps back", () => PutBackChecks.Apps(Check));
                 Section("Undoing one batch from the history", () => PutBackChecks.History(Check));
                 Section("Going back to any registry backup", () => PutBackChecks.Registry(Check));
+                Section("Undoing any kind of value, and clocks that were wrong", () => PutBackChecks.AnyKind(Check));
             }
             if (args.Contains("--putback")) { PutBack(); goto done; }
             void Tools()
@@ -80,6 +82,7 @@ static class Program
                 Section("Uninstall: what is left behind", () => ToolChecks.LeftBehind(Check));
                 Section("Drive space", () => ToolChecks.Drive(Check));
                 Section("Check my Wi-Fi", () => ToolChecks.Wifi(Check));
+                Section("Boot settings in any language, and System info", () => ToolChecks.BootAndSystem(Check));
                 Section("Too hot warning", () => ToolChecks.Heat(Check));
                 Section("Lists of apps", () => ToolChecks.Apps(Check));
                 Section("Battery health", () => ToolChecks.Battery(Check));
@@ -122,6 +125,7 @@ static class Program
             _shared = true; New(); _shared = false;
             Section("Every setting is still in the app", () => Inventory(all));
             Section("Registry paths, names and types", () => Definitions(all));
+            Section("Many settings at once, undone in any order", () => AnyOrder(all));
             Section("Apply, apply twice, undo, undo twice", () => ApplyAndUndo(all));
             Section("A failure half way puts everything back", () => RollBack(all));
             Section("Merged settings keep their undo", () => MergedSettings(all));
@@ -279,6 +283,64 @@ static class Program
         foreach (var g in writes) Notes.Add($"{string.Join(" and ", g.Select(x => x.Id).Distinct())} share {g.Key.Split('|')[^1]}: switching one on switches the other off");
     }
 
+    /// <summary>
+    /// People switch things on and off in every order there is. Whatever the order, with everything off again the PC is
+    /// exactly as it was; and switching one setting off leaves the others on.
+    /// </summary>
+    static void AnyOrder(List<Tweak> all)
+    {
+        var keep = Environment.GetEnvironmentVariable("TS_OLD") == null;
+        // each Windows version has its own set; what a PC doesn't have can't be switched on there
+        List<Tweak> On(int build) { var pc = Pc(build: build); return all.Where(t => Runnable(t) && Undoable(t) && t.Evaluate(pc).Fit != Fit.Unavailable).ToList(); }
+        List<Tweak> win11 = On(26100), win10 = On(19045);
+        static IEnumerable<(string Key, string Text)> Writes(Tweak t) => t.Actions.Select(a => a switch
+        {
+            RegistryAction r => (r.ValueKey, r.TargetText), RegistryDeleteAction d => (d.ValueKey, "<removed>"), _ => ("", ""),
+        }).Where(x => x.Item1 != "");
+        var took = new SortedSet<string>();
+        var first = int.TryParse(Environment.GetEnvironmentVariable("TS_ORDERS"), out var n) ? n : 1;   // TS_ORDERS=9 tries the next 8
+        for (var seed = first; seed < first + 8; seed++)
+        {
+            var dice = new Random(seed);
+            Tweak[] Mixed(IEnumerable<Tweak> from) { var a = from.ToArray(); dice.Shuffle(a); return a; }
+            // the app never has two settings on that want different things from one value
+            var wants = new Dictionary<string, string>(); var set = new List<Tweak>(); var groups = new HashSet<string>();
+            foreach (var t in Mixed(seed % 3 == 0 ? win10 : win11))
+            {
+                if (set.Count == 150) break;
+                if (t.ChoiceGroup is { } g && !groups.Add(g)) continue;
+                if (Writes(t).Any(w => wants.TryGetValue(w.Key, out var v) && v != w.Text)) continue;
+                foreach (var w in Writes(t)) wants[w.Key] = w.Text;
+                set.Add(t);
+            }
+            Safely($"order {seed}", () =>
+            {
+                Sandbox.Prepare(Copy(set[0], set.Skip(1).SelectMany(t => t.Actions).ToArray()), seed % 2 == 0);
+                // these two look at values every PC has
+                Sandbox.Set(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore", "RPSessionInterval", 1);
+                Sandbox.Set(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled", 1);
+                var engine = new TweakEngine { All = keep ? all : Array.Empty<Tweak>() };
+                set = set.Where(engine.IsAvailable).ToList();
+                var before = Sandbox.Snapshot();
+                foreach (var t in Mixed(set)) engine.Apply(t);
+                foreach (var t in set) Check(engine.IsApplied(t), $"order {seed}: {t.Id} isn't on with the others on");
+                // some go off and on again in between
+                foreach (var t in Mixed(set).Take(40)) { engine.Revert(t); if (dice.Next(2) == 0) engine.Apply(t); }
+                var left = Mixed(set).ToList();
+                foreach (var t in left.ToList())
+                {
+                    var on = left.Where(o => o != t && Writes(o).Any(w => Writes(t).Any(x => x.Key == w.Key)) && engine.IsApplied(o)).ToList();
+                    if (engine.HasBackup(t)) engine.Revert(t);   // one that was on before TrapShack stays, unless asked for twice
+                    left.Remove(t);
+                    foreach (var o in on.Where(o => !engine.IsApplied(o))) took.Add($"{t.Id} takes {o.Id} with it");
+                }
+                var diff = Sandbox.Difference(before, Sandbox.Snapshot());
+                Check(diff is null, $"order {seed}: not everything is back: {diff}");
+            });
+        }
+        foreach (var x in took) Notes.Add("undo: " + x);
+    }
+
     static void ApplyAndUndo(List<Tweak> all)
     {
         foreach (var t in all.Where(t => !Runnable(t))) Notes.Add($"apply/undo not run in the dry run: {t.Id}");
@@ -373,6 +435,20 @@ static class Program
             Check(Now(second) == "0", "undoing a setting saved by an older version also changed the part that was added later");
             Check(Now((RegistryAction)t.Actions[0]) == null, "undoing a setting saved by an older version didn't put its own part back");
         });
+
+        // two settings that share a service: undone in the order they were applied, the service still goes back to the start
+        foreach (var upFront in new[] { true, false })
+            Safely("Windows Search, two settings", () =>
+            {
+                Tweak needed = Get("opt.search-only-when-needed"), off = Get("perf.search-indexing");
+                Sandbox.Prepare(needed, false);
+                var before = Sandbox.Snapshot();
+                TweakEngine Fresh() => new() { All = all };   // as after a restart of the app
+                Fresh().Apply(needed); Fresh().Apply(off);
+                Fresh().Revert(upFront ? needed : off); Fresh().Revert(upFront ? off : needed);
+                var diff = Sandbox.Difference(before, Sandbox.Snapshot());
+                Check(diff is null, $"Windows Search isn't as it was after undoing {(upFront ? "the first" : "the last")} one first: {diff}");
+            });
 
         // applied while Windows' task list could be read, undone while it can't: the task's original must not be forgotten
         Safely("undo while the task list can't be read", () =>

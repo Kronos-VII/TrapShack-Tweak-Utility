@@ -7,6 +7,9 @@ public sealed class TweakEngine
 {
     public StateStore State { get; } = new();
 
+    /// <summary>Every setting of the app, so undoing one can look after the others that share something with it.</summary>
+    public IReadOnlyList<Tweak> All { get; set; } = Array.Empty<Tweak>();
+
     static string Key(Tweak t, int index) => $"{t.Id}/{index}";
 
     /// <summary>The parts of a tweak that apply to this PC, each with its place in the tweak's own list (its undo key).</summary>
@@ -204,7 +207,9 @@ public sealed class TweakEngine
                 if (saved == AlreadySet) leftAlone++;                          // like this before TrapShack: leave it exactly as it is
                 else if (saved != null || (!ours && action.IsApplied()))       // without either there is nothing to undo
                 {
+                    var others = string.IsNullOrEmpty(saved) ? new() : Corrections(t, action, saved);
                     action.Revert(string.IsNullOrEmpty(saved) ? null : saved);
+                    foreach (var (k, original) in others) State.SetOriginal(k, original);
                     restored++;
                 }
                 State.Remove(key);
@@ -232,6 +237,20 @@ public sealed class TweakEngine
         if (restored == 0 && leftAlone > 0)
             return "This was already set before TrapShack (or by another switch that shares it), so it was left as it is. Switch it off once more to set Windows' default.";
         return null;
+    }
+
+    /// <summary>The saved originals of other settings that only saw what this one had changed, and what they should be.</summary>
+    List<(string Key, string Original)> Corrections(Tweak t, TweakAction action, string saved)
+    {
+        var list = new List<(string, string)>();
+        foreach (var o in All)
+        {
+            if (o.Id == t.Id || !HasBackup(o)) continue;
+            for (var i = 0; i < o.Actions.Count; i++)
+                if (State.Get(Key(o, i)) is { Length: > 0 } theirs && theirs != AlreadySet && action.Corrected(o.Actions[i], theirs, saved) is { } right && right != theirs)
+                    list.Add((Key(o, i), right));
+        }
+        return list;
     }
 
     /// <summary>When Windows didn't say earlier which scheduled tasks there are, it is asked once more before anything is decided on that.</summary>

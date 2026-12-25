@@ -33,8 +33,7 @@ public sealed class Sensors : IDisposable
         {
             _pc = new Computer { IsCpuEnabled = true, IsGpuEnabled = true, IsMemoryEnabled = false, IsMotherboardEnabled = false, IsStorageEnabled = false };
             _pc.Open();
-            GpuNames = _pc.Hardware.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel)
-                                   .Select(h => h.Name).ToList();
+            GpuNames = Cards(_pc).Select(h => h.Name).ToList();
             return true;
         }
         catch (Exception ex)
@@ -46,17 +45,21 @@ public sealed class Sensors : IDisposable
         }
     }
 
+    /// <summary>"GPU 1" is the card games run on. The sensor library lists the graphics inside an AMD processor before it.</summary>
+    static List<IHardware> Cards(Computer pc) =>
+        SystemInfo.CardsFirst(pc.Hardware.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel), h => h.Name);
+
     public List<SensorReading> Read()
     {
         var list = new List<SensorReading>();
         if (_pc == null) return list;
         try
         {
-            var gpus = _pc.Hardware.Where(h => h.HardwareType is HardwareType.GpuNvidia or HardwareType.GpuAmd or HardwareType.GpuIntel).ToList();
+            var gpus = Cards(_pc);
             foreach (var hw in _pc.Hardware)
             {
-                hw.Update();
-                foreach (var sub in hw.SubHardware) sub.Update();
+                try { hw.Update(); foreach (var sub in hw.SubHardware) sub.Update(); }
+                catch (Exception ex) { Log.Error($"Sensor read failed for {hw.Name}: {ex.Message}"); continue; }   // the other parts can still answer
 
                 // memory is read straight from Windows below: the sensor library's figures include the page file
                 if (hw.HardwareType == HardwareType.Memory) continue;

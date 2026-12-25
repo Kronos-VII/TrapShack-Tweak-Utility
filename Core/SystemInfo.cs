@@ -38,6 +38,12 @@ public sealed class SystemInfo
     public bool HasDualCcdX3D => HasX3D && Regex.IsMatch(Cpu, @"\b[79]9[05]0X3D2?\b|\b[79]9[45]5HX3D\b", RegexOptions.IgnoreCase);
     public string CpuBrand => IsIntelCpu ? "Intel" : IsAmdCpu ? "AMD" : "Other";
 
+    /// <summary>A card of its own, not the graphics inside the processor.</summary>
+    public static bool IsCard(string gpu) => Regex.IsMatch(gpu, @"NVIDIA|\bRX\s?(\d{3,4}|Vega\s?(56|64))|Radeon(\(TM\)|\s)*(Pro\b|VII\b|R[79]\s\d{3})|\bArc(\(TM\))?\s+(Pro\s+)?[AB]\d{2,3}", RegexOptions.IgnoreCase);
+    /// <summary>The graphics card games run on comes first, whatever order Windows or the sensors list them in.</summary>
+    public static List<T> CardsFirst<T>(IEnumerable<T> all, Func<T, string> name) => all.OrderBy(g => IsCard(name(g)) ? 0 : 1).ToList();
+    public string MainGpu => CardsFirst(Gpus, g => g).FirstOrDefault() ?? "";
+
     public bool HasNvidiaGpu => Gpus.Any(g => g.Contains("NVIDIA", StringComparison.OrdinalIgnoreCase));
     /// <summary>A discrete Radeon card (RX series), not the Radeon graphics built into a Ryzen chip.</summary>
     public bool HasAmdDiscreteGpu => Gpus.Any(g => Regex.IsMatch(g, @"\bRX\s?\d{3,4}", RegexOptions.IgnoreCase));

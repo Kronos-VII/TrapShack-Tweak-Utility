@@ -426,9 +426,46 @@ static class ToolChecks
         check(DriveUse.About(@"C:\Windows\WinSxS").Contains("Never delete") && DriveUse.About(@"D:\SteamLibrary\steamapps\common").Contains("Steam") && DriveUse.About(@"C:\Windows\WinSxS\x") == "" && DriveUse.About(@"C:\pagefile.sys") != "" && DriveUse.About(@"C:\Users\me\Downloads") != "", "what a place is");
     }
 
+    public static void BootAndSystem(Action<bool, string> check)
+    {
+        var (was, said) = (Shell.DryRunner, "");
+        Shell.DryRunner = (file, args) => { said = file + " " + args; return new(0, "", ""); };
+        try { Restarting.Now("finishing your changes"); } finally { Shell.DryRunner = was; }
+        check(said.Contains("shutdown") && said.Contains($"/r /t {Restarting.Seconds} ") && Restarting.SaveFirst.Contains($"{Restarting.Seconds} seconds") && Restarting.SaveFirst.Contains("unsaved is lost"), "restarting: what is said and what is done differ: " + said);
+        if (RegUtil.DryRunRoot == null) { check(false, "the pretend registry is off, so this wasn't tried"); return; }
+        const string id = "{36af37d2-ffde-11f1-8e8d-00155ded54ed}", at = @"BCD00000000\Objects\" + id + @"\Elements\";
+        var shell = Shell.DryRunner;
+        using var root = RegUtil.Base(RegistryHive.LocalMachine);
+        try
+        {
+            // Windows in a language nobody thought of: its word for "no" isn't known, the 0 or 1 behind it is
+            Shell.DryRunner = (_, _) => new(0, $"x\r\n---\r\nqwerty   {id}\r\ntestsigning   blah\r\nuseplatformclock   blub\r\nnx   OptIn\r\n", "");
+            using (var k = root.CreateSubKey(at + "16000049")) k.SetValue("Element", new byte[] { 0 });
+            using (var k = root.CreateSubKey(at + "260000a2")) k.SetValue("Element", new byte[] { 1 });
+            check(TweakDoctor.ShippedMode("AppXSvc", "demand", 26200, 7462) == "auto" && TweakDoctor.ShippedMode("AppXSvc", "demand", 26300, 1) == "auto"
+                  && TweakDoctor.ShippedMode("AppXSvc", "demand", 26100, 7019) == "demand" && TweakDoctor.ShippedMode("AppXSvc", "demand", 22631, 9999) == "demand"
+                  && TweakDoctor.ShippedMode("BITS", "demand", 26200, 9000) == "demand", "Repair harmful tweaks puts the AppX service back to the wrong startup type for this Windows version");
+            var b = TweakDoctor.ReadBoot();
+            check(!TweakDoctor.BootOn(b, "testsigning"), "a boot setting that is off is reported as on in another language");
+            check(TweakDoctor.BootOn(b, "useplatformclock") && b["nx"] == "OptIn" && !TweakDoctor.BootOn(b, "nointegritychecks"), "boot settings that are on, or not set");
+            Shell.DryRunner = (_, _) => new(0, "identifier {current}\r\ntestsigning   Nein\r\nuseplatformclock   Yes\r\n", "");
+            b = TweakDoctor.ReadBoot();
+            check(!TweakDoctor.BootOn(b, "testsigning") && TweakDoctor.BootOn(b, "useplatformclock"), "without the number, the words decide");
+        }
+        finally { Shell.DryRunner = shell; root.DeleteSubKeyTree("BCD00000000", false); }
+
+        check(HardwareInfo.Sticks(new[] { 16.0, 16 }) == "2 × 16 GB" && HardwareInfo.Sticks(new[] { 16.0 }) == "1 × 16 GB", "equal memory sticks: " + HardwareInfo.Sticks(new[] { 16.0, 16 }));
+        check(HardwareInfo.Sticks(new[] { 8.0, 16 }) == "16 GB + 8 GB" && HardwareInfo.Sticks(new[] { 8.0, 16, 8, 16 }) == "2 × 16 GB + 2 × 8 GB", "different memory sticks: " + HardwareInfo.Sticks(new[] { 8.0, 16 }));
+        var script = (string)typeof(HardwareInfo).GetField("Script", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+        check(!System.Text.RegularExpressions.Regex.IsMatch(script, @"ToString\('yyyy[^)]*'\)") && script.Contains("$inv ="), "System info's dates follow the calendar of the PC's language");
+        List<InfoSection> S(string v) => new() { new("Graphics", "gpu", new() { new("Driver", v) }) };
+        check(HardwareInfo.Same(S("1"), S("1")) && !HardwareInfo.Same(S("1"), S("2")) && !HardwareInfo.Same(S("1"), new()), "a new reading of System info is compared wrongly");
+    }
+
     // ------------------------------------------------------------------ Wi-Fi
     public static void Wifi(Action<bool, string> check)
     {
+        check(WifiCheck.Decide(new() { ServiceOff = true }) is [{ Level: FoundLevel.Note } off] && !off.Title.Contains("no Wi-Fi") && off.Fix!.Contains("WLAN AutoConfig"), "a stopped Wi-Fi service reads as a PC without Wi-Fi");
         foreach (var (mhz, channel, band) in new[] { (2412, 1, "2.4"), (2437, 6, "2.4"), (2472, 13, "2.4"), (2484, 14, "2.4"), (5180, 36, "5"), (5825, 165, "5"), (5955, 1, "6"), (6115, 33, "6"), (7115, 233, "6"), (900, 0, "") })
             check(WifiCheck.ChannelOf(mhz) == (channel, band), $"{mhz} MHz is {WifiCheck.ChannelOf(mhz)}");
         NetDiagnosis.Pings Ping(int lost, params double[] ms) => new(ms.Length + lost, ms.ToList());

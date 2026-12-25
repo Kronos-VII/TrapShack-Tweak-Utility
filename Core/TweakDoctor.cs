@@ -118,6 +118,13 @@ public static class TweakDoctor
         ("netprofm", "Network List Service", "demand", "The network icon and network settings stop working."),
     };
 
+    /// <summary>
+    /// Microsoft made the AppX service start with Windows in the update of 9 December 2025 (24H2 and 25H2, builds 26100.7462
+    /// and 26200.7462); before that it was started on demand.
+    /// </summary>
+    internal static string ShippedMode(string name, string mode, int build, int ubr) =>
+        name == "AppXSvc" && (build > 26200 || build is 26100 or 26200 && ubr >= 7462) ? "auto" : mode;
+
     static int? ServiceStart(string name) => GetInt($@"SYSTEM\CurrentControlSet\Services\{name}", "Start");
 
     static void SetServiceStart(string name, string mode)
@@ -135,8 +142,11 @@ public static class TweakDoctor
 
     static IEnumerable<Finding> ServiceChecks()
     {
-        foreach (var (name, display, def, breaks) in CriticalServices)
+        const string version = @"SOFTWARE\Microsoft\Windows NT\CurrentVersion";
+        var (build, ubr) = (GetInt(version, "CurrentBuildNumber") ?? 0, GetInt(version, "UBR") ?? 0);
+        foreach (var (name, display, usual, breaks) in CriticalServices)
         {
+            var def = ShippedMode(name, usual, build, ubr);
             if (_managedServices!.Contains(name)) continue;
             if (ServiceStart(name) != 4) continue;   // 4 = Disabled
             var n = name; var d = def;
@@ -148,25 +158,35 @@ public static class TweakDoctor
 
     // --- boot settings (bcdedit): element names are the same in every language; yes/no values are not
     static readonly HashSet<string> NoWords = new(StringComparer.OrdinalIgnoreCase)
-        { "No", "Nein", "Non", "Não", "Nao", "Nee", "Nej", "Ei", "Nie", "Ne", "Nem", "Hayır", "Нет", "Ні", "いいえ", "否", "아니요", "Όχι", "Nu" };
+        { "No", "Nein", "Non", "Não", "Nao", "Nee", "Nej", "Ei", "Nie", "Ne", "Nem", "Hayır", "Нет", "Ні", "いいえ", "否", "아니요", "Όχι", "Nu", "لا", "לא", "ไม่", "ไม่ใช่", "Nē", "Не" };
 
-    static Dictionary<string, string> ReadBoot()
+    /// <summary>Where Windows keeps these switches as a plain 0 or 1, whatever its language.</summary>
+    static readonly Dictionary<string, string> BootCodes = new(StringComparer.OrdinalIgnoreCase)
+        { ["useplatformclock"] = "260000a2", ["testsigning"] = "16000049", ["nointegritychecks"] = "16000048" };
+
+    internal static Dictionary<string, string> ReadBoot()
     {
         var map = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var r = Shell.Run("bcdedit.exe", "/enum {current}", 30_000);
+            var r = Shell.Run("bcdedit.exe", "/enum {current} /v", 30_000);
+            // with /v the first thing named is this Windows' own entry, by its number
+            var entry = Regex.Match(r.Output, @"\{[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}\}").Value;
             foreach (var line in r.Output.Split('\n'))
             {
                 var m = Regex.Match(line.TrimEnd('\r'), @"^([a-z0-9]+)\s+(.+)$");
-                if (m.Success) map[m.Groups[1].Value] = m.Groups[2].Value.Trim();
+                if (!m.Success) continue;
+                var (name, said) = (m.Groups[1].Value, m.Groups[2].Value.Trim());
+                if (entry.Length > 0 && BootCodes.TryGetValue(name, out var code) && RegUtil.Read(RegistryHive.LocalMachine, $@"BCD00000000\Objects\{entry}\Elements\{code}", "Element") is byte[] { Length: > 0 } b)
+                    said = b[0] == 0 ? "No" : "Yes";
+                map[name] = said;
             }
         }
         catch (Exception ex) { Log.Error("Repair tool: bcdedit: " + ex.Message); }
         return map;
     }
 
-    static bool BootOn(Dictionary<string, string> b, string name) => b.TryGetValue(name, out var v) && !NoWords.Contains(v);
+    internal static bool BootOn(Dictionary<string, string> b, string name) => b.TryGetValue(name, out var v) && !NoWords.Contains(v);
 
     static void Bcd(string args)
     {

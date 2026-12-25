@@ -33,7 +33,8 @@ public static class AppCatalog
         new("microsoft-dotnet-desktopruntime-8", ".NET Desktop Runtime 8", ".NET 8 runtime for desktop apps and games.", "Runtimes & dependencies", "Microsoft.DotNet.DesktopRuntime.8", true, true, null, new string[] {  }),
         new("microsoft-dotnet-desktopruntime-6", ".NET Desktop Runtime 6", ".NET 6 runtime for desktop apps and games.", "Runtimes & dependencies", "Microsoft.DotNet.DesktopRuntime.6", true, true, null, new string[] {  }),
         new("microsoft-edgewebview2runtime", "WebView2 Runtime", "Web component many launchers and apps use for their windows.", "Runtimes & dependencies", "Microsoft.EdgeWebView2Runtime", true, true, "Microsoft Edge WebView2 Runtime", new string[] {  }),
-        new("amazon-corretto-21-jdk", "Java 21 (Amazon Corretto)", "Java for current Minecraft versions and mod tools.", "Runtimes & dependencies", "Amazon.Corretto.21.JDK", false, true, null, new string[] {  }),
+        new("amazon-corretto-25-jdk", "Java 25 (Amazon Corretto)", "Java for current Minecraft versions and mod tools.", "Runtimes & dependencies", "Amazon.Corretto.25.JDK", false, true, null, new string[] {  }),
+        new("amazon-corretto-21-jdk", "Java 21 (Amazon Corretto)", "Java for Minecraft 1.20.5 to 1.21.11 and its mods.", "Runtimes & dependencies", "Amazon.Corretto.21.JDK", false, true, null, new string[] {  }),
         new("oracle-javaruntimeenvironment", "Java 8 runtime", "Java for older Minecraft versions, mods and Java apps.", "Runtimes & dependencies", "Oracle.JavaRuntimeEnvironment", false, true, "Java {version}", new string[] {  }),
         new("microsoft-vcredist-2013-x64", "Visual C++ 2013 (x64)", "Visual C++ runtime that many games and apps need.", "Runtimes & dependencies", "Microsoft.VCRedist.2013.x64", true, true, "Microsoft Visual C++ 2013 Redistributable (x64) - {version}", new string[] {  }),
         new("microsoft-vcredist-2013-x86", "Visual C++ 2013 (x86)", "Visual C++ runtime that many games and apps need.", "Runtimes & dependencies", "Microsoft.VCRedist.2013.x86", true, true, "Microsoft Visual C++ 2013 Redistributable (x86) - {version}", new string[] {  }),
@@ -74,6 +75,7 @@ public static class AppCatalog
         new("microsoft-visualstudiocode", "Microsoft Visual Studio Code", "The most popular code editor, with add-ons for every language", "Development", "Microsoft.VisualStudioCode", false, false, "Microsoft Visual Studio Code ({version})", new string[] {  }),
         new("git-git", "Git", "Keeps track of every change to your code", "Development", "Git.Git", false, false, null, new string[] {  }),
         new("github-githubdesktop", "GitHub Desktop", "Uses GitHub without typing commands", "Development", "GitHub.GitHubDesktop", false, false, null, new string[] {  }),
+        new("python-python-3-14", "Python 3.14", "Runs Python programs and scripts", "Development", "Python.Python.3.14", false, false, "Python {version} ({arch})", new string[] {  }),
         new("python-python-3-13", "Python 3.13", "Runs Python programs and scripts", "Development", "Python.Python.3.13", false, false, "Python {version} ({arch})", new string[] {  }),
         new("microsoft-powershell", "PowerShell", "The newer PowerShell, version 7", "Development", "Microsoft.PowerShell", false, false, null, new string[] {  }),
     };

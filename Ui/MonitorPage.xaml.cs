@@ -129,7 +129,7 @@ public partial class MonitorPage : UserControl
     public void Init(SystemInfo sys)
     {
         _cpu = string.IsNullOrWhiteSpace(sys.Cpu) ? "Processor" : MainWindow.ShortPart(sys.Cpu);
-        _gpus = sys.Gpus.ToList();
+        _gpus = SystemInfo.CardsFirst(sys.Gpus, g => g);
         if (sys.RamGb > 0) _ram = $"{sys.RamGb:0.#} GB usable";
     }
 
@@ -298,8 +298,9 @@ public partial class MonitorPage : UserControl
             device.Update(now, t, work, t is null ? "No reading" : $"{t:0} °C", level, stats);
         }
 
-        // drives that stopped answering no longer have a reading
-        if (readings.All(r => r.Part == null) && _devices.FirstOrDefault(d => d.Key == Drives) is { } gone) gone.Update(now, null, null, "No reading", "none", new());
+        // a part that stopped answering no longer has a reading: a graphics card whose driver was just replaced, for example
+        var here = readings.Select(r => r.Part != null ? Drives : r.Label.Contains(' ') ? r.Label[..r.Label.LastIndexOf(' ')] : r.Label).ToHashSet();
+        foreach (var gone in _devices.Where(d => !here.Contains(d.Key))) gone.Update(now, null, null, "No reading", "none", new());
 
         if (_devices.Count != count)
             Cards.ItemsSource = _devices.ToList();

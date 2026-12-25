@@ -39,6 +39,7 @@ public static class CleanerEngine
     // ------------------------------------------------------------------------------------------ scan (reads only)
     public static CleanScan Scan(CleanRule rule, CancellationToken token)
     {
+        CleanSafety.LookAgain();
         var scan = new CleanScan { Rule = rule };
         var keep = KeptFiles(rule);
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -128,6 +129,7 @@ public static class CleanerEngine
     public static CleanResult Clean(CleanScan scan, CancellationToken token,
         System.Collections.Concurrent.ConcurrentDictionary<string, byte>? claimed = null)
     {
+        CleanSafety.LookAgain();
         int count = 0, left = 0; long bytes = 0;
         var keptKeys = KeptKeys(scan.Rule);
         var haveSizes = scan.Sizes.Count == scan.Files.Count;

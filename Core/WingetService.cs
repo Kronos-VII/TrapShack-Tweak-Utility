@@ -91,7 +91,7 @@ public static class WingetService
     /// <summary>Checks one app again (used right after an install or uninstall).</summary>
     public static bool IsInstalled(AppDef a) => StillThere(a) == true;
 
-    const int NotFound = unchecked((int)0x8A150014);   // winget's "no installed package found"
+    const int NotFound = Shell.NotInstalled;
 
     /// <summary>Null when it wasn't found and winget couldn't say: that isn't the same as gone.</summary>
     static bool? StillThere(AppDef a)
@@ -102,7 +102,8 @@ public static class WingetService
             if (PresentByFiles(a) || PresentByRegistry(a, names) || AppDetect.Present(a, names)) return true;
             if (!Available) return null;
             var r = Shell.Ask(Exe!, $"list --id {a.Winget} -e --accept-source-agreements --disable-interactivity", 60_000);
-            return r.Ok && r.Output.Contains(a.Winget, StringComparison.OrdinalIgnoreCase) ? true : r.ExitCode == NotFound ? false : null;
+            if (r.ExitCode == NotFound) { Log.Echo($"  {a.Name} isn't installed"); return false; }
+            return r.Ok && r.Output.Contains(a.Winget, StringComparison.OrdinalIgnoreCase) ? true : null;
         }
         catch (Exception ex) { Log.Error($"Looking for {a.Name}: {ex.Message}"); return null; }
     }

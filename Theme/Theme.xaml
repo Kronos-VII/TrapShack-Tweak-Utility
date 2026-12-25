@@ -295,6 +295,11 @@
         </Setter>
     </Style>
 
+    <!-- lists and holders have nothing to press themselves: Tab goes straight to what is in them -->
+    <Style TargetType="ItemsControl"><Setter Property="Focusable" Value="False"/></Style>
+    <Style TargetType="ContentControl"><Setter Property="Focusable" Value="False"/></Style>
+    <Style TargetType="HeaderedContentControl"><Setter Property="Focusable" Value="False"/></Style>
+
     <!-- ============================== TEXT BOXES ============================== -->
     <!-- rounded, with an accent edge while you type; each box still sets its own colours and padding -->
     <Style TargetType="TextBox">
@@ -811,6 +816,7 @@
     </Style>
     <!-- one part of this PC on the Dashboard: the live tile, with its content centred so a row of them lines up -->
     <Style x:Key="HwTile" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="Height" Value="74"/>
         <Setter Property="Margin" Value="10,0"/>
         <Setter Property="Focusable" Value="False"/>
@@ -830,6 +836,7 @@
     </Style>
     <!-- Bound the category area so long lists leave room for the settings. -->
     <Style x:Key="CategoryRail" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="ItemsPanel">
             <Setter.Value><ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate></Setter.Value>
         </Setter>
@@ -958,6 +965,7 @@
     </Style>
     <!-- Consistent page identity, including pages created on demand. -->
     <Style x:Key="PageHeading" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="MinHeight" Value="52"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
@@ -1040,6 +1048,7 @@
     </Style>
     <!-- a part of the page: its name, how many, a fading line, and what you can do with all of it -->
     <Style x:Key="PartHead" TargetType="HeaderedContentControl">
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Margin" Value="4,0,0,8"/>
         <Setter Property="Template">
@@ -1302,6 +1311,7 @@
     </Style>
     <!-- the card that names the open list: its icon, name and one line about it, the accent on its left edge -->
     <Style x:Key="ListCard" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="MinHeight" Value="56"/>
         <Setter Property="Margin" Value="0,0,0,8"/>
         <Setter Property="Focusable" Value="False"/>
@@ -1319,6 +1329,7 @@
     </Style>
     <!-- the count on that card: a tick in a full circle, and the figure -->
     <Style x:Key="CountPill" TargetType="ContentControl">
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="Height" Value="30"/>
         <Setter Property="Tag" Value="tick"/>
         <Setter Property="VerticalAlignment" Value="Center"/>

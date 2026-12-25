@@ -1,3 +1,4 @@
+using System.IO;
 using TrapShack.Core;
 using static TrapShack.Core.NetDiagnosis;
 
@@ -6,8 +7,38 @@ namespace TrapShack.DryRun;
 /// <summary>The repair tools' verdicts and both diagnoses, on made-up results. Nothing is repaired and nothing real is read.</summary>
 static class DiagnosisChecks
 {
+    static void Which(Action<bool, string> check)
+    {
+        // cable and Wi-Fi both connected: the one Windows uses is tested, a real one before a VPN
+        Adapter Net(string name, string v4, bool vpn = false, bool router = true) => new(name, false, vpn, 0, new() { v4 }, router ? new() { "192.168.1.1" } : new(), new(), false);
+        var nets = new[] { Net("VPN", "10.8.0.2", vpn: true), Net("Other", "10.0.0.5", router: false), Net("Wi-Fi", "192.168.1.20"), Net("Ethernet", "192.168.1.10") };
+        string First(string way) => string.Join(",", InOrder(nets, way).Select(a => a.Name));
+        check(First("192.168.1.10") == "Ethernet,Wi-Fi,Other,VPN" && First("192.168.1.20") == "Wi-Fi,Ethernet,Other,VPN", "the network check starts with a connection Windows doesn't use: " + First("192.168.1.10"));
+        check(First("10.8.0.2") == "Wi-Fi,Ethernet,Other,VPN" && First("") == "Wi-Fi,Ethernet,Other,VPN" && First("10.0.0.5") == "Wi-Fi,Ethernet,Other,VPN", "a VPN, or a network without a router, is tested first");
+
+        // the card games run on is "GPU 1", not the graphics inside the processor
+        foreach (var own in new[] { "NVIDIA GeForce RTX 5070 Ti", "NVIDIA GeForce GTX 1060 6GB", "NVIDIA T1000", "AMD Radeon RX 7800 XT", "AMD Radeon(TM) RX 580", "Radeon RX Vega 64", "AMD Radeon VII", "AMD Radeon Pro W7800", "AMD Radeon R9 390", "Intel(R) Arc(TM) A770 Graphics", "Intel(R) Arc(TM) B580 Graphics", "Intel(R) Arc(TM) Pro A40 Graphics" })
+            check(SystemInfo.IsCard(own), own + " counts as built into the processor");
+        foreach (var inside in new[] { "AMD Radeon(TM) Graphics", "AMD Radeon 780M Graphics", "AMD Radeon(TM) 890M", "AMD Radeon(TM) RX Vega 11 Graphics", "AMD Radeon(TM) Vega 8 Graphics", "Intel(R) UHD Graphics 770", "Intel(R) Iris(R) Xe Graphics", "Intel(R) Arc(TM) Graphics", "Intel(R) Arc(TM) 140V GPU", "Qualcomm(R) Adreno(TM) X1-85 GPU" })
+            check(!SystemInfo.IsCard(inside), inside + " counts as a graphics card");
+        check(new SystemInfo { Gpus = new() { "AMD Radeon(TM) Graphics", "NVIDIA GeForce RTX 5070 Ti" } }.MainGpu.StartsWith("NVIDIA") && new SystemInfo { Gpus = new() { "Intel(R) UHD Graphics 770" } }.MainGpu.StartsWith("Intel") && new SystemInfo().MainGpu == "", "the main graphics card");
+
+        // the log can't grow without end, and keeps whole lines
+        var log = Path.Combine(Path.GetTempPath(), "trapshack-log-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var lines = Enumerable.Range(0, 1000).Select(i => $"line {i} é").ToArray(); File.WriteAllLines(log, lines); var size = new FileInfo(log).Length;
+            Log.KeepSmall(log, size); check(File.ReadAllLines(log).Length == 1000, "a log within its size is cut");
+            Log.KeepSmall(log, size - 1); var kept = File.ReadAllLines(log);
+            check(kept.Length is > 450 and < 550 && kept[^1] == lines[^1] && kept[0] == lines[1000 - kept.Length] && !File.Exists(log + ".new"), $"a log that grew too big: {kept.Length} lines kept, first {kept[0]}");
+            Log.KeepSmall(log + "-none");
+        }
+        finally { File.Delete(log); }
+    }
+
     public static void Run(Action<bool, string> check)
     {
+        Which(check);
         void Is(Outcome? o, bool? problem, string what) => check(o?.Problem == problem, $"repair verdict: {what}: got {o?.Text ?? "nothing"}");
         StepResult R(int code, string text = "") => new(code, text, DateTime.Now);
 

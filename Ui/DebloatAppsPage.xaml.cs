@@ -20,6 +20,7 @@ public partial class DebloatAppsPage : UserControl
         _host = host;
         // back from the Store: the app you just got moves out of the removed ones
         host.Win.Activated += (_, _) => { if (_fromStore && IsVisible) _ = LoadAsync(force: true); };
+        ThemeMode.Changed += () => { foreach (var a in _all.Concat(_gone)) a.Recolour(); };
     }
 
     bool _fromStore;

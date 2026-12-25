@@ -55,6 +55,14 @@ static class CleanerChecks
             check(!Directory.Exists(P(@"fake\gone")), "cleaner: an emptied folder wasn't removed");
             check(r is { Count: 3, Left: 1 }, $"cleaner: expected 3 deleted and 1 in use, got {r}");
             check(CleanerEngine.Scan(rule, default).Files.Count == 1, "cleaner: the skipped file isn't found again");
+            // a program installed while the app is open: what Windows still has to put in place at the restart is kept
+            var found = CleanerEngine.Scan(rule, default);
+            CleanSafety.PendingList = () => new[] { @"\??\" + P(@"fake\sub\open.tmp"), @"!\??\C:\somewhere.dll" };
+            CleanerEngine.Clean(found, default);
+            check(File.Exists(P(@"fake\sub\open.tmp")), "cleaner: a file Windows needs at the next restart was deleted");
+            check(CleanerEngine.Scan(rule, default).Files.Count == 0, "cleaner: a file Windows needs at the next restart is offered");
+            CleanSafety.PendingList = null; CleanSafety.LookAgain();
+            check(CleanerEngine.Scan(rule, default).Files.Count == 1, "cleaner: a file stays kept after the restart it waited for");
 
             // a made-up Recycle Bin: emptied folders go, one that's still listed or still holds something stays
             Make(@"$Recycle.Bin\S-1\$Raaa\in\deep.txt"); Make(@"$Recycle.Bin\S-1\$Iaaa");

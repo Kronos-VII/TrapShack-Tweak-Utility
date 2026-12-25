@@ -81,6 +81,12 @@ static class HealthChecks
         check(list.Count == 3 && list[0] == new AppUpdate("7zip.7zip", "7-Zip 26.01 (x64)", "26.01", "26.06", "winget") && list[1].Installed == "< 1.5.7", "an app update is read wrongly");
         list = AppUpdates.Parse(string.Join("\n", Row("名前", "ID", "バージョン", "利用可能", "ソース"), rule, "日本語アプリ  Some.App   1.0  2.0  winget", "2 アップグレードを利用できます。"));
         check(list.Count == 1 && list[0] is { Id: "Some.App", Installed: "1.0", Available: "2.0", Name: "日本語アプリ" }, "a table with wide letters isn't read");
+        // Epic's new launcher starts at 0.1 again; winget calls the old one its update
+        string Wide(string n, string i, string v, string a, string s) => n.PadRight(22) + i.PadRight(30) + v.PadRight(12) + a.PadRight(12) + s;
+        AppUpdate? Epic(string has) => AppUpdates.Parse(string.Join("\n", Wide("Name", "Id", "Version", "Available", "Source"), rule, Wide("Epic Games Launcher", "EpicGames.EpicGamesLauncher", has, "1.3.210.0", "winget"),
+            Wide("Git", "Git.Git", "2.50.0", "2.52.0", "winget"))) is var all && all.Any(u => u.Id == "Git.Git") ? all.FirstOrDefault(u => u.Id.StartsWith("Epic")) : new("", "", "the rest of the list is gone", "", "");
+        check(Epic("0.131.0") == null && Epic("1.4.0") == null, "the old Epic launcher is offered as an update of the new one");
+        check(Epic("1.3.193.0") is { Installed: "1.3.193.0" }, "a real update of the old Epic launcher isn't offered");
         check(AppUpdates.Parse("No installed package found matching input criteria.").Count == 0 && AppUpdates.Parse("").Count == 0, "no updates reads as some");
         check(!AppUpdates.UpdateAsync(new("--all", "x", "1", "2", "winget"), new Progress<DlProgress>(), default).Result.Ok && !AppUpdates.UpdateAsync(new("a b\" --x", "x", "1", "2", "winget"), new Progress<DlProgress>(), default).Result.Ok, "an odd app id would reach winget");
         AppUpdate U(string id, string v = "1") => new(id, id, v, "2", "winget");

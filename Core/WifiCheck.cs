@@ -18,6 +18,8 @@ public static class WifiCheck
     public sealed class Facts
     {
         public bool HasWifi, Connected, RadioOff;
+        /// <summary>Windows' own Wi-Fi service is stopped, so nobody can say whether there is an adapter.</summary>
+        public bool ServiceOff;
         public string Network = "", Station = "";
         /// <summary>In dBm; 0 when the adapter doesn't say.</summary>
         public int Strength;
@@ -64,6 +66,12 @@ public static class WifiCheck
     public static List<Found> Decide(Facts f)
     {
         var found = new List<Found>();
+        if (f.ServiceOff)
+        {
+            found.Add(Found.Note("Windows' Wi-Fi service isn't running", "Wi-Fi can't work without it, and it can't be told whether this PC has any. On a PC that only uses a cable that is fine.",
+                "To use Wi-Fi: open Services, set WLAN AutoConfig to Automatic and start it, then run this again."));
+            return found;
+        }
         if (!f.HasWifi) { found.Add(Found.Note("This PC has no Wi-Fi", "Diagnose my network checks a cable connection.")); return found; }
         if (f.RadioOff) { found.Add(Found.Note("Wi-Fi is switched off", null, "Turn it on in the network menu beside the clock, then run this again.")); return found; }
         if (!f.Connected) { found.Add(Found.Note("This PC isn't connected to a Wi-Fi network", "There is nothing to measure until it is.", "Connect to your Wi-Fi, then run this again.")); return found; }
@@ -161,7 +169,12 @@ public static class WifiCheck
 
     static void Read(Facts f, bool scan, CancellationToken token)
     {
-        try { if (WlanOpenHandle(2, IntPtr.Zero, out _, out var handle) == 0) Read(f, handle, scan, token); }
+        try
+        {
+            var opened = WlanOpenHandle(2, IntPtr.Zero, out _, out var handle);
+            if (opened == 0) Read(f, handle, scan, token);
+            else if (opened == 1062) f.ServiceOff = true;   // ERROR_SERVICE_NOT_ACTIVE
+        }
         catch (DllNotFoundException) { }   // Windows without its Wi-Fi part
     }
 

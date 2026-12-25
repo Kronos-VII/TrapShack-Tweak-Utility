@@ -497,7 +497,7 @@
         </Border>
 
         <!-- ============ INSTALL PANEL ============ -->
-        <Grid x:Name="Overlay" Grid.RowSpan="3" Visibility="Collapsed" Background="{DynamicResource Ink_D80B0B0E}">
+        <Grid x:Name="Overlay" Grid.RowSpan="3" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="{DynamicResource Ink_D80B0B0E}">
             <Border Style="{StaticResource FloatPanel}" Width="620" Padding="32,28" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel>
                     <TextBlock x:Name="PanelTitle" Text="Installing drivers" Style="{StaticResource PaneTitle}"/>

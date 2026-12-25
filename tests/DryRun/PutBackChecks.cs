@@ -209,6 +209,51 @@ static class PutBackChecks
         }
     }
 
+    [System.Runtime.InteropServices.DllImport("advapi32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+    static extern int RegSetValueExW(Microsoft.Win32.SafeHandles.SafeRegistryHandle key, string name, int reserved, int kind, byte[] data, int size);
+
+    /// <summary>Every kind of value Windows can hold comes back exactly as it was, also the odd ones.</summary>
+    public static void AnyKind(Action<bool, string> check)
+    {
+        if (RegUtil.DryRunRoot == null) { check(false, "the pretend registry is off, so this wasn't tried"); return; }
+        const string path = @"Software\TrapShackDryRunKinds";
+        using var cu = RegUtil.Base(RegistryHive.CurrentUser);
+        using var k = cu.CreateSubKey(path, true);
+        // name, kind as Windows numbers it, bytes
+        foreach (var (what, kind, data) in new (string, int, byte[])[]
+        {
+            ("no kind", 0, new byte[] { 1, 2, 3 }), ("no kind, empty", 0, Array.Empty<byte>()), ("text", 1, "a\0b\0\0\0"u8.ToArray()), ("bytes", 3, new byte[] { 9 }), ("number", 4, new byte[] { 255, 255, 255, 255 }),
+            ("number of 8 bytes", 4, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }), ("empty list", 7, new byte[] { 0, 0 }), ("list", 7, "a\0\0\0b\0\0\0\0\0"u8.ToArray()), ("long number", 11, new byte[] { 1, 2, 3, 4, 5, 6, 7, 8 }),
+        })
+        {
+            RegSetValueExW(k.Handle, "v", 0, kind, data, data.Length);
+            object before = k.GetValue("v")!;
+            var a = new RegistryAction(RegistryHive.CurrentUser, path, "v", 77);
+            string? wrong = null;
+            try
+            {
+                var saved = a.Capture();
+                a.Apply(); a.Revert(saved);
+                var after = k.GetValue("v");
+                static string Text(object? o) => o switch { byte[] x => "bytes " + Convert.ToHexString(x), string[] x => $"list of {x.Length}: " + string.Join("|", x), _ => o?.GetType().Name + " " + o };
+                if (Text(before) != Text(after)) wrong = Text(before) + " became " + Text(after);
+                var key = new RegistryKeyAction(RegistryHive.CurrentUser, path + @"\sub", false);
+                using (var sub = cu.CreateSubKey(path + @"\sub", true)) RegSetValueExW(sub.Handle, "v", 0, kind, data, data.Length);
+                saved = key.Capture(); key.Apply(); key.Revert(saved);
+                using (var sub = cu.OpenSubKey(path + @"\sub")) if (Text(before) != Text(sub?.GetValue("v"))) wrong = "in a removed key: " + Text(before) + " became " + Text(sub?.GetValue("v"));
+                var t = new Tweak { Id = "t", Title = "t", Summary = "", Category = default }; t.Actions.Add(a); RegBackup.Build(new[] { t });
+            }
+            catch (Exception ex) { wrong = ex.GetType().Name + ": " + ex.Message; }
+            check(wrong == null, $"undo of a value ({what}): {wrong}");
+        }
+        k.Dispose();
+        cu.DeleteSubKeyTree(path, false);
+
+        var now = new DateTime(2026, 6, 1, 12, 0, 0);
+        check(Age.Over(now.AddYears(3), TimeSpan.FromHours(20), now) && Age.Over(now.AddDays(-1), TimeSpan.FromHours(20), now) && !Age.Over(now.AddHours(-1), TimeSpan.FromHours(20), now), "a moment that still lies ahead stops the daily check");
+        check(Age.Past(now.AddYears(3), now) == DateTime.MinValue && Age.Past(now.AddDays(-1), now) == now.AddDays(-1), "a problem marked as solved in the future stays hidden");
+    }
+
     /// <summary>Asks the real Windows instead of the pretend one. Only for reading, and for the pretend key above.</summary>
     static T Real<T>(Func<T> run)
     {

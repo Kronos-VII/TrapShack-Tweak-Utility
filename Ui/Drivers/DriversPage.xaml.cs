@@ -20,6 +20,8 @@ public partial class DriversPage : UserControl
 
     /// <summary>True while drivers are being installed: the window must not close then.</summary>
     public bool IsInstalling { get; private set; }
+    /// <summary>The same, but not while the panel only waits for you: before anything has started, or when it is all done.</summary>
+    public bool AtWork => IsInstalling && _decision is not { Task.IsCompleted: false };
 
     public DriversPage()
     {
@@ -51,7 +53,7 @@ public partial class DriversPage : UserControl
         {
             await (_cached ??= LoadLastAsync());
             if (!IsVisible) return;
-            if (_result == null || (DateTime.Now - _result.ScannedAt).TotalDays > 3) await ScanAsync(_result == null ? _prefetch : null);
+            if (_result == null || Age.Over(_result.ScannedAt, TimeSpan.FromDays(3))) await ScanAsync(_result == null ? _prefetch : null);
             else ShowChecked();
         }
         finally { _opening = false; }
@@ -498,11 +500,11 @@ public partial class DriversPage : UserControl
             SetProgress(ok == results.Count ? "All done" : $"{ok} of {results.Count} installed", 1);
             PanelTitle.Text = ok == results.Count ? "Drivers installed" : ok == 0 ? "Nothing was installed" : "Partly installed";
             PanelText.Text = (ok < results.Count ? "Anything that didn't install was left exactly as it was. " : "")
-                             + (reboot ? "Restart your PC to finish." : "No restart needed.");
+                             + (reboot ? "Restart your PC to finish. " + Restarting.SaveFirst : "No restart needed.");
             if (reboot)
             {
                 if (await Ask("Restart later", "Restart now"))
-                    Process.Start(new ProcessStartInfo(Shell.SystemTool("shutdown.exe"), "/r /t 5 /c \"TrapShack is restarting to finish driver updates.\"") { UseShellExecute = false, CreateNoWindow = true });
+                    Restarting.Now("finishing your driver updates");
             }
             else await Ask(null, "Done");
         }
@@ -612,10 +614,10 @@ public partial class DriversPage : UserControl
                 Journal.Add(Journal.Change, "Older driver put back: " + row.Name, $"Version {row.Saved.Version}");
             }
             PanelTitle.Text = done.Ok ? "The saved driver is back" : "The driver wasn't put back";
-            PanelText.Text = done.Message + (done.Ok ? "\n\nTrapShack won't offer the newer one again: it is under Ignored. Windows Update can still install it by itself." : "") + (done.Reboot ? "\n\nRestart your PC to finish." : "");
+            PanelText.Text = done.Message + (done.Ok ? "\n\nTrapShack won't offer the newer one again: it is under Ignored. Windows Update can still install it by itself." : "") + (done.Reboot ? "\n\nRestart your PC to finish. " + Restarting.SaveFirst : "");
             if (!done.Reboot) await Ask(null, "Done");
             else if (await Ask("Restart later", "Restart now"))
-                Process.Start(new ProcessStartInfo(Shell.SystemTool("shutdown.exe"), "/r /t 5 /c \"TrapShack is restarting to finish the driver change.\"") { UseShellExecute = false, CreateNoWindow = true });
+                Restarting.Now("finishing the driver change");
         }
         catch (Exception ex)
         {
@@ -697,6 +699,8 @@ public partial class DriversPage : UserControl
         SecondaryButton.Visibility = secondary == null ? Visibility.Collapsed : Visibility.Visible;
         PrimaryPanelButton.Content = primary;
         PanelButtons.Visibility = Visibility.Visible;
+        // for the keyboard: the careful answer first, not what the panel covers
+        _ = Dispatcher.BeginInvoke(() => (secondary == null ? PrimaryPanelButton : SecondaryButton).Focus(), System.Windows.Threading.DispatcherPriority.Input);
         return _decision.Task.ContinueWith(t => { Dispatcher.Invoke(() => PanelButtons.Visibility = Visibility.Collapsed); return t.Result; },
                                            TaskScheduler.FromCurrentSynchronizationContext());
     }

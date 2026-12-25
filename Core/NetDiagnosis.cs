@@ -188,6 +188,17 @@ public static class NetDiagnosis
         return f;
     }
 
+    /// <summary>This PC's own address on the connection Windows would use for the internet, or "". A UDP "connection" sends nothing.</summary>
+    static string WayOut()
+    {
+        try { using var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp); s.Connect(PublicV4[0], 53); return ((IPEndPoint)s.LocalEndPoint!).Address.ToString(); }
+        catch (SocketException) { return ""; }
+    }
+
+    /// <summary>A real adapter is the better place to start than a VPN on top of it. With cable and Wi-Fi both connected, the one Windows uses comes first.</summary>
+    internal static List<Adapter> InOrder(IEnumerable<Adapter> all, string wayOut) =>
+        all.OrderBy(a => a.Virtual).ThenByDescending(a => a.Gateways.Count > 0).ThenByDescending(a => a.V4.Contains(wayOut)).ToList();
+
     /// <summary>The connection the internet goes through right now. <paramref name="tunnel"/>: a VPN is on top of it.</summary>
     internal static Adapter? Line(out bool tunnel)
     {
@@ -195,10 +206,7 @@ public static class NetDiagnosis
         var f = new Facts();
         ReadAdapters(f);
         var ways = f.Adapters.Where(a => a.Gateways.Count > 0).ToList();
-        var from = "";
-        // asks Windows which way it would go; a UDP "connection" sends nothing
-        try { using var s = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp); s.Connect(PublicV4[0], 53); from = ((IPEndPoint)s.LocalEndPoint!).Address.ToString(); }
-        catch (SocketException) { }
+        var from = WayOut();
         if (from.Length == 0 || ways.FirstOrDefault(a => a.V4.Contains(from)) is not { } used) { tunnel = from.Length > 0; return ways.FirstOrDefault(a => !a.Virtual && a.Wireless) ?? ways.FirstOrDefault(); }
         if (!used.Virtual) return used;
         tunnel = true;
@@ -232,8 +240,7 @@ public static class NetDiagnosis
             f.Adapters.Add(new(n.Name, n.NetworkInterfaceType == NetworkInterfaceType.Wireless80211, isVirtual, n.Speed, v4, gateways, dns,
                 ip.UnicastAddresses.Any(a => a.Address.AddressFamily == AddressFamily.InterNetworkV6 && !a.Address.IsIPv6LinkLocal)));
         }
-        // a real adapter is the better place to start than a VPN on top of it
-        f.Adapters = f.Adapters.OrderBy(a => a.Virtual).ThenByDescending(a => a.Gateways.Count > 0).ToList();
+        f.Adapters = InOrder(f.Adapters, WayOut());
     }
 
     static void ReadServices(Facts f)

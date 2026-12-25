@@ -47,7 +47,7 @@ public partial class UtilitiesPage
     Trouble? _trouble;
 
     /// <summary>Undone here within the last week, so it can be put back from here: many need a restart before you know whether it helped.</summary>
-    bool UndoneHere(string id) => _host!.Cfg.TroubleUndone.TryGetValue(id, out var at) && DateTime.Now - at < TimeSpan.FromDays(7);
+    bool UndoneHere(string id) => _host!.Cfg.TroubleUndone.TryGetValue(id, out var at) && !Age.Over(at, TimeSpan.FromDays(7));
 
     IEnumerable<(TweakVM Setting, Cause Cause)> CausesOf(Trouble t)
     {

@@ -301,6 +301,9 @@ static class Pictures
             if (child is UIElement { IsVisible: false } or UIElement { Opacity: 0 }) continue;
             if (child is FrameworkElement f)
             {
+                // Tab only ever stops where there is something to do
+                if (f is Control { IsTabStop: true, Focusable: true, IsEnabled: true } stop and not (ButtonBase or System.Windows.Controls.Primitives.TextBoxBase or ComboBox or Slider or ListBoxItem))
+                    problems.Add($"EMPTY TAB STOP {where.Split('@')[0].Trim()}: {stop.GetType().Name} {stop.Name}");
                 // what a screen reader says for it: never nothing, an icon's code, or a class name
                 if (f is ButtonBase { IsEnabled: true } and not RepeatButton or TextBox { IsReadOnly: false })
                 {

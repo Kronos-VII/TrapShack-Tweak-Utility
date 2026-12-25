@@ -45,6 +45,7 @@ public partial class MainWindow : Window, IPageHost
         Height = Math.Min(Height, screen.Height);
         SourceInitialized += (_, _) => WorkArea.Hook(this);   // maximised = the screen minus the taskbar
         Closing += OnWindowClosing;
+        _ = new KeepGoing(this, () => _busy || _updateInstalling || _driversPage is { AtWork: true } || _cleanerPage is { Busy: true }, WaitWhy, () => _closeConfirmed = true);
         Action<string> cleanupDone = msg => Dispatcher.InvokeAsync(() => SetStatus(msg));
         DiskCleanup.Finished += cleanupDone;
         Closed += (_, _) => DiskCleanup.Finished -= cleanupDone;
@@ -103,6 +104,7 @@ public partial class MainWindow : Window, IPageHost
 
             SetSplash($"Choosing settings for your {_sys.CpuBrand} processor and {GpuBrand}", 0.74);
             var tweaks = await Task.Run(() => Catalog.Build());
+            _engine.All = tweaks;
             if (!CheckMode)
                 try { _engine.AdoptRetired(Catalog.Retired, tweaks); }
                 catch (Exception ex) { Log.Error("Moving merged settings' originals: " + ex.Message); }   // still saved where they were; tried again next start
@@ -246,8 +248,8 @@ public partial class MainWindow : Window, IPageHost
             await Task.Delay(500);
             DriversPanel.Prefetch();
             // once a day the PC is checked quietly, so the score on its tab is never old
-            if (_settings.HealthAt is not { } checkedAt || DateTime.Now - checkedAt > TimeSpan.FromHours(20)) await One(() => HealthPanel.LoadAsync(), 60);
-            if (_settings.FpsAt is not { } fpsAt || DateTime.Now - fpsAt > TimeSpan.FromHours(20)) await One(() => FpsPanel.LoadAsync(true), 60);
+            if (_settings.HealthAt is not { } checkedAt || Age.Over(checkedAt, TimeSpan.FromHours(20))) await One(() => HealthPanel.LoadAsync(), 60);
+            if (_settings.FpsAt is not { } fpsAt || Age.Over(fpsAt, TimeSpan.FromHours(20))) await One(() => FpsPanel.LoadAsync(true), 60);
             await One(() => AppsPanel.CheckUpdatesAsync(), 60);
         }
         catch (Exception ex) { Log.Error("Background start: " + ex.Message); }
@@ -267,7 +269,7 @@ public partial class MainWindow : Window, IPageHost
     {
         var pending = _vms.Count(v => InHomeSet(v) && !v.T.OneShot && !v.IsOn);   // the same count as Home's
         var locked = _vms.Count(v => v.V.Fit == Fit.Unavailable && !v.IsOn);
-        var gpu = _sys.Gpus.Count > 0 ? string.Join(" + ", _sys.Gpus.Take(2)) : "Graphics not detected";
+        var gpu = _sys.Gpus.Count > 0 ? string.Join(" + ", SystemInfo.CardsFirst(_sys.Gpus, g => g).Take(2)) : "Graphics not detected";
 
         var message =
             "We've scanned this PC and tailored everything to it:\n\n" +
@@ -1639,7 +1641,7 @@ public partial class MainWindow : Window, IPageHost
 
         var allRec = st.RecTotal > 0 && st.RecDone == st.RecTotal;
         QuickApplyCount.Text = st.RecTotal == 0 ? "none" : allRec ? "all on" : $"{st.RecDone}/{st.RecTotal}";
-        QuickApplyCount.Foreground = (Brush)FindResource(allRec ? "TextBrush" : "MutedBrush");
+        QuickApplyCount.SetResourceReference(TextBlock.ForegroundProperty, allRec ? "TextBrush" : "MutedBrush");
         QuickApplySub.Text = st.RecTotal == 0 ? "Nothing is recommended here"
                            : allRec ? "Everything recommended is already on"
                            : $"{st.RecTotal - st.RecDone} still to turn on for this PC";
@@ -1697,7 +1699,6 @@ public partial class MainWindow : Window, IPageHost
             : RecommendedSet(scope).Where(v => !v.IsOn && !(v.T.OneShot && RanBefore(v.T))).ToList();
         // settings first, one-time clean-ups after them, and Disk Cleanup last (it then carries on in the background)
         todo = todo.OrderBy(v => !v.T.OneShot ? 0 : v.T.Id == DiskCleanupId ? 2 : 1).ToList();
-        var cleanupStarted = false;
         if (todo.Count == 0)
         {
             Dialogs.Info(this, "Nothing to apply", "Every recommended setting for this PC is already applied.");
@@ -1762,9 +1763,9 @@ public partial class MainWindow : Window, IPageHost
             Apply.EndStep(1);
         }
 
-        int good = 0, failed = 0, ran = 0;
-        var decrypting = false;
-        var problems = new List<string>();
+        var ran = 0;
+        var worked = new HashSet<TweakVM>();
+        var errors = new Dictionary<TweakVM, string>();
         for (var i = 0; i < todo.Count; i++)
         {
             if (Apply.CancelRequested) break;
@@ -1776,8 +1777,7 @@ public partial class MainWindow : Window, IPageHost
             ran++;
             if (error != null)
             {
-                failed++;
-                problems.Add($"{vm.T.Title}: {error}");
+                errors[vm] = error;
                 Apply.EndStep(row);
                 continue;
             }
@@ -1793,27 +1793,13 @@ public partial class MainWindow : Window, IPageHost
                 continue;
             }
 
-            var verified = true;
-            if (!vm.T.OneShot)
-            {
-                var isOn = await Task.Run(() => _engine.IsApplied(vm.T));
-                vm.SetOn(isOn);
-                verified = isOn;
-            }
-            if (verified)
-            {
-                good++;
-                NoteRestart(vm);
-                cleanupStarted |= vm.T.Id == DiskCleanupId;
-                decrypting |= vm.T.Id == "clean.bitlocker";
-                Apply.EndStep(row);
-            }
+            if (vm.T.OneShot) worked.Add(vm);
             else
             {
-                failed++;
-                problems.Add($"{vm.T.Title}: Windows still reports the old value");
-                Apply.EndStep(row);
+                vm.SetOn(await Task.Run(() => _engine.IsApplied(vm.T)));
+                if (vm.IsOn) worked.Add(vm);
             }
+            Apply.EndStep(row);
         }
 
         var cancelled = Apply.CancelRequested && ran < todo.Count;
@@ -1822,7 +1808,24 @@ public partial class MainWindow : Window, IPageHost
         var now = await Task.Run(() => tried.AsParallel().AsOrdered().WithDegreeOfParallelism(4).Select(v => { try { return _engine.IsApplied(v.T); } catch { return v.IsOn; } }).ToList());
         for (var i = 0; i < tried.Count; i++) if (tried[i].IsOn != now[i]) tried[i].SetOn(now[i]);
         await Task.Run(() => LiveSettings.Tell(tried.Select(v => v.T)));
-        var leftOut = LeaveOutWhatThisPcCant(tried);
+        // what counts is how each one is now, not how it was right after its own turn
+        var problems = new List<string>();
+        var overruled = new HashSet<TweakVM>();
+        foreach (var v in todo.Take(ran))
+        {
+            var error = errors.GetValueOrDefault(v);
+            if (v.T.OneShot ? worked.Contains(v) : v.IsOn && error == null) { worked.Add(v); NoteRestart(v); continue; }
+            var over = error != null ? null : tried.FirstOrDefault(o => o != v && o.IsOn && Shares(v, o));
+            if (over != null) overruled.Add(v);
+            else if (error == null && _engine.State.Has(KeepWindowsKey + v.T.Id)) continue;   // the screens went back to the refresh rate they had
+            problems.Add($"{v.T.Title}: " + (error ?? (over != null ? $"changes the same Windows setting as \u201c{over.T.Title}\u201d, which is on now"
+                : worked.Contains(v) ? "was on for a moment, then something switched it off again" : "Windows still reports the old value")));
+            worked.Remove(v);
+        }
+        int good = worked.Count, failed = problems.Count;
+        var cleanupStarted = worked.Any(v => v.T.Id == DiskCleanupId);
+        var decrypting = worked.Any(v => v.T.Id == "clean.bitlocker");
+        var leftOut = LeaveOutWhatThisPcCant(tried.Where(v => !overruled.Contains(v)));
         foreach (var v in cantUse) Log.Info($"Left out: {v.T.Title}. {v.V.Note ?? "Not on this PC"}");   // the console shows why
         var note = $"{good} changed" + (failed > 0 ? $", {failed} didn't work" : "") + (cancelled ? $", {todo.Count - ran} not reached" : "") +
                    (already > 0 ? $", {already} {(already == 1 ? "was" : "were")} already on" : "") + (cantUse.Count > 0 ? $", {cantUse.Count} can't be used on this PC" : "") + ".";
@@ -1845,6 +1848,10 @@ public partial class MainWindow : Window, IPageHost
                   (cleanupStarted ? ". Disk Cleanup keeps running quietly in the background." : ""));
         QueueRestartPrompt();
     }
+
+    /// <summary>Two settings that write the same Windows value differently, or two choices of one drop-down: only one can be on.</summary>
+    bool Shares(TweakVM a, TweakVM b) =>
+        a.T.ChoiceGroup != null && a.T.ChoiceGroup == b.T.ChoiceGroup || _clash.TryGetValue(a.T.Id, out var others) && others.Contains(b);
 
     /// <summary>"Turn off tips, Dark mode and 10 more".</summary>
     static string NameSome(IEnumerable<TweakVM> settings)
@@ -1965,7 +1972,7 @@ public partial class MainWindow : Window, IPageHost
 
     async void OnRestorePoint(object sender, RoutedEventArgs e)
     {
-        if (_busy) return;
+        if (_busy || DriversInstalling()) return;
         _busy = true;
         ShowBusy("Creating a restore point…");
         var (ok, message) = await Task.Run(() => RestorePoint.Create(turnOn: true));
@@ -2051,11 +2058,15 @@ public partial class MainWindow : Window, IPageHost
 
     bool _closeConfirmed;
 
+    /// <summary>Shown by Windows when you sign out or shut down in the middle of something. Null when it can go ahead.</summary>
+    string? WaitWhy() => _driversPage is { AtWork: true } ? "Drivers are being installed. This takes a few minutes."
+                       : _busy ? "Changes to this PC aren't finished yet." : null;
+
     /// <summary>Alt+F4 and the taskbar's Close go through here too: never close silently while something is being applied.</summary>
     void OnWindowClosing(object? sender, System.ComponentModel.CancelEventArgs e)
     {
         // a driver install is never cut off: Windows could be left with a half-installed driver
-        if (_driversPage is { IsInstalling: true })
+        if (_driversPage is { AtWork: true })
         {
             e.Cancel = true;
             Dialogs.Info(this, "Drivers are installing", "TrapShack can close once the driver install has finished. It only takes a few minutes.");
@@ -2082,10 +2093,6 @@ public partial class MainWindow : Window, IPageHost
     // =============================================================================================
 
     /// <summary>
-    /// Shows the restart prompt only after every queued change has finished and the progress panel has had a moment
-    /// on screen, so nobody clicks it by accident while work is still running.
-    /// </summary>
-    /// <summary>
     /// A setting that counts after a restart was switched, on or off. Switched back before that restart, nothing is
     /// waiting for one any more: Windows is still running the way it was.
     /// </summary>
@@ -2094,11 +2101,15 @@ public partial class MainWindow : Window, IPageHost
         if ((vm.T.RestartRequired || vm.T.SignOutRequired) && !_restartIds.Remove(vm.T.Id)) _restartIds.Add(vm.T.Id);
     }
 
+    /// <summary>
+    /// Shows the restart prompt only after every queued change has finished and the progress panel has had a moment
+    /// on screen, so nobody clicks it by accident while work is still running.
+    /// </summary>
     async void QueueRestartPrompt()
     {
         if (_busy || _restartIds.Count == 0) return;
         await Task.Delay(1600);
-        if (_busy || _restartIds.Count == 0) return;
+        if (_busy || _restartIds.Count == 0 || _driversPage is { IsInstalling: true }) return;
 
         Apply.Dismiss();
         _restartArmed = false;
@@ -2209,7 +2220,7 @@ public partial class MainWindow : Window, IPageHost
     // the shortcut must never act as confirmation.
     void OnHomeRestart(object sender, RoutedEventArgs e)
     {
-        if (_busy || RestartBar.IsVisible || _restartArmed) return;
+        if (_busy || DriversInstalling() || RestartBar.IsVisible || _restartArmed) return;
         RestartTitle.Text = "Restart Windows?";
         RestartBar.BeginAnimation(OpacityProperty, null);
         RestartBar.Opacity = 1;
@@ -2221,7 +2232,7 @@ public partial class MainWindow : Window, IPageHost
 
     async void OnRestartNow(object sender, RoutedEventArgs e)
     {
-        if (_busy) return;
+        if (_busy || DriversInstalling()) return;   // a restart with a countdown closes every program by force
         if (!_restartArmed)
         {
             _restartArmed = true;
@@ -2234,7 +2245,7 @@ public partial class MainWindow : Window, IPageHost
             return;
         }
         HideRestartBar();
-        Shell.Run("shutdown.exe", "/r /t 10 /c \"TrapShack Tweak Utility: finishing your changes\"", 15_000);
+        Restarting.Now("finishing your changes");
     }
 
     /// <summary>
@@ -2298,10 +2309,13 @@ public partial class MainWindow : Window, IPageHost
     readonly Settings _settings = Settings.Load();
 
     Task<List<InfoSection>>? _infoTask;
+    DateTime _infoAt;
+    bool _infoAgain;
 
     /// <summary>Reads hardware details and starts the sensors quietly after startup, so System info opens instantly.</summary>
     void PreloadSystemInfo()
     {
+        _infoAt = DateTime.Now;
         _infoTask ??= Task.Run(() => HardwareInfo.Collect(_sys));   // the sensors start a few seconds later (BackgroundStartAsync)
     }
 
@@ -2317,6 +2331,30 @@ public partial class MainWindow : Window, IPageHost
         try { InfoList.ItemsSource = _info = await _infoTask; }
         catch (Exception ex) { Log.Error("System info failed: " + ex.Message); }
         CopySpecsBtn.IsEnabled = _info is { Count: > 1 };
+        if (!CheckMode && DateTime.Now - _infoAt > TimeSpan.FromMinutes(1)) await ReadSystemAgainAsync();
+    }
+
+    /// <summary>A driver, the screen or the network can have changed since: read quietly, and the cards stay as they are when nothing did.</summary>
+    async Task ReadSystemAgainAsync()
+    {
+        if (_infoAgain) return;
+        _infoAgain = true;
+        try
+        {
+            var now = await Task.Run(() => HardwareInfo.Collect(_sys));
+            if (now.Count < 2) return;   // Windows didn't answer: what is shown stays
+            _infoAt = DateTime.Now;
+            if (_info != null && HardwareInfo.Same(_info, now))
+            {
+                foreach (var (old, fresh) in _info.Zip(now)) if (old.Gauge is { } g && fresh.Gauge is { } f) { g.Level = f.Level; g.Text = f.Text; }
+                return;
+            }
+            _infoTask = Task.FromResult(now);
+            InfoList.ItemsSource = _info = now;
+            CopySpecsBtn.IsEnabled = true;
+        }
+        catch (Exception ex) { Log.Error("System info: " + ex.Message); }
+        finally { _infoAgain = false; }
     }
 
     // ---- Copy specs ---------------------------------------------------------------------------------
@@ -2384,7 +2422,7 @@ public partial class MainWindow : Window, IPageHost
             lines.Add((i == 0 ? "Storage" : "", parts[0] + (facts.Length > 0 ? $" ({facts})" : "")));
         }
 
-        var first = gpus.FirstOrDefault();
+        var first = gpus.FirstOrDefault(g => Row(g, "Display").Length > 0);   // a laptop's screen often hangs on the other one
         if (first != null && Row(first, "Display").Length > 0)
             lines.Add(("Display", Row(first, "Display") + (Row(first, "Refresh rate").Length > 0 ? " at " + Row(first, "Refresh rate") : "")));
 
@@ -2396,7 +2434,7 @@ public partial class MainWindow : Window, IPageHost
     void FillSystemHeader()
     {
         SysName.Text = Environment.MachineName.ToUpperInvariant();
-        var gpu = _sys.Gpus.FirstOrDefault() ?? "";
+        var gpu = _sys.MainGpu;
         SysLine.Text = string.Join(", ", new[] { _sys.OsName, _sys.Cpu, gpu, _sys.RamGb > 0 ? $"{Math.Round(_sys.RamGb)} GB RAM" : "" }
             .Where(x => !string.IsNullOrWhiteSpace(x)));
         var chips = new List<string> { _sys.IsLaptop ? "Laptop" : "Desktop", Environment.Is64BitOperatingSystem ? "64-bit" : "32-bit" };
@@ -2436,19 +2474,19 @@ public partial class MainWindow : Window, IPageHost
     {
         UpdCheck.IsEnabled = false;
         UpdInstall.Visibility = Visibility.Collapsed;
-        UpdStatus.Foreground = (Brush)FindResource("MutedBrush");
+        UpdStatus.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
         UpdStatus.Text = "Checking GitHub…";
         try
         {
             _update = await Updater.CheckAsync(UpdateRepo);
             if (_update == null)
             {
-                UpdStatus.Foreground = (Brush)FindResource("TextBrush");
+                UpdStatus.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
                 UpdStatus.Text = "You're up to date.";
             }
             else
             {
-                UpdStatus.Foreground = (Brush)FindResource("AmberBrush");
+                UpdStatus.SetResourceReference(TextBlock.ForegroundProperty, "AmberBrush");
                 UpdStatus.Text = "A new version is ready to install.";
                 UpdInstall.Visibility = Visibility.Visible;
             }

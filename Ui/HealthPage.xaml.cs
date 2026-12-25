@@ -98,7 +98,7 @@ public partial class HealthPage : UserControl
         host.Win.Activated += (_, _) => { if (IsVisible && _again.Count > 0) _ = LoadAsync(); };
     }
 
-    DiagnosisPart[] Parts => PcDiagnosis.Build(key => _host!.Cfg.HealthSolved.GetValueOrDefault(key, DateTime.MinValue));
+    DiagnosisPart[] Parts => PcDiagnosis.Build(key => Age.Past(_host!.Cfg.HealthSolved.GetValueOrDefault(key, DateTime.MinValue)));
 
     // ------------------------------------------------------------------ checking
 
@@ -107,7 +107,7 @@ public partial class HealthPage : UserControl
     {
         if (_host == null || _checking) return;
         if (MainWindow.CheckMode) { ShowExample(_view); return; }
-        if (_found.Count == 0 || _host.Cfg.HealthAt is not { } at || DateTime.Now - at > TimeSpan.FromMinutes(10)) await CheckAsync(null);
+        if (_found.Count == 0 || _host.Cfg.HealthAt is not { } at || Age.Over(at, TimeSpan.FromMinutes(10))) await CheckAsync(null);
         else if (_again.Count > 0) await CheckAsync(_again.ToList());
     }
 

@@ -30,6 +30,15 @@ public abstract class TweakAction
     /// their own (whether a service happens to be running, whether a task is "Ready" or "Running" right now).
     /// </summary>
     public virtual string? TestState() => Capture();
+
+    /// <summary>
+    /// For two settings that share something, before this one is undone: the other one's saved original, corrected where it
+    /// only saw this one's change. Null when it is right as it is. Without this, undoing them in the order they were
+    /// applied would bring this one back at the end.
+    /// </summary>
+    /// <param name="theirs">What the other one saved.</param>
+    /// <param name="mine">What this one saved, and is about to put back.</param>
+    public virtual string? Corrected(TweakAction other, string theirs, string mine) => null;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -38,6 +47,31 @@ public abstract class TweakAction
 
 static class RegText
 {
+    /// <summary>
+    /// A value and its kind as they can be written back. Windows also has values without a kind, and numbers of the wrong
+    /// size, which .NET hands over as something else than their kind says.
+    /// </summary>
+    public static (RegistryValueKind Kind, string Text) Save(RegistryKey k, string name)
+    {
+        var kind = k.GetValueKind(name);
+        return k.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames) switch
+        {
+            byte[] b => (kind == RegistryValueKind.None ? kind : RegistryValueKind.Binary, Convert.ToBase64String(b)),
+            long l => (RegistryValueKind.QWord, l.ToString(CultureInfo.InvariantCulture)),
+            string[] m => (kind, string.Join("\n", m)),
+            var v => (kind, Convert.ToString(v, CultureInfo.InvariantCulture) ?? ""),
+        };
+    }
+
+    public static object Load(RegistryValueKind kind, string text) => kind switch
+    {
+        RegistryValueKind.DWord => int.Parse(text, CultureInfo.InvariantCulture),
+        RegistryValueKind.QWord => long.Parse(text, CultureInfo.InvariantCulture),
+        RegistryValueKind.Binary or RegistryValueKind.None => Convert.FromBase64String(text),
+        RegistryValueKind.MultiString => text.Length == 0 ? Array.Empty<string>() : text.Split('\n'),
+        _ => text,
+    };
+
     public static string Hive(RegistryHive hive) => hive switch
     {
         RegistryHive.LocalMachine => "HKLM",
@@ -149,14 +183,7 @@ public sealed class RegistryAction : TweakAction
         if (k == null || !k.GetValueNames().Any(n => string.Equals(n, _name, StringComparison.OrdinalIgnoreCase)))
             return "absent";
 
-        var kind = k.GetValueKind(_name);
-        var v = k.GetValue(_name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-        var payload = v switch
-        {
-            byte[] bytes => Convert.ToBase64String(bytes),
-            string[] multi => string.Join("\n", multi),
-            _ => Convert.ToString(v, CultureInfo.InvariantCulture) ?? "",
-        };
+        var (kind, payload) = RegText.Save(k, _name);
         return $"{kind}|{payload}";
     }
 
@@ -189,17 +216,8 @@ public sealed class RegistryAction : TweakAction
         var kind = Enum.Parse<RegistryValueKind>(saved[..sep]);
         var payload = saved[(sep + 1)..];
 
-        object value = kind switch
-        {
-            RegistryValueKind.DWord => int.Parse(payload, CultureInfo.InvariantCulture),
-            RegistryValueKind.QWord => long.Parse(payload, CultureInfo.InvariantCulture),
-            RegistryValueKind.Binary => Convert.FromBase64String(payload),
-            RegistryValueKind.MultiString => payload.Split('\n'),
-            _ => payload,
-        };
-
         using var k = b.CreateSubKey(_path, true);
-        k?.SetValue(_name, value, kind);
+        k?.SetValue(_name, RegText.Load(kind, payload), kind);
     }
 
     void Delete(RegistryKey b)
@@ -299,6 +317,18 @@ public sealed class RegistryBitAction : TweakAction
         k.SetValue(_name, b, RegistryValueKind.Binary);
     }
 
+    /// <summary>A setting that writes the whole value saved it with this bit already changed.</summary>
+    public override string? Corrected(TweakAction other, string theirs, string mine)
+    {
+        const string Kind = "Binary|";
+        if (other is not RegistryAction r || r.Hive != _hive || !theirs.StartsWith(Kind, StringComparison.Ordinal)
+            || !r.Path.Equals(_path, StringComparison.OrdinalIgnoreCase) || !r.ValueName.Equals(_name, StringComparison.OrdinalIgnoreCase)) return null;
+        var b = Convert.FromBase64String(theirs[Kind.Length..]);
+        if (b.Length <= _index) return null;
+        b[_index] = (byte)(mine == "1" ? b[_index] | _mask : b[_index] & ~_mask);
+        return Kind + Convert.ToBase64String(b);
+    }
+
     public override void Apply() => Write(_set);
 
     public override void Revert(string? saved) => Write(saved == null ? _defaultSet : saved == "1");
@@ -335,14 +365,8 @@ public sealed class RegistryKeyAction : TweakAction
         var sb = new StringBuilder("present");
         foreach (var name in k.GetValueNames())
         {
-            var kind = k.GetValueKind(name);
-            var v = k.GetValue(name, null, RegistryValueOptions.DoNotExpandEnvironmentNames);
-            var payload = v switch
-            {
-                byte[] b => Convert.ToBase64String(b),
-                string[] m => Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Join("\n", m))),
-                _ => Convert.ToBase64String(Encoding.UTF8.GetBytes(Convert.ToString(v, CultureInfo.InvariantCulture) ?? "")),
-            };
+            var (kind, text) = RegText.Save(k, name);
+            var payload = kind is RegistryValueKind.Binary or RegistryValueKind.None ? text : Convert.ToBase64String(Encoding.UTF8.GetBytes(text));
             sb.Append('\n').Append(Convert.ToBase64String(Encoding.UTF8.GetBytes(name))).Append('|').Append(kind).Append('|').Append(payload);
         }
         return sb.ToString();
@@ -378,16 +402,8 @@ public sealed class RegistryKeyAction : TweakAction
             if (parts.Length != 3) continue;
             var name = Encoding.UTF8.GetString(Convert.FromBase64String(parts[0]));
             var kind = Enum.Parse<RegistryValueKind>(parts[1]);
-            var raw = Convert.FromBase64String(parts[2]);
-            object value = kind switch
-            {
-                RegistryValueKind.Binary => raw,
-                RegistryValueKind.DWord => int.Parse(Encoding.UTF8.GetString(raw), CultureInfo.InvariantCulture),
-                RegistryValueKind.QWord => long.Parse(Encoding.UTF8.GetString(raw), CultureInfo.InvariantCulture),
-                RegistryValueKind.MultiString => Encoding.UTF8.GetString(raw).Split('\n'),
-                _ => Encoding.UTF8.GetString(raw),
-            };
-            key.SetValue(name, value, kind);
+            var text = kind is RegistryValueKind.Binary or RegistryValueKind.None ? parts[2] : Encoding.UTF8.GetString(Convert.FromBase64String(parts[2]));
+            key.SetValue(name, RegText.Load(kind, text), kind);
         }
     }
 }
@@ -456,6 +472,11 @@ public sealed class ServiceAction : TweakAction
     public override bool IsApplied() => CurrentMode() is { } mode && (mode == _target || (_disabledCounts && mode == Disabled));
 
     public override string? Capture() => $"{CurrentMode()}|{(IsRunning() ? 1 : 0)}";
+
+    /// <summary>The other one was applied on top of this one, so it saved this one's startup type.</summary>
+    public override string? Corrected(TweakAction other, string theirs, string mine) =>
+        other is ServiceAction s && s._name.Equals(_name, StringComparison.OrdinalIgnoreCase) && s._target != _target
+        && theirs.Split('|')[0] == _target && CurrentMode() != _target ? mine : null;
 
     public override string? TestState() => CurrentMode();
 

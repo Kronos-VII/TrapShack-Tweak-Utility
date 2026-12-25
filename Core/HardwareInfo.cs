@@ -47,6 +47,7 @@ public sealed class InfoGauge : System.ComponentModel.INotifyPropertyChanged
 public static class HardwareInfo
 {
     const string Script = @"
+$inv = [Globalization.CultureInfo]::InvariantCulture
 $c = Get-CimInstance Win32_Processor | Select-Object -First 1
 $g = @(Get-CimInstance Win32_VideoController)
 $b = Get-CimInstance Win32_BaseBoard | Select-Object -First 1
@@ -85,17 +86,17 @@ try {
 [pscustomobject]@{
   cpu = [pscustomobject]@{ name=$c.Name.Trim(); cores=$c.NumberOfCores; threads=$c.NumberOfLogicalProcessors; mhz=$c.MaxClockSpeed; l3=$c.L3CacheSize; socket=$c.SocketDesignation }
   gpu = @($g | ForEach-Object { $n = $_.Name; $real = ($vr | Where-Object { $_.name -eq ""$n"".Trim() -and $_.mem -gt 0 } | Select-Object -First 1).mem
-                                $dd = $(try { $_.DriverDate.ToUniversalTime().ToString('yyyy-MM-dd') } catch { '' })
+                                $dd = $(try { $_.DriverDate.ToUniversalTime().ToString('yyyy-MM-dd', $inv) } catch { '' })
                                 [pscustomobject]@{ name=$n; driver=$_.DriverVersion; date=$dd; vram=$(if ($real) { $real } else { $_.AdapterRAM }); w=$_.CurrentHorizontalResolution; h=$_.CurrentVerticalResolution; hz=$_.CurrentRefreshRate } })
   boardMaker = ""$($b.Manufacturer)"".Trim()
   board = ""$($b.Product)"".Trim()
   biosVer = ""$($bios.SMBIOSBIOSVersion)"".Trim()
-  biosDate = $(try { $bios.ReleaseDate.ToUniversalTime().ToString('yyyy-MM-dd') } catch { '' })
+  biosDate = $(try { $bios.ReleaseDate.ToUniversalTime().ToString('yyyy-MM-dd', $inv) } catch { '' })
   firmware = ""$env:firmware_type""
   ram = @($m | ForEach-Object { [pscustomobject]@{ cap=$_.Capacity; mhz=$_.ConfiguredClockSpeed; maker=""$($_.Manufacturer)"".Trim(); part=""$($_.PartNumber)"".Trim() } })
   slots = $slots
   disks = @($d | ForEach-Object { [pscustomobject]@{ name=$_.FriendlyName; type=""$($_.MediaType)""; bus=""$($_.BusType)""; size=$_.Size; health=""$($_.HealthStatus)"" } })
-  os = [pscustomobject]@{ caption=$os.Caption; installed=$os.InstallDate.ToString('yyyy-MM-dd'); boot=$os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm') }
+  os = [pscustomobject]@{ caption=$os.Caption; installed=$os.InstallDate.ToString('yyyy-MM-dd', $inv); boot=$os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm', $inv) }
   tpm = $tpm
   secureBoot = $sb
   dg = $dg
@@ -108,6 +109,17 @@ try {
     /// <summary>Only a PC that really can't do it is "not supported": a check that failed says so.</summary>
     internal static string SecureBoot(string said) => said switch { "True" => "On", "False" => "Off", "unsupported" => "Not supported here", _ => "Couldn't check" };
     internal static string NoTpm(string said) => said == "none" ? "Not found" : "Couldn't check";
+
+    /// <summary>"2 × 16 GB", or "16 GB + 8 GB" when the sticks differ.</summary>
+    internal static string Sticks(IEnumerable<double> gb)
+    {
+        var sizes = gb.GroupBy(g => Math.Round(g, 1)).OrderByDescending(g => g.Key).ToList();
+        return string.Join(" + ", sizes.Select(g => (sizes.Count == 1 || g.Count() > 1 ? $"{g.Count()} × " : "") + $"{g.Key:0.#} GB"));
+    }
+
+    /// <summary>True when a new reading says the same, so the cards on screen can stay as they are.</summary>
+    internal static bool Same(List<InfoSection> a, List<InfoSection> b) =>
+        a.Count == b.Count && a.Zip(b).All(x => x.First.Title == x.Second.Title && x.First.Sub == x.Second.Sub && x.First.Rows.SequenceEqual(x.Second.Rows));
 
     public static List<InfoSection> Collect(SystemInfo sys)
     {
@@ -167,8 +179,8 @@ try {
         Add(cpuRows, "Vendor", sys.CpuBrand + (sys.HasX3D ? ", 3D V-Cache" : ""));
         result.Add(new InfoSection("Processor", GCpu, cpuRows, S(cpu, "name").Length > 0 ? S(cpu, "name") : sys.Cpu));
 
-        // ---- GPU: one card each
-        var gpus = Items(root, "gpu").Where(g => !S(g, "name").Contains("Basic", StringComparison.OrdinalIgnoreCase)).ToList();
+        // ---- GPU: one card each, numbered as on the Temperatures page
+        var gpus = SystemInfo.CardsFirst(Items(root, "gpu").Where(g => !S(g, "name").Contains("Basic", StringComparison.OrdinalIgnoreCase)), g => S(g, "name"));
         for (var i = 0; i < gpus.Count; i++)
         {
             var g = gpus[i];
@@ -189,14 +201,13 @@ try {
         var ramRows = new List<InfoRow>();
         if (mods.Count > 0)
         {
-            Add(ramRows, "Modules", $"{mods.Count} × {mods.Average(x => N(x, "cap")) / 1073741824.0:0.#} GB");
+            Add(ramRows, "Modules", Sticks(mods.Select(x => N(x, "cap") / 1073741824.0)));
             var slots = N(root, "slots");
             Add(ramRows, "Slots", slots >= mods.Count && slots > 0 ? $"{mods.Count} of {slots:0} used" : "");
             var mhz = mods.Max(x => N(x, "mhz"));
             Add(ramRows, "Speed", mhz > 0 ? $"{mhz:0} MT/s" : "");
-            var maker = S(mods[0], "maker");
-            Add(ramRows, "Maker", maker.Length > 0 && !maker.StartsWith("0000") && !maker.Equals("Unknown", StringComparison.OrdinalIgnoreCase) ? maker : "");
-            Add(ramRows, "Part number", S(mods[0], "part"));
+            Add(ramRows, "Maker", string.Join(", ", mods.Select(x => S(x, "maker")).Where(m => m.Length > 0 && !m.StartsWith("0000") && !m.Equals("Unknown", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase)));
+            Add(ramRows, "Part number", string.Join("\n", mods.Select(x => S(x, "part")).Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)));
         }
         var memGauge = new InfoGauge(); memGauge.ShowMemory();
         result.Add(new InfoSection("Memory", GRam, ramRows, $"{sys.RamGb:0.#} GB usable") { Gauge = memGauge });

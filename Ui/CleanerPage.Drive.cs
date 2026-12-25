@@ -183,7 +183,17 @@ public partial class CleanerPage
         };
     }
 
-    void OnDriveRow(object sender, MouseButtonEventArgs e)
+    void OnDriveRow(object sender, MouseButtonEventArgs e) => OpenDriveRow(sender);
+
+    void OnDriveOpen(object sender, RoutedEventArgs e) { OpenDriveRow(sender); KeepKeyboard(); }
+
+    /// <summary>The rows are new after going in or back, so the keyboard gets a place among them again.</summary>
+    void KeepKeyboard() => Dispatcher.BeginInvoke(() =>
+    {
+        if (DriveUp.IsVisible) DriveUp.Focus(); else DriveRows.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+    }, System.Windows.Threading.DispatcherPriority.Input);
+
+    void OpenDriveRow(object sender)
     {
         if (((FrameworkElement)sender).DataContext is not DriveRowVM { Node: { } n }) return;
         _node = n;
@@ -192,7 +202,7 @@ public partial class CleanerPage
         Fx.Appear(DriveRows);
     }
 
-    void OnDriveUp(object sender, RoutedEventArgs e) { if (_node?.Parent is { } p) { _node = p; ShowDrivePane(); DriveScroll.ScrollToTop(); Fx.Appear(DriveRows); } }
+    void OnDriveUp(object sender, RoutedEventArgs e) { if (_node?.Parent is { } p) { _node = p; ShowDrivePane(); DriveScroll.ScrollToTop(); Fx.Appear(DriveRows); KeepKeyboard(); } }
 
     void OnDriveFiles(object sender, RoutedEventArgs e) { _files = !_files; ShowDrivePane(); DriveScroll.ScrollToTop(); Fx.Appear(DriveRows); }
 

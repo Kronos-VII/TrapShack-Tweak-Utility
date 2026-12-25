@@ -124,7 +124,7 @@ public static class CleanSafety
     {
         // what's in the Recycle Bin was thrown away on purpose
         if (path.Contains(RecycleBin, StringComparison.OrdinalIgnoreCase)) return false;
-        if (PendingAtRestart.Value.Contains(path)) return true;
+        if (_pending.Contains(path)) return true;
         if (InTemp(path)) return false;
         if (WindowsData.IsMatch(path) || SteamData.IsMatch(path)) return true;
         if (Environment.ProcessPath is { } me && path.Equals(me, StringComparison.OrdinalIgnoreCase)) return true;
@@ -143,20 +143,28 @@ public static class CleanSafety
     static bool IsHardKept(string folder) => Regex.IsMatch(folder, @"Package Cache|SetupCache|Installer|MSOCache|PatchCache|DriverStore|WinSxS|servicing|catroot|Recovery|Windows\.old|DataStore|Downloader|back-?up|Crypto|Protect|Vault|Credentials", Opt);
 
     /// <summary>Files Windows is going to replace at the next restart to finish an install: deleting them would break it.</summary>
-    static readonly Lazy<HashSet<string>> PendingAtRestart = new(() =>
+    static volatile HashSet<string> _pending = Pending();
+
+    /// <summary>Reads that list again. Called for every scan and right before deleting: something may have been installed since.</summary>
+    public static void LookAgain() => _pending = Pending();
+
+    /// <summary>The list as Windows keeps it. The dry-run tests put a pretend one here.</summary>
+    internal static Func<string[]?>? PendingList;
+
+    static HashSet<string> Pending()
     {
         var set = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
             using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Control\Session Manager");
-            if (k?.GetValue("PendingFileRenameOperations") is string[] list)
+            if ((PendingList != null ? PendingList() : k?.GetValue("PendingFileRenameOperations")) is string[] list)
                 // pairs: the file, then where it goes ("" = it's only going to be deleted)
                 for (var i = 0; i + 1 < list.Length; i += 2)
                     if (list[i + 1].Length > 0) set.Add(list[i].TrimStart('!').Replace(@"\??\", ""));
         }
         catch { }
         return set;
-    });
+    }
 
     // ------------------------------------------------------------------------------------------ registry
     /// <summary>The name of a list of recently used things. Nothing else is removed from the registry.</summary>

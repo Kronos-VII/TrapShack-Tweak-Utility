@@ -51,7 +51,7 @@ public partial class App : Application
         _singleInstance = new Mutex(true, @"Global\TrapShackTweakUtility", out var isFirst);
         if (!isFirst)
         {
-            new Ui.DialogWindow("Already running", "TrapShack Tweak Utility is already open. Look for it on the taskbar.", "OK", null)
+            if (!OwnWindow.ShowOpenCopy()) new Ui.DialogWindow("Already running", "TrapShack Tweak Utility is already open. Look for it on the taskbar.", "OK", null)
                 { WindowStartupLocation = WindowStartupLocation.CenterScreen, ShowInTaskbar = true }.ShowDialog();
             Shutdown();
             return;
@@ -246,13 +246,18 @@ public partial class App : Application
         done(total, summary);
     }
 
+    static bool _telling;
+
     static void OnUnhandled(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
         Log.Error("Unhandled: " + e.Exception);
+        e.Handled = true;
+        if (_telling) return;   // the same fault again, from a timer say: one message is enough
+        _telling = true;
         MessageBox.Show(
             "Something unexpected happened.\n\n" + e.Exception.Message +
             "\n\nDetails were saved to:\n" + Log.FilePath,
             "TrapShack", MessageBoxButton.OK, MessageBoxImage.Warning);
-        e.Handled = true;
+        _telling = false;
     }
 }

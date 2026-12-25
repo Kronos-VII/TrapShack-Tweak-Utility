@@ -31,6 +31,9 @@ public static class Shell
         throw new FileNotFoundException($"{file} isn't part of this Windows.", file);
     }
 
+    /// <summary>winget's "no installed package found": an answer, not a fault.</summary>
+    internal const int NotInstalled = unchecked((int)0x8A150014);
+
     /// <summary>A command that only looks something up. The console shows it only when it fails, so what it changes stays readable.</summary>
     public static Result Ask(string file, string args, int timeoutMs) => Run(file, args, timeoutMs, echo: false, asks: true);
 
@@ -63,7 +66,7 @@ public static class Shell
         var result = new Result(p.ExitCode,
             finished || stdout.IsCompletedSuccessfully ? Decode(stdout.Result, CommandRunner.Oem) : "",
             finished || stderr.IsCompletedSuccessfully ? Decode(stderr.Result, CommandRunner.Oem) : "");
-        if (!asks || !result.Ok) EchoOutput(result);
+        if (!asks || !result.Ok && result.ExitCode != NotInstalled) EchoOutput(result);
         return result;
     }
 
@@ -147,6 +150,22 @@ public static class Log
         try { Console?.Invoke(line); } catch { /* the console must never break the app */ }
     }
 
+    static bool _sized;
+    /// <summary>Once per start: a log that grew past 2 MB keeps its newest half, whole lines only.</summary>
+    internal static void KeepSmall(string file, long most = 2 << 20)
+    {
+        try
+        {
+            if (new FileInfo(file) is not { Exists: true } f || f.Length <= most) return;
+            var all = File.ReadAllBytes(file);
+            var from = Array.IndexOf(all, (byte)'\n', (int)(all.Length - most / 2)) + 1;
+            if (from <= 0) return;
+            File.WriteAllBytes(file + ".new", all[from..]);
+            File.Move(file + ".new", file, true);
+        }
+        catch { /* logging must never break the app */ }
+    }
+
     static void Write(string level, string message)
     {
         try
@@ -154,6 +173,7 @@ public static class Log
             lock (Gate)
             {
                 Directory.CreateDirectory(Dir);
+                if (!_sized) { _sized = true; KeepSmall(FilePath); }
                 File.AppendAllText(FilePath,
                     $"{DateTime.Now:yyyy-MM-dd HH:mm:ss} [{level}] {message}{Environment.NewLine}");
             }

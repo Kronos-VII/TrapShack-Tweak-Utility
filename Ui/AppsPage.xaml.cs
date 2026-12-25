@@ -72,6 +72,7 @@ public partial class AppsPage : UserControl
         foreach (var a in _apps) a.Selected = picks.Contains(a.Id);
         _building = false;
         host.Win.Activated += OnBackInFront;
+        ThemeMode.Changed += () => { foreach (var art in _apps.Concat(_extra).Select(a => a.Art).Concat((_programs ?? new()).Select(p => p.Art))) art.Recolour(); };
         Rebuild();
     }
 

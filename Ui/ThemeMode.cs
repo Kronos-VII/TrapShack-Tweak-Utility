@@ -18,6 +18,8 @@ public static class ThemeMode
 
     static Dictionary<string, Color>? _dark;   // the original (dark) value of every themed key
     public static bool IsLight { get; private set; }
+    /// <summary>For what can't follow the resources by itself: the tiles behind app icons.</summary>
+    public static event Action? Changed;
 
     public static void Apply(bool light)
     {
@@ -35,6 +37,7 @@ public static class ThemeMode
             else { var b = new SolidColorBrush(c); b.Freeze(); res[key] = b; }
         }
         AccentTheme.Apply(AccentTheme.Current);   // redo the accent tints for this background
+        Changed?.Invoke();
     }
 
     static Dictionary<string, Color> Capture(ResourceDictionary res)
