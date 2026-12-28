@@ -47,6 +47,9 @@ public sealed class AdaptiveGrid : Panel
     /// <summary>Uses one column less when the last row would hold a single card: four cards become two and two, not three and one.</summary>
     public bool NoneAlone { get; set; }
 
+    /// <summary>The panel round it ends where this list does. False when more rows follow, so its last one gets no round corners.</summary>
+    public bool Ends { get; set; } = true;
+
     int ColumnsFor(double width, int total)
     {
         var cols = ColumnsFor(width);
@@ -128,7 +131,7 @@ public sealed class AdaptiveGrid : Panel
             var (start, n, cell) = rows[k];
             for (var j = 0; j < n; j++)
             {
-                if (RowHeight > 0) SetLastRow(visible[start + j], k == rows.Count - 1);
+                if (RowHeight > 0 || Gap == 0) SetLastRow(visible[start + j], Ends && k == rows.Count - 1);
                 visible[start + j].Arrange(new Rect(j * (cell + Gap), y, cell, heights[k]));
             }
             y += heights[k] + Gap;

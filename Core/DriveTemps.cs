@@ -119,7 +119,8 @@ public static class DriveTemps
         finally { lock (Gate) _asking = false; }
     }
 
-    static List<Drive> Find()
+    /// <summary>Which letters are on which physical drive, by its number.</summary>
+    internal static Dictionary<int, List<string>> LettersByDisk()
     {
         var letters = new Dictionary<int, List<string>>();
         foreach (var v in DriveInfo.GetDrives().Where(v => v.DriveType == DriveType.Fixed))
@@ -132,6 +133,12 @@ public static class DriveTemps
             if (!letters.TryGetValue(disk, out var on)) letters[disk] = on = new();
             on.Add(name);
         }
+        return letters;
+    }
+
+    static List<Drive> Find()
+    {
+        var letters = LettersByDisk();
         var list = new List<Drive>();
         for (var i = 0; i < 32; i++)
         {

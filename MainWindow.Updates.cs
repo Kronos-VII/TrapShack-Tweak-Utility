@@ -79,7 +79,7 @@ public partial class MainWindow
                 var text = p.Total <= 0
                     ? "Downloading the update…  " + WingetService.FormatMb(p.Done)
                     : $"Downloading the update…  {(int)((double)p.Done / p.Total * 100)}%";
-                if (p.Total > 0) UpdBar.Value = (double)p.Done / p.Total;
+                if (p.Total > 0) { UpdBar.Value = (double)p.Done / p.Total; TaskbarProgress.Show("busy", UpdBar.Value); }
                 SetBusyText(text);
                 UpdStatus.Text = text;
             }));
@@ -93,9 +93,10 @@ public partial class MainWindow
         catch (Exception ex)
         {
             Log.Error("Update failed: " + ex.Message);
+            TaskbarProgress.End("busy", good: false);
             HideBusy();
             UpdStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedBrush");
-            UpdStatus.Text = "The update didn't work: " + ex.Message;
+            UpdStatus.Text = "TrapShack couldn't be updated: " + ex.Message;
             UpdBar.Visibility = Visibility.Collapsed;
             UpdInstall.IsEnabled = true; UpdCheck.IsEnabled = true;
             _updateInstalling = false;

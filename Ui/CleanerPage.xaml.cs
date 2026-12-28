@@ -13,6 +13,13 @@ public sealed class CleanRuleVM : Notify
     public CleanRule Rule { get; }
     public string Name => Rule.Name;
     public Action? Changed;
+    /// <summary>What it cleans, at a glance: a log, the web, the graphics card's cache, or plain files.</summary>
+    public string Glyph => Rule.ShaderCache ? "\uE7FC" : Has("log", "report", "dump", "history") ? "\uE81C" : Has("internet", "browser", "cookie", "web") ? "\uE774"
+                         : Has("temp", "trash", "recycle") ? "\uE74D" : Rule.Registry.Count > 0 && Rule.Targets.Count == 0 ? "\uE945" : "\uE8B7";
+    bool Has(params string[] words) => words.Any(w => Name.Contains(w, StringComparison.OrdinalIgnoreCase));
+    double _share;
+    /// <summary>What it found next to the most in this list, 0 to 1.</summary>
+    public double Share { get => _share; set => Set(ref _share, value); }
 
     bool _checked = true, _busy, _edit = true;
     public bool Checked { get => _checked; set { if (Set(ref _checked, value)) { Raise(nameof(Sub)); Changed?.Invoke(); } } }
@@ -37,7 +44,8 @@ public sealed class CleanRuleVM : Notify
     public string SizeText => _scan == null && _last > 0 ? CleanScan.Format(_last) : _busy ? "…" : _scan == null ? "" : _left > 0 ? "In use" : _scan.Count == 0 ? "Clean" : _scan.Bytes > 0 ? CleanScan.Format(_scan.Bytes) : Words.Count(_scan.Count, "item");
 
     /// <summary>The line under the name: what the scan found.</summary>
-    public string Sub
+    public string Sub => Words.Line(Found);
+    string Found
     {
         get
         {
@@ -203,7 +211,6 @@ public partial class CleanerPage : UserControl
         EmptyList.Visibility = _showEmptyGroups && empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyToggle.Visibility = empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyToggle.Content = (_showEmptyGroups ? "Hide " : "Show ") + $"{empty.Count} with nothing to clean";
-        RailTitle.Text = _scanned ? "Where the space is" : $"{_all.Count} programs and areas";
 
         List<CleanRuleVM> rules;
         if (q.Length > 0)
@@ -224,11 +231,13 @@ public partial class CleanerPage : UserControl
             if (visible.Count > 0) rules = visible; else hidden = 0;   // a group with nothing found still shows its rules
         }
         if (_scanned) rules = rules.OrderByDescending(r => r.Bytes).ThenByDescending(r => r.Scan?.Count ?? 0).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+        var most = rules.Count > 0 ? rules.Max(r => r.Bytes) : 0;
+        foreach (var r in rules) r.Share = most > 0 && r.Bytes > 0 ? Math.Max(0.02, (double)r.Bytes / most) : 0;
         Rules.ItemsSource = rules;
         CleanRulesToggle.Visibility = _scanned && q.Length == 0 && (hidden > 0 || _showCleanRules) ? Visibility.Visible : Visibility.Collapsed;
         CleanRulesToggle.Content = _showCleanRules ? "Hide clean rules" : $"Show {hidden} clean rule{(hidden == 1 ? "" : "s")}";
         PaneEmpty.Visibility = rules.Count == 0 && _loaded ? Visibility.Visible : Visibility.Collapsed;
-        PaneEmpty.Text = q.Length > 0 ? "Nothing matches that." : "Nothing here.";
+        PaneEmpty.Action = q.Length > 0 ? "Clear search" : ""; PaneEmpty.Text = q.Length > 0 ? "Nothing matches that." : "Nothing here.";
         UpdatePaneHeader();
     }
 
@@ -278,6 +287,8 @@ public partial class CleanerPage : UserControl
         var v = TickAll.IsChecked == true;
         foreach (var r in cat.Rules) r.Checked = v;
     }
+
+    void OnEmptyAct(object sender, RoutedEventArgs e) => Search.Text = "";
 
     void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
@@ -414,7 +425,7 @@ public partial class CleanerPage : UserControl
         catch (Exception ex)
         {
             Log.Error("Cleaner scan failed: " + ex);
-            StateLine.Text = "The scan ran into a problem: " + ex.Message;
+            StateLine.Text = "The scan stopped because of an error. Nothing was deleted: " + ex.Message;
         }
         finally
         {
@@ -448,6 +459,8 @@ public partial class CleanerPage : UserControl
             return;
 
         Begin("Cleaning");
+        TaskbarProgress.Show("clean", -1);
+        var well = false;
         _host.Busy = true;
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
@@ -466,6 +479,7 @@ public partial class CleanerPage : UserControl
                 StateRest.Text = "Freed so far";
                 StateLine.Text = $"Cleaned {done} of {queue.Count}: {p.R.Name}";
                 WorkBar.Value = (double)done / queue.Count;
+                if (_working) TaskbarProgress.Show("clean", WorkBar.Value);
                 foreach (var cat in _all) cat.Refresh();
             });
             IProgress<(CleanRuleVM, CleanResult)> report = progress;
@@ -487,17 +501,19 @@ public partial class CleanerPage : UserControl
             }), token);
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);   // let the last reports land
             StateLineAfter = $"Cleaned {CleanScan.Format(freed)}: {Words.Count(count, "item")} removed." + (left > 0 ? $" {left:N0} in use {(left == 1 ? "was" : "were")} skipped." : "") + note + " Scan again any time.";
+            well = true;
         }
         catch (OperationCanceledException) { StateLineAfter = $"Stopped. {CleanScan.Format(freed)} freed, {Words.Count(count, "item")} removed before stopping."; }
         catch (Exception ex)
         {
             Log.Error("Cleaner clean failed: " + ex);
-            StateLineAfter = "Cleaning ran into a problem: " + ex.Message;
+            StateLineAfter = "Cleaning stopped because of an error: " + ex.Message;
         }
         finally
         {
             foreach (var r in queue) if (r.IsBusy) { r.IsBusy = false; r.RaiseSize(); }
             _host.Busy = false;
+            TaskbarProgress.End("clean", well);
             if (freed > 100L << 20) Journal.Add(Journal.Change, "PC Cleaner freed " + CleanScan.Format(freed));
             if (count > 0) { _host.Cfg.CleanedAt = DateTime.Now; _host.Cfg.CleanedBytes = freed; _host.Cfg.Save(); }
             End();

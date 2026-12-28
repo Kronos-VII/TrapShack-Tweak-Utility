@@ -2,7 +2,13 @@ using System.Text.Json;
 
 namespace TrapShack.Core;
 
-public sealed record InfoRow(string Label, string Value);
+public sealed record InfoRow(string Label, string Value)
+{
+    /// <summary>For a drive: how full it is, 0 to 1, and the words for it. Below 0: not known, so nothing is shown.</summary>
+    public double Full { get; init; } = -1;
+    public string FullText { get; init; } = "";
+    public bool HasFull => Full >= 0;
+}
 
 /// <summary>One card on the System info page: what it is, the one-line answer under its title, and the details.</summary>
 public sealed record InfoSection(string Title, string Glyph, List<InfoRow> Rows, string Sub = "")
@@ -95,7 +101,7 @@ try {
   firmware = ""$env:firmware_type""
   ram = @($m | ForEach-Object { [pscustomobject]@{ cap=$_.Capacity; mhz=$_.ConfiguredClockSpeed; maker=""$($_.Manufacturer)"".Trim(); part=""$($_.PartNumber)"".Trim() } })
   slots = $slots
-  disks = @($d | ForEach-Object { [pscustomobject]@{ name=$_.FriendlyName; type=""$($_.MediaType)""; bus=""$($_.BusType)""; size=$_.Size; health=""$($_.HealthStatus)"" } })
+  disks = @($d | ForEach-Object { [pscustomobject]@{ id=""$($_.DeviceId)""; name=$_.FriendlyName; type=""$($_.MediaType)""; bus=""$($_.BusType)""; size=$_.Size; health=""$($_.HealthStatus)"" } })
   os = [pscustomobject]@{ caption=$os.Caption; installed=$os.InstallDate.ToString('yyyy-MM-dd', $inv); boot=$os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm', $inv) }
   tpm = $tpm
   secureBoot = $sb
@@ -111,11 +117,40 @@ try {
     internal static string NoTpm(string said) => said == "none" ? "Not found" : "Couldn't check";
 
     /// <summary>"2 × 16 GB", or "16 GB + 8 GB" when the sticks differ.</summary>
+    internal static string SlotText(FullSpeed.Link l) => l.Lanes > 0 && l.MostLanes > 0 ? $"{l.Lanes} of {l.MostLanes} lanes" : "";
+
     internal static string Sticks(IEnumerable<double> gb)
     {
         var sizes = gb.GroupBy(g => Math.Round(g, 1)).OrderByDescending(g => g.Key).ToList();
         return string.Join(" + ", sizes.Select(g => (sizes.Count == 1 || g.Count() > 1 ? $"{g.Count()} × " : "") + $"{g.Key:0.#} GB"));
     }
+
+    /// <summary>"C:, D:  412 GB free of 931 GB", counted the way File Explorer does.</summary>
+    internal static string SpaceText(List<string> letters, double free, double total)
+    {
+        static string Size(double b) => b >= 1L << 40 ? $"{b / (1L << 40):0.##} TB" : $"{b / (1 << 30):0} GB";
+        return $"{string.Join(", ", letters)}  {Size(free)} free of {Size(total)}";
+    }
+
+    /// <summary>Space on each physical drive, by its number: all its letters together. A drive without a letter, or a pool over several, isn't in it.</summary>
+    static Dictionary<int, (List<string> Letters, double Free, double Total)> DiskSpace()
+    {
+        var all = new Dictionary<int, (List<string>, double, double)>();
+        try
+        {
+            foreach (var (disk, letters) in DriveTemps.LettersByDisk())
+            {
+                var on = letters.Select(l => new System.IO.DriveInfo(l)).Where(d => d.IsReady && d.TotalSize > 0).ToList();
+                if (on.Count > 0) all[disk] = (on.Select(d => d.Name.TrimEnd('\\')).ToList(), on.Sum(d => (double)d.TotalFreeSpace), on.Sum(d => (double)d.TotalSize));
+            }
+        }
+        catch (Exception ex) { Log.Quiet("Space on each drive: " + ex.Message); }
+        return all;
+    }
+
+    internal static InfoSection ScreenCard(List<ScreenNow> screens) => new("Screens", "\uE7F4",
+        screens.Select((s, i) => new InfoRow(screens.Count == 1 ? "Screen" : $"Screen {i + 1}", (s.Name.Length > 0 ? s.Name + "\n" : "") + s.Text + (s.Main && screens.Count > 1 ? ", main screen" : ""))).ToList(),
+        screens.Count == 1 ? "1 screen is on" : $"{screens.Count} screens are on");
 
     /// <summary>True when a new reading says the same, so the cards on screen can stay as they are.</summary>
     internal static bool Same(List<InfoSection> a, List<InfoSection> b) =>
@@ -154,6 +189,20 @@ try {
             e.ValueKind == JsonValueKind.Object && e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? v.GetDouble() : 0;
         static void Add(List<InfoRow> rows, string label, string value) { if (!string.IsNullOrWhiteSpace(value)) rows.Add(new(label, value)); }
 
+        // how each separate card is connected; a card that doesn't say is left out
+        static Dictionary<string, (string Lanes, string Bar)> CardFacts(SystemInfo pc)
+        {
+            var facts = new Dictionary<string, (string, string)>();
+            if (pc.IsVirtualMachine) return facts;
+            try
+            {
+                var links = FullSpeed.Links();
+                foreach (var card in FullSpeed.CardWindows()) facts.TryAdd(card.Name, (SlotText(links.FirstOrDefault(l => l.Name == card.Name)), FullSpeed.BarText(card)));
+            }
+            catch (Exception ex) { Log.Error("Graphics card slot: " + ex.Message); }
+            return facts;
+        }
+
         // the script's dates, written like every other date in the app
         static string Date(string s) => DateTime.TryParseExact(s, new[] { "yyyy-MM-dd", "yyyy-MM-dd HH:mm" }, System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d)
             ? d.ToString("d MMM yyyy") + (s.Length > 10 ? ", " + d.ToString("t") : "") : s;
@@ -179,8 +228,10 @@ try {
         Add(cpuRows, "Vendor", sys.CpuBrand + (sys.HasX3D ? ", 3D V-Cache" : ""));
         result.Add(new InfoSection("Processor", GCpu, cpuRows, S(cpu, "name").Length > 0 ? S(cpu, "name") : sys.Cpu));
 
+        var screens = ScreenRefresh.Now();
         // ---- GPU: one card each, numbered as on the Temperatures page
         var gpus = SystemInfo.CardsFirst(Items(root, "gpu").Where(g => !S(g, "name").Contains("Basic", StringComparison.OrdinalIgnoreCase)), g => S(g, "name"));
+        var cardFacts = CardFacts(sys);
         for (var i = 0; i < gpus.Count; i++)
         {
             var g = gpus[i];
@@ -189,12 +240,16 @@ try {
             // the real size comes from the driver's registry entry; Win32_VideoController.AdapterRAM is 32-bit and stops
             // just under 4 GB, so a value in that last stretch is the cap, not the card, and is left out
             Add(rows, "VRAM", vram > 0 && (vram < 4.0e9 || vram >= 4294967296.0) ? $"{vram / 1073741824.0:0.#} GB" : "");
+            if (cardFacts.TryGetValue(S(g, "name"), out var slot)) { Add(rows, "Slot", slot.Lanes); Add(rows, "Resizable BAR", slot.Bar); }
             Add(rows, "Driver", S(g, "driver"));
             Add(rows, "Driver date", Date(S(g, "date")));
-            Add(rows, "Display", N(g, "w") > 0 ? $"{N(g, "w"):0} × {N(g, "h"):0}" : "");
-            Add(rows, "Refresh rate", N(g, "hz") > 1 ? $"{N(g, "hz"):0} Hz" : "");
+            if (screens.Count == 0) Add(rows, "Display", N(g, "w") > 0 ? $"{N(g, "w"):0} × {N(g, "h"):0}" : "");
+            if (screens.Count == 0) Add(rows, "Refresh rate", N(g, "hz") > 1 ? $"{N(g, "hz"):0} Hz" : "");
             result.Add(new InfoSection(gpus.Count > 1 ? $"Graphics {i + 1}" : "Graphics", GGpu, rows, S(g, "name")));
         }
+
+        // ---- Screens: every one that is on
+        if (screens.Count > 0) result.Add(ScreenCard(screens));
 
         // ---- Memory
         var mods = Items(root, "ram").ToList();
@@ -224,6 +279,7 @@ try {
         var diskRows = new List<InfoRow>();
         double totalTb = 0;
         var di = 0;
+        var space = DiskSpace();
         foreach (var d in Items(root, "disks"))
         {
             // name on one line, the facts under it, so nothing gets cut off
@@ -232,7 +288,8 @@ try {
             totalTb += size / 1000;
             var sizeText = size >= 1000 ? $"{size / 1000:0.#} TB" : $"{size:0} GB";
             var facts = string.Join(", ", new[] { $"{sizeText} {S(d, "type")}".Trim(), S(d, "bus"), S(d, "health") }.Where(x => x.Length > 0 && x != "Unspecified"));
-            diskRows.Add(new($"Drive {di}", $"{S(d, "name")}\n{facts}"));
+            var on = int.TryParse(S(d, "id"), out var id) && space.TryGetValue(id, out var sp) ? sp : default;
+            diskRows.Add(new($"Drive {di}", $"{S(d, "name")}\n{facts}") { Full = on.Total > 0 ? Math.Round((on.Total - on.Free) / on.Total, 2) : -1, FullText = on.Total > 0 ? SpaceText(on.Letters, on.Free, on.Total) : "" });
         }
         if (diskRows.Count > 0)
             result.Add(new InfoSection("Storage", GDisk, diskRows,

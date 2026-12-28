@@ -20,9 +20,23 @@ public static class Health
         return Math.Max(5, 100 - problems - Math.Min(notes, MostForNotes));
     }
 
+    /// <summary>How many points each finding takes off, in the order given. Notes past the most they can take together cost nothing more.</summary>
+    public static Dictionary<Found, int> Costs(IEnumerable<Found> found)
+    {
+        var costs = new Dictionary<Found, int>(ReferenceEqualityComparer.Instance);
+        var notes = 0;
+        foreach (var f in found)
+        {
+            var cost = f.Level == FoundLevel.Problem ? f.Serious ? SeriousCost : ProblemCost : f.Level == FoundLevel.Note ? Math.Min(NoteCost, MostForNotes - notes) : 0;
+            if (f.Level == FoundLevel.Note) notes += cost;
+            costs[f] = cost;
+        }
+        return costs;
+    }
+
     public static string Word(IReadOnlyCollection<Found> found) =>
-        found.Any(f => f.Level == FoundLevel.Problem && f.Serious) ? "Act soon"
-        : found.Any(f => f.Level == FoundLevel.Problem) ? "Needs attention"
+        found.Any(f => f.Level == FoundLevel.Problem && f.Serious) ? "Your files could be at risk"
+        : found.Any(f => f.Level == FoundLevel.Problem) ? (found.Count(f => f.Level == FoundLevel.Problem) is var n && n == 1 ? "1 problem to fix" : $"{n} problems to fix")
         : found.Any(f => f.Level == FoundLevel.Note) ? "Healthy" : "Everything looks healthy";
 
     /// <summary>Most urgent first; within the same urgency in the order they were checked.</summary>

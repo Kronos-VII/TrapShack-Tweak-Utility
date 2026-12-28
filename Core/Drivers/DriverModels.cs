@@ -209,6 +209,18 @@ public static class LastScan
         catch (Exception ex) { Log.Error("[Drivers] Couldn't save the last scan: " + ex.Message); }
     }
 
+    /// <summary>
+    /// Takes out what has been installed since, by another program or after a restart: the device's driver changed and what
+    /// was offered is no longer newer. Returns how many went.
+    /// </summary>
+    public static int DropInstalled(ScanResult last, PcProfile now)
+    {
+        var done = last.Offers.Where(o => now.Devices.FirstOrDefault(d => d.InstanceId.Equals(o.Id, StringComparison.OrdinalIgnoreCase)) is { DriverVersion.Length: > 0 } d
+            && d.DriverVersion != o.CurrentVersion && !DriverVersion.IsNewer(o.NewDate, o.NewVersion, d.DriverDate, d.DriverVersion, DriverVersion.SameProvider(o.Provider, d.DriverProvider))).ToList();
+        foreach (var o in done) last.Offers.Remove(o);
+        return done.Count;
+    }
+
     public static ScanResult? Load()
     {
         try

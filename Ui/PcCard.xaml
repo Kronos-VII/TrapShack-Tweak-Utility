@@ -1,0 +1,41 @@
+<!-- the picture of a PC's specs to share: 1200 x 675, drawn in the app's own colours. Saved and shown by Ui/PcCard.xaml.cs -->
+<UserControl x:Class="TrapShack.Ui.PcCard" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:ui="clr-namespace:TrapShack.Ui"
+             Width="1200" Height="675" FontFamily="{StaticResource AppFont}" Foreground="{DynamicResource TextBrush}" UseLayoutRounding="True">
+    <Grid Background="{DynamicResource BgBrush}">
+        <ui:Backdrop Beside="46" Height="90" VerticalAlignment="Top" Margin="0,4,0,0"/>
+        <DockPanel Margin="40,30,40,20">
+            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,22">
+                <ui:AccentLogo Word="True" Width="194" Height="58" VerticalAlignment="Center"/>
+                <StackPanel Margin="30,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="My PC" FontSize="32" FontWeight="Bold"/>
+                    <TextBlock x:Name="WindowsLine" FontSize="18" Foreground="{DynamicResource SoftTextBrush}" Margin="0,2,0,0"/>
+                </StackPanel>
+            </DockPanel>
+            <TextBlock DockPanel.Dock="Bottom" Text="Made with TrapShack Tweak Utility" FontSize="15" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right" Margin="0,12,2,0"/>
+            <ItemsControl x:Name="Boxes" Focusable="False">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="2" Margin="-7"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Margin="7" CornerRadius="12" Background="{DynamicResource DashboardSurfaceBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" Padding="20,0,18,0">
+                            <DockPanel VerticalAlignment="Center">
+                                <Border Width="72" Height="72" CornerRadius="12" Background="{DynamicResource IconTileBrush}" BorderBrush="{DynamicResource IconTileEdgeBrush}" BorderThickness="1" Margin="0,0,20,0" VerticalAlignment="Center">
+                                    <ui:SectionIcon Glyph="{Binding Glyph}" Width="40" Height="40" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Title}" FontSize="16" Foreground="{DynamicResource MutedBrush}"/>
+                                    <TextBlock Text="{Binding Name}" FontSize="25" FontWeight="Bold" TextTrimming="CharacterEllipsis" Margin="0,0,0,2"/>
+                                    <ItemsControl ItemsSource="{Binding Lines}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate><TextBlock Text="{Binding}" FontSize="16.5" Foreground="{DynamicResource SoftTextBrush}" TextTrimming="CharacterEllipsis"/></DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </DockPanel>
+    </Grid>
+</UserControl>

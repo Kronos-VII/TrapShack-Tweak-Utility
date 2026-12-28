@@ -37,11 +37,12 @@ public sealed class TweakEngine
     public bool HasBackup(Tweak t) => State.HasPrefix(t.Id + "/");
 
     /// <summary>One plain sentence about where a tweak stands, for its details panel.</summary>
-    public static string StatusText(bool available, bool oneShot, bool on, bool saved) =>
+    public static string StatusText(bool available, bool oneShot, bool on, bool saved, bool newValue = false) =>
         oneShot ? "Status: a one-time action. It only runs when you press its button."
         : on ? saved ? "Status: on. Your original setting is saved, so switching it off puts it back."
                      : "Status: on already, before TrapShack. Switching it off sets Windows' own default."
         : !available ? "Status: not available on this PC, so it's locked."
+        : newValue ? "Status: off. A TrapShack update gave this setting a new value. Switch it on to use it, or leave it off."
         : saved ? "Status: off. Windows or another program changed it back after TrapShack switched it on."
         : "Status: off. Nothing has been changed.";
 

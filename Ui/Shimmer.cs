@@ -5,14 +5,15 @@ using System.Windows.Media.Animation;
 namespace TrapShack.Ui;
 
 /// <summary>
-/// What a list shows while it loads: soft empty cards with a light passing over them. The light only moves while the
-/// element is on screen.
+/// What a list shows while it loads: grey shapes of its rows, as high as the real ones and in the same panel, with a light
+/// passing over them. The light only moves while the element is on screen.
 /// </summary>
 public sealed class Shimmer : FrameworkElement
 {
     public int Rows { get; set; } = 5;
-    public int Columns { get; set; } = 2;
-    public double RowHeight { get; set; } = 72;
+    /// <summary>More than one: cards beside each other instead of the rows of a panel.</summary>
+    public int Columns { get; set; } = 1;
+    public double RowHeight { get; set; } = 58.5;
     public double Gap { get; set; } = 12;
     public double MinItemWidth { get; set; } = 380;
     /// <summary>Only the lines, without a card around each row.</summary>
@@ -25,14 +26,36 @@ public sealed class Shimmer : FrameworkElement
     {
         IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible)
+            if (IsVisible && SystemParameters.ClientAreaAnimation)
                 BeginAnimation(AtProperty, new DoubleAnimation(-0.4, 1.4, TimeSpan.FromSeconds(1.5)) { RepeatBehavior = RepeatBehavior.Forever });
             else BeginAnimation(AtProperty, null);   // a hidden endless animation still costs frames
         };
     }
 
     protected override Size MeasureOverride(Size available) =>
-        new(double.IsInfinity(available.Width) ? 400 : available.Width, Rows * RowHeight + (Rows - 1) * Gap + 10);
+        new(double.IsInfinity(available.Width) ? 400 : available.Width, InPanel ? Rows * RowHeight + 1 : Rows * RowHeight + (Rows - 1) * Gap + 10);
+
+    bool InPanel => !Bare && Columns == 1;
+
+    /// <summary>The rows of one panel. Its tiles, words and switches are where the real ones will be.</summary>
+    void DrawPanel(DrawingContext dc, double w, Brush light)
+    {
+        var joined = Pane.GetJoined(this);   // a strip above it is the top of the panel
+        dc.PushClip(new RectangleGeometry(new Rect(0, 0, w, ActualHeight)));
+        dc.DrawRoundedRectangle((Brush)FindResource("PanelFillBrush"), new Pen((Brush)FindResource("PanelEdgeBrush"), 1),
+            new Rect(0.5, joined ? -30 : 0.5, w - 1, joined ? ActualHeight + 29.5 : ActualHeight - 1), 13, 13);
+        var line = (Brush)FindResource("PanelLineBrush");
+        for (var r = 0; r < Rows; r++)
+        {
+            double y = r * RowHeight, mid = y + RowHeight / 2, room = Math.Max(60, w - 74.5 - 260);
+            if (r > 0 || joined) dc.DrawRectangle(line, null, new Rect(1, y, w - 2, 1));
+            dc.DrawRoundedRectangle(light, null, new Rect(21, mid - 18.8, 37.6, 37.6), 9, 9);
+            dc.DrawRoundedRectangle(light, null, new Rect(75.5, mid - 14, room * (0.22 + r % 3 * 0.05), 11), 5.5, 5.5);
+            dc.DrawRoundedRectangle(light, null, new Rect(75.5, mid + 5, room * (0.44 + r % 2 * 0.12), 9), 4.5, 4.5);
+            dc.DrawRoundedRectangle(light, null, new Rect(w - 21 - 52, mid - 13, 52, 26), 13, 13);
+        }
+        dc.Pop();
+    }
 
     protected override void OnRender(DrawingContext dc)
     {
@@ -46,8 +69,9 @@ public sealed class Shimmer : FrameworkElement
         light.GradientStops.Add(new GradientStop(lit, 0.5));
         light.GradientStops.Add(new GradientStop(soft, 1));
         light.Freeze();
-        var card = (Brush)FindResource("CardFillBrush");
-        var edge = new Pen((Brush)FindResource("CardEdgeBrush"), 1);
+        if (InPanel) { DrawPanel(dc, w, light); return; }
+        var card = (Brush)FindResource("PanelFillBrush");
+        var edge = new Pen((Brush)FindResource("PanelEdgeBrush"), 1);
 
         var cols = Math.Max(1, Math.Min(Columns, (int)((w + Gap) / (MinItemWidth + Gap))));
         var cell = (w - (cols - 1) * Gap) / cols;
@@ -56,7 +80,7 @@ public sealed class Shimmer : FrameworkElement
             for (var c = 0; c < cols; c++)
             {
                 double x = c * (cell + Gap), y = r * (RowHeight + Gap), top = RowHeight > 200 ? y + 24 : y + (RowHeight - icon) / 2, pad = Bare ? 12 : 18;
-                if (!Bare) dc.DrawRoundedRectangle(card, edge, new Rect(x + 0.5, y + 0.5, cell - 1, RowHeight - 1), 11, 11);
+                if (!Bare) dc.DrawRoundedRectangle(card, edge, new Rect(x + 0.5, y + 0.5, cell - 1, RowHeight - 1), 13, 13);
                 dc.DrawRoundedRectangle(light, null, new Rect(x + pad, top, icon, icon), icon * 0.32, icon * 0.32);
                 var left = x + pad + icon + 14;
                 var room = Math.Max(10, x + cell - left - pad);

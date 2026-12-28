@@ -136,6 +136,15 @@ public partial class AppsPage : UserControl
         if (((FrameworkElement)sender).DataContext is AppCardVM vm && vm.CanSelect) vm.Selected = !vm.Selected;
     }
 
+    /// <summary>A runtime with two builds: ticks the ones that can be, or unticks them when they all were.</summary>
+    void OnPairClick(object sender, MouseButtonEventArgs e)
+    {
+        if (_working || ((FrameworkElement)sender).DataContext is not PairCardVM pair) return;
+        var able = new[] { pair.X64, pair.X86 }.Where(a => a.CanSelect && !a.Installed).ToList();
+        var on = able.Any(a => !a.Selected);
+        foreach (var a in able) a.Selected = on;
+    }
+
     /// <summary>The small amber chip: picks every game runtime that is missing.</summary>
     void OnRuntimeChipClick(object sender, RoutedEventArgs e) => Pick(a => a.Def.Dep && a.Def.Game);
 
@@ -165,6 +174,8 @@ public partial class AppsPage : UserControl
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         Rebuild();
     }
+
+    void OnEmptyAct(object sender, RoutedEventArgs e) => Search.Text = "";
 
     public void FocusSearch() => Search.Focus();
     public void Find(string name) { if (_group is UninstallKey or UpdatesKey) _group = "Game launchers"; Search.Text = name; Scroller.ScrollToTop(); }
@@ -214,7 +225,7 @@ public partial class AppsPage : UserControl
         if (updates) { ShowUpdateRows(); return; }
         if (uninstall) { ShowProgramRows(); return; }
         UpdatesLoading.Visibility = Visibility.Collapsed;
-        NoMatch.Glyph = "\uE721"; NoMatch.Text = "Nothing matches that.";
+        NoMatch.Glyph = "\uE721"; NoMatch.Text = "Nothing matches that."; NoMatch.Action = searching ? "Clear search" : "";
 
         var sections = new List<AppSectionVM>();
         if (!searching && _group == FileKey) sections.Add(new AppSectionVM { Title = "From your list", Items = _fromFile.Cast<object>().ToList(), Total = _fromFile.Count });
@@ -234,8 +245,10 @@ public partial class AppsPage : UserControl
                 if (a.Matches(q)) items.Add(a);
             }
             if (items.Count == 0) continue;
+            if (!searching && _group == g && Scanned && Split(items) is { } parts) { sections.AddRange(parts); continue; }
             sections.Add(new AppSectionVM { Title = g, Items = items, Total = members.Count, ShowTitle = searching || _group == "" });
         }
+        Pane.SetJoined(ListPart, sections.All(s => !s.ShowTitle));   // one list alone is a single panel with its strip
         Sections.ItemsSource = sections;
         NoMatch.Visibility = sections.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         UpdatePaneHeader();
@@ -243,9 +256,19 @@ public partial class AppsPage : UserControl
         UpdateStats();
     }
 
+    /// <summary>One category in two parts: what you can still get, then what this PC has. Null when it is all one or the other.</summary>
+    internal static List<AppSectionVM>? Split(List<object> items)
+    {
+        var here = items.Where(i => i is AppCardVM { Installed: true } or PairCardVM { AllInstalled: true }).ToList();
+        if (here.Count == 0 || here.Count == items.Count) return null;
+        AppSectionVM Part(string title, List<object> part) => new() { Title = title, Items = part, Total = part.Count, ShowTitle = true, Counter = part.Count.ToString(), Fixed = true };
+        return new() { Part("Not on this PC yet", items.Except(here).ToList()), Part("On this PC", here) };
+    }
+
     /// <summary>"installed / total" beside each category in the list.</summary>
     void UpdateRailCounts()
     {
+        foreach (var a in _apps) a.Update = _updates?.FirstOrDefault(u => u.Id.Equals(a.Package, StringComparison.OrdinalIgnoreCase) && !IsSkipped(u));
         foreach (var r in _rail)
         {
             if (r.Key == UpdatesKey) { r.Count = OpenUpdates < 0 ? "" : OpenUpdates.ToString(); continue; }
@@ -264,14 +287,14 @@ public partial class AppsPage : UserControl
             PaneGlyph.Glyph = "\uE721";
             PaneTitle.Text = $"Results for \u201c{q}\u201d";
             var n = (Sections.ItemsSource as List<AppSectionVM>)?.Sum(x => x.Items.Count) ?? 0;
-            PaneDesc.Text = n == 0 ? "Nothing matches." : $"{n} app{(n == 1 ? "" : "s")} found in every category";
+            PaneDesc.Text = Words.Line(n == 0 ? "Nothing matches." : $"{n} app{(n == 1 ? "" : "s")} found in every category");
             Chapter.Total(ChapterBig, n, "app", "apps");
             return;
         }
         var apps = _group == FileKey ? _fromFile : _apps.Where(a => _group == "" || a.Group == _group).ToList();
         PaneGlyph.Glyph = GlyphOf(_group);
         PaneTitle.Text = _group == "" ? "All apps" : _group == FileKey ? "From your list" : _group;
-        PaneDesc.Text = _group switch
+        PaneDesc.Text = Words.Line(_group switch
         {
             "Game launchers" => "Stores and launchers for your games",
             "Gaming tools" => "Benchmarks, monitoring, drivers and overlays",
@@ -284,7 +307,7 @@ public partial class AppsPage : UserControl
             FileKey => "What isn't on this PC yet is ticked. Untick what you don't want, then press Install",
             "Development" => "Code editors and developer tools",
             _ => "Every app TrapShack can install, by category",
-        };
+        });
         var inst = apps.Count(a => a.Installed);
         if (Scanned) Chapter.Count(ChapterBig, inst, apps.Count, "installed"); else Chapter.Total(ChapterBig, apps.Count, "app", "apps");
     }
@@ -295,7 +318,7 @@ public partial class AppsPage : UserControl
         if (_group == UninstallKey || _group == UpdatesKey && Search.Text.Trim().Length == 0) return;   // its list keeps its own figures
         if (Sections.ItemsSource is List<AppSectionVM> && Search.Text.Trim().Length == 0) UpdatePaneHeader();
         if (Sections.ItemsSource is not List<AppSectionVM> list) return;
-        foreach (var s in list)
+        foreach (var s in list.Where(s => !s.Fixed))
         {
             var apps = s.Items.SelectMany(i => i is PairCardVM p ? new[] { p.X64, p.X86 } : i is AppCardVM a ? new[] { a } : Array.Empty<AppCardVM>()).ToList();
             var inst = apps.Count(a => a.Installed);
@@ -410,7 +433,7 @@ public partial class AppsPage : UserControl
                 }
             }
         }
-        catch (Exception ex) { Log.Error("Install run failed: " + ex); }
+        catch (Exception ex) { Log.Error("Install run failed: " + ex); bad++; reasons.Add("TrapShack ran into an error and stopped: " + ex.Message); }
         finally
         {
             watch.Stop();
@@ -420,16 +443,17 @@ public partial class AppsPage : UserControl
 
         var added = queue.Where(a => a.Installed).Select(a => a.Name).ToList();
         if (added.Count > 0) Journal.Add(Journal.Change, added.Count == 1 ? $"{added[0]} installed" : $"TrapShack installed {added.Count} apps", added.Count == 1 ? null : string.Join(", ", added.Take(6)) + (added.Count > 6 ? $" and {added.Count - 6} more" : ""));
-        var note = bad == 0 && stopped == 0 ? "Everything installed."
+        var note = bad == 0 && stopped == 0 ? (ok == 1 ? added[0] + " is installed." : $"All {ok} apps are installed.")
             : bad > 0 ? $"{ok} installed, {bad} didn't. They stay ticked so you can retry.\n" + string.Join("\n", reasons.Take(3)) + (reasons.Count > 3 ? $"\n…and {reasons.Count - 3} more, shown in the list." : "")
             : $"{ok} installed, the rest were stopped.";
-        dock.Finish(ok > 0 && bad == 0 ? "Done" : bad > 0 ? "Finished with problems" : "Stopped", note, ok, bad, bad == 0);
+        dock.Finish(ok > 0 && bad == 0 ? "Done" : bad > 0 ? (ok > 0 ? $"{ok} of {queue.Count} apps installed" : queue.Count == 1 ? "Couldn't install " + queue[0].Name : "None of the apps could be installed") : "Stopped", note, ok, bad, bad == 0);
 
         SavePicks();
+        if (ok > 0 && _group is not (UninstallKey or UpdatesKey)) Rebuild(false);   // what is installed now moves to its own part
         UpdateSectionCounters();
         UpdateStats();
         ScanFinished?.Invoke();
-        if (waiting.Count > 0) _host.SuggestRestart(waiting.Count == 1 ? $"{waiting[0]} needs a restart to finish." : $"{waiting.Count} apps need a restart to finish.");
+        if (waiting.Count > 0) _host.SuggestRestart(NeedRestart(waiting));
     }
 
     static void ShowProgress(ProgressDock dock, AppCardVM a, DlProgress p)

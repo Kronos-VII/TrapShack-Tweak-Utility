@@ -11,7 +11,7 @@ namespace TrapShack.Ui;
 public sealed class DriveRowVM
 {
     public required string Name { get; init; }
-    public required string Sub { get; init; }
+    public required string Sub { get => field; init => field = value.Contains(":\\") ? value : Words.Line(value); }
     public required long Bytes { get; init; }
     /// <summary>Its part of what is shown, 0 to 1.</summary>
     public double Share { get; init; }
@@ -79,8 +79,7 @@ public partial class CleanerPage
         if (names.Count < 2) return;
         foreach (var n in names)
         {
-            var b = new RadioButton { Style = (Style)FindResource("SubTab"), Content = n.TrimEnd('\\'), GroupName = "drives", IsChecked = n == _drive, Tag = n };
-            Dest.SetGlyph(b, ""); Dest.SetValue(b, "");
+            var b = new RadioButton { Style = (Style)FindResource("FilterKey"), Content = n.TrimEnd('\\'), GroupName = "drives", IsChecked = n == _drive, Tag = n };
             b.Checked += (_, _) => { if (_driveCts != null) return; _drive = (string)b.Tag; _node = null; _files = false; ShowDrivePane(); };
             DriveTabs.Children.Add(b);
         }
@@ -147,7 +146,7 @@ public partial class CleanerPage
         if (_files)
         {
             DrivePaneGlyph.Glyph = "\uE8A5"; DrivePaneTitle.Text = "Biggest files";
-            DrivePaneSub.Text = $"The {use.Biggest.Count} biggest files on {use.Drive}. Only delete what you know";
+            DrivePaneSub.Text = Words.Line($"The {use.Biggest.Count} biggest files on {use.Drive}. Only delete what you know");
             DriveRows.ItemsSource = use.Biggest.Select(f => FileRow(f, use.Biggest.Count > 0 ? use.Biggest[0].Bytes : 0, true)).ToList();
             Chapter.Total(DrivePill, use.Biggest.Count, "file", "files");
             return;
@@ -156,7 +155,7 @@ public partial class CleanerPage
         DrivePaneGlyph.Glyph = node.Parent == null ? "\uEDA2" : "\uE8B7";
         DrivePaneTitle.Text = path;
         var about = DriveUse.About(path);
-        DrivePaneSub.Text = (about.Length > 0 ? about + ". " : "") + $"{CleanScan.Format(node.Bytes)} in {Words.Count(node.Files, "file")}" + (node.Parent == null && use.Closed > 0 ? $". Windows kept {Words.Count(use.Closed, "folder")} closed" : "");
+        DrivePaneSub.Text = Words.Line((about.Length > 0 ? about + ". " : "") + $"{CleanScan.Format(node.Bytes)} in {Words.Count(node.Files, "file")}" + (node.Parent == null && use.Closed > 0 ? $". Windows kept {Words.Count(use.Closed, "folder")} closed" : ""));
         var most = Math.Max(1, node.Parent == null ? Math.Max(node.Bytes, use.Used) : node.Bytes);
         double Part(long b) => Math.Clamp((double)b / most, 0, 1);
         var rows = node.Kids.Select(k => { var p = k.Path; return new DriveRowVM { Name = k.Name, Sub = DriveUse.About(p) is { Length: > 0 } a ? a : Words.Count(k.Files, "file"), Bytes = k.Bytes, Share = Part(k.Bytes), Node = k, Path = p }; }).ToList();

@@ -22,12 +22,13 @@ public static class DriverScanner
                      .Concat(VendorCatalog.PeripheralTools(pc)).OrderBy(t => t.Kind).ToList();
 
     /// <param name="liftPolicy">If the "no drivers from Windows Update" policy is on, it's lifted quietly only while Microsoft is asked, then restored.</param>
-    public static async Task<ScanResult> ScanAsync(Action<string> status, CancellationToken ct, bool liftPolicy = true)
+    public static async Task<ScanResult> ScanAsync(Action<string> status, CancellationToken ct, bool liftPolicy = true, Action<PcProfile>? read = null)
     {
         var res = new ScanResult();
         status("Reading your hardware");
         var pc = await Task.Run(PcDetect.Read, ct);
         res.Pc = pc;
+        read?.Invoke(pc);
 
         status("Checking Microsoft's driver catalog");
         // self-built desktops only: laptops and brand PCs get a chipset package made for their model from the brand's tool
@@ -159,6 +160,13 @@ public static class DriverScanner
         return devices.FirstOrDefault(d => d.HardwareIds.Any(id => id.Equals(hardwareId, StringComparison.OrdinalIgnoreCase)))
             ?? devices.FirstOrDefault(d => d.CompatibleIds.Any(id => id.Equals(hardwareId, StringComparison.OrdinalIgnoreCase)));
     }
+
+    static readonly string[] MainParts = { "Graphics", "Network", "Bluetooth", "Audio", "Chipset", "Storage", "Camera", "Fingerprint" };
+
+    /// <summary>The drivers people know by name (graphics, network, sound and so on), to look at while the search is still running.</summary>
+    public static List<DeviceInfo> InUse(PcProfile pc) => pc.Devices
+        .Where(d => d.DriverVersion.Length > 0 && d.Name.Length > 0 && MainParts.Contains(Category(d.Class)))
+        .DistinctBy(d => d.Name).OrderBy(d => Array.IndexOf(MainParts, Category(d.Class))).ThenBy(d => d.DriverProvider == "Microsoft").ThenBy(d => d.Name).Take(16).ToList();
 
     public static string Category(string cls) => cls.ToLowerInvariant() switch
     {

@@ -40,17 +40,18 @@ public partial class MainWindow
         }
         var made = new List<string>();
         var failed = new List<string>();
+        var why = "";
         foreach (var (lnk, where) in new[] { (DesktopShortcut, "desktop"), (StartShortcut, "Start menu") })
         {
             try { MakeShortcut(lnk, exe); made.Add(where); }
-            catch (Exception ex) { failed.Add(where); Log.Error($"Shortcut ({where}): {ex.Message}"); }
+            catch (Exception ex) { failed.Add(where); why = ex.Message; Log.Error($"Shortcut ({where}): {ex.Message}"); }
         }
         Log.Info($"Shortcuts created: {string.Join(", ", made)}");
         RefreshShortcutStatus();
         if (failed.Count > 0)
             Dialogs.Info(this, "Shortcuts", made.Count > 0
-                ? $"Added to the {made[0]}, but Windows refused the {failed[0]} one. The log has the details."
-                : "Windows refused to create the shortcuts. The log has the details.");
+                ? $"Added to the {made[0]}, but Windows refused the {failed[0]} one: {why}"
+                : "Windows refused to create the shortcuts: " + why);
         else if (IsTemporaryPlace(exe))
             Dialogs.Info(this, "Shortcuts added",
                 "Done. The app is running from your Downloads or a temporary folder, so the shortcuts stop working if that file is moved or deleted. " +
@@ -105,17 +106,17 @@ public partial class MainWindow
         NeedsList.Children.Add(NeedRow(null, "Checking…", ""));
         var rows = await Task.Run(() => new (bool? Ok, string Title, string Note)[]
         {
-            (true, "The app itself", "Built in. No .NET or other runtime to install."),
-            (WingetService.Available, "Windows Package Manager (winget)",
+            (true, "The app itself", "Built in. Nothing else to install."),
+            (WingetService.Available, "Windows Package Manager",
                 WingetService.Available
-                    ? "Found. Install apps uses it to install and update apps."
-                    : "Not found. Only Install apps needs it: install \"App Installer\" from the Microsoft Store to get it."),
-            (RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\PawnIO") ? true : (bool?)null,
-                "PawnIO driver (optional)",
-                RegUtil.KeyExists(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\PawnIO")
-                    ? "Found. CPU temperatures can be read on the Temperatures page."
-                    : "Not installed. Only needed for CPU temperatures on the Temperatures page; everything else works without it. Get it from pawnio.eu."),
-            (true, "Game runtimes", "Not needed by TrapShack. Games use them: Visual C++, DirectX and .NET are in Install apps under Runtimes, installed only when you choose them."),
+                    ? "Found. Installs and updates your apps."
+                    : "Not found. Only Install apps needs it: get \"App Installer\" from the Microsoft Store."),
+            (Sensors.HasDriver ? true : (bool?)null,
+                "PawnIO driver",
+                Sensors.HasDriver
+                    ? "Found. Reads your processor's temperature."
+                    : "Optional, not installed. Only the processor's temperature needs it: the Temperatures page has a button for it."),
+            (true, "Game runtimes", "Only games need these. Find them in Install apps."),
         });
         NeedsList.Children.Clear();
         foreach (var r in rows) NeedsList.Children.Add(NeedRow(r.Ok, r.Title, r.Note));
@@ -123,27 +124,14 @@ public partial class MainWindow
 
     FrameworkElement NeedRow(bool? ok, string title, string note)
     {
-        var g = new Grid { Margin = new Thickness(0, 0, 0, 8) };
-        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        g.ColumnDefinitions.Add(new ColumnDefinition());
-        var icon = new TextBlock
-        {
-            Text = ok == true ? "" : ok == false ? "" : "",
-            FontFamily = (FontFamily)FindResource("IconFont"),
-            FontSize = 16.5, Margin = new Thickness(0, 2, 10, 0),
-        };
-        icon.SetResourceReference(TextBlock.ForegroundProperty, ok == false ? "AccentBrush" : "MutedBrush");
-        var text = new StackPanel();
-        text.Children.Add(new TextBlock { Text = title, FontSize = 16.5, FontWeight = FontWeights.SemiBold });
-        if (note.Length > 0)
-        {
-            var n = new TextBlock { Text = note, FontSize = 15, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
-            n.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
-            text.Children.Add(n);
-        }
-        Grid.SetColumn(text, 1);
-        g.Children.Add(icon);
-        g.Children.Add(text);
-        return g;
+        var icon = new SectionIcon { Glyph = ok == true ? "tick" : ok == false ? "warn" : "info", Style = (Style)FindResource("PanelIcon") };
+        icon.SetResourceReference(SectionIcon.ForegroundProperty, ok == null ? "MutedBrush" : ok == true ? "AccentBrush" : "AmberBrush");
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 0, 9) };
+        text.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("PanelRowTitle") });
+        if (note.Length > 0) text.Children.Add(new TextBlock { Text = note, Style = (Style)FindResource("PanelRowSub") });
+        var row = new DockPanel();
+        row.Children.Add(new Border { Style = (Style)FindResource("RowIcon"), Child = icon });
+        row.Children.Add(text);
+        return new Border { Style = (Style)FindResource("PanelRow"), Child = row };
     }
 }

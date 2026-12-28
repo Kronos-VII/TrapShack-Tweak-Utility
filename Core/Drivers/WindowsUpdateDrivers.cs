@@ -138,7 +138,7 @@ public static class WindowsUpdateDrivers
             try { dynamic one = ir.GetUpdateResult(0); code = (int)one.ResultCode; if ((int)one.HResult != 0) hr = (int)one.HResult; } catch { }
             if (code == 3) Log.Error($"[Drivers] Windows installed it but reported 0x{hr:X8}");
             return code is 2 or 3
-                ? (true, reboot, (code == 3 ? "Installed, but Windows reported a problem." : "Installed.") + (reboot ? " Finishes after a restart." : ""))
+                ? (true, reboot, (code == 3 ? $"Installed, but Windows reported an error at the end (0x{hr:X8}). Check that the device works." : "Installed.") + (reboot ? " Finishes after a restart." : ""))
                 : (false, reboot, $"Windows didn't install it ({Result(code)}{(hr != 0 ? $", 0x{hr:X8}" : "")}). Nothing was changed.");
         }
         catch (COMException ex)
@@ -195,7 +195,7 @@ public static class WindowsUpdateDrivers
         0x8024002E or 0x80240438 or 0x8024500C => "Windows Update is blocked on this PC (a policy or firewall), so Microsoft's drivers can't be checked.",
         0x80240016 or 0x8024001E => "Windows is busy with other updates. Try again in a few minutes.",
         0x80240024 => "Windows Update has nothing for this PC.",
-        _ => $"Windows Update returned error 0x{hr:X8}.",
+        _ => $"Windows Update reported error 0x{hr:X8}. Restart the PC and try again.",
     };
 
     static string Str(Func<object?> get) { try { return (get()?.ToString() ?? "").Trim(); } catch { return ""; } }

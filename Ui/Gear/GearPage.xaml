@@ -4,12 +4,8 @@
              xmlns:ui="clr-namespace:TrapShack.Ui"
              xmlns:gear="clr-namespace:TrapShack.Ui.Gear">
     <UserControl.Resources>
-        <Style x:Key="Panel" TargetType="Border">
-            <Setter Property="Background" Value="{DynamicResource RowFillBrush}"/>
-            <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
-            <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="18,14"/>
+        <Style x:Key="Panel" TargetType="Border" BasedOn="{StaticResource SectionPanel}">
+            <Setter Property="Padding" Value="20,16"/>
         </Style>
         <Style x:Key="FigureName" TargetType="TextBlock">
             <Setter Property="FontSize" Value="14"/>
@@ -23,36 +19,19 @@
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
             <Setter Property="Margin" Value="0,2,0,0"/>
         </Style>
-        <Style x:Key="Said" TargetType="TextBlock">
-            <Setter Property="FontSize" Value="14.5"/>
-            <Setter Property="TextWrapping" Value="Wrap"/>
-            <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-        </Style>
-        <Style x:Key="Do" TargetType="Button" BasedOn="{StaticResource GhostButton}">
-            <Setter Property="FontSize" Value="14.5"/>
-            <Setter Property="Padding" Value="14,0"/>
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="MinWidth" Value="88"/>
-            <Setter Property="Margin" Value="0,0,10,8"/>
-        </Style>
-        <Style x:Key="DoFirst" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
-            <Setter Property="FontSize" Value="14.5"/>
-            <Setter Property="Padding" Value="16,0"/>
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="Margin" Value="0,0,10,8"/>
-        </Style>
+        <Style x:Key="Said" TargetType="TextBlock" BasedOn="{StaticResource PanelRowSub}"/>
     </UserControl.Resources>
 
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-        <Grid Margin="31,12,31,12">
+        <Grid Margin="31,17,31,12">
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
                 <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE962;" Content="Test my gear"
                                      Tag="Does everything you play with work the way it should?"/>
             </StackPanel>
-            <ui:TabSlot Grid.Row="1" Margin="0,14,0,0"/>
+            <ui:TabSlot Grid.Row="1" Margin="0,22,0,0"/>
         </Grid>
 
         <Grid Grid.Row="1" Margin="31,0,8,0">
@@ -61,7 +40,7 @@
                 <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="gearrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
+                            <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource ListLink}" GroupName="gearrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
                         </DataTemplate>
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
@@ -69,66 +48,88 @@
 
             <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="0,0,23,24">
-                    <ContentControl Style="{StaticResource ListCard}">
+                    <ContentControl Style="{StaticResource ListCard}" ui:Pane.Joined="True">
                         <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <ui:SectionIcon x:Name="PaneGlyph" Width="32" Height="32" Margin="2,0,18,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource ListCardTile}"><ui:SectionIcon x:Name="PaneGlyph" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock x:Name="PaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock x:Name="PaneDesc" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis"
                                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                             </StackPanel>
-                            <Button x:Name="AgainBtn" Grid.Column="2" Style="{StaticResource GhostButton}" Content="Start over" FontSize="14.5" Padding="14,0" Height="34" VerticalAlignment="Center" Click="OnAgain"/>
+                            <StackPanel x:Name="LastBox" Grid.Column="2" VerticalAlignment="Center">
+                                <TextBlock x:Name="LastHow" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Right"/>
+                                <TextBlock x:Name="LastAt" Style="{StaticResource ListCardSub}" HorizontalAlignment="Right"/>
+                            </StackPanel>
+                            <Button x:Name="AgainBtn" Margin="20,0,0,0" Grid.Column="3" Style="{StaticResource RowButton}" Content="Start over" Click="OnAgain"/>
                         </Grid>
                     </ContentControl>
 
                     <!-- mouse -->
                     <StackPanel x:Name="MousePane" Visibility="Collapsed">
-                        <Border x:Name="MousePad" Style="{StaticResource Panel}" Padding="0,0,0,8">
+                        <Border x:Name="MousePad" ui:Pane.Joined="True" Style="{StaticResource Panel}" Padding="0,0,0,8">
                             <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                                <UniformGrid Columns="4" Margin="18,14,18,6">
-                                    <StackPanel><TextBlock Text="Now" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseNow" Style="{StaticResource Figure}" Text="0 Hz"/></StackPanel>
-                                    <StackPanel><TextBlock Text="Highest" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseMost" Style="{StaticResource Figure}" Text="0 Hz"/></StackPanel>
-                                    <StackPanel><TextBlock Text="Set to about" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseSet" Style="{StaticResource Figure}" Text="Keep moving"/></StackPanel>
-                                    <StackPanel><TextBlock Text="Wheel steps" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseWheelText" Style="{StaticResource Figure}" Text="0"/></StackPanel>
-                                </UniformGrid>
-                                <gear:RateGraph x:Name="MouseGraph" Grid.Row="1" Height="190" Margin="8,0,8,0"/>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="43*" MaxWidth="470"/><ColumnDefinition Width="1"/><ColumnDefinition Width="57*"/></Grid.ColumnDefinitions>
+                                <gear:MouseView x:Name="MouseLook" Height="290" Margin="14,16,14,8" VerticalAlignment="Center"/>
+                                <Rectangle Grid.Column="1" Fill="{DynamicResource PanelLineBrush}" Margin="0,16,0,8"/>
+                                <DockPanel Grid.Column="2">
+                                    <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="22,14,18,6">
+                                        <StackPanel><TextBlock Text="Now" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseNow" Style="{StaticResource Figure}" Text="0 Hz"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Highest" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseMost" Style="{StaticResource Figure}" Text="0 Hz"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Set to about" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseSet" Style="{StaticResource Figure}" Text="Keep moving"/></StackPanel>
+                                        <StackPanel><TextBlock Text="Wheel steps" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseWheelText" Style="{StaticResource Figure}" Text="0"/></StackPanel>
+                                    </UniformGrid>
+                                    <gear:RateGraph x:Name="MouseGraph" Margin="12,0,8,0"/>
+                                </DockPanel>
                             </Grid>
                         </Border>
-                        <UniformGrid x:Name="MouseButtons" Rows="1" Margin="-3,6,-3,0"/>
-                        <Border Style="{StaticResource Panel}" Margin="0,6,0,0"><TextBlock x:Name="MouseSaid" Style="{StaticResource Said}"/></Border>
+                        <Border Style="{StaticResource Panel}"><TextBlock x:Name="MouseSaid" Style="{StaticResource Said}"/></Border>
                     </StackPanel>
 
                     <!-- keyboard -->
                     <StackPanel x:Name="KeysPane" Visibility="Collapsed">
-                        <Border Style="{StaticResource Panel}">
+                        <Border ui:Pane.Joined="True" Style="{StaticResource Panel}">
                             <StackPanel>
-                                <UniformGrid Columns="3" Margin="0,0,0,14">
+                                <DockPanel Margin="0,0,0,14">
+                                <!-- the size of your keyboard: beside the figures, so Start stays in view in a small window -->
+                                <Border DockPanel.Dock="Right" VerticalAlignment="Top" Style="{StaticResource FilterRow}" Margin="18,4,0,0">
+                                    <ItemsControl x:Name="KeySizes" Focusable="False">
+                                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <RadioButton Style="{StaticResource FilterKey}" GroupName="keysize" AutomationProperties.Name="{Binding Key, StringFormat='Keyboard size {0}'}" Content="{Binding Key}" ToolTip="{Binding Title}" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnKeySize"/>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </Border>
+                                <UniformGrid Columns="3">
                                     <StackPanel><TextBlock Text="Keys that work" Style="{StaticResource FigureName}"/><TextBlock x:Name="KeysSeen" Style="{StaticResource Figure}" Text="0"/></StackPanel>
                                     <StackPanel><TextBlock Text="Held now" Style="{StaticResource FigureName}"/><TextBlock x:Name="KeysHeld" Style="{StaticResource Figure}" Text="0"/></StackPanel>
                                     <StackPanel><TextBlock Text="Most at once" Style="{StaticResource FigureName}"/><TextBlock x:Name="KeysMost" Style="{StaticResource Figure}" Text="0"/></StackPanel>
                                 </UniformGrid>
+                                </DockPanel>
                                 <gear:KeyboardView x:Name="Keys"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource Panel}" Margin="0,6,0,0" Padding="18,14,18,6">
+                        <Border Style="{StaticResource Panel}">
                             <DockPanel>
-                                <Button x:Name="KeysBtn" DockPanel.Dock="Left" Style="{StaticResource DoFirst}" Content="Start" MinWidth="88" Margin="0,0,16,8" VerticalAlignment="Center" Click="OnKeysStart"/>
-                                <TextBlock x:Name="KeysSaid" Style="{StaticResource Said}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                                <Button x:Name="KeysBtn" DockPanel.Dock="Left" Style="{StaticResource RowMainButton}" Content="Start" Margin="0,0,16,0" Click="OnKeysStart"/>
+                                <TextBlock x:Name="KeysSaid" Style="{StaticResource Said}" VerticalAlignment="Center"/>
                             </DockPanel>
                         </Border>
                     </StackPanel>
 
                     <!-- controller -->
                     <StackPanel x:Name="PadPane" Visibility="Collapsed">
-                        <ui:EmptyNote x:Name="PadNone" Glyph="&#xE7FC;" Text="Plug in a controller or turn it on. It shows up here by itself."/>
+                        <ui:EmptyNote x:Name="PadNone" ui:Pane.Joined="True" Glyph="&#xE7FC;" Text="Plug in a controller or turn it on. It shows up here by itself."/>
                         <StackPanel x:Name="PadLive" Visibility="Collapsed">
-                            <Border Style="{StaticResource Panel}" Padding="4,14"><gear:PadView x:Name="Pad" Height="280"/></Border>
-                            <Border Style="{StaticResource Panel}" Margin="0,6,0,0" Padding="18,14,18,6">
+                            <Border ui:Pane.Joined="True" Style="{StaticResource Panel}" Padding="4,14"><gear:PadView x:Name="Pad" Height="280"/></Border>
+                            <Border Style="{StaticResource Panel}">
                                 <DockPanel>
-                                    <Button x:Name="DriftBtn" DockPanel.Dock="Left" Style="{StaticResource DoFirst}" Content="Measure drift" Margin="0,0,16,8" VerticalAlignment="Center" Click="OnDrift"/>
-                                    <TextBlock x:Name="DriftSaid" Style="{StaticResource Said}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+                                    <Button x:Name="DriftBtn" DockPanel.Dock="Left" Style="{StaticResource RowMainButton}" Content="Measure drift" Margin="0,0,16,0" Click="OnDrift"/>
+                                    <Button x:Name="ShakeBtn" DockPanel.Dock="Right" Style="{StaticResource RowButton}" Content="Test vibration" Margin="16,0,0,0" Click="OnShake"
+                                            ToolTip="Shakes one motor after the other, for about a second each"/>
+                                    <TextBlock x:Name="DriftSaid" Style="{StaticResource Said}" VerticalAlignment="Center"/>
                                 </DockPanel>
                             </Border>
                         </StackPanel>
@@ -136,7 +137,14 @@
 
                     <!-- screen -->
                     <StackPanel x:Name="ScreenPane" Visibility="Collapsed">
-                        <Border Style="{StaticResource Panel}">
+                        <!-- your screens as they are arranged; only with more than one -->
+                        <Border x:Name="MapPart" ui:Pane.Joined="True" Style="{StaticResource Panel}" Visibility="Collapsed">
+                            <StackPanel>
+                                <TextBlock x:Name="MapSaid" Style="{StaticResource Said}" Margin="0,0,0,12"/>
+                                <gear:ScreenMap x:Name="Map" Height="170"/>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="ScreenMain" ui:Pane.Joined="True" Style="{StaticResource Panel}">
                             <StackPanel>
                                 <UniformGrid Columns="4" Margin="0,0,0,16">
                                     <StackPanel><TextBlock Text="This screen" Style="{StaticResource FigureName}"/><TextBlock x:Name="ScreenSize" Style="{StaticResource Figure}"/></StackPanel>
@@ -147,58 +155,53 @@
                                 <gear:MotionStrip x:Name="Motion" Height="162"/>
                             </StackPanel>
                         </Border>
-                        <Border Style="{StaticResource Panel}" Margin="0,6,0,0"><TextBlock x:Name="ScreenSaid" Style="{StaticResource Said}"/></Border>
-                        <Border Style="{StaticResource Panel}" Margin="0,6,0,0" Padding="18,14,18,6">
+                        <Border Style="{StaticResource Panel}"><TextBlock x:Name="ScreenSaid" Style="{StaticResource Said}"/></Border>
+                        <Border Style="{StaticResource Panel}">
                             <DockPanel>
-                                <Button DockPanel.Dock="Left" Style="{StaticResource DoFirst}" Content="Look for dead pixels" Margin="0,0,16,8" VerticalAlignment="Center" Click="OnPixels"/>
-                                <TextBlock Style="{StaticResource Said}" VerticalAlignment="Center" Margin="0,0,0,8"
-                                           Text="Fills this screen with six plain colours, one after another. Click for the next one, Esc closes it. Wipe the screen first: dust looks just like a dead pixel."/>
+                                <Button DockPanel.Dock="Left" Style="{StaticResource RowMainButton}" Content="Look for dead pixels" Margin="0,0,16,0" Click="OnPixels"/>
+                                <TextBlock Style="{StaticResource Said}" VerticalAlignment="Center"
+                                           Text="Fills the chosen screen with six plain colours, one after another. Click for the next one, Esc closes it. Wipe the screen first: dust looks just like a dead pixel."/>
                             </DockPanel>
                         </Border>
                     </StackPanel>
 
                     <!-- sound -->
                     <StackPanel x:Name="SoundPane" Visibility="Collapsed">
-                        <Border Style="{StaticResource Panel}" Padding="18,16">
-                            <StackPanel>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource RowIcon}" Width="54" Height="54" Margin="0,0,18,0">
-                                        <ui:SectionIcon Glyph="&#xE767;" Width="30" Height="30" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
-                                        <TextBlock Text="Headset or speakers" Style="{StaticResource RowTitle}"/>
-                                        <TextBlock Style="{StaticResource Said}" Margin="0,2,0,0" Text="Each button plays two short notes. If the left one comes from the right, the headset is on backwards or its sides are swapped."/>
+                        <Border ui:Pane.Joined="True" Style="{StaticResource Panel}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                                <gear:HeadsetView x:Name="Headset" Height="176"/>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="22,0,0,0">
+                                    <TextBlock Text="Headset or speakers" Style="{StaticResource PanelRowTitle}" FontSize="17.9" FontWeight="Bold"/>
+                                    <TextBlock Style="{StaticResource Said}" Margin="0,4,0,16" MaxWidth="960" HorizontalAlignment="Left"
+                                               Text="Each button plays two short notes. If the left one comes from the right, the headset is on backwards or its sides are swapped."/>
+                                    <StackPanel Orientation="Horizontal">
+                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,0" Content="Left" Tag="L" Click="OnTone"/>
+                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,0" Content="Right" Tag="R" Click="OnTone"/>
+                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,0" Content="Both" Tag="LR" Click="OnTone"/>
+                                        <Button Style="{StaticResource RowButton}" Margin="0" Content="Choose another device" Click="OnSoundSettings"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button Style="{StaticResource Do}" Margin="0,0,8,0" Content="Left" Tag="L" Click="OnTone"/>
-                                        <Button Style="{StaticResource Do}" Margin="0,0,8,0" Content="Right" Tag="R" Click="OnTone"/>
-                                        <Button Style="{StaticResource Do}" Margin="0,0,8,0" Content="Both" Tag="LR" Click="OnTone"/>
-                                        <Button Style="{StaticResource Do}" Margin="0" Content="Choose another device" Click="OnSoundSettings"/>
-                                    </StackPanel>
-                                </Grid>
-                            </StackPanel>
+                                </StackPanel>
+                            </Grid>
                         </Border>
-                        <Border Style="{StaticResource Panel}" Margin="0,6,0,0" Padding="18,16">
+                        <Border Style="{StaticResource Panel}">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource RowIcon}" Width="54" Height="54" Margin="0,0,18,0">
-                                        <ui:SectionIcon Glyph="&#xE720;" Width="30" Height="30" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Style="{StaticResource RowIcon}">
+                                        <ui:SectionIcon Glyph="&#xE720;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
-                                        <TextBlock Text="Microphone" Style="{StaticResource RowTitle}"/>
+                                        <TextBlock Text="Microphone" Style="{StaticResource PanelRowTitle}"/>
                                         <TextBlock x:Name="MicSaid" Style="{StaticResource Said}" Margin="0,2,0,0"/>
                                     </StackPanel>
                                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                        <Button x:Name="MicFix" Style="{StaticResource Do}" Margin="0,0,8,0" Content="Open microphone settings" Click="OnMicSettings"/>
-                                        <Button x:Name="MicPlay" Style="{StaticResource Do}" Margin="0,0,8,0" Content="Play it back" IsEnabled="False" Click="OnMicPlay"/>
-                                        <Button x:Name="MicBtn" Style="{StaticResource DoFirst}" Margin="0" Content="Record" MinWidth="88" Click="OnMic"/>
+                                        <Button x:Name="MicFix" Style="{StaticResource RowButton}" Margin="0,0,8,0" Content="Open microphone settings" Click="OnMicSettings"/>
+                                        <Button x:Name="MicPlay" Style="{StaticResource RowButton}" Margin="0,0,8,0" Content="Play it back" IsEnabled="False" Click="OnMicPlay"/>
+                                        <Button x:Name="MicBtn" Style="{StaticResource RowMainButton}" Margin="0" Content="Record" Click="OnMic"/>
                                     </StackPanel>
                                 </Grid>
-                                <Border Height="14" CornerRadius="7" Background="{DynamicResource BarTrackBrush}" Margin="0,16,0,2">
-                                    <Border x:Name="MicBar" HorizontalAlignment="Left" Width="0" CornerRadius="7" Background="{DynamicResource AccentBrush}"/>
-                                </Border>
+                                <gear:WaveStrip x:Name="MicWave" Height="84" Margin="0,14,0,0"/>
                             </StackPanel>
                         </Border>
                     </StackPanel>

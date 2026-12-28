@@ -27,6 +27,14 @@ public sealed class Sensors : IDisposable
         return s;
     });
 
+    /// <summary>The driver the processor's temperature is read through. Graphics cards and drives don't need it.</summary>
+    public static bool HasDriver => RegUtil.KeyExists(Microsoft.Win32.RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\PawnIO");
+    /// <summary>That driver in Windows' own package list, from its maker.</summary>
+    public static readonly AppDef Driver = new("pawnio", "PawnIO", "", "", "namazso.PawnIO", false, false, "PawnIO", Array.Empty<string>());
+
+    /// <summary>Looks for the sensors again, after that driver was installed.</summary>
+    public bool Restart() { Dispose(); Problem = null; return Start(); }
+
     public bool Start()
     {
         try

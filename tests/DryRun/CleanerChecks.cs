@@ -212,6 +212,16 @@ static class CleanerChecks
         }));
         check(kept is { WindowsUpdateOk: true } && kept.ScannedAt == new DateTime(2026, 1, 2) && kept.Pc.BoardModel == "X870E" && kept.Pc.Gpus.Count == 1
               && kept.Offers is [{ Id: "one", NewVersion: "2.0", WuUpdate: null }], "a saved driver scan doesn't come back the same");
+        // a driver updated by another program leaves the saved list; anything less certain stays
+        int Left(string version, string date, string maker = "Realtek Semiconductor Corp.", string id = "one")
+        {
+            var last = new ScanResult { Offers = { new DriverOffer { Id = "ONE", Provider = "Realtek", CurrentVersion = "1.0", CurrentDate = new(2025, 1, 1), NewVersion = "2.0", NewDate = new(2026, 1, 1) } } };
+            LastScan.DropInstalled(last, new PcProfile { Devices = { new DeviceInfo { InstanceId = id, DriverVersion = version, DriverDate = DateTime.Parse(date, System.Globalization.CultureInfo.InvariantCulture), DriverProvider = maker } } });
+            return last.Offers.Count;
+        }
+        check(Left("2.0", "2026-01-01") == 0 && Left("2.5", "2026-02-01") == 0, "a driver installed since is still offered");
+        check(Left("1.0", "2025-01-01") == 1 && Left("1.5", "2025-06-01") == 1 && Left("2.0", "2026-01-01", id: "other") == 1, "a driver that is still old isn't offered any more");
+        check(Left("10.0.26100.1", "2006-06-21", "Microsoft") == 1, "Windows' own older driver counts as the new one");
         foreach (var (name, pass) in DriverSelfCheck.RuleChecks()) check(pass, "drivers: " + name);
     }
 }

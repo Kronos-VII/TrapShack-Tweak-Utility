@@ -148,7 +148,7 @@ static class ToolChecks
         var (mixed, _, _) = Go(a => a.Name == "Two" ? new(false, "In use") : a.Name == "Three" ? throw new IOException("broken") : new(true, ""));
         check(mixed.Select(r => r.Gone).SequenceEqual(new[] { true, false, false, true }), "one that fails or crashes stops the rest");
         var said = AppsPage.RemoveOutcome(mixed);
-        check(said.Title == "Some were uninstalled" && said.Note == "2 of 4 apps uninstalled. Still installed: Two, Three.", "failures: " + said);
+        check(said.Title == "2 of 4 apps uninstalled" && said.Note == "2 of 4 apps uninstalled. Still installed: Two, Three.", "failures: " + said);
         var (cut, ran, _) = Go(_ => new(true, ""), "Two");
         check(cut.Count(r => r.Gone) == 2 && cut.Skip(2).All(r => r.Result == null) && ran.Count == 4, "Stop starts more, or cuts off the one under way");
         check(AppsPage.RemoveOutcome(cut) == ("Stopped", "2 of 4 apps uninstalled. Not started, and still ticked: Three, Four."), "stopped: " + AppsPage.RemoveOutcome(cut));
@@ -244,7 +244,7 @@ static class ToolChecks
         }
         check(HardwareInfo.SecureBoot("unknown") == "Couldn't check" && HardwareInfo.SecureBoot("unsupported") == "Not supported here" && HardwareInfo.SecureBoot("True") == "On" && HardwareInfo.SecureBoot("False") == "Off", "Secure Boot");
         check(HardwareInfo.NoTpm("none") == "Not found" && HardwareInfo.NoTpm("") == "Couldn't check", "a TPM that couldn't be read counts as missing");
-        check(Words.Line("One sentence.") == "One sentence" && Words.Line("Two. Sentences.") == "Two. Sentences." && Words.Line("None") == "None", "the line under a title");
+        check(Words.Line("One sentence") == "One sentence." && Words.Line("Two. Sentences.") == "Two. Sentences." && Words.Line("Why (this)") == "Why (this)." && Words.Line("Reading…") == "Reading…" && Words.Line("") == "", "the line under a title");
         var at = new DateTime(2026, 1, 3, 14, 5, 0);
         // the app's dates and numbers on a PC in another language, with the clock that PC uses
         var before = System.Globalization.CultureInfo.CurrentCulture;
@@ -554,6 +554,27 @@ static class ToolChecks
     }
 
     // ------------------------------------------------------------------ battery
+    /// <summary>The labels on the repair tools, the figures on the title cards, and the bars in the lists.</summary>
+    public static void Details(Action<bool, string> check)
+    {
+        foreach (var t in UtilityCatalog.Tools)
+        {
+            var vm = new UtilVM(t);
+            check(vm.Desc.Length > 15 && vm.Desc.EndsWith('.') && !vm.Desc.EndsWith("About."), $"{t.Title}: its description is cut wrongly: {vm.Desc}");
+            if (vm.Fact == "Changes nothing") check(!t.Restart && t.Desc.Contains("hanges nothing"), $"{t.Title} is said to change nothing");
+            if (vm.Fact.EndsWith("min")) check(t.Desc.Contains(vm.Fact.Replace(" min", " minutes")), $"{t.Title} shows another time than it has");
+        }
+        check(UtilityCatalog.Tools.Count(t => new UtilVM(t).HasFact) >= 4, "the repair tools lost their labels");
+        var pill = new System.Windows.Controls.StackPanel(); var text = new System.Windows.Controls.TextBlock(); pill.Children.Add(text);
+        Chapter.Count(text, 45, 77, "on");
+        string Reads() => System.Windows.Automation.AutomationProperties.GetName(text);
+        check(Reads() == "45 of 77 on" && text.Inlines.Count == 2 && Math.Abs(Chapter.GetLevel(pill) - 45 / 77.0) < 0.001, $"the count and its meter don't match: '{Reads()}' {Chapter.GetLevel(pill)}");
+        Chapter.Total(text, 1, "tool", "tools");
+        check(Reads() == "1 tool" && Chapter.GetLevel(pill) < 0, "a plain total still has a meter");
+        Chapter.Count(text, 0, 0, "on"); check(Chapter.GetLevel(pill) < 0, "nothing of nothing has a meter");
+        Chapter.Hide(text); check(pill.Visibility == System.Windows.Visibility.Collapsed, "an empty count still shows");
+    }
+
     public static void Battery(Action<bool, string> check)
     {
         string Xml(params (int Design, int Full, int Cycles)[] b) => "<?xml version=\"1.0\"?><BatteryReport xmlns=\"http://schemas.microsoft.com/battery/2012\"><Batteries>" +

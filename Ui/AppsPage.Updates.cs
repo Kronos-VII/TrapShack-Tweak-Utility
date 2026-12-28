@@ -20,7 +20,16 @@ public sealed class UpdateVM : Notify
     public string Versions => $"{Update.Installed.TrimStart('<', '>', ' ')} to {Update.Available}";
     string _phase = "";
     bool _busy;
-    public string Phase { get => _phase; set { if (Set(ref _phase, value)) Raise(nameof(Line)); } }
+    public string Phase { get => _phase; set { if (Set(ref _phase, value)) { Raise(nameof(Line)); Raise(nameof(Quiet)); } } }
+    /// <summary>Nothing is happening with it, so its two versions show.</summary>
+    public bool Quiet => _phase.Length == 0;
+    UpdateAbout? _about;
+    /// <summary>Arrives a moment after the row itself.</summary>
+    public UpdateAbout? About { get => _about; set { if (Set(ref _about, value)) { Raise(nameof(Size)); Raise(nameof(HasNews)); } } }
+    public string Size => AppUpdates.SizeText(_about?.Bytes ?? 0) is { Length: > 0 } s ? "  " + s + " download" : "";
+    public bool HasNews => _about?.Notes != null;
+    public string From => Update.Installed.TrimStart('<', '>', ' ');
+    public string To => Update.Available;
     public string Line => _phase.Length > 0 ? _phase : Versions;
     public bool Busy { get => _busy; set { if (Set(ref _busy, value)) Raise(nameof(Ready)); } }
     public bool Ready => !_busy;
@@ -37,6 +46,34 @@ public partial class AppsPage
     readonly Dictionary<string, string> _why = new(StringComparer.OrdinalIgnoreCase);   // what went wrong last time, by app
     bool _checkingUpdates, _updatesFailed;
     DateTime _updatesAt = DateTime.MinValue;
+
+    readonly Dictionary<string, UpdateAbout> _abouts = new(StringComparer.OrdinalIgnoreCase);   // by app and version, so each is asked once
+    static string AboutKey(AppUpdate u) => u.Id + " " + u.Available;
+    bool _askingAbout;
+
+    /// <summary>Fills in sizes and notes, one app after another, while the list is open and nothing is being installed.</summary>
+    async Task FillAboutAsync()
+    {
+        if (_askingAbout || MainWindow.CheckMode) return;
+        _askingAbout = true;
+        try
+        {
+            while (!_working && IsVisible && _group == UpdatesKey && _updates?.FirstOrDefault(u => !_abouts.ContainsKey(AboutKey(u))) is { } next)
+            {
+                var about = await AppUpdates.AboutAsync(next);
+                _abouts[AboutKey(next)] = about;
+                foreach (var row in (Sections.ItemsSource as List<AppSectionVM>)?.SelectMany(s => s.Items).OfType<UpdateVM>().Where(v => AboutKey(v.Update) == AboutKey(next)) ?? Array.Empty<UpdateVM>()) row.About = about;
+            }
+        }
+        catch (Exception ex) { Log.Error("About the updates: " + ex.Message); }
+        finally { _askingAbout = false; }
+    }
+
+    void OnWhatsNew(object sender, RoutedEventArgs e)
+    {
+        if (MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not UpdateVM { About.Notes: { } page }) return;
+        TrapShack.Core.Drivers.AppFinder.OpenUrl(page);
+    }
 
     string? _exampleSkip;   // for the pictures: nothing of theirs is saved
     bool IsSkipped(AppUpdate u) => u.Id == _exampleSkip || _host?.Cfg.SkippedUpdates.ContainsKey(u.Id) == true;
@@ -75,10 +112,11 @@ public partial class AppsPage
     {
         var sections = new List<AppSectionVM>();
         var all = _updates ?? new();
-        var open = all.Where(u => !IsSkipped(u)).Select(u => new UpdateVM(u, false) { Phase = _why.GetValueOrDefault(u.Id, "") }).ToList();
-        var skipped = all.Where(IsSkipped).Select(u => new UpdateVM(u, true)).ToList();
+        var open = all.Where(u => !IsSkipped(u)).Select(u => new UpdateVM(u, false) { Phase = _why.GetValueOrDefault(u.Id, ""), About = _abouts.GetValueOrDefault(AboutKey(u)) }).ToList();
+        var skipped = all.Where(IsSkipped).Select(u => new UpdateVM(u, true) { About = _abouts.GetValueOrDefault(AboutKey(u)) }).ToList();
         if (open.Count > 0) sections.Add(new() { Title = "Ready to update", Items = open.Cast<object>().ToList(), Total = open.Count, ShowTitle = skipped.Count > 0 });
         if (skipped.Count > 0) sections.Add(new() { Title = "Skipped", Items = skipped.Cast<object>().ToList(), Total = skipped.Count, ShowTitle = true });
+        Pane.SetJoined(ListPart, sections.All(s => !s.ShowTitle));   // one list alone is a single panel with its strip
         Sections.ItemsSource = sections;
         var waiting = _checkingUpdates && all.Count == 0;
         UpdatesLoading.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
@@ -86,14 +124,16 @@ public partial class AppsPage
         NoMatch.Glyph = _updatesFailed || !WingetService.Available ? "\uE774" : "tick";
         NoMatch.Text = !WingetService.Available ? "Windows' package manager (winget) isn't available on this PC."
             : _updatesFailed ? "Couldn't check for updates. See if you're online, then check again." : "Every app winget knows is up to date.";
+        NoMatch.Action = "";
         PaneGlyph.Glyph = "\uE895";
         PaneTitle.Text = "App updates";
-        PaneDesc.Text = _checkingUpdates ? "Looking for newer versions" : "Newer versions of the apps on this PC. Skip any you'd rather leave alone";
+        PaneDesc.Text = Words.Line(_checkingUpdates ? "Looking for newer versions" : "Newer versions of the apps on this PC. Skip any you'd rather leave alone");
         UpdateAllBtn.Content = open.Count == 0 ? "Check again" : open.Count == 1 ? "Update 1 app" : $"Update all {open.Count}";
         UpdateAllBtn.IsEnabled = !_working && !_checkingUpdates && WingetService.Available;
         if (_updates == null) Chapter.Hide(ChapterBig); else Chapter.Total(ChapterBig, open.Count, "update", "updates");
         UpdateRailCounts();
         UpdateStats();
+        _ = FillAboutAsync();
     }
 
     async void OnUpdateAll(object sender, RoutedEventArgs e)
@@ -112,6 +152,16 @@ public partial class AppsPage
     {
         if (_host == null || _working || _host.Busy || _checkingUpdates || MainWindow.CheckMode) return;
         if (((FrameworkElement)sender).DataContext is UpdateVM vm) await UpdateAppsAsync(new() { vm.Update });
+    }
+
+    /// <summary>The same update from the app's own row in its category.</summary>
+    async void OnUpdateCard(object sender, RoutedEventArgs e)
+    {
+        if (_host == null || _working || _host.Busy || _checkingUpdates || MainWindow.CheckMode) return;
+        if (((FrameworkElement)sender).DataContext is not AppCardVM { Update: { } update } card) return;
+        card.Busy = true;
+        try { await UpdateAppsAsync(new() { update }); }
+        finally { card.Busy = false; }
     }
 
     void OnSkipUpdate(object sender, RoutedEventArgs e)
@@ -176,12 +226,14 @@ public partial class AppsPage
         if (done.Count > 0) Journal.Add(Journal.Change, done.Count == 1 ? $"{done[0].Name} updated" : $"TrapShack updated {done.Count} apps",
             string.Join(", ", done.Take(6).Select(u => done.Count == 1 ? $"{u.Installed} to {u.Available}" : u.Name)) + (done.Count > 6 ? $" and {done.Count - 6} more" : ""));
 
-        var note = $"{done.Count} updated" + (problems.Count > 0 ? $", {problems.Count} didn't work" : "") + (stopped ? ", the rest were stopped" : "") + "." +
+        var note = $"{done.Count} updated" + (problems.Count > 0 ? $", {problems.Count} couldn't be updated" : "") + (stopped ? ", the rest were stopped" : "") + "." +
                    (problems.Count > 0 ? "\n" + string.Join("\n", problems.Take(3)) + (problems.Count > 3 ? $"\n…and {problems.Count - 3} more, shown in the list." : "") : "");
-        dock.Finish(stopped ? "Stopped" : problems.Count > 0 ? "Finished with problems" : "Done", note, done.Count, problems.Count, problems.Count == 0 && !stopped);
+        dock.Finish(stopped ? "Stopped" : problems.Count > 0 ? (done.Count > 0 ? $"{done.Count} of {todo.Count} apps updated" : todo.Count == 1 ? "Couldn't update " + todo[0].Name : "None of the apps could be updated") : "Done", note, done.Count, problems.Count, problems.Count == 0 && !stopped);
         Rebuild();
-        if (waiting.Count > 0) _host.SuggestRestart("Some updated apps need a restart to finish.");
+        if (waiting.Count > 0) _host.SuggestRestart(NeedRestart(todo.Where(u => waiting.Contains(u.Id)).Select(u => u.Name).ToList()));
     }
+
+    static string NeedRestart(List<string> names) => Words.Names(names) + (names.Count == 1 ? " needs" : " need") + " a restart to finish.";
 
     /// <summary>Shows a step's progress in the window and gives the short line for its row.</summary>
     static string StepLine(ProgressDock dock, DlProgress p)
@@ -208,6 +260,7 @@ public partial class AppsPage
         };
         _why["Git.Git"] = AppUpdates.Why(unchecked((int)0x8A150101));
         _exampleSkip = "VideoLAN.VLC";
+        foreach (var (u, size, page) in _updates.Zip(new long[] { 1_620_000, 118_000_000, 68_000_000, 0, 44_000_000 }, new[] { "x", null, "x", null, "x" })) _abouts[AboutKey(u)] = new(page, size);
         if (_group == UpdatesKey) Rebuild(); else UpdateRailCounts();
     }
 }

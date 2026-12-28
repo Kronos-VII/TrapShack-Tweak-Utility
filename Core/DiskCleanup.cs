@@ -91,7 +91,7 @@ exit $LASTEXITCODE
                     var ok = p.ExitCode is 0 or 3010;
                     Log.Info($"Disk Cleanup finished after {took} (code {p.ExitCode})");
                     Finished?.Invoke(ok ? $"Disk Cleanup finished in the background ({took})"
-                                        : $"Disk Cleanup finished; Windows' update-file cleanup reported code {p.ExitCode} (details in the log)");
+                                        : $"Disk Cleanup finished, but Windows couldn't clear its old update files (code {p.ExitCode})");
                 }
                 catch (Exception ex) { Log.Error("Disk Cleanup: " + ex.Message); }
             });

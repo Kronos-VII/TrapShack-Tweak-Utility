@@ -33,6 +33,9 @@ public sealed class MouseMeter : IDisposable
     /// <summary>Reports only count while the app is in front.</summary>
     public volatile bool Active = true;
     public int Wheel;
+    int _turned;
+    /// <summary>Which way the wheel turned since this was last asked: 1 up, -1 down, 0 not at all.</summary>
+    public int Turned() => Interlocked.Exchange(ref _turned, 0);
 
     public MouseMeter()
     {
@@ -134,7 +137,7 @@ public sealed class MouseMeter : IDisposable
             }
             if ((what & 2 << b * 2) != 0) { _up[b] = now; Presses.Enqueue(new(b, false, false)); }
         }
-        if ((what & 0x0400) != 0) Interlocked.Increment(ref Wheel);
+        if ((what & 0x0400) != 0) { Interlocked.Increment(ref Wheel); Interlocked.Exchange(ref _turned, Math.Sign(BitConverter.ToInt16(_data, head + 6))); }
     }
 
     /// <param name="sinceUp">Ms since the button was let go; below 0: it wasn't pressed before.</param>

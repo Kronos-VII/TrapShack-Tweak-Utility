@@ -145,12 +145,15 @@ public partial class MonitorPage : UserControl
     public async void Show()
     {
         DriveTemps.Watched = true;
+        _hasDriver = null;
         await Preload();
         if (!IsVisible) return;
         if (_failed)
         {
             Loading.Visibility = Visibility.Collapsed;
-            MonitorHeading.Tag = "Live sensors could not start on this PC (" + (_sensors?.Problem ?? "unknown reason") + ").";
+            MonitorHeading.Tag = "Live temperatures and load.";
+            HeatTitle.Text = "The sensors couldn't start on this PC";
+            HeatLine.Text = _sensors?.Problem ?? "The reason isn't known";
             return;
         }
         ShowGraph();
@@ -238,9 +241,10 @@ public partial class MonitorPage : UserControl
     }
 
     /// <summary>A minute of example readings, for the page pictures only.</summary>
-    internal void ShowExample(double span = 60)
+    internal void ShowExample(double span = 60, bool noDriver = false)
     {
         _devices.Clear();
+        _hasDriver = !noDriver;
         (span > 600 ? HourTab : span > 60 ? TenTab : MinuteTab).IsChecked = true;
         for (var ago = span <= 60 ? 70 : (int)(span * 0.9); ago >= 0; ago -= span <= 60 ? 1 : 5)
         {
@@ -249,7 +253,7 @@ public partial class MonitorPage : UserControl
             SensorReading Load(string part, double v) => new(part + " load", $"{v:0} %", false, v);
             Apply(new()
             {
-                Temp("CPU", 56 + 6 * wave + 4 * slow), Load("CPU", 38 + 20 * wave + 9 * slow), new("CPU clock", "5.20 GHz", false), new("CPU power", "74 W", false),
+                noDriver ? new("CPU clock", "5.20 GHz", false) : Temp("CPU", 56 + 6 * wave + 4 * slow), Load("CPU", 38 + 20 * wave + 9 * slow), noDriver ? new("CPU cores", "8", false) : new("CPU clock", "5.20 GHz", false), new("CPU power", "74 W", false),
                 Temp("GPU", 47 + 5 * slow), Load("GPU", 55 + 24 * slow), new("GPU clock", "2.61 GHz", false), new("GPU power", "182 W", false), new("GPU memory", "6.1 / 16.0 GB", false, 38),
                 new("RAM used", "15.1 / 31.6 GB", false, 48),
                 Sensors.Of(new DriveHeat(0, "Example SSD 2TB", "C:", (int)(46 + 2 * slow), 80)), Sensors.Of(new DriveHeat(1, "Example SSD 1TB", "D:, E:", 41, 80)),
@@ -305,11 +309,66 @@ public partial class MonitorPage : UserControl
         if (_devices.Count != count)
             Cards.ItemsSource = _devices.ToList();
 
+        (HeatTitle.Text, HeatLine.Text) = SayHeat(_devices.Where(d => d.Key != "RAM" && d.Level != "none").Select(d => (d.Title, d.Level,
+            // the card shows the drive closest to its own limit; the highest reading can be another one's
+            d.Key == Drives ? readings.Where(r => r.Part != null).Select(r => r.Exact ?? 0).DefaultIfEmpty().Max() : double.TryParse(d.Big, out var v) ? v : 0)).ToList(), readings.Any(r => r.Label == "CPU temperature"));
+
         var cpuTemp = readings.Any(r => r.Label == "CPU temperature");
         MonitorHeading.Tag = readings.Count == 0
             ? "No sensors reported anything. Virtual machines and some laptops hide them."
             : cpuTemp ? "Updates every second while this page is open, and keeps the last hour while TrapShack runs. Peaks count from when you opened it."
-            : "This processor did not report a temperature. Reading it needs the PawnIO driver (pawnio.eu), which can be installed once.";
+            : "Updates every second while this page is open. This processor's temperature isn't reported.";
+        if (!_installing && !_installed) NeedDriver.Visibility = NeedsDriver(readings.Count > 0, cpuTemp, _hasDriver ??= Sensors.HasDriver) ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    bool? _hasDriver;   // looked up once each time the page opens
+    bool _installing, _installed;
+
+    /// <summary>The driver is only offered when it is what is missing: other sensors work, the processor's doesn't, and it isn't installed.</summary>
+    public static bool NeedsDriver(bool anySensors, bool cpuTemperature, bool hasDriver) => anySensors && !cpuTemperature && !hasDriver;
+
+    async void OnInstallDriver(object sender, RoutedEventArgs e)
+    {
+        if (MainWindow.CheckMode || _installing || Window.GetWindow(this) is not IPageHost host || host.Busy) return;
+        if (!WingetService.Available)
+        {
+            TrapShack.Core.Drivers.AppFinder.OpenUrl("https://pawnio.eu");
+            return;
+        }
+        // a driver runs deep inside Windows, so this one is asked
+        if (!Dialogs.Confirm(host.Win, "Install the PawnIO driver?", "Programs use it to read hardware sensors. It comes from its maker, through Windows' own package manager, and you can remove it any time under Installed programs.", "Install", "Cancel")) return;
+        _installing = true; host.Busy = true; NeedBtn.IsEnabled = false;
+        try
+        {
+            NeedTitle.Text = "Installing the driver"; NeedLine.Text = "Starting";
+            var done = await WingetService.InstallAsync(Sensors.Driver, new Progress<DlProgress>(p => { if (_installing) NeedLine.Text = p.Phase == "Downloading" ? $"Downloading  {p.Fraction * 100:0}%" : p.Phase; }), CancellationToken.None);
+            if (!done.Ok) { NeedTitle.Text = "The driver couldn't be installed"; NeedLine.Text = done.Message; NeedBtn.Content = "Try again"; return; }
+            Journal.Add(Journal.Change, "PawnIO driver installed", "For the processor's temperature");
+            _installed = true; NeedBtn.Visibility = Visibility.Collapsed; NeedTitle.Text = "Driver installed"; NeedLine.Text = "Looking for the processor's temperature";
+            while (_busy) await Task.Delay(50);   // a reading is still on its way
+            _busy = true;
+            List<SensorReading> now;
+            try { now = _sensors is { } s ? await Task.Run(() => s.Restart() ? s.Read() : new()) : new(); }
+            finally { _busy = false; }
+            if (now.Count > 0) Apply(now);
+            if (now.Any(r => r.Label == "CPU temperature")) NeedDriver.Visibility = Visibility.Collapsed;
+            else NeedLine.Text = done.Restart ? "Restart the PC to see the processor's temperature." : "Open TrapShack again to see the processor's temperature. If it still isn't there, this processor doesn't report one.";
+        }
+        catch (Exception ex) { Log.Error("PawnIO: " + ex); NeedTitle.Text = "The driver couldn't be installed"; NeedLine.Text = ex.Message; }
+        finally { _installing = false; host.Busy = false; NeedBtn.IsEnabled = true; }
+    }
+
+    /// <summary>The page in one line: what is hot or warm, or that nothing is, and the highest reading.</summary>
+    public static (string Title, string Line) SayHeat(List<(string Part, string Level, double At)> parts, bool all)
+    {
+        if (parts.Count == 0) return ("No temperatures to show", "This PC's sensors didn't report any");
+        static string Are(List<string> names, string how) => $"{Words.Names(names, 3)} {(names.Count > 1 || names[0] == Drives ? "are" : "is")} {how}";
+        var top = parts.OrderByDescending(p => p.At).First();
+        var highest = $"Highest now: {top.Part}, {top.At:0} °C";
+        var hot = parts.Where(p => p.Level == "hot").Select(p => p.Part).ToList();
+        if (hot.Count > 0) return (Are(hot, "hot"), highest + ". Fine for a short while in a heavy game. At rest, check the fans and dust");
+        var warm = parts.Where(p => p.Level == "warm").Select(p => p.Part).ToList();
+        return warm.Count > 0 ? (Are(warm, "warm"), highest + ". Normal while gaming") : (all ? "Everything is cool" : "All that can be measured is cool", highest);
     }
 
     const string Drives = "Drives";

@@ -22,6 +22,17 @@ public static class Troubles
     const string NoBackground = "Store apps can't do anything while they are closed.";
     const string NoUpdates = "Windows Update is off, and the Microsoft Store needs it to install apps.";
 
+    /// <summary>The problems under what they are about, in the order of the page. Every problem is in exactly one.</summary>
+    public static readonly (string Title, string[] Keys)[] Parts =
+    {
+        ("Internet and connecting", new[] { "internet", "browser", "vpn", "remote" }),
+        ("Games", new[] { "game", "xbox", "gamebar" }),
+        ("Sound and microphone", new[] { "sound", "mic" }),
+        ("Devices", new[] { "bluetooth", "keys", "print", "phone", "battery" }),
+        ("Windows", new[] { "slow", "taskbar", "search", "explorer", "windows", "notify", "sleep", "signin", "update" }),
+        ("Apps", new[] { "store", "office" }),
+    };
+
     public static readonly Trouble[] All =
     {
         new("print", "Printing", "\uE749", "printer print scan scanner spooler", new[]

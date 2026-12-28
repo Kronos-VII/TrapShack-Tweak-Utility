@@ -353,6 +353,16 @@ static class DeepChecks
         check(Field(typeof(RestorePage), "_working").GetValue(restore) is false, "Restore points, Turn on: the page stays stuck");
         Shell.DryRunner = null;
 
+        // Resizable BAR was off, was turned on in the BIOS, and the PC restarted: the old finding may not come back as if it were new
+        var cfg = (Settings)Field(typeof(MainWindow), "_settings").GetValue(w)!;
+        void Said(DateTime at) => (cfg.FpsCount, cfg.FpsNames, cfg.FpsAt, cfg.HealthScore, cfg.HealthAt) = (1, new() { "Resizable BAR" }, at, 61, at);
+        void Show() { MainWindow.CheckMode = false; Call(typeof(MainWindow), w, "ShowFpsTab"); Call(typeof(MainWindow), w, "ShowHealthTab"); MainWindow.CheckMode = true; }
+        Said(DateTime.Now.AddMilliseconds(-Environment.TickCount64).AddMinutes(-5)); Show();
+        check(w.HomeFpsValue.Text == "Check" && !w.HomeFpsText.Text.Contains("Resizable"), $"the Dashboard still names what was wrong before the restart: {w.HomeFpsValue.Text}, {w.HomeFpsText.Text}");
+        check(w.HomeHealthValue.Text == "Check", "PC Health's score from before the restart is still shown");
+        Said(DateTime.Now); Show();
+        check(w.HomeFpsValue.Text == "1 to fix" && w.HomeFpsText.Text.Contains("Resizable BAR") && w.HomeHealthValue.Text == "61 of 100", "what was found just now isn't shown");
+
         // a setting that can't be read back after it was switched
         Privileges.DryRunAdmin = true;   // the app itself always runs as administrator
         var reads = 0;
@@ -377,14 +387,14 @@ static class DeepChecks
         var late = new TweakVM(Setting("deep.late", () => ready), Verdict.Rec()); var helper = new TweakVM(Setting("deep.helper", () => ready, () => ready = true), Verdict.Rec());
         var clash = (Dictionary<string, List<TweakVM>>)Field(typeof(MainWindow), "_clash").GetValue(w)!;
         clash["deep.first"] = new() { secondOne }; clash["deep.second"] = new() { firstOne };
-        var run = (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne, secondOne }, false, false, "Example")!;
+        var run = (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne, secondOne }, false, "Example")!;
         await run; await Settle();
         var told = ((TextBlock)host.Dock.FindName("SubText")).Text;
-        check(!firstOne.IsOn && secondOne.IsOn && told.StartsWith("1 changed, 1 didn't work") && !told.Contains("Every change was read back"), "a setting another one switched off again is counted as applied: " + told);
+        check(!firstOne.IsOn && secondOne.IsOn && told.StartsWith("1 changed, 1 couldn't be applied") && !told.Contains("Every change was read back"), "a setting another one switched off again is counted as applied: " + told);
         check(told.Contains(secondOne.T.Title), "it doesn't say which setting got in the way: " + told);
         check(firstOne.V.Fit == Fit.Recommended && !told.Contains("work on this PC"), "a setting another one switched off is taken for one this PC can't use");
         host.Dock.Dismiss();
-        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { late, helper }, false, false, "Example")!; await Settle();
+        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { late, helper }, false, "Example")!; await Settle();
         told = ((TextBlock)host.Dock.FindName("SubText")).Text;
         check(late.IsOn && told.StartsWith("2 changed.") && told.Contains("Every change was read back"), "a setting that Windows reports a moment later is counted as failed: " + told);
         clash.Remove("deep.first"); clash.Remove("deep.second"); host.Dock.Dismiss(); busy.SetValue(w, false);
@@ -400,7 +410,7 @@ static class DeepChecks
         await Settle();
         check(!ended && w.IsVisible, "signing out in the middle of a change closes the app");
         var why = new System.Text.StringBuilder(256); var room = (uint)why.Capacity;
-        check(ShutdownBlockReasonQuery(main, why, ref room) && why.ToString().Contains("finished"), "Windows can't say why signing out has to wait");
+        check(ShutdownBlockReasonQuery(main, why, ref room) && why.ToString().Contains("still making changes"), "Windows can't say why signing out has to wait");
         busy.SetValue(w, false); await Task.Delay(5600); room = 256;
         check(!ShutdownBlockReasonQuery(main, why, ref room), "signing out is still held back after the change is done");
         check(SendMessageW(main, 0x11, IntPtr.Zero, IntPtr.Zero) != IntPtr.Zero, "signing out is held back with nothing running");
@@ -492,10 +502,12 @@ static class DeepChecks
         Call(typeof(ProgressDock), dock, "OnCancel", w, new RoutedEventArgs()); dock.SetStepProgress(0.5, "40%");
         check(((TextBlock)dock.FindName("SubText")).Text.StartsWith("Stopping"), "after Stop, the progress panel goes back to saying it is busy with the step");
         dock.Finish("Example", "Example", 1, 1, false); await Settle();
+        var amberBefore = Now("AmberBrush");
         var wasLight = TrapShack.Ui.ThemeMode.IsLight; TrapShack.Ui.ThemeMode.Apply(!wasLight); await Settle();
         check(Of(lettered.Art.Tile) == Now("CardHoverBrush"), "Uninstall: the tile behind a program's own icon keeps the colour of the other look");
         check(toldTile && Of(winApp.TileBg) == Now("CardHoverBrush"), "Debloat apps: the tile behind an app's icon keeps the colour of the other look");
-        check(Of(((TextBlock)dock.FindName("PercentText")).Foreground) == Now("MutedBrush") && Of(((TextBlock)dock.FindName("Glyph")).Foreground) == Now("AmberBrush"), "the result in the progress panel keeps the colours of the other look");
+        var (figure, sign) = (Of(((TextBlock)dock.FindName("PercentText")).Foreground), Of(((SectionIcon)dock.FindName("Glyph")).Foreground));
+        check(Now("AmberBrush") != amberBefore && figure == Now("AmberBrush") && sign == Now("AmberBrush"), $"the result in the progress panel keeps the colours of the other look (figure {figure}, sign {sign}, amber was {amberBefore}, is {Now("AmberBrush")})");
         TrapShack.Ui.ThemeMode.Apply(wasLight); winApps.Remove(winApp); dock.Dismiss(); await Settle();
 
         // memory and drives went quiet too; and a part that comes back shows its figures again

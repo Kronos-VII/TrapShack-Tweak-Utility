@@ -70,8 +70,9 @@ static class Pictures
         }
 
         var backdrop = (Ui.Backdrop)window.FindName("PageBackdrop");
-        foreach (var light in new[] { false, true })
+        foreach (var (light, ground) in Ui.Grounds.All.Select(g => (false, g.Key)).Append((true, "tint")).Append((true, "")))
         {
+            Ui.ThemeMode.SetGround(ground);
             Ui.ThemeMode.Apply(light);
             foreach (var hex in Ui.AccentTheme.Swatches.Select(s => s.Hex).Concat(new[] { "#000000", "#FFFFFF", "#808080" }))
             {
@@ -83,7 +84,10 @@ static class Pictures
                     Contrast("AccentHotBrush", "BgBrush") < 4.5 ||
                     Contrast("AccentHotBrush", "CardHoverFillBrush") < 4.5 ||
                     Contrast("AccentBrush", "BgBrush") < 3)
-                    problems.Add($"Low contrast: {hex}, light={light}");
+                    problems.Add($"Low contrast: {hex}, light={light}, background \"{ground}\"");
+                foreach (var ink in new[] { "TextBrush", "SoftTextBrush", "MutedBrush", "FaintBrush" })
+                    foreach (var on in new[] { "BgBrush", "CardFillBrush", "PopupFillBrush", "CardHoverFillBrush" })
+                        if (Contrast(ink, on) < (ink == "FaintBrush" ? 4 : 4.5)) problems.Add($"Low contrast: {ink} on {on} is {Contrast(ink, on):0.00}, {hex}, light={light}, background \"{ground}\"");
             }
         }
     }
@@ -125,10 +129,11 @@ static class Pictures
         if (await Task.WhenAny(w.CheckReady.Task, Task.Delay(TimeSpan.FromMinutes(3))) != w.CheckReady.Task) { problems.Add("the app didn't start"); return; }
         await Task.Delay(9000);   // lists fill in the background
         VerifyPalette(w, problems);
+        Ui.ThemeMode.SetGround(Environment.GetEnvironmentVariable("TS_GROUND"));
         var slowest = new List<(string Name, double Ms)>();
         foreach (var (look, light, accent) in Looks)
         {
-            if (_quick && look is not ("dark red" or "light red" or "dark blue")) continue;
+            if (_quick && !(Environment.GetEnvironmentVariable("TS_LOOKS") is { Length: > 0 } only ? only.Split(',').Contains(look) : look is "dark red" or "light red" or "dark blue")) continue;
             w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
             var into = Path.Combine(folder, look);
             Directory.CreateDirectory(into);
@@ -165,6 +170,17 @@ static class Pictures
                     CheckPageBackdrop(w, key == "home", $"{name} @ {s.Name} {look}", problems);
                     Look(root, root, $"{name} @ {s.Name} {look}", problems);
                     Picture(root, s.Scale, Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.png"));
+                }
+                if (key == "system")
+                {
+                    // the PC card: its panel, and the picture as it is saved
+                    if (w.CheckCard() is not { } card) { problems.Add("the PC card has nothing to show"); continue; }
+                    File.WriteAllBytes(Path.Combine(into, "Z PC card.png"), card.Png);
+                    var host = new Border { Child = card.Panel, Width = 660 };
+                    host.Measure(new Size(660, 2000)); host.Arrange(new Rect(host.DesiredSize)); host.UpdateLayout();
+                    Look(host, host, $"PC card {look}", problems);
+                    Picture(host, 1, Path.Combine(into, "Z PC card panel.png"));
+                    host.Child = null; w.CheckCardDone();
                 }
             }
         }
@@ -241,7 +257,7 @@ static class Pictures
         File.WriteAllLines(Path.Combine(into, "Z outline.txt"), outline);
         // the menus and panels that open from a button, on the two pages with settings
         SizeSurface(w, 1440, 900);
-        foreach (var page in new[] { "gaming", "debloat" })
+        foreach (var page in new[] { "gaming", "debloat", "customize" })
         {
             w.CheckOpen(page);
             await Task.Delay(600);
@@ -270,17 +286,15 @@ static class Pictures
         if (line.DisplayText != "Checking\nComplete" || line.Text != sample)
             problems.Add("Console progress overwrote output or changed the copied text");
 
-        var term = new Ui.TerminalWindow();
-        term.Term.Command("sfc /scannow"); term.Term.Note("Windows checks its own files."); term.Term.Line("Verification 42% complete.", false, TermKind.Output);
-        term.Term.SetState(Ui.TermState.Running, "Repair Windows files");
-        foreach (var (win, name) in new (Window, string)[] { (ask, "question"), (term, "terminal") })
+        foreach (var (win, name) in new (Window, string)[] { (ask, "question"), (Ui.UtilitiesPage.RunExample("now"), "run"), (Ui.UtilitiesPage.RunExample("done"), "run done"),
+                     (Ui.UtilitiesPage.RunExample("bad"), "run problem"), (Ui.UtilitiesPage.RunExample("found"), "run found"), (Ui.UtilitiesPage.RunExample("details"), "run details") })
         {
             win.WindowStartupLocation = WindowStartupLocation.Manual; win.Left = -8000; win.Top = 0; win.ShowActivated = false;
             win.Show();
             await Task.Delay(500);
             Look((FrameworkElement)win.Content, (FrameworkElement)win.Content, $"{name} {look}", problems);
             Picture((FrameworkElement)win.Content, 1, Path.Combine(into, $"Z {name}.png"));
-            term.Term.SetState(Ui.TermState.Done);
+            (win as Ui.RunWindow)?.Finish("", "", true, true);   // it can't be closed while something runs
             win.Close();
         }
     }

@@ -41,8 +41,8 @@ public partial class ProgressDock : UserControl
     void ShowConsole(bool on)
     {
         _consoleOn = on;
-        ConsoleBox.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        ConsoleBtnText.Text = on ? "Hide console" : "Console";
+        ConsoleTerm.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        ConsoleBtn.Content = on ? "Hide details" : "Show details";
     }
 
     /// <summary>Raised when the user shows or hides the console, so the main window can remember it.</summary>
@@ -54,6 +54,7 @@ public partial class ProgressDock : UserControl
     void OnToggleConsole(object sender, RoutedEventArgs e)
     {
         ShowConsole(!_consoleOn);
+        Keep();   // somebody who opens the details wants to read them
         ConsoleToggled?.Invoke(_consoleOn);
     }
 
@@ -82,24 +83,25 @@ public partial class ProgressDock : UserControl
         SubText.TextWrapping = TextWrapping.NoWrap;
         SubText.ToolTip = null;
         PercentText.Text = "0%";
-        Bar.Value = 0;
+        Bar.Level = 0;
         Spin.Visibility = Visibility.Visible;
         Glyph.Visibility = Visibility.Collapsed;
-        CloseBtn.Visibility = Visibility.Collapsed;
+        CloseBtn.Visibility = KeepBtn.Visibility = Visibility.Collapsed;
+        ClosingText.Text = "";
         CancelBtn.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
         CancelBtn.IsEnabled = true;
 
         Visibility = Visibility.Visible;
         if (_consoleOn) ShowConsole(true);
-        ConsoleTerm.SetState(TermState.Running, title);
         SetBarColor(Ok);
-        PercentText.SetResourceReference(TextBlock.ForegroundProperty, "MutedBrush");
+        PercentText.SetResourceReference(TextBlock.ForegroundProperty, "TextBrush");
         Card.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
         Slide.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
         SpinRot.BeginAnimation(RotateTransform.AngleProperty,
             new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = RepeatBehavior.Forever });
         _timer.Start();
+        TaskbarProgress.Show("apply", 0);
     }
 
     public void StartStep(int i, string? what = null)
@@ -132,7 +134,6 @@ public partial class ProgressDock : UserControl
 
     public void Finish(string heading, string note, int verified, int failed, bool autoClose)
     {
-        ConsoleTerm.SetState(failed > 0 ? TermState.Failed : TermState.Done, heading);
         _finished = true;
         _running = -1;
         var bad = failed > 0;
@@ -143,33 +144,53 @@ public partial class ProgressDock : UserControl
         SubText.ToolTip = note;
         SpinRot.BeginAnimation(RotateTransform.AngleProperty, null);
         Spin.Visibility = Visibility.Collapsed;
-        Glyph.Text = bad ? "" : "";
-        Glyph.SetResourceReference(TextBlock.ForegroundProperty, bad ? Warn : Ok);
+        Glyph.Glyph = bad ? "\uE7BA" : "\uE73E";
+        Glyph.SetResourceReference(SectionIcon.ForegroundProperty, bad ? Warn : Ok);
         Glyph.Visibility = Visibility.Visible;
         CancelBtn.Visibility = Visibility.Collapsed;
-        CloseBtn.Visibility = bad || !autoClose ? Visibility.Visible : Visibility.Collapsed;
+        CloseBtn.Visibility = Visibility.Visible;
         _autoClose = autoClose && !bad;
+        KeepBtn.Visibility = _autoClose ? Visibility.Visible : Visibility.Collapsed;
         _finishedAt = DateTime.Now;
         SetBarColor(bad ? Warn : Ok);
+        TaskbarProgress.End("apply", !bad);
         _closed?.TrySetResult();   // the page is free again straight away; the panel just stays up for a moment
     }
 
     void SetBarColor(string brush)
     {
-        Bar.ApplyTemplate();
-        if (Bar.Template.FindName("PART_Indicator", Bar) is Border ind) ind.SetResourceReference(Border.BackgroundProperty, brush);
+        Bar.SetResourceReference(LiveMark.FillProperty, brush);
+        PercentText.SetResourceReference(TextBlock.ForegroundProperty, brush == Ok ? "TextBrush" : brush);
     }
 
     void Tick()
     {
         _shown += (_target - _shown) * 0.18;
         if (Math.Abs(_target - _shown) < 0.2) _shown = _target;
-        Bar.Value = _shown / 100.0;
+        Bar.SetNow(_shown / 100.0);
         PercentText.Text = $"{(int)Math.Round(_shown)}%";
-        if (!_finished) return;
+        if (!_finished) { TaskbarProgress.Show("apply", _shown / 100); return; }
         if (!_autoClose) { if (_shown == _target) _timer.Stop(); }   // it waits for its Close button: nothing moves any more
-        else if (DateTime.Now - _finishedAt > TimeSpan.FromSeconds(8)) Hide();
+        else
+        {
+            var left = StaysFor - (DateTime.Now - _finishedAt).TotalSeconds;
+            if (left <= 0) Hide();
+            else ClosingText.Text = $"Closes by itself in {(int)Math.Ceiling(left)} s";
+        }
     }
+
+    /// <summary>How long the result stays up when everything worked.</summary>
+    const double StaysFor = 8;
+
+    void Keep()
+    {
+        if (!_autoClose) return;
+        _autoClose = false;
+        KeepBtn.Visibility = Visibility.Collapsed;
+        ClosingText.Text = "";
+    }
+
+    void OnKeep(object sender, RoutedEventArgs e) => Keep();
 
     public void Dismiss() => Hide();
 
@@ -178,6 +199,7 @@ public partial class ProgressDock : UserControl
     void Hide()
     {
         _timer.Stop();
+        TaskbarProgress.End("apply");
         SpinRot.BeginAnimation(RotateTransform.AngleProperty, null);
         _closed?.TrySetResult();
         var v = ++_version;

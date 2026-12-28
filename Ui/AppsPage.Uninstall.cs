@@ -20,7 +20,11 @@ public sealed class ProgramVM : Notify
     public TileArt Art { get; }
     public string Name => Program.Name;
     long _bytes;
-    public long Bytes { get => _bytes; set { if (Set(ref _bytes, value)) Raise(nameof(SizeText)); } }
+    public long Bytes { get => _bytes; set { if (Set(ref _bytes, value)) { Raise(nameof(SizeText)); Raise(nameof(HasSize)); } } }
+    public bool HasSize => _bytes > 0;
+    double _share;
+    /// <summary>Its size next to the biggest program in the list, 0 to 1.</summary>
+    public double Share { get => _share; set => Set(ref _share, value); }
     public string SizeText => _bytes > 0 ? CleanScan.Format(_bytes) : "";
     public string Line => string.Join(", ", new[] { Program.Publisher, Program.Installed is { } d ? (Program.Publisher.Length > 0 ? "installed " : "Installed ") + d.ToString("d MMM yyyy") : "" }.Where(x => x.Length > 0));
     public string Tip => Name + (Program.Version.Length > 0 ? "\nVersion " + Program.Version : "") + (Program.Folder != null ? "\n" + Program.Folder : "");
@@ -116,16 +120,19 @@ public partial class AppsPage
         var rows = all.Where(v => v.Matches(q));
         rows = _sort switch { 0 => rows.OrderByDescending(v => v.Bytes).ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase), 1 => rows.OrderByDescending(v => v.Program.Installed ?? DateTime.MinValue).ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase), _ => rows.OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase) };
         var list = rows.ToList();
+        var most = list.Count > 0 ? list.Max(v => v.Bytes) : 0;
+        foreach (var v in list) v.Share = most > 0 && v.Bytes > 0 ? Math.Max(0.02, (double)v.Bytes / most) : 0;
         var sections = new List<AppSectionVM>();
         foreach (var g in _left.GroupBy(l => l.Of)) sections.Add(new() { Title = "Left behind by " + g.Key, Items = g.Cast<object>().ToList(), Total = g.Count(), ShowTitle = true });
         if (list.Count > 0) sections.Add(new() { Title = "Programs", Items = list.Cast<object>().ToList(), Total = list.Count, ShowTitle = _left.Count > 0 });
+        Pane.SetJoined(ListPart, sections.All(s => !s.ShowTitle));   // one list alone is a single panel with its strip
         Sections.ItemsSource = sections;
         UpdatesLoading.Visibility = _programs == null ? Visibility.Visible : Visibility.Collapsed;
         NoMatch.Visibility = sections.Count == 0 && _programs != null ? Visibility.Visible : Visibility.Collapsed;
-        NoMatch.Glyph = "\uE721"; NoMatch.Text = q.Length > 0 ? "Nothing matches that." : "No programs were found.";
+        NoMatch.Glyph = "\uE721"; NoMatch.Text = q.Length > 0 ? "Nothing matches that." : "No programs were found."; NoMatch.Action = q.Length > 0 ? "Clear search" : "";
         PaneGlyph.Glyph = "\uE74D";
         PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : "Uninstall programs";
-        PaneDesc.Text = _programs == null ? "Reading Windows' list" : _uninstallNews ?? "Runs each program's own uninstaller. Tick several to remove them in one go. Windows' own apps are in Debloat apps";
+        PaneDesc.Text = Words.Line(_programs == null ? "Reading Windows' list" : _uninstallNews ?? "Runs each program's own uninstaller. Tick several to remove them in one go. Windows' own apps are in Debloat apps");
         SortBtn.Content = _sort switch { 0 => "Biggest first", 1 => "Newest first", _ => "A to Z" };
         SortBtn.Visibility = _left.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowLeftoverButtons();
@@ -200,6 +207,7 @@ public partial class AppsPage
         watch.Tick += (_, _) => { if (dock.CancelRequested) cts.Cancel(); };
         watch.Start();
         var results = new List<ProgramRemoval.Result>();
+        var broke = "";
         var found = new List<(Core.Program Of, Leftover Left)>();
         try
         {
@@ -217,7 +225,7 @@ public partial class AppsPage
             }
             dock.EndStep(queue.Count);
         }
-        catch (Exception ex) { Log.Error("Uninstall: " + ex); }
+        catch (Exception ex) { Log.Error("Uninstall: " + ex); broke = ex.Message; }
         finally { watch.Stop(); _working = _removing = false; _host.Busy = false; foreach (var v in queue) v.Busy = false; }
 
         // what was tried isn't ticked any more; what never started still is
@@ -225,9 +233,9 @@ public partial class AppsPage
         var off = results.Where(r => r.Gone).Select(r => r.Program).ToList();
         if (off.Count > 0) Journal.Add(Journal.Change, off.Count == 1 ? off[0].Name + " uninstalled" : $"{off.Count} programs uninstalled", off.Count == 1 ? null : string.Join(", ", off.Select(p => p.Name)));
         var bad = results.Count(r => r.End is ProgramRemoval.End.Failed or ProgramRemoval.End.NotAllowed or ProgramRemoval.End.NoUninstaller or ProgramRemoval.End.StillThere);
-        _uninstallNews = (results.Count > 0 ? ProgramRemoval.Sum(results) : "Something went wrong, and nothing more was started.")
+        _uninstallNews = (results.Count > 0 ? ProgramRemoval.Sum(results) : "TrapShack ran into an error, so nothing more was started: " + broke)
             + (found.Count > 0 ? $" {Words.Count(found.Count, "folder")} left behind." : results.Any(r => r.End == ProgramRemoval.End.Gone) ? " Nothing was left behind." : "");
-        dock.Finish(off.Count == queue.Count ? "Uninstalled" : off.Count > 0 ? "Some were uninstalled" : bad > 0 ? "Couldn't uninstall " + (many ? "them" : "it") : "Not uninstalled", _uninstallNews, off.Count, bad, off.Count == queue.Count);
+        dock.Finish(off.Count == queue.Count ? "Uninstalled" : off.Count > 0 ? $"{off.Count} of {queue.Count} programs uninstalled" : bad > 0 ? (many ? "None of the programs could be uninstalled" : "Couldn't uninstall " + queue[0].Name) : "Not uninstalled", _uninstallNews, off.Count, bad, off.Count == queue.Count);
         if (found.Count > 0)
         {
             _left = found.Select(f => new LeftoverVM(f.Left, f.Of.Name) { Changed = ShowLeftoverButtons }).ToList();
@@ -238,7 +246,7 @@ public partial class AppsPage
         await LoadProgramsAsync();
         if (off.Count > 0) _ = ScanAsync(true);
         var restart = results.Where(r => r.End == ProgramRemoval.End.Restart).Select(r => r.Program.Name).ToList();
-        if (restart.Count > 0) _host.SuggestRestart(restart.Count == 1 ? $"{restart[0]} needs a restart to finish." : $"{restart.Count} programs need a restart to finish.");
+        if (restart.Count > 0) _host.SuggestRestart(restart.Count == 1 ? $"{restart[0]} needs a restart to finish." : Words.Names(restart) + " need a restart to finish.");
     }
 
     /// <summary>The one question before it starts: which ones, what to be careful with, and what will happen.</summary>
@@ -263,7 +271,7 @@ public partial class AppsPage
         if (todo.Count == 0) return;
         _working = true; _host.Busy = true;
         RecycleBtn.IsEnabled = KeepBtn.IsEnabled = false;
-        PaneDesc.Text = "Moving to the Recycle Bin";
+        PaneDesc.Text = Words.Line("Moving to the Recycle Bin");
         var window = new WindowInteropHelper(_host.Win).Handle;
         var moved = new List<LeftoverVM>();
         try

@@ -10,7 +10,7 @@ public sealed class TroubleVM
     public int On { get; init; }
     public string Title => Trouble.Title;
     public string Glyph => Trouble.Glyph;
-    public string Sub => On == 0 ? "None of the settings you have on can cause this" : $"{Words.Count(On, "setting")} you have on can play a part";
+    public string Sub => On == 0 ? "None of the settings you have on can cause this." : $"{Words.Count(On, "setting")} you have on can play a part.";
 }
 
 /// <summary>A setting that can be behind the problem, with one button that undoes it and puts it back.</summary>
@@ -35,7 +35,10 @@ public sealed class CauseVM : Notify
 public sealed record StepVM(string Title, string Sub, string Glyph, string Target);
 
 /// <summary>A small title between rows.</summary>
-public sealed record RowHead(string Text);
+public sealed record RowHead(string Text, string? Count = null);
+
+/// <summary>The same with a few words on the right that say what the rows under it have in common.</summary>
+public sealed record GroupHead(string Text, string Count, string About);
 
 /// <summary>
 /// "Something stopped working?" on the Repair tools page: pick what is wrong, see which of the settings you have on can
@@ -67,9 +70,13 @@ public partial class UtilitiesPage
         if (_trouble is not { } t)
         {
             PaneTitle.Text = TroubleKey;
-            PaneDesc.Text = "Pick what is wrong, to see whether one of your settings can cause it";
-            rows.AddRange(Troubles.All.Select(Row));
-            Chapter.Total(ChapterBig, rows.Count, "problem", "problems");
+            PaneDesc.Text = Words.Line("Pick what is wrong, to see whether one of your settings can cause it");
+            foreach (var (title, keys) in Troubles.Parts)
+            {
+                rows.Add(new RowHead(title));
+                rows.AddRange(keys.Select(k => Row(Troubles.All.First(p => p.Key == k))));
+            }
+            Chapter.Total(ChapterBig, Troubles.All.Length, "problem", "problems");
             return;
         }
 
@@ -77,8 +84,8 @@ public partial class UtilitiesPage
         PaneTitle.Text = t.Title;
         var causes = CausesOf(t).ToList();
         var on = causes.Count(c => c.Setting.IsOn);
-        PaneDesc.Text = causes.Count == 0 ? "None of the settings you have on can cause this. Try the steps below."
-            : "Likeliest first. Undo one, try again, and put it back if it didn't help.";
+        PaneDesc.Text = Words.Line(causes.Count == 0 ? "None of the settings you have on can cause this. Try the steps below."
+            : "Likeliest first. Undo one, try again, and put it back if it didn't help.");
         if (causes.Count > 0)
         {
             rows.Add(new RowHead("Settings that can play a part"));
@@ -86,7 +93,7 @@ public partial class UtilitiesPage
         }
         rows.Add(new RowHead(causes.Count > 0 ? "If that didn't help" : "What to try"));
         rows.AddRange(t.Tools.Select(id => _all.FirstOrDefault(v => v.Tool.Id == id)).Where(v => v != null)!);
-        if (t.Open != null) rows.Add(new StepVM(t.OpenLabel, "Check that it is turned on and set up there", "\uE713", t.Open));
+        if (t.Open != null) rows.Add(new StepVM(t.OpenLabel, "Check that it is turned on and set up there.", "\uE713", t.Open));
         Chapter.Total(ChapterBig, on, "setting", "settings");
     }
 
@@ -146,9 +153,9 @@ public partial class UtilitiesPage
         rows.AddRange(t.Causes.Take(4).Select((c, i) => new CauseVM(_host!.AllSettings.First(v => v.T.Id == c.Id), c.Why, i == 1)));
         rows.Add(new RowHead("If that didn't help"));
         rows.AddRange(t.Tools.Select(id => _all.First(v => v.Tool.Id == id)));
-        if (t.Open != null) rows.Add(new StepVM(t.OpenLabel, "Check that it is turned on and set up there", "\uE713", t.Open));
-        PaneDesc.Text = "Likeliest first. Undo one, try again, and put it back if it didn't help.";
-        Rows.ItemsSource = rows;
+        if (t.Open != null) rows.Add(new StepVM(t.OpenLabel, "Check that it is turned on and set up there.", "\uE713", t.Open));
+        PaneDesc.Text = Words.Line("Likeliest first. Undo one, try again, and put it back if it didn't help.");
+        Pane.Show(Rows, ListPart, PanelGroup.Of(rows));
         Chapter.Total(ChapterBig, 3, "setting", "settings");
     }
 }

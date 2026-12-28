@@ -19,7 +19,7 @@ public static class PageDefs
         new("apps", "Apps", "Install game launchers, the runtimes games need, and everyday apps.", "\uE71D", Debloat),
 
         // Optimize, in this order.
-        new("gaming", "Gaming & Performance", "Low-risk changes for a snappier PC, matched to your hardware.", "\uE7FC", Optimizations),
+        new("gaming", "Gaming & Performance", "Settings for smoother games and quicker response, matched to your hardware.", "\uE7FC", Optimizations),
         new("privacy", "Privacy & Security", "Telemetry, Windows AI, app permissions and security options.", "\uE72E", Optimizations),
         new("notifications", "Notifications", "Which Windows notifications and nags you see.", "\uE7E7", Optimizations),
         new("power", "Power", "Power plan, sleep, screen and buttons.", "\uE7E8", Optimizations),

@@ -81,6 +81,8 @@ static class Places
         ((IPageHost)w).GoTo("find:" + FullSpeed.RefreshSwitch);
         await Settle(w);
         if (!Texts(w).Contains("1 setting, 0 on") && !Texts(w).Contains("1 setting, 1 on")) problems.Add("PC Health's button finds more than its setting");
+        await LookChecks.Lists(w, problems, Settle);
+        await LookChecks.Run(w, problems);
         Console.WriteLine($"   {all.Count} places searched for, {count} opened");
         w.CheckClose();
     }

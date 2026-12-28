@@ -8,7 +8,7 @@ namespace TrapShack.Ui;
 
 /// <summary>
 /// A small live graphic that stands in for an icon and shows a real figure at a glance:
-/// "ring" (a share, with the icon in the middle), "bars" (how much there is, in four steps),
+/// "ring" (a share, with the icon in the middle), "bars" (how much there is, in four steps), "slants" (a share, in slanted pieces),
 /// "chip" (the processor, its core filling with the live load) and "temps" (two thermometer bars, processor and graphics).
 /// Changes glide to the new value. Every colour comes from the theme, so it follows the accent and the light theme.
 /// </summary>
@@ -55,6 +55,9 @@ public sealed class LiveMark : FrameworkElement
         IsHitTestVisible = false;
     }
 
+    /// <summary>Shows a figure at once, for something that already moves smoothly by itself.</summary>
+    public void SetNow(double level) { BeginAnimation(ShownProperty, null); SetValue(ShownProperty, level); }
+
     /// <summary>A new figure glides in; the first one, or "no figure", is shown at once.</summary>
     void Glide(DependencyProperty shown, double to)
     {
@@ -98,6 +101,7 @@ public sealed class LiveMark : FrameworkElement
         switch (Kind)
         {
             case "bars": Bars(dc, w, h); break;
+            case "slants": Slants(dc, w, h); break;
             case "chip": Chip(dc, w, h); break;
             case "temps": Temps(dc, w, h); break;
             default: Ring(dc, w, h); break;
@@ -135,6 +139,30 @@ public sealed class LiveMark : FrameworkElement
             }
         }
         if (!string.IsNullOrEmpty(Glyph)) SectionIcon.Draw(dc, Glyph, Foreground, c, Level < 0 && !Outline ? GlyphSize * 1.5 : GlyphSize);   // with no ring round it the icon can be larger
+    }
+
+    /// <summary>A row of slanted pieces, cut like the letters of the logo; as many light up as the figure reaches.</summary>
+    void Slants(DrawingContext dc, double w, double h)
+    {
+        var level = V(ShownProperty);
+        const double gap = 3, piece = 6;
+        var lean = h * 0.45;
+        var n = Math.Max(1, (int)((w - lean + gap) / (piece + gap)));
+        var lit = level <= 0 ? 0 : Math.Max(1, level >= 0.9995 ? n : (int)Math.Min(n - 1, Math.Round(level * n)));   // full only when everything is
+        for (var i = 0; i < n; i++)
+        {
+            var x = i * (piece + gap);
+            var g = new StreamGeometry();
+            using (var ctx = g.Open())
+            {
+                ctx.BeginFigure(new Point(x + lean, 0), true, true);
+                ctx.PolyLineTo(new[] { new Point(x + lean + piece, 0), new Point(x + piece, h), new Point(x, h) }, false, false);
+            }
+            g.Freeze();
+            if (i < lit) dc.PushOpacity(0.5 + 0.5 * (i + 1) / lit);
+            dc.DrawGeometry(i < lit ? Fill : Track, null, g);
+            if (i < lit) dc.Pop();
+        }
     }
 
     /// <summary>Four rising bars; as many light up as the figure reaches.</summary>
@@ -209,19 +237,4 @@ public sealed class LiveMark : FrameworkElement
             dc.DrawRoundedRectangle(brush, null, new Rect(x, bottom - fh, bw, fh), bw / 2, bw / 2);
         }
     }
-}
-
-/// <summary>"42/76" as 0.55 for a ring; anything that is not a share gives -1 (no ring, just the icon).</summary>
-public sealed class ShareConverter : System.Windows.Data.IValueConverter
-{
-    public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
-    {
-        if (value is string s && s.Split('/') is [var a, var b]
-            && double.TryParse(a.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var x)
-            && double.TryParse(b.Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out var y) && y > 0)
-            return Math.Clamp(x / y, 0, 1);
-        return -1.0;
-    }
-
-    public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) => throw new NotSupportedException();
 }

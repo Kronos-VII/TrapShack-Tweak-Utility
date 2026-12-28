@@ -308,6 +308,44 @@ public static class WinAppCatalog
         ["Microsoft.Windows.DevHome"] = "The Advanced settings page for developers goes away.",
     };
 
+    /// <summary>The same reasons in a few words, for the label on the row.</summary>
+    static readonly Dictionary<string, string> Reasons = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["Microsoft.GamingApp"] = "Game Pass needs it",
+        ["Microsoft.XboxGamingOverlay"] = "Clips and Win+G",
+        ["Microsoft.XboxGameOverlay"] = "Older Xbox games",
+        ["MicrosoftWindows.Client.WebExperience"] = "Runs Widgets",
+        ["Microsoft.WidgetsPlatformRuntime"] = "Runs Widgets",
+        ["Microsoft.StartExperiencesApp"] = "Part of Start",
+        ["MicrosoftWindows.CrossDevice"] = "Links your phone",
+        ["Microsoft.YourPhone"] = "Links your phone",
+        ["Microsoft.Windows.Photos"] = "Opens your pictures",
+        ["Microsoft.ZuneMusic"] = "Plays music and video",
+        ["Microsoft.ScreenSketch"] = "Takes screenshots",
+        ["Microsoft.WindowsNotepad"] = "Opens text files",
+        ["Microsoft.WindowsTerminal"] = "Opens Terminal",
+        ["Microsoft.WindowsCalculator"] = "The only calculator",
+        ["Microsoft.WindowsCamera"] = "The Camera app",
+        ["Microsoft.Paint"] = "Edits pictures",
+        ["Microsoft.WindowsAlarms"] = "Alarms and timers",
+        ["Microsoft.GetHelp"] = "Runs troubleshooters",
+        ["MicrosoftCorporationII.QuickAssist"] = "Remote help",
+        ["Microsoft.OutlookForWindows"] = "Your email app",
+        ["Microsoft.BingSearch"] = "Web results in search",
+        ["Microsoft.SurfaceHub"] = "Surface settings",
+        ["Microsoft.RemoteDesktop"] = "Connects to other PCs",
+        ["MicrosoftCorporationII.Windows365"] = "Connects to cloud PCs",
+        ["Microsoft.Windows.DevHome"] = "Developer settings",
+    };
+
+    /// <summary>Why an app has a warning, in a few words.</summary>
+    public static string ReasonFor(WinAppDef d)
+    {
+        foreach (var raw in d.Appx.Split('|'))
+            if (Reasons.TryGetValue(raw.Trim('*'), out var why)) return why;
+        return d.Group == "PC maker apps" ? "Your PC maker's app" : "";
+    }
+
     const string PermWarning = "The Microsoft Store no longer offers this, so once it is removed it can't be reinstalled from there.";
 
     /// <summary>What stops working when an app that can't be reinstalled goes, or null when nothing noticeable does.</summary>

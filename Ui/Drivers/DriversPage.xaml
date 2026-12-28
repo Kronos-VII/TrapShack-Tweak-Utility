@@ -6,9 +6,6 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
 
-        <Style x:Key="Card" TargetType="Border" BasedOn="{StaticResource GlassCard}">
-            <Setter Property="Padding" Value="20,16"/>
-        </Style>
         <Style x:Key="Glyph" TargetType="ui:SectionIcon">
             <Setter Property="Width" Value="25"/>
             <Setter Property="Height" Value="25"/>
@@ -30,7 +27,7 @@
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="FontSize" Value="14.5"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Height" Value="34"/>
+            <Setter Property="Height" Value="38"/>
             <Setter Property="VerticalAlignment" Value="Center"/>
             <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
             <Setter Property="Template">
@@ -53,56 +50,44 @@
                 </Setter.Value>
             </Setter>
         </Style>
-        <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
-            <Setter Property="FontSize" Value="14.5"/>
-            <Setter Property="Padding" Value="14,0"/>
-            <Setter Property="Height" Value="34"/>
-            <Setter Property="Margin" Value="10,0,0,0"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-        </Style>
-        <Style x:Key="RowGlyph" TargetType="ui:SectionIcon" BasedOn="{StaticResource Glyph}">
-            <Setter Property="Width" Value="23"/>
-            <Setter Property="Height" Value="23"/>
-        </Style>
-        <ItemsPanelTemplate x:Key="RowsPanel"><ui:AdaptiveGrid Columns="1" Gap="6"/></ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="RowsPanel"><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate>
+        <ItemsPanelTemplate x:Key="MoreFollows"><ui:AdaptiveGrid Columns="1" Gap="0" Ends="False"/></ItemsPanelTemplate>
 
         <!-- one driver that can be installed -->
         <DataTemplate x:Key="OfferRow">
-            <Border Style="{StaticResource ListRow}">
+            <Border Style="{StaticResource PanelRow}">
                 <StackPanel VerticalAlignment="Center">
-                    <Grid MinHeight="41">
+                    <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource RowGlyph}"/></Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                            <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                            <TextBlock Text="{Binding Sub}" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}"/>
+                        <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource PanelIcon}"/></Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                            <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                            <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}"/>
                         </StackPanel>
-                        <ToggleButton Grid.Column="2" Style="{StaticResource OpenToggle}" IsChecked="{Binding ShowInfo}" Content="What's new"
+                        <ToggleButton Grid.Column="3" Style="{StaticResource OpenToggle}" IsChecked="{Binding ShowInfo}" Content="What's new"
                                       Visibility="{Binding HasInfo, Converter={StaticResource B2V}}"/>
-                        <Button Grid.Column="3" Style="{StaticResource RowButton}" Content="Ignore" Tag="{Binding}" Click="OnIgnoreOffer" Margin="10,0,24,0"
+                        <Button Grid.Column="4" Style="{StaticResource RowButton}" Content="Ignore" Tag="{Binding}" Click="OnIgnoreOffer" Margin="10,0,24,0"
                                 ToolTip="Hide updates for this device until you choose to show them again"/>
-                        <StackPanel Grid.Column="4" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,16,0">
+                        <StackPanel Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="150">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <TextBlock Text="{Binding From}" FontSize="14.5" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                                 <TextBlock Text="&#xE72A;" FontFamily="{StaticResource IconFont}" FontSize="12" Margin="8,0" VerticalAlignment="Center" Foreground="{DynamicResource FaintBrush}"/>
                                 <TextBlock Text="{Binding To}" FontSize="16" FontWeight="Bold" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center"/>
                             </StackPanel>
-                            <TextBlock Text="{Binding Dates}" Style="{StaticResource RowSub}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
+                            <TextBlock Text="{Binding Dates}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
                         </StackPanel>
-                        <Border Grid.Column="5" Style="{StaticResource StatusChip}">
-                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><ui:SectionIcon Glyph="tick" Width="13" Height="13" Margin="0,1,7,0" Foreground="{DynamicResource AccentBrush}"/><TextBlock Text="{Binding Badge}"/>
-                            </StackPanel>
-                        </Border>
+                        <StackPanel Grid.Column="2" Style="{StaticResource RowStatus}" Visibility="{Binding HasBadge, Converter={StaticResource B2V}}">
+                            <ui:SectionIcon Glyph="tick" Style="{StaticResource RowStatusIcon}"/><TextBlock Text="{Binding Badge}"/>
+                        </StackPanel>
                         <CheckBox Grid.Column="6" AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="18,0,0,0"
                                   ToolTip="Install this one"/>
                     </Grid>
                     <!-- what's new: the maker's own notes and page -->
-                    <StackPanel Visibility="{Binding ShowInfo, Converter={StaticResource B2V}}" Margin="58,0,0,10">
-                        <Rectangle Style="{StaticResource RuleH}" Margin="0,6,0,10"/>
-                        <TextBlock Text="{Binding Description}" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
+                    <StackPanel Visibility="{Binding ShowInfo, Converter={StaticResource B2V}}" Margin="54.5,0,0,14">
+                        <TextBlock Text="{Binding Description}" Style="{StaticResource PanelRowSub}"/>
                         <Button AutomationProperties.Name="Open the maker's notes" Style="{StaticResource MiniButton}" Tag="{Binding}" Click="OnOfferInfo" Margin="0,10,0,0" HorizontalAlignment="Left"
                                 Visibility="{Binding HasInfoUrl, Converter={StaticResource B2V}}">
                             <StackPanel Orientation="Horizontal">
@@ -117,13 +102,13 @@
 
         <!-- an update you chose to ignore -->
         <DataTemplate x:Key="IgnoredOfferRow">
-            <Border Style="{StaticResource ListRow}">
+            <Border Style="{StaticResource PanelRow}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource RowGlyph}"/></Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                        <TextBlock Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis"><Run Text="{Binding From, Mode=OneWay}"/><Run Text=" to "/><Run Text="{Binding To, Mode=OneWay}"/></TextBlock>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                        <TextBlock Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis"><Run Text="{Binding From, Mode=OneWay}"/><Run Text=" to "/><Run Text="{Binding To, Mode=OneWay}"/></TextBlock>
                     </StackPanel>
                     <Button Grid.Column="2" Style="{StaticResource RowButton}" Content="Stop ignoring" Tag="{Binding}" Click="OnUnignoreOffer"/>
                 </Grid>
@@ -132,75 +117,51 @@
 
         <!-- something updated by its maker's own app or page -->
         <DataTemplate x:Key="ToolRow">
-            <Border Style="{StaticResource ListRow}">
+            <Border Style="{StaticResource PanelRow}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource RowGlyph}"/></Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
                         <DockPanel HorizontalAlignment="Left">
                             <TextBlock DockPanel.Dock="Right" Text="{Binding Found}" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="10,0,0,0" VerticalAlignment="Center"/>
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
                         </DockPanel>
-                        <TextBlock Text="{Binding Detail}" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource RowButton}" Content="{Binding UrlButton}" Tag="{Binding}" Click="OnOpenUrl" Visibility="{Binding HasUrl, Converter={StaticResource B2V}}"/>
-                        <Button Style="{StaticResource RowButton}" Content="{Binding AppButton}" Tag="{Binding}" Click="OnOpenApp" Visibility="{Binding HasApp, Converter={StaticResource B2V}}"/>
+                        <Button Style="{StaticResource RowButton}" Margin="10,0,0,0" Content="{Binding UrlButton}" Tag="{Binding}" Click="OnOpenUrl" Visibility="{Binding HasUrl, Converter={StaticResource B2V}}"/>
+                        <Button Style="{StaticResource RowButton}" Margin="10,0,0,0" Content="{Binding AppButton}" Tag="{Binding}" Click="OnOpenApp" Visibility="{Binding HasApp, Converter={StaticResource B2V}}"/>
                     </StackPanel>
                 </Grid>
             </Border>
         </DataTemplate>
 
-        <!-- the heading of a part that folds open -->
-        <Style x:Key="FoldHead" TargetType="ToggleButton">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="4,0,0,8"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Grid Background="Transparent">
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <TextBlock Text="{TemplateBinding Content}" FontSize="16" FontWeight="Bold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
-                            <TextBlock Grid.Column="1" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" FontSize="14" Foreground="{DynamicResource MutedBrush}" Margin="10,1,0,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="Car" Grid.Column="2" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="11" Margin="12,3,0,0" VerticalAlignment="Center" Foreground="{DynamicResource MutedBrush}"/>
-                            <Rectangle Grid.Column="3" Style="{StaticResource RuleH}" VerticalAlignment="Center" Margin="14,2,0,0"/>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Car" Property="Text" Value="&#xE70E;"/></Trigger>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Car" Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-
         <!-- gear whose software is missing: get it, or ignore it for good -->
         <DataTemplate x:Key="PeripheralRow">
-            <Border Style="{StaticResource ListRow}">
+            <Border Style="{StaticResource PanelRow}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource RowGlyph}"/></Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-                        <TextBlock Text="{Binding Detail}" Style="{StaticResource RowSub}" TextWrapping="Wrap"/>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                        <Button Style="{StaticResource RowButton}" Content="Ignore" Tag="{Binding}" Click="OnIgnore" ToolTip="Hide this until you choose to show it again"/>
-                        <Button Style="{StaticResource RowButton}" Content="{Binding UrlButton}" Tag="{Binding}" Click="OnOpenUrl"/>
+                        <Button Style="{StaticResource RowButton}" Margin="10,0,0,0" Content="Ignore" Tag="{Binding}" Click="OnIgnore" ToolTip="Hide this until you choose to show it again"/>
+                        <Button Style="{StaticResource RowButton}" Margin="10,0,0,0" Content="{Binding UrlButton}" Tag="{Binding}" Click="OnOpenUrl"/>
                     </StackPanel>
                 </Grid>
             </Border>
         </DataTemplate>
 
         <DataTemplate x:Key="IgnoredRow">
-            <Border Style="{StaticResource ListRow}">
+            <Border Style="{StaticResource PanelRow}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource RowGlyph}"/></Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
-                        <TextBlock Text="{Binding AppName}" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis"/>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
+                        <TextBlock Text="{Binding AppName}" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <Button Grid.Column="2" Style="{StaticResource RowButton}" Content="Stop ignoring" Tag="{Binding}" Click="OnUnignore"/>
                 </Grid>
@@ -208,15 +169,15 @@
         </DataTemplate>
 
         <DataTemplate x:Key="LastRow">
-            <Border Style="{StaticResource ListRow}">
+            <Border Style="{StaticResource PanelRow}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon x:Name="G" Glyph="{Binding Glyph}" Style="{StaticResource RowGlyph}"/></Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                        <TextBlock Text="{Binding Change}" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis"/>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon x:Name="G" Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                        <TextBlock Text="{Binding Change}" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
-                    <TextBlock x:Name="S" Grid.Column="2" Text="{Binding Status}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                    <TextBlock x:Name="S" Grid.Column="2" Text="{Binding Status}" Style="{StaticResource RowFigure}"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -233,15 +194,15 @@
 
         <!-- a driver TrapShack kept a copy of -->
         <DataTemplate x:Key="SavedRow">
-            <Border Style="{StaticResource ListRow}">
+            <Border Style="{StaticResource PanelRow}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource RowGlyph}"/></Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                        <TextBlock Text="{Binding Sub}" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}"/>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding State}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"
+                    <TextBlock Grid.Column="2" Text="{Binding State}" Style="{StaticResource RowFigure}"
                                Visibility="{Binding HasState, Converter={StaticResource B2V}}"/>
                     <Button Grid.Column="2" Style="{StaticResource RowButton}" MinWidth="88" Content="Put back" Tag="{Binding}" Click="OnPutBack"
                             Visibility="{Binding CanPutBack, Converter={StaticResource B2V}}" ToolTip="Goes back to this version. You're asked first"/>
@@ -250,17 +211,17 @@
         </DataTemplate>
 
         <DataTemplate x:Key="DeviceRow">
-            <Border Style="{StaticResource ListRow}">
+            <Border Style="{StaticResource PanelRow}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource RowGlyph}"/></Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                        <TextBlock Text="{Binding Sub}" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}"/>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}"/>
                     </StackPanel>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Version}" FontSize="14.5" Typography.NumeralAlignment="Tabular" HorizontalAlignment="Right"/>
-                        <TextBlock Text="{Binding Date}" Style="{StaticResource RowSub}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
+                        <TextBlock Text="{Binding Version}" Style="{StaticResource RowFigure}" Foreground="{DynamicResource TextBrush}"/>
+                        <TextBlock Text="{Binding Date}" Style="{StaticResource PanelRowSub}" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
                     </StackPanel>
                 </Grid>
             </Border>
@@ -288,12 +249,12 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
         <!-- ============ HEADER ============ -->
-        <StackPanel Margin="31,12,31,0">
-            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE950;" Content="Drivers" Margin="0,0,309,0"
+        <StackPanel Margin="31,17,31,0">
+            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE950;" Content="Drivers" Margin="0"
                                      Tag="Only verified drivers that are newer than yours. Graphics, BIOS and peripheral software are left to their makers' own apps."/>
-                <ui:TabSlot Margin="0,14,0,12"/>
+                <ui:TabSlot Margin="0,22,0,12"/>
 
-            <Border Style="{StaticResource Card}" Padding="18,10">
+            <Border Style="{StaticResource PanelCard}" Padding="20,11">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="1.3*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.1*"/><ColumnDefinition Width="*"/><ColumnDefinition Width="0.9*"/>
@@ -345,7 +306,7 @@
             </Border>
 
             <!-- a scan is running: hard to miss -->
-            <Border x:Name="StatusRow" Margin="0,14,0,0" Padding="26,20" CornerRadius="12" BorderThickness="1" Visibility="Collapsed"
+            <Border x:Name="StatusRow" Margin="0,13,0,0" Padding="20,18" CornerRadius="13" BorderThickness="1" Visibility="Collapsed"
                     Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentEdgeBrush}">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -366,121 +327,181 @@
         </StackPanel>
 
         <!-- ============ RESULTS ============ -->
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="31,8,8,0" Padding="0,0,23,8">
-            <StackPanel Margin="0,6,0,0">
+        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Margin="31,13,8,0" Padding="0,0,23,8">
+            <StackPanel>
                 <!-- before the first scan -->
-                <Border x:Name="EmptyState" Style="{StaticResource Card}" Padding="28,30" Margin="0,0,0,16">
+                <Border x:Name="EmptyState" Style="{StaticResource SectionPanel}" Padding="28,30">
                     <StackPanel HorizontalAlignment="Center">
-                        <Border Style="{StaticResource IconPill}" Width="60" Height="60" CornerRadius="12" Margin="0,0,0,16" HorizontalAlignment="Center">
-                            <ui:SectionIcon Glyph="&#xEA18;" Style="{StaticResource Glyph}" Width="35" Height="35"/>
-                        </Border>
                         <TextBlock Text="Check for driver updates" Style="{StaticResource PaneTitle}" HorizontalAlignment="Center"/>
                         <TextBlock FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="520"
                                    Text="The scan only reads. Nothing is installed until you choose what to install and press Install."/>
+                        <!-- what happens, in order -->
+                        <Grid Margin="0,28,0,0" MaxWidth="960">
+                            <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0" Margin="14,0">
+                                <Border Style="{StaticResource IconPill}" Margin="0,0,0,12" HorizontalAlignment="Center"><ui:SectionIcon Glyph="&#xE950;" Width="28" Height="28" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                                <TextBlock Text="Reads your hardware" FontSize="16" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap"/>
+                                <TextBlock Text="Every part and the driver it uses now" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Margin="14,0">
+                                <Border Style="{StaticResource IconPill}" Margin="0,0,0,12" HorizontalAlignment="Center"><ui:SectionIcon Glyph="&#xE721;" Width="28" Height="28" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                                <TextBlock Text="Looks for newer ones" FontSize="16" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap"/>
+                                <TextBlock Text="In Microsoft's catalog, and AMD's for its chipsets" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                            <StackPanel Grid.Column="2" Margin="14,0">
+                                <Border Style="{StaticResource IconPill}" Margin="0,0,0,12" HorizontalAlignment="Center"><ui:SectionIcon Glyph="&#xEA18;" Width="28" Height="28" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                                <TextBlock Text="You choose" FontSize="16" FontWeight="Bold" TextAlignment="Center" TextWrapping="Wrap"/>
+                                <TextBlock Text="A restore point and a backup come first" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,4,0,0" TextAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                        </Grid>
+                    </StackPanel>
+                </Border>
+
+                <!-- the first scan can take a minute: what the PC runs on now, meanwhile -->
+                <Border x:Name="NowPart" Style="{StaticResource SectionPanel}" Visibility="Collapsed">
+                    <StackPanel>
+                        <HeaderedContentControl x:Name="NowHead" Style="{StaticResource PanelHead}" Header="What this PC uses now"/>
+                        <ItemsControl x:Name="NowList" ItemTemplate="{StaticResource DeviceRow}" ItemsPanel="{StaticResource RowsPanel}"/>
                     </StackPanel>
                 </Border>
 
                 <!-- notes: plain information, not alarms -->
-                <ItemsControl x:Name="NotesList">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Border Style="{StaticResource ListRow}" Margin="0,0,0,8">
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE946;" Style="{StaticResource RowGlyph}"/></Border>
-                                    <TextBlock Grid.Column="1" Text="{Binding}" FontSize="14.5" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,5"/>
-                                </Grid>
-                            </Border>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                <Border>
+                    <Border.Style>
+                        <Style TargetType="Border" BasedOn="{StaticResource SectionPanel}">
+                            <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=NotesList}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <StackPanel>
+                        <HeaderedContentControl Style="{StaticResource PanelHead}" Header="About this scan"/>
+                        <ItemsControl x:Name="NotesList" ItemsPanel="{StaticResource RowsPanel}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Style="{StaticResource PanelRow}">
+                                        <DockPanel>
+                                            <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE946;" Style="{StaticResource PanelIcon}"/></Border>
+                                            <TextBlock Text="{Binding}" Style="{StaticResource PanelRowSub}" VerticalAlignment="Center" Margin="0,8,0,9"/>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
 
                 <StackPanel x:Name="Results" Visibility="Collapsed">
                     <!-- ===== LAST UPDATE: proof that what was installed is really in use ===== -->
-                    <StackPanel x:Name="SecLast" Visibility="Collapsed" Margin="0,0,0,16">
-                        <HeaderedContentControl x:Name="LastHead" Style="{StaticResource PartHead}" Header="Last update">
-                            <Button Style="{StaticResource MiniButton}" Content="Close" Click="OnDismissLast" Margin="14,0,0,0"/>
-                        </HeaderedContentControl>
-                        <ItemsControl x:Name="LastList" ItemTemplate="{StaticResource LastRow}" ItemsPanel="{StaticResource RowsPanel}"/>
-                    </StackPanel>
+                    <Border x:Name="SecLast" Style="{StaticResource SectionPanel}" Visibility="Collapsed">
+                        <StackPanel>
+                            <HeaderedContentControl x:Name="LastHead" Style="{StaticResource PanelHead}" Header="Last update">
+                                <Button Style="{StaticResource MiniButton}" Content="Close" Click="OnDismissLast" Margin="14,0,0,0"/>
+                            </HeaderedContentControl>
+                            <ItemsControl x:Name="LastList" ItemTemplate="{StaticResource LastRow}" ItemsPanel="{StaticResource RowsPanel}"/>
+                        </StackPanel>
+                    </Border>
 
                     <!-- ===== DRIVER UPDATES ===== -->
-                    <StackPanel Margin="0,0,0,16">
-                        <HeaderedContentControl x:Name="OfferHead" Style="{StaticResource PartHead}" Header="Driver updates">
-                            <StackPanel Orientation="Horizontal">
-                                <Button x:Name="ShowIgnoredOffers" Style="{StaticResource MiniButton}" Click="OnToggleIgnoredOffers" Margin="14,0,0,0" Visibility="Collapsed"/>
-                                <!-- the words come first, so the box stands right above the ones it ticks -->
-                                <StackPanel x:Name="AllPart" Orientation="Horizontal" Background="Transparent" Cursor="Hand" Margin="14,0,19,0" MouseLeftButtonUp="OnAllWords">
-                                    <TextBlock Text="Tick all" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,10,1"/>
-                                    <CheckBox AutomationProperties.Name="Tick all" x:Name="SelectAll" Style="{StaticResource TsCheck}" IsChecked="True" Click="OnSelectAll" VerticalAlignment="Center"/>
+                    <Border Style="{StaticResource SectionPanel}">
+                        <StackPanel>
+                            <HeaderedContentControl x:Name="OfferHead" Style="{StaticResource PanelHead}" Header="Driver updates">
+                                <StackPanel Orientation="Horizontal">
+                                    <Button x:Name="ShowIgnoredOffers" Style="{StaticResource MiniButton}" Click="OnToggleIgnoredOffers" Margin="14,0,0,0" Visibility="Collapsed"/>
+                                    <!-- the words come first, so the box stands right above the ones it ticks -->
+                                    <StackPanel x:Name="AllPart" Orientation="Horizontal" Background="Transparent" Cursor="Hand" Margin="14,0,0,0" MouseLeftButtonUp="OnAllWords">
+                                        <TextBlock Text="Tick all" FontSize="14.5" VerticalAlignment="Center" Margin="0,0,10,1"/>
+                                        <CheckBox AutomationProperties.Name="Tick all" x:Name="SelectAll" Style="{StaticResource TsCheck}" IsChecked="True" Click="OnSelectAll" VerticalAlignment="Center"/>
+                                    </StackPanel>
                                 </StackPanel>
-                            </StackPanel>
                         </HeaderedContentControl>
-                        <ItemsControl x:Name="IgnoredOffersList" Margin="0,0,0,6" Visibility="Collapsed" ItemTemplate="{StaticResource IgnoredOfferRow}" ItemsPanel="{StaticResource RowsPanel}"/>
-                        <Border x:Name="AllGood" Style="{StaticResource ListRow}" Visibility="Collapsed">
+                        <ItemsControl x:Name="IgnoredOffersList" Visibility="Collapsed" ItemTemplate="{StaticResource IgnoredOfferRow}" ItemsPanel="{StaticResource MoreFollows}"/>
+                        <Border x:Name="AllGood" Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True" Visibility="Collapsed">
                             <DockPanel>
-                                <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE73E;" Style="{StaticResource RowGlyph}"/></Border>
-                                <StackPanel VerticalAlignment="Center">
-                                    <TextBlock Text="All your drivers are up to date" Style="{StaticResource RowTitle}"/>
-                                    <TextBlock x:Name="AllGoodSub" Style="{StaticResource RowSub}" TextWrapping="Wrap" Text="Microsoft and AMD have nothing newer for this PC right now."/>
+                                <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE73E;" Style="{StaticResource PanelIcon}"/></Border>
+                                <StackPanel VerticalAlignment="Center" Margin="0,8,18,9">
+                                    <TextBlock Text="All your drivers are up to date" Style="{StaticResource PanelRowTitle}"/>
+                                    <TextBlock x:Name="AllGoodSub" Style="{StaticResource PanelRowSub}" Text="Microsoft and AMD have nothing newer for this PC right now."/>
                                 </StackPanel>
                             </DockPanel>
                         </Border>
                         <ItemsControl x:Name="OffersList" ItemTemplate="{StaticResource OfferRow}" ItemsPanel="{StaticResource RowsPanel}"/>
                     </StackPanel>
+                    </Border>
+
+                    <!-- ===== MAIN DRIVERS: what the PC runs on, with its version and age ===== -->
+                    <Border x:Name="SecMain" Style="{StaticResource SectionPanel}" Visibility="Collapsed">
+                        <StackPanel>
+                            <HeaderedContentControl x:Name="MainHead" Style="{StaticResource PanelHead}" Header="Your main drivers"/>
+                            <ItemsControl x:Name="MainList" ItemTemplate="{StaticResource DeviceRow}" ItemsPanel="{StaticResource RowsPanel}"/>
+                        </StackPanel>
+                    </Border>
 
                     <!-- ===== GRAPHICS ===== -->
-                    <StackPanel x:Name="SecGraphics" Margin="0,0,0,16">
-                        <HeaderedContentControl Style="{StaticResource PartHead}" Header="Graphics"/>
-                        <ItemsControl x:Name="GraphicsList" ItemTemplate="{StaticResource ToolRow}" ItemsPanel="{StaticResource RowsPanel}"/>
-                    </StackPanel>
+                    <Border x:Name="SecGraphics" Style="{StaticResource SectionPanel}">
+                        <StackPanel>
+                            <HeaderedContentControl Style="{StaticResource PanelHead}" Header="Graphics"/>
+                            <ItemsControl x:Name="GraphicsList" ItemTemplate="{StaticResource ToolRow}" ItemsPanel="{StaticResource RowsPanel}"/>
+                        </StackPanel>
+                    </Border>
 
                     <!-- ===== CHIPSET (only when there's something to do there) ===== -->
-                    <StackPanel x:Name="SecChipset" Margin="0,0,0,16">
-                        <HeaderedContentControl Style="{StaticResource PartHead}" Header="Chipset"/>
-                        <ItemsControl x:Name="ChipsetList" ItemTemplate="{StaticResource ToolRow}" ItemsPanel="{StaticResource RowsPanel}"/>
-                    </StackPanel>
+                    <Border x:Name="SecChipset" Style="{StaticResource SectionPanel}">
+                        <StackPanel>
+                            <HeaderedContentControl Style="{StaticResource PanelHead}" Header="Chipset"/>
+                            <ItemsControl x:Name="ChipsetList" ItemTemplate="{StaticResource ToolRow}" ItemsPanel="{StaticResource RowsPanel}"/>
+                        </StackPanel>
+                    </Border>
 
                     <!-- ===== MOTHERBOARD & BIOS / THIS PC ===== -->
-                    <StackPanel x:Name="SecBoard" Margin="0,0,0,16">
-                        <HeaderedContentControl x:Name="BoardHead" Style="{StaticResource PartHead}" Header="Motherboard &amp; BIOS"/>
-                        <ItemsControl x:Name="BoardList" ItemTemplate="{StaticResource ToolRow}" ItemsPanel="{StaticResource RowsPanel}"/>
-                    </StackPanel>
+                    <Border x:Name="SecBoard" Style="{StaticResource SectionPanel}">
+                        <StackPanel>
+                            <HeaderedContentControl x:Name="BoardHead" Style="{StaticResource PanelHead}" Header="Motherboard &amp; BIOS"/>
+                            <ItemsControl x:Name="BoardList" ItemTemplate="{StaticResource ToolRow}" ItemsPanel="{StaticResource RowsPanel}"/>
+                        </StackPanel>
+                    </Border>
 
                     <!-- ===== PERIPHERALS: only gear whose software is missing ===== -->
-                    <StackPanel x:Name="SecPeripherals" Margin="0,0,0,16">
-                        <HeaderedContentControl x:Name="PeriphHead" Style="{StaticResource PartHead}" Header="Peripherals">
-                            <Button x:Name="ShowIgnored" Style="{StaticResource MiniButton}" Click="OnToggleIgnored" Margin="14,0,0,0"/>
-                        </HeaderedContentControl>
-                        <TextBlock x:Name="PeriphNone" Text="All your gear has its software. Nothing to do here." FontSize="14.5" Foreground="{DynamicResource MutedBrush}"
-                                   Margin="4,0,0,4" Visibility="Collapsed"/>
-                        <ItemsControl x:Name="PeripheralList" ItemTemplate="{StaticResource PeripheralRow}" ItemsPanel="{StaticResource RowsPanel}"/>
-                        <ItemsControl x:Name="IgnoredList" Margin="0,6,0,0" Visibility="Collapsed" ItemTemplate="{StaticResource IgnoredRow}" ItemsPanel="{StaticResource RowsPanel}"/>
-                    </StackPanel>
+                    <Border x:Name="SecPeripherals" Style="{StaticResource SectionPanel}">
+                        <StackPanel>
+                            <HeaderedContentControl x:Name="PeriphHead" Style="{StaticResource PanelHead}" Header="Peripherals">
+                                <Button x:Name="ShowIgnored" Style="{StaticResource MiniButton}" Click="OnToggleIgnored" Margin="14,0,0,0"/>
+                            </HeaderedContentControl>
+                            <Border x:Name="PeriphNone" Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True" Visibility="Collapsed">
+                                <DockPanel>
+                                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE73E;" Style="{StaticResource PanelIcon}"/></Border>
+                                    <TextBlock x:Name="PeriphNoneText" Text="All your gear has its software. Nothing to do here." Style="{StaticResource PanelRowTitle}" VerticalAlignment="Center" Margin="0,8,0,9"/>
+                                </DockPanel>
+                            </Border>
+                            <ItemsControl x:Name="PeripheralList" ItemTemplate="{StaticResource PeripheralRow}" ItemsPanel="{StaticResource RowsPanel}"/>
+                            <ItemsControl x:Name="IgnoredList" Visibility="Collapsed" ItemTemplate="{StaticResource IgnoredRow}" ItemsPanel="{StaticResource RowsPanel}"/>
+                        </StackPanel>
+                    </Border>
 
                     <!-- ===== UP TO DATE ===== -->
-                    <StackPanel x:Name="SecUpToDate" Margin="0,0,0,16">
-                        <ToggleButton AutomationProperties.Name="Devices that are up to date" x:Name="UpToDateToggle" Style="{StaticResource FoldHead}" Content="Up to date"/>
-                        <ItemsControl x:Name="UpToDateList" ItemTemplate="{StaticResource DeviceRow}" Visibility="{Binding IsChecked, ElementName=UpToDateToggle, Converter={StaticResource B2V}}">
-                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="2" Gap="6" MinItemWidth="560" RowHeight="50"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </StackPanel>
+                    <Border x:Name="SecUpToDate" Style="{StaticResource SectionPanel}">
+                        <StackPanel>
+                            <ToggleButton AutomationProperties.Name="Devices that are up to date" x:Name="UpToDateToggle" Style="{StaticResource GroupHead}" Content="Up to date"/>
+                            <ItemsControl x:Name="UpToDateList" ItemTemplate="{StaticResource DeviceRow}" Visibility="{Binding IsChecked, ElementName=UpToDateToggle, Converter={StaticResource B2V}}" ItemsPanel="{StaticResource RowsPanel}"/>
+                        </StackPanel>
+                    </Border>
                 </StackPanel>
 
                 <!-- ===== SAVED DRIVERS: only when there are any. Outside the results, so they are there without a scan ===== -->
-                <StackPanel x:Name="SecSaved" Visibility="Collapsed" Margin="0,0,0,16">
-                    <ToggleButton AutomationProperties.Name="Drivers you can go back to" x:Name="SavedToggle" Style="{StaticResource FoldHead}" Content="Saved drivers"/>
-                    <StackPanel Visibility="{Binding IsChecked, ElementName=SavedToggle, Converter={StaticResource B2V}}">
-                        <ItemsControl x:Name="SavedList" ItemTemplate="{StaticResource SavedRow}" ItemsPanel="{StaticResource RowsPanel}"/>
-                        <TextBlock Text="The versions TrapShack replaced. If a new driver causes trouble, go back to the old one here." FontSize="14.5" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource FaintBrush}" Margin="2,10,0,0"/>
+                <Border x:Name="SecSaved" Style="{StaticResource SectionPanel}" Visibility="Collapsed">
+                        <StackPanel>
+                        <ToggleButton AutomationProperties.Name="Drivers you can go back to" x:Name="SavedToggle" Style="{StaticResource GroupHead}" Content="Saved drivers"/>
+                        <StackPanel Visibility="{Binding IsChecked, ElementName=SavedToggle, Converter={StaticResource B2V}}">
+                            <ItemsControl x:Name="SavedList" ItemTemplate="{StaticResource SavedRow}" ItemsPanel="{StaticResource MoreFollows}"/>
+                            <Border BorderBrush="{DynamicResource PanelLineBrush}" BorderThickness="0,1,0,0" Padding="74.5,12,20,14">
+                                <TextBlock Text="The versions TrapShack replaced. If a new driver causes trouble, go back to the old one here." Style="{StaticResource PanelRowSub}"/>
+                            </Border>
+                        </StackPanel>
                     </StackPanel>
-                </StackPanel>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 
         <!-- ============ FOOTER ============ -->
-        <Border Grid.Row="2" Margin="31,0" BorderBrush="{DynamicResource FadeRuleH}" BorderThickness="0,1,0,0" Padding="2,14,0,10">
+        <Border x:Name="InstallBar" Visibility="Collapsed" Grid.Row="2" Margin="31,0" BorderBrush="{DynamicResource FadeRuleH}" BorderThickness="0,1,0,0" Padding="2,14,0,10">
             <Grid>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="SelectedText" Text="No scan yet" FontSize="18" FontWeight="Bold"/>
@@ -498,17 +519,27 @@
 
         <!-- ============ INSTALL PANEL ============ -->
         <Grid x:Name="Overlay" Grid.RowSpan="3" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="{DynamicResource Ink_D80B0B0E}">
-            <Border Style="{StaticResource FloatPanel}" Width="620" Padding="32,28" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Border Style="{StaticResource FloatPanel}" BorderBrush="{DynamicResource AccentPanelBorderBrush}" Width="760" Padding="20,18" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel>
-                    <TextBlock x:Name="PanelTitle" Text="Installing drivers" Style="{StaticResource PaneTitle}"/>
-                    <TextBlock x:Name="PanelText" FontSize="16" Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,0" TextWrapping="Wrap"/>
-
-                    <StackPanel x:Name="ProgressBlock" Margin="0,16,0,0">
+                    <ContentControl Style="{StaticResource ListCard}" Margin="0">
                         <Grid>
-                            <TextBlock x:Name="StageText" FontSize="16" TextTrimming="CharacterEllipsis" Margin="0,0,60,0"/>
-                            <TextBlock x:Name="PercentText" Typography.NumeralAlignment="Tabular" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}" HorizontalAlignment="Right"/>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource ListCardTile}">
+                                <ui:SectionIcon Glyph="chip" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock x:Name="PanelTitle" Text="Installing drivers" Style="{StaticResource ListCardTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                                <TextBlock x:Name="PanelText" FontSize="14.5" Foreground="{DynamicResource SoftTextBrush}" TextWrapping="Wrap"/>
+                            </StackPanel>
                         </Grid>
-                        <ProgressBar x:Name="Bar" Style="{StaticResource ThinBar}" Margin="0,8,0,0"/>
+                    </ContentControl>
+
+                    <StackPanel x:Name="ProgressBlock" Margin="2,14,2,0">
+                        <DockPanel>
+                            <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Typography.NumeralAlignment="Tabular" FontSize="25" FontWeight="Bold" FontFamily="{StaticResource DisplayFont}" Margin="16,0,0,0" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="StageText" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                        </DockPanel>
+                        <ui:LiveMark x:Name="Bar" Kind="slants" Height="9" Margin="0,9,0,0"/>
                     </StackPanel>
 
                     <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">

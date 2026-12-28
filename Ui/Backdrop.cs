@@ -25,6 +25,11 @@ public sealed class Backdrop : FrameworkElement
     public double Shift { get => (double)GetValue(ShiftProperty); set => SetValue(ShiftProperty, value); }
     public double Strength { get => (double)GetValue(StrengthProperty); set => SetValue(StrengthProperty, value); }
 
+    /// <summary>The room a page's buttons need at the right: the bands end to the left of them.</summary>
+    public static readonly DependencyProperty BesideProperty = DependencyProperty.Register(nameof(Beside), typeof(double), typeof(Backdrop),
+        new FrameworkPropertyMetadata(630.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    public double Beside { get => (double)GetValue(BesideProperty); set => SetValue(BesideProperty, value); }
+
     public Backdrop()
     {
         IsHitTestVisible = false;
@@ -89,34 +94,23 @@ public sealed class Backdrop : FrameworkElement
         dc.DrawRectangle(Along(new Point(225, 0), new Point(300, 0), (Color.FromArgb(0, 255, 190, 190), 0), (Color.FromArgb((byte)(150 * Strength), 255, 190, 190), 0.6), (Color.FromArgb(0, 255, 190, 190), 1)), null, new Rect(225, 162.4, 75, 1.2));
     }
 
+    /// <summary>Two slanted bands to the left of a page's buttons, each fading in from its left; the first one is fainter.</summary>
     void Slashes(DrawingContext dc, double w)
     {
-        const double top = 82, bottom = 154, lean = 56;   // how far an edge moves left on its way down
-        // right edges at the top, measured from the window's right side; n points straight across a band
-        var n = new Vector(0.79, 0.613);
-        void Band(double rightTop, double width, params (Color, double)[] across)
+        const double top = 85, height = 77, width = 82.8, lean = 58.3;
+        void Band(double right, double strength)
         {
-            var r = w - rightTop;
+            var r = w - right;
             var shape = new StreamGeometry();
             using (var g = shape.Open())
             {
                 g.BeginFigure(new Point(r - width, top), true, true);
-                g.PolyLineTo(new[] { new Point(r, top), new Point(r - lean, bottom), new Point(r - lean - width, bottom) }, false, false);
+                g.PolyLineTo(new[] { new Point(r, top), new Point(r - lean, top + height), new Point(r - lean - width, top + height) }, false, false);
             }
             shape.Freeze();
-            var from = new Point(r - width, top);
-            dc.DrawGeometry(Along(from, from + n * (width * 0.79), across), null, shape);
+            dc.DrawGeometry(Along(new Point(r - width - lean, 0), new Point(r, 0), (A(0), 0), (A(0.55 * strength), 1)), null, shape);
         }
-        void Edge(double rightTop, double strength) =>
-            dc.DrawLine(new Pen(Along(new Point(0, top), new Point(0, bottom), (A(strength * 0.4), 0), (A(strength), 0.5), (A(strength * 0.7), 1)), 1.1), new Point(w - rightTop, top), new Point(w - rightTop - lean, bottom));
-
-        dc.PushOpacityMask(Along(new Point(0, top), new Point(0, bottom), (Color.FromArgb(40, 0, 0, 0), 0), (Color.FromArgb(150, 0, 0, 0), 0.22), (Colors.Black, 0.5), (Color.FromArgb(215, 0, 0, 0), 0.75), (Color.FromArgb(130, 0, 0, 0), 1)));
-        Band(201, 92, (A(0), 0), (A(0.10), 0.45), (A(0.44), 1));
-        Band(123, 70, (A(0), 0), (A(0.08), 0.5), (A(0.34), 1));
-        Band(46, 77, (A(0.74), 0), (A(0.80), 0.4), (A(0.60), 1));
-        dc.Pop();
-        dc.DrawLine(new Pen(new SolidColorBrush(Color.FromArgb((byte)(120 * Strength), 0, 0, 0)), 1.6), new Point(w - 123, top), new Point(w - 123 - lean, bottom));
-        Edge(201, 0.55);
-        Edge(46, 0.8);
+        Band(Beside + 169, 0.55);
+        Band(Beside, 1);
     }
 }

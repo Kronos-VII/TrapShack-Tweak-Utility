@@ -53,7 +53,9 @@ public sealed class TweakVM : INotifyPropertyChanged
     /// <summary>Set once by the main window: does TrapShack hold the original value of this setting?</summary>
     public static Func<Tweak, bool> HasBackup { get; set; } = _ => false;
 
-    public string StatusNote => TweakEngine.StatusText(V.Fit != Fit.Unavailable, T.OneShot, _isOn, HasBackup(T));
+    public string StatusNote => TweakEngine.StatusText(V.Fit != Fit.Unavailable, T.OneShot, _isOn, HasBackup(T), NewValue(T));
+    /// <summary>True for a setting that reads as off because an update of TrapShack changed what it sets.</summary>
+    public static Func<Tweak, bool> NewValue = _ => false;
 
     /// <summary>The tile's bottom line: on or off, whether it can be undone, or why it can't be used here.</summary>
     public string StateLine =>
@@ -101,25 +103,37 @@ public sealed class TweakVM : INotifyPropertyChanged
     public bool HasTags => Tags.Length > 0;
     public bool HasFooter => FitText.Length > 0 || HasTags;
 
+    /// <summary>Set while this row is on Debloat's Advanced list: the tab already says so, the row needn't.</summary>
+    public bool OnAdvancedTab
+    {
+        get => _advancedTab;
+        set { if (_advancedTab == value) return; _advancedTab = value; foreach (var n in new[] { nameof(Label), nameof(LabelKind), nameof(LabelGlyph) }) Raise(n); }
+    }
+    bool _advancedTab;
+
+    string After => T.RestartRequired ? "Needs a restart" : T.SignOutRequired ? "Sign out required" : "";
+
     /// <summary>
-    /// The one label a row shows, most important first: not available, caution, recommended, advanced,
-    /// then what it needs afterwards. "rec" is red, "warn" amber, "info" grey, "" none.
+    /// The one label a row shows, most important first: not available, recommended (only while it is off), why it has a warning,
+    /// advanced, then what it needs. "rec" is the accent, "warn" amber, "info" grey, "" none.
     /// </summary>
     public (string Text, string Kind) RowTag =>
         DisplayFit == Fit.Unavailable ? ("Not available", "info") :
-        DisplayFit == Fit.Caution ? ("Caution", "warn") :
-        V.Fit == Fit.Recommended ? ("Recommended", "rec") :
-        IsAdvanced ? ("Advanced", "warn") :
-        T.RestartRequired ? ("Restart required", "info") :
-        T.SignOutRequired ? ("Sign out required", "info") :
+        V.Fit == Fit.Recommended && !_isOn ? ("Recommended", "rec") :
+        DisplayFit == Fit.Caution ? (CautionWord.For(V.Note), "warn") :
+        IsAdvanced && !_advancedTab ? ("Advanced", "warn") :
+        After != "" ? (After, "info") :
         T.StoreRestore ? ("Store reinstall", "info") : ("", "");
+    /// <summary>Recommended, and it needs a restart as well: a small mark beside the word says so.</summary>
+    public bool AlsoRestart => LabelKind == "rec" && After != "";
+    public string AlsoTip => After == "" ? "" : T.RestartRequired ? "Needs a restart after you turn it on" : "You need to sign out after you turn it on";
     public string Label => RowTag.Text;
     public string LabelKind => RowTag.Kind;
     public string LabelGlyph => LabelKind switch
     {
         "rec" => "\uE73E",
         "warn" => "\uE7BA",
-        "info" when T.RestartRequired || T.SignOutRequired => "again",
+        "info" when Label is "Needs a restart" or "Sign out required" => "again",
         _ => "\uE946"
     };
 
@@ -127,7 +141,7 @@ public sealed class TweakVM : INotifyPropertyChanged
     {
         _isOn = on;
         // Always raise, even if the value is unchanged, so a ToggleButton the user clicked snaps back to the real state.
-        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
+        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(AlsoRestart), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
             Raise(name);
     }
 

@@ -122,7 +122,7 @@ public sealed class AppCardVM : Notify
 
     public string Id => Def.Id;
     public string Name => Def.Name;
-    public string Desc => Def.Desc;
+    public string Desc => Words.Line(Def.Desc);
     public string Package => Def.Winget;
     public string Group => Def.Group;
     public bool IsDep => Def.Dep;
@@ -137,7 +137,7 @@ public sealed class AppCardVM : Notify
             if (!Set(ref _installed, value)) return;
             // ticked to install, or ticked to uninstall: either way it is done
             if (_selected) { _selected = false; Raise(nameof(Selected)); }
-            Raise(nameof(CanSelect)); Raise(nameof(ShowInstalled)); Raise(nameof(CanUninstall)); Raise(nameof(NotInstalled)); Raise(nameof(ShowTick));
+            Raise(nameof(CanSelect)); Raise(nameof(ShowInstalled)); Raise(nameof(CanUninstall)); Raise(nameof(NotInstalled)); Raise(nameof(ShowTick)); Raise(nameof(HasUpdate)); Raise(nameof(NoUpdate));
             Changed?.Invoke(this);
         }
     }
@@ -149,7 +149,15 @@ public sealed class AppCardVM : Notify
         set { if (value && _installed && Def.Dep) return; if (Set(ref _selected, value)) Changed?.Invoke(this); }
     }
 
-    public bool Busy { get => _busy; set { if (Set(ref _busy, value)) { Raise(nameof(CanSelect)); Raise(nameof(CanUninstall)); } } }
+    AppUpdate? _update;
+    /// <summary>The newer version that is out for it, when there is one you didn't skip.</summary>
+    public AppUpdate? Update { get => _update; set { if (Set(ref _update, value)) { Raise(nameof(HasUpdate)); Raise(nameof(NoUpdate)); Raise(nameof(UpdateTip)); } } }
+    public bool HasUpdate => _update != null && _installed;
+    public bool NoUpdate => !HasUpdate;
+    public string? UpdateTip => _update is { } u ? $"{u.Installed} to {u.Available}" : null;
+    public bool NotBusy => !_busy;
+
+    public bool Busy { get => _busy; set { if (Set(ref _busy, value)) { Raise(nameof(CanSelect)); Raise(nameof(CanUninstall)); Raise(nameof(NotBusy)); } } }
     public bool Failed { get => _failed; set { if (Set(ref _failed, value)) Raise(nameof(FailedVisible)); } }
     public string Phase { get => _phase; set { if (Set(ref _phase, value)) { Raise(nameof(HasPhase)); Raise(nameof(Subline)); } } }
 
@@ -200,6 +208,8 @@ public sealed class AppSectionVM : Notify
     public List<object> Items { get; init; } = new();
     public int Total { get; init; }
     public string Counter { get => _counter; set => Set(ref _counter, value); }
+    /// <summary>Its rows are all alike, so its count stays a plain number.</summary>
+    public bool Fixed { get; init; }
     /// <summary>Show the little heading above the rows (when several categories show at once).</summary>
     public bool ShowTitle { get; init; }
 }
@@ -253,7 +263,10 @@ public sealed class WinAppVM : Notify
     public Brush Tile { get; }
     public Brush GlyphFg { get; }
     /// <summary>The little label under the tick box is only shown when it matters: core apps, apps that can't come back, locked apps.</summary>
-    public bool ShowTag => _removed ? !CanGetBack : Def.Tier != RemoveTier.Ok || HasWarning;
+    public bool ShowTag => _removed ? !CanGetBack : !_grouped && (Def.Tier != RemoveTier.Ok || HasWarning);
+    bool _grouped;
+    /// <summary>The heading above it already says what its label would.</summary>
+    public bool Grouped { get => _grouped; set { if (Set(ref _grouped, value)) Raise(nameof(ShowTag)); } }
 
     /// <summary>What stops working if this app is removed (null when nothing noticeable does).</summary>
     public string? Warning { get; }
@@ -261,7 +274,7 @@ public sealed class WinAppVM : Notify
     public string Tip => _removed ? Desc : HasWarning ? Hint + "\n\nIf you remove it: " + Warning : Hint;
 
     public string Name => Def.Name;
-    public string Desc => Def.Desc;
+    public string Desc => Words.Line(Def.Desc);
     public string Group => Def.Group;
     public bool Locked => Def.Tier == RemoveTier.Protected;
     public bool CanSelect => !Locked && !_busy && !_removed;
@@ -306,10 +319,10 @@ public sealed class WinAppVM : Notify
     /// <summary>Short label for the tile; the full wording is in the tooltip.</summary>
     public string ShortTag => _removed ? "Not in the Store" : Def.Tier switch
     {
-        RemoveTier.Ok => HasWarning ? "Read first" : "",
+        RemoveTier.Ok => HasWarning ? WinAppCatalog.ReasonFor(Def) : "",
         RemoveTier.Core => "Core app",
         RemoveTier.Perm => "No reinstall",
-        RemoveTier.Optional => HasWarning ? "Read first" : "Optional",
+        RemoveTier.Optional => HasWarning ? WinAppCatalog.ReasonFor(Def) : "Optional",
         _ => "Do not remove",
     };
 

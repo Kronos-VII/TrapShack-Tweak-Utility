@@ -4,11 +4,23 @@ namespace TrapShack.Ui;
 /// Picks an icon for a setting from what it is about (its title, id and group), so cards aren't all the same gear.
 /// First match wins, so the more specific words come first.
 /// </summary>
-public static class TweakGlyph
+public static partial class TweakGlyph
 {
     static readonly (string[] Words, string Glyph)[] Map =
     {
         // ---- things with a name of their own
+        // the Notifications page: what each one is about, not the same bell twelve times
+        (new[] { "notification sounds" }, "\uE767"),
+        (new[] { "notifications on the lock screen" }, "\uE72E"),
+        (new[] { "reminders and calls" }, "\uE787"),
+        (new[] { "finish setting up" }, "\uE73E"),
+        (new[] { "startup app notifications" }, "\uE7E8"),
+        (new[] { "capability access" }, "\uE928"),
+        (new[] { "ask for your location" }, "\uE81D"),
+        (new[] { "clock change" }, "\uE823"),
+        (new[] { "security and maintenance notifications" }, "wrench"),
+        (new[] { "windows security notifications" }, "\uEA18"),
+        (new[] { "notification bell" }, "\uE7ED"),
         (new[] { "mmcss", "multimedia class", "task scheduling" }, "\uE90F"),
         (new[] { "copilot", "recall", " ai ", " ai-", "ai.", "click to do", "generative", "cocreator", "image creator", "paint " }, "\uE99A"),
         (new[] { "onedrive" }, "\uE753"),
@@ -102,6 +114,7 @@ public static class TweakGlyph
     /// <summary>Its title says best what a setting is about; its group only counts when the title doesn't say.</summary>
     public static string For(TrapShack.Core.Tweak t)
     {
+        if (Own.TryGetValue(t.ChoiceGroup ?? t.Title, out var own)) return own;
         foreach (var part in new[] { t.ChoiceGroup ?? t.Title, t.Title, t.Id[(t.Id.IndexOf('.') + 1)..].Replace('-', ' '), t.Group })
             if (Match(part) is { } glyph) return glyph;
         return t.OneShot ? "\uE768" : "\uE713";

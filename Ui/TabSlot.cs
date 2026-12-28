@@ -12,7 +12,6 @@ public sealed class TabSlot : ContentControl
     public TabSlot()
     {
         Focusable = false;
-        HorizontalAlignment = HorizontalAlignment.Left;
     }
 
     double _full;   // how wide the tabs are with their counts

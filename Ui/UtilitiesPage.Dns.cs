@@ -26,7 +26,7 @@ public sealed partial class UtilVM
     public void Show(double? ms, double slowest, bool fastest)
     {
         (_tested, _ms, _fastest, _bar) = (true, ms, fastest, ms is { } v && slowest > 0 ? Math.Clamp(v / slowest, 0.03, 1) : 0);
-        foreach (var name in new[] { nameof(Tested), nameof(Fastest), nameof(SpeedText), nameof(SpeedBar), nameof(ButtonText), nameof(CanRun) }) Raise(name);
+        foreach (var name in new[] { nameof(Tested), nameof(HasFact), nameof(HasLast), nameof(Fastest), nameof(SpeedText), nameof(SpeedBar), nameof(ButtonText), nameof(CanRun) }) Raise(name);
     }
 }
 

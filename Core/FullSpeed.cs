@@ -268,6 +268,8 @@ public static class FullSpeed
     static bool StartsInBiosMode() => GetFirmwareType(out var type) && type == 1;
     [DllImport("kernel32.dll")] static extern bool GetFirmwareType(out int type);
 
+    public static string BarText(Window w) => w.Bytes == 0 ? "" : w.Bytes > SmallWindow ? "On" : "Off";
+
     internal static List<Window> CardWindows()
     {
         var cards = new List<Window>();

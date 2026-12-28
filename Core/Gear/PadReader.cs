@@ -14,7 +14,8 @@ public readonly record struct Rest(double? Left, double? Right);
 
 /// <summary>
 /// Reads a controller about a hundred times a second, on a thread of its own: Xbox controllers and everything that acts like one
-/// through XInput, others (PlayStation and older ones) through Windows' joystick functions. It never sends anything to it.
+/// through XInput, others (PlayStation and older ones) through Windows' joystick functions. The only thing it ever sends is the
+/// vibration test, and only when that is asked for.
 /// </summary>
 public sealed class PadReader : IDisposable
 {
@@ -60,6 +61,39 @@ public sealed class PadReader : IDisposable
     /// <summary>The deadzone that hides a drift, in percent: a little more than the stick is off.</summary>
     public static int DeadzoneFor(double rest) => (int)Math.Ceiling(rest * 100 + 2);
 
+    volatile int _xbox = -1;   // which Xbox controller is being read, or -1
+    int _shaking = -1;
+    /// <summary>Only controllers that work like an Xbox one can be made to vibrate this way.</summary>
+    public bool CanShake => _xbox >= 0;
+
+    /// <summary>The strong left motor, then the light right one. False when the controller didn't take it. The motors are always stopped again.</summary>
+    public async Task<bool> ShakeAsync(Action<string> now)
+    {
+        var pad = _xbox;
+        if (pad < 0 || _shaking >= 0) return false;
+        _shaking = pad;
+        try
+        {
+            foreach (var (left, right, said) in new (ushort, ushort, string)[] { (50_000, 0, "Left motor: a deep, strong shake"), (0, 50_000, "Right motor: a light buzz") })
+            {
+                if (_stop || !Shake(pad, left, right)) return false;
+                now(said);
+                await Task.Delay(1200);
+                Shake(pad, 0, 0);
+                if (_stop) return false;
+                await Task.Delay(400);
+            }
+            return true;
+        }
+        finally { Shake(pad, 0, 0); _shaking = -1; }
+    }
+
+    static bool Shake(int pad, ushort left, ushort right)
+    {
+        try { var v = new XINPUT_VIBRATION { Left = left, Right = right }; return XInputSetState(pad, ref v) == 0; }
+        catch (Exception ex) { Log.Error("Vibration test: " + ex.Message); return false; }
+    }
+
     void Run()
     {
         int x = -1, joy = -1;
@@ -90,10 +124,11 @@ public sealed class PadReader : IDisposable
                             if (joyGetDevCaps(new IntPtr(i), out caps, Marshal.SizeOf<JOYCAPS>()) == 0 && (now = ReadJoy(i, caps)) != null) joy = i;
                     }
                 }
+                _xbox = now != null ? x : -1;
                 _state = now;
                 if (now != null) lock (_lock) _samples?.Add(now);
             }
-            catch (Exception ex) { Log.Error("Controller test: " + ex.Message); _state = null; x = joy = -1; if (ex is DllNotFoundException or EntryPointNotFoundException) return; }
+            catch (Exception ex) { Log.Error("Controller test: " + ex.Message); _state = null; _xbox = x = joy = -1; if (ex is DllNotFoundException or EntryPointNotFoundException) return; }
             Thread.Sleep(_state == null ? 200 : 8);
         }
     }
@@ -138,7 +173,14 @@ public sealed class PadReader : IDisposable
             Axis(j.Z, caps.ZMin, caps.ZMax), -Axis(j.R, caps.RMin, caps.RMax), 0, 0, held, kind == PadKind.PlayStation, false);
     }
 
-    public void Dispose() => _stop = true;
+    public void Dispose()
+    {
+        _stop = true;
+        if (_shaking is >= 0 and var pad) Shake(pad, 0, 0);   // leaving the page ends the shaking at once
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct XINPUT_VIBRATION { public ushort Left, Right; }
+    [DllImport("xinput1_4.dll")] static extern int XInputSetState(int user, ref XINPUT_VIBRATION vibration);
 
     [StructLayout(LayoutKind.Sequential)] struct XINPUT_STATE { public uint Packet; public ushort Buttons; public byte LT, RT; public short LX, LY, RX, RY; }
     [DllImport("xinput1_4.dll")] static extern int XInputGetState(int user, out XINPUT_STATE state);

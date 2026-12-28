@@ -85,7 +85,7 @@ public partial class DriversPage : UserControl
     {
         if (_prefetch != null || _scanning || IsInstalling || TrapShack.MainWindow.CheckMode) return;
         if (_result != null && !_fromLast) return;
-        _prefetch = Task.Run(() => DriverScanner.ScanAsync(_ => { }, CancellationToken.None, liftPolicy: false));
+        _prefetch = Task.Run(() => DriverScanner.ScanAsync(_ => { }, CancellationToken.None, liftPolicy: false, read: ShowNow));
         _ = TakeQuietlyAsync(_prefetch);
     }
 
@@ -96,18 +96,23 @@ public partial class DriversPage : UserControl
             var res = await quiet;
             await (_cached ??= LoadLastAsync());
             if (_scanning || IsInstalling || _result != null && !_fromLast) return;
-            if (res.PolicyBlocked || !res.WindowsUpdateOk) return;
+            if (res.PolicyBlocked || !res.WindowsUpdateOk)
+            {
+                // Microsoft couldn't be asked, but what is installed now was read: a driver you updated yourself leaves the list
+                if (_result != null && _fromLast && LastScan.DropInstalled(_result, res.Pc) > 0) Keep(_result, again: true);
+                return;
+            }
             Keep(res);
         }
         catch (Exception ex) { Log.Error("[Drivers] Quiet check: " + ex.Message); }
     }
 
     /// <summary>Shows a fresh scan and remembers it. Drivers you had unticked stay unticked.</summary>
-    void Keep(ScanResult res)
+    void Keep(ScanResult res, bool again = false)
     {
         var off = _offers.Where(o => !o.IsSelected).Select(o => o.Offer.Id).ToHashSet();
         Show(res);
-        _fromLast = false;
+        _fromLast = again;
         foreach (var o in _offers) if (off.Contains(o.Offer.Id)) o.IsSelected = false;
         _ = Task.Run(() => LastScan.Save(res));
     }
@@ -135,7 +140,7 @@ public partial class DriversPage : UserControl
                 // the quiet check leaves Microsoft's drivers out when that setting is on
                 if (res != null && (res.PolicyBlocked || (DateTime.Now - res.ScannedAt).TotalMinutes > 30)) res = null;
             }
-            res ??= await DriverScanner.ScanAsync(s => Dispatcher.InvokeAsync(() => { if (_scanning) ShowStatus(s); }), CancellationToken.None);
+            res ??= await DriverScanner.ScanAsync(s => Dispatcher.InvokeAsync(() => { if (_scanning) ShowStatus(s); }), CancellationToken.None, read: ShowNow);
             Keep(res);
         }
         catch (Exception ex)
@@ -155,6 +160,16 @@ public partial class DriversPage : UserControl
             Counted?.Invoke();
         }
     }
+
+    /// <summary>The drivers in use, as soon as they are read. Only until there is a result, which says more.</summary>
+    void ShowNow(PcProfile pc) => Dispatcher.InvokeAsync(() =>
+    {
+        if (_result != null) return;
+        ShowPc(pc);
+        var now = DriverScanner.InUse(pc);
+        NowList.ItemsSource = now.Select(d => new DeviceVM(d)).ToList();
+        NowPart.Visibility = now.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    });
 
     public bool Scanning => _scanning;
 
@@ -225,11 +240,17 @@ public partial class DriversPage : UserControl
         LastHead.Tag = last.Count > 0 ? $"{last[0].Entry.When:d MMM}, {last[0].Entry.When:t}" : null;
         SecLast.Visibility = last.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
+        // the ones with an update stand above, with both versions
+        var main = DriverScanner.InUse(pc).Where(d => res.Offers.All(o => !o.Id.Equals(d.InstanceId, StringComparison.OrdinalIgnoreCase) || o.Id.Length == 0)).Take(MostMain).ToList();
+        MainList.ItemsSource = main.Select(d => new DeviceVM(d)).ToList();
+        MainHead.Tag = main.Count.ToString();
+        SecMain.Visibility = main.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
         UpToDateList.ItemsSource = res.UpToDate.Select(d => new DeviceVM(d)).ToList();
         UpToDateToggle.Tag = res.UpToDate.Count.ToString();
         SecUpToDate.Visibility = res.UpToDate.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-        EmptyState.Visibility = Visibility.Collapsed;
+        EmptyState.Visibility = NowPart.Visibility = Visibility.Collapsed;
         Results.Visibility = Visibility.Visible;
         if (IsVisible) _ = ShowSavedAsync();
         ShowChecked();
@@ -237,6 +258,8 @@ public partial class DriversPage : UserControl
             ? "Microsoft and AMD have nothing newer for this PC right now."
             : "Microsoft's catalog couldn't be checked this time (see the note above).";
     }
+
+    const int MostMain = 8;
 
     static string Tidy(string s) => System.Text.RegularExpressions.Regex.Replace(s, @"\s+(\d+-Core Processor|CPU\s*@.*)$", "").Replace("(R)", "").Replace("(TM)", "").Replace("(tm)", "").Replace("  ", " ")
                                      .Replace(" with Radeon Graphics", "").Replace("NVIDIA GeForce ", "").Trim();
@@ -262,6 +285,7 @@ public partial class DriversPage : UserControl
     void UpdateSelection()
     {
         var n = _offers.Count(o => o.IsSelected);
+        InstallBar.Visibility = _offers.Count > 0 || IsInstalling ? Visibility.Visible : Visibility.Collapsed;   // nothing found, nothing to press
         InstallText.Text = n > 0 ? $"Install {n}" : "Install";
         InstallButton.IsEnabled = n > 0 && !_scanning && !IsInstalling;
         SelectedText.Text = _result == null ? _scanning ? "Scanning for new drivers" : "No scan yet"
@@ -340,7 +364,7 @@ public partial class DriversPage : UserControl
         IgnoredList.ItemsSource = ignored;
         PeriphHead.Tag = active.Count > 0 ? active.Count.ToString() : null;
         PeriphNone.Visibility = active.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        PeriphNone.Text = ignored.Count > 0 ? "Nothing to do here." : "All your gear has its software. Nothing to do here.";
+        PeriphNoneText.Text = ignored.Count > 0 ? "Nothing to do here." : "All your gear has its software. Nothing to do here.";
         if (ignored.Count == 0) _showIgnored = false;
         ShowIgnored.Visibility = ignored.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowIgnored.Content = _showIgnored ? "Hide ignored" : $"Ignored ({ignored.Count})";
@@ -498,8 +522,9 @@ public partial class DriversPage : UserControl
 
             var ok = results.Count(r => r.Ok);
             SetProgress(ok == results.Count ? "All done" : $"{ok} of {results.Count} installed", 1);
-            PanelTitle.Text = ok == results.Count ? "Drivers installed" : ok == 0 ? "Nothing was installed" : "Partly installed";
-            PanelText.Text = (ok < results.Count ? "Anything that didn't install was left exactly as it was. " : "")
+            TaskbarProgress.End("drivers", ok == results.Count);
+            PanelTitle.Text = ok == results.Count ? "Drivers installed" : ok == 0 ? "No drivers were installed" : $"{ok} of {results.Count} drivers installed";
+            PanelText.Text = (ok < results.Count ? "Not installed, and left exactly as before: " + Words.Names(results.Where(r => !r.Ok).Select(r => r.Offer.DeviceName)) + ". " : "")
                              + (reboot ? "Restart your PC to finish. " + Restarting.SaveFirst : "No restart needed.");
             if (reboot)
             {
@@ -511,13 +536,15 @@ public partial class DriversPage : UserControl
         catch (Exception ex)
         {
             Log.Error("[Drivers] Install crashed: " + ex);
-            PanelTitle.Text = "Something went wrong";
-            PanelText.Text = ex.Message + "\nYour restore point and driver backups are kept.";
+            TaskbarProgress.End("drivers", good: false);
+            PanelTitle.Text = "The driver install stopped";
+            PanelText.Text = "TrapShack ran into an error: " + ex.Message + "\nYour restore point and driver backups are kept.";
             await Ask(null, "Close");
         }
         finally
         {
             IsInstalling = false;
+            TaskbarProgress.End("drivers", good: false);   // only when it ended without saying how
             Overlay.Visibility = Visibility.Collapsed;
             ScanButton.IsEnabled = true;
             // a fresh scan shows what changed; after a restart-needed install the list refreshes on the next start instead
@@ -613,6 +640,7 @@ public partial class DriversPage : UserControl
                 InstallHistory.Forget(device.InstanceId);
                 Journal.Add(Journal.Change, "Older driver put back: " + row.Name, $"Version {row.Saved.Version}");
             }
+            TaskbarProgress.End("drivers", done.Ok);
             PanelTitle.Text = done.Ok ? "The saved driver is back" : "The driver wasn't put back";
             PanelText.Text = done.Message + (done.Ok ? "\n\nTrapShack won't offer the newer one again: it is under Ignored. Windows Update can still install it by itself." : "") + (done.Reboot ? "\n\nRestart your PC to finish. " + Restarting.SaveFirst : "");
             if (!done.Reboot) await Ask(null, "Done");
@@ -622,14 +650,16 @@ public partial class DriversPage : UserControl
         catch (Exception ex)
         {
             Log.Error("[Drivers] Putting back crashed: " + ex);
-            PanelTitle.Text = "Something went wrong";
-            PanelText.Text = ex.Message + "\nYour restore point and driver backups are kept.";
+            TaskbarProgress.End("drivers", good: false);
+            PanelTitle.Text = "Putting the driver back stopped";
+            PanelText.Text = "TrapShack ran into an error: " + ex.Message + "\nYour restore point and driver backups are kept.";
             ProgressBlock.Visibility = Visibility.Collapsed;
             await Ask(null, "Close");
         }
         finally
         {
             IsInstalling = false;
+            TaskbarProgress.End("drivers", good: false);   // only when it ended without saying how
             Overlay.Visibility = Visibility.Collapsed;
             ScanButton.IsEnabled = true;
             if (done is { Ok: true, Reboot: false }) _ = ScanAsync(); else { UpdateSelection(); _ = ShowSavedAsync(); }
@@ -641,15 +671,20 @@ public partial class DriversPage : UserControl
     {
         MakerTool Maker(ToolKind kind, string title, string detail, string app, string button) => new() { Kind = kind, Title = title, Detail = detail, AppName = app, Url = "https://example.com", UrlLabel = button };
         DeviceInfo Device(string name, string cls, string by, string version, int year, int month) => new() { Name = name, Class = cls, DriverProvider = by, DriverVersion = version, DriverDate = new DateTime(year, month, 1) };
+        var here = FromSystem(SystemInfo.Current);
+        here.Devices = new() { Device("NVIDIA GeForce RTX 5070 Ti", "display", "NVIDIA", "32.0.16.1062", DateTime.Today.Year, 1), Device("Realtek PCIe 2.5GbE Family Controller", "net", "Realtek", "10.77.1104.2025", 2025, 11),
+            Device("Intel(R) Wireless Bluetooth(R)", "bluetooth", "Intel", "23.60.0.1", 2025, 3), Device("Standard NVM Express Controller", "scsiadapter", "Microsoft", "10.0.26100.1", 2006, 6) };
         Show(new ScanResult
         {
-            Pc = FromSystem(SystemInfo.Current), WindowsUpdateOk = true, ScannedAt = DateTime.Now,
+            Pc = here, WindowsUpdateOk = true, ScannedAt = DateTime.Now,
             Offers =
             {
                 new DriverOffer { DeviceName = "Realtek High Definition Audio", Category = "Audio", Provider = "Realtek", SizeBytes = 42_000_000, CurrentVersion = "6.0.9618.1", NewVersion = "6.0.9743.1",
                     CurrentDate = new DateTime(2024, 2, 1), NewDate = new DateTime(2025, 6, 1), VerifiedBy = "Microsoft verified", Description = "Example notes from the maker.", InfoUrl = "https://example.com" },
                 new DriverOffer { DeviceName = "Intel(R) Wi-Fi 6E AX211 160MHz", Category = "Network", Provider = "Intel", SizeBytes = 18_000_000, CurrentVersion = "22.200.0.6", NewVersion = "23.60.1.2",
                     CurrentDate = new DateTime(2023, 1, 1), NewDate = new DateTime(2025, 3, 1), VerifiedBy = "Microsoft verified" },
+                new DriverOffer { DeviceName = "AMD chipset drivers", Category = "Chipset", Provider = "AMD", SizeBytes = 71_000_000, CurrentVersion = "7.02.13.148", NewVersion = "7.06.04.129",
+                    CurrentDate = new DateTime(2025, 2, 1), NewDate = new DateTime(2025, 6, 1), VerifiedBy = "Signed by AMD" },
             },
             Tools =
             {
@@ -687,8 +722,9 @@ public partial class DriversPage : UserControl
     void SetProgress(string stage, double fraction)
     {
         StageText.Text = stage;
-        Bar.Value = Math.Clamp(fraction, 0, 1);
-        PercentText.Text = $"{Math.Round(Bar.Value * 100):0}%";
+        Bar.Level = Math.Clamp(fraction, 0, 1);
+        if (IsInstalling) TaskbarProgress.Show("drivers", Bar.Level);
+        PercentText.Text = $"{Math.Round(Bar.Level * 100):0}%";
     }
 
     /// <summary>Shows the panel's buttons and waits. True = the main button.</summary>
@@ -733,7 +769,15 @@ public partial class DriversPage : UserControl
     /// <summary>The scanning panel for the pictures of this page; nothing is scanned.</summary>
     internal void ShowScanExample(bool on)
     {
-        if (on) { EmptyState.Visibility = Visibility.Collapsed; ScanText.Text = "Scanning\u2026"; ShowStatus("Checking Microsoft's driver catalog"); }
-        else { HideStatus(); ScanText.Text = "Scan"; }
+        if (on)
+        {
+            DeviceInfo Now(string name, string cls, string by, string version, int year) => new() { Name = name, Class = cls, DriverProvider = by, DriverVersion = version, DriverDate = new DateTime(year, 3, 1) };
+            NowList.ItemsSource = new[] { Now("NVIDIA GeForce RTX 5070 Ti", "display", "NVIDIA", "32.0.16.1062", 2026), Now("Realtek PCIe 2.5GbE Family Controller", "net", "Realtek", "10.77.1104.2025", 2025),
+                Now("Intel(R) Wireless Bluetooth(R)", "bluetooth", "Intel", "23.60.0.1", 2025), Now("Realtek High Definition Audio", "media", "Realtek", "6.0.9743.1", 2025),
+                Now("Standard NVM Express Controller", "scsiadapter", "Microsoft", "10.0.26100.1", 2006) }.Select(d => new DeviceVM(d)).ToList();
+            NowPart.Visibility = Visibility.Visible;
+            EmptyState.Visibility = Visibility.Collapsed; ScanText.Text = "Scanning\u2026"; ShowStatus("Checking Microsoft's driver catalog");
+        }
+        else { HideStatus(); ScanText.Text = "Scan"; NowPart.Visibility = Visibility.Collapsed; }
     }
 }

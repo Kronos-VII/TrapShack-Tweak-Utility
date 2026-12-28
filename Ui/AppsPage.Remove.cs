@@ -34,7 +34,7 @@ public partial class AppsPage
         if (all.Count == 1) return gone == 1 ? ("Uninstalled", $"{all[0].App.Name} is uninstalled.") : failed == 1 ? ("Couldn't uninstall it", $"{all[0].App.Name} is still installed. {all[0].Result!.Message}") : ("Stopped", $"{all[0].App.Name} is still installed.");
         string Names(Func<WingetService.Removal, bool> which) { var l = all.Where(which).Select(r => r.App.Name).ToList(); return string.Join(", ", l.Take(5)) + (l.Count > 5 ? $" and {l.Count - 5} more" : ""); }
         var note = $"{gone} of {all.Count} apps uninstalled." + (failed > 0 ? $" Still installed: {Names(r => r.Result is { Ok: false })}." : "") + (rest > 0 ? $" Not started, and still ticked: {Names(r => r.Result == null)}." : "");
-        return (gone == all.Count ? "Uninstalled" : rest > 0 ? "Stopped" : gone > 0 ? "Some were uninstalled" : "Couldn't uninstall them", note);
+        return (gone == all.Count ? "Uninstalled" : rest > 0 ? "Stopped" : gone > 0 ? $"{gone} of {all.Count} apps uninstalled" : "None of the apps could be uninstalled", note);
     }
 
     /// <summary>Made-up picks for the pictures: installed apps ticked, with or without one to install.</summary>
@@ -68,6 +68,7 @@ public partial class AppsPage
         watch.Tick += (_, _) => { if (dock.CancelRequested) cts.Cancel(); };
         watch.Start();
         var results = new List<WingetService.Removal>();
+        var broke = "";
         var plain = queue.Count > 1 ? "Stop starts no more of them" : "Uninstalling";
         var heard = new Progress<DlProgress>(p =>
         {
@@ -86,7 +87,7 @@ public partial class AppsPage
                     dock.EndStep(i);
                 }, progress: heard);
         }
-        catch (Exception ex) { Log.Error("Uninstall run failed: " + ex); }
+        catch (Exception ex) { Log.Error("Uninstall run failed: " + ex); broke = ex.Message; }
         finally
         {
             watch.Stop();
@@ -96,8 +97,10 @@ public partial class AppsPage
 
         var off = results.Where(r => r.Gone).Select(r => r.App.Name).ToList();
         if (off.Count > 0) Journal.Add(Journal.Change, off.Count == 1 ? off[0] + " uninstalled" : $"{off.Count} apps uninstalled", off.Count == 1 ? null : string.Join(", ", off));
-        var (title, note) = results.Count > 0 ? RemoveOutcome(results) : ("Something went wrong", "Nothing more was started.");
+        var (title, note) = results.Count > 0 ? RemoveOutcome(results) : ("The uninstall stopped", "TrapShack ran into an error, so nothing more was started: " + broke);
         dock.Finish(title, note, off.Count, results.Count(r => r.Result is { Ok: false }), off.Count == queue.Count);
-        SavePicks(); UpdateSectionCounters(); UpdateStats(); ScanFinished?.Invoke();
+        SavePicks();
+        if (off.Count > 0 && _group is not (UninstallKey or UpdatesKey)) Rebuild(false);   // what is gone moves to its own part
+        UpdateSectionCounters(); UpdateStats(); ScanFinished?.Invoke();
     }
 }

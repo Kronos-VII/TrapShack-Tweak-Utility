@@ -47,7 +47,7 @@ public static class CommandRunner
         };
         Process? p;
         try { p = Process.Start(psi); }
-        catch (Exception ex) { onLine("Could not start " + file + ": " + ex.Message, false, TermKind.Error); return -1; }
+        catch (Exception ex) { onLine(file + " couldn't be started: " + ex.Message, false, TermKind.Error); return -1; }
         if (p == null) return -1;
 
         using (p)

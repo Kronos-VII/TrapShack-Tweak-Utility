@@ -14,7 +14,71 @@ public partial class MainWindow
 
     List<string> SettingsOn => _vms.Where(v => v.IsOn && !v.T.OneShot).Select(v => v.T.Id).ToList();
 
-    void ShowProfiles() => ProfileHolds.Text =
+    /// <summary>One profile file you saved or loaded before.</summary>
+    public sealed record RecentProfile(string Path, DateTime Saved, int Settings = 0)
+    {
+        public string Name => System.IO.Path.GetFileNameWithoutExtension(Path) is var n && n.EndsWith(" - TrapShack profile", StringComparison.OrdinalIgnoreCase) ? n[..^" - TrapShack profile".Length] : n;
+        public string Holds => Settings > 0 ? Words.Count(Settings, "setting") : "";
+        public string Where => $"Saved {Words.Day(Saved)}, in {System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(Path)) switch { null or "" => System.IO.Path.GetPathRoot(Path), var d => d }}";
+    }
+
+    const int MostProfiles = 5;
+
+    void RememberProfile(string path)
+    {
+        _settings.RecentProfiles = WithNewest(_settings.RecentProfiles, path, MostProfiles);
+        _settings.Save();
+        _ = ShowRecentAsync();
+    }
+
+    /// <summary>Lists the files that are still there. One on a drive that isn't plugged in stays remembered, but isn't shown.</summary>
+    async Task ShowRecentAsync()
+    {
+        var paths = _settings.RecentProfiles.ToList();
+        var found = CheckMode
+            ? new() { new(@"C:\Users\You\Documents\My gaming setup - TrapShack profile.tsprofile", DateTime.Today.AddDays(-2), 187), new(@"D:\Backups\Quiet and private.tsprofile", DateTime.Today.AddDays(-19), 64) }
+            : await Task.Run(() =>
+            {
+                var list = new List<RecentProfile>();
+                foreach (var p in paths)
+                    try { if (System.IO.File.Exists(p)) list.Add(new(p, System.IO.File.GetLastWriteTime(p), Held(p))); }
+                    catch (Exception ex) { Log.Error("Recent profile: " + ex.Message); }
+                return list;
+            });
+        RecentList.ItemsSource = found;
+        ShowRecentPart();
+    }
+
+    /// <summary>How many settings a profile file holds; 0 when it can't be read, which opening it explains.</summary>
+    static int Held(string path) { try { return ProfileFile.Load(path).On.Count; } catch { return 0; } }
+
+    /// <summary>An open profile has the page to itself.</summary>
+    void ShowRecentPart() => RecentPart.Visibility = RecentList.Items.Count > 0 && ProfileReview.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+
+    void OnRecentProfile(object sender, RoutedEventArgs e)
+    {
+        if (!_busy && !CheckMode && ((FrameworkElement)sender).DataContext is RecentProfile r) LoadProfile(r.Path);
+    }
+
+    void OnForgetProfile(object sender, RoutedEventArgs e)
+    {
+        if (CheckMode || ((FrameworkElement)sender).DataContext is not RecentProfile r) return;
+        _settings.RecentProfiles.RemoveAll(p => p.Equals(r.Path, StringComparison.OrdinalIgnoreCase));
+        _settings.Save();
+        _ = ShowRecentAsync();
+    }
+
+    void LoadProfile(string path)
+    {
+        CloseProfile();
+        try { ShowProfile(ProfileFile.Load(path), System.IO.Path.GetFileNameWithoutExtension(path)); RememberProfile(path); }
+        catch (FormatException ex) { ProfileStatus.Text = ex.Message; }
+        catch (Exception ex) { Log.Error("Load profile: " + ex); ProfileStatus.Text = "That file couldn't be read. " + ex.Message; }
+    }
+
+    void ShowProfiles() { SayHolds(); _ = ShowRecentAsync(); }
+
+    void SayHolds() => ProfileHolds.Text =
         $"{Words.Count(SettingsOn.Count, "setting")} {(SettingsOn.Count == 1 ? "is" : "are")} on now. The file holds those, the name and the description. Nothing about you or your PC.";
 
     void OnExportProfile(object sender, RoutedEventArgs e)
@@ -30,6 +94,7 @@ public partial class MainWindow
         {
             SafeFile.Write(dlg.FileName, p.ToJson());
             SaySaved($"Saved {Words.Count(p.On.Count, "setting")} to {System.IO.Path.GetFileName(dlg.FileName)}.");
+            RememberProfile(dlg.FileName);
         }
         catch (Exception ex) { Log.Error("Save profile: " + ex); SaySaved("It couldn't be saved there. " + ex.Message); }
     }
@@ -41,10 +106,7 @@ public partial class MainWindow
         if (_busy) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Load profile", Filter = "TrapShack profile (*.tsprofile)|*.tsprofile|All files|*.*" };
         if (dlg.ShowDialog(this) != true) return;
-        CloseProfile();
-        try { ShowProfile(ProfileFile.Load(dlg.FileName), System.IO.Path.GetFileNameWithoutExtension(dlg.FileName)); }
-        catch (FormatException ex) { ProfileStatus.Text = ex.Message; }
-        catch (Exception ex) { Log.Error("Load profile: " + ex); ProfileStatus.Text = "That file couldn't be read. " + ex.Message; }
+        LoadProfile(dlg.FileName);
     }
 
     /// <summary>Lists what the profile would turn on. Nothing changes until the button is pressed.</summary>
@@ -69,6 +131,7 @@ public partial class MainWindow
         view.GroupDescriptions.Add(new ResultGroups());
         ProfileList.ItemsSource = view;
         ProfileReview.Visibility = Visibility.Visible;
+        ShowRecentPart();
         CountPicked();
         // its heading and button at the top of the page, whatever the size of the window
         _ = Dispatcher.BeginInvoke(() =>
@@ -105,6 +168,7 @@ public partial class MainWindow
         _profileRows = new();
         ProfileList.ItemsSource = null;
         ProfileReview.Visibility = Visibility.Collapsed;
+        ShowRecentPart();
         ProfileStatus.Text = ProfileHint;
     }
 

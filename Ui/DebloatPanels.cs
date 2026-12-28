@@ -120,18 +120,27 @@ public sealed class ChoiceVM : Notify
 
     public string Title { get; }
     public List<ChoiceOptionVM> Options { get; }
+    /// <summary>There are small drawings of what its options look like.</summary>
+    public bool HasPicture => ChoicePicture.Has(Title);
     public bool CanPick => Options.Any(o => o.Vm.CanToggle);
     public string Tip => Options.FirstOrDefault()?.Vm.T.Detail ?? "";
     public string Glyph => Options.Count > 0 ? TweakGlyph.For(Options[0].Vm.T) : "\uE713";
-    /// <summary>The line under the name: how many choices, and which one Windows uses on its own.</summary>
-    public string Sub
+    /// <summary>The line under the name: whether it is as Windows ships it, and what else there is to pick.</summary>
+    public string Sub => Words.Line(Now);
+    string Now
     {
         get
         {
             var def = Options.FirstOrDefault(o => o.IsDefault)?.Label;
-            return $"{Options.Count} choices" + (def is not (null or "Default" or "Windows default") ? $", Windows default: {def.Replace(" (default)", "")}" : "");
+            var named = def is not (null or "Default" or "Windows default") ? def.Replace(" (default)", "") : null;
+            if (IsChanged) return named == null ? "Changed from Windows' default" : "Changed. Windows' default is " + named;
+            var others = Options.Where(o => !o.IsCurrent && !o.IsDefault).Select(o => o.Label).ToList();
+            return "Windows' default" + (others.Count > 0 ? ". Also: " + Words.Names(others, 4) : "");
         }
     }
+
+    /// <summary>Something else than Windows' own choice is in effect.</summary>
+    public bool IsChanged => Options.FirstOrDefault(o => o.IsCurrent) is { IsDefault: false };
 
     string _selected = "";
     public string SelectedLabel { get => _selected; private set => Set(ref _selected, value); }
@@ -143,6 +152,6 @@ public sealed class ChoiceVM : Notify
                  ?? Options.FirstOrDefault(o => o.IsDefault);
         foreach (var o in Options) o.IsCurrent = ReferenceEquals(o, on);
         SelectedLabel = on?.Label ?? "No change";
-        Raise(nameof(CanPick));
+        Raise(nameof(CanPick)); Raise(nameof(Sub)); Raise(nameof(IsChanged));
     }
 }

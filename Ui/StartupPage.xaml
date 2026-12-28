@@ -5,26 +5,36 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
 
+        <DataTemplate DataType="{x:Type ui:GroupHead}">
+            <HeaderedContentControl Style="{StaticResource PanelPart}" Header="{Binding Text}" Tag="{Binding Count}">
+                <TextBlock Text="{Binding About}" FontSize="14.1" Foreground="{DynamicResource MutedBrush}" Margin="14,0,0,0"/>
+            </HeaderedContentControl>
+        </DataTemplate>
+
         <!-- one startup program: icon, name, who made it, how much it slows startup, switch -->
         <DataTemplate DataType="{x:Type ui:StartupVM}">
-            <Border x:Name="Row" Style="{StaticResource ListRow}" ToolTip="{Binding Tip}">
+            <Border x:Name="Row" Style="{StaticResource PanelRow}" ToolTip="{Binding Tip}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="152"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}">
+                    <Border x:Name="Tile" Style="{StaticResource RowIcon}">
                         <Grid>
-                            <Image Source="{Binding Icon}" Width="23" Height="23" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <ui:SectionIcon Glyph="&#xE7E8;" Width="23" Height="23" Foreground="{DynamicResource AccentBrush}"
+                            <Image x:Name="Logo" Source="{Binding Icon}" StretchDirection="DownOnly" Width="22" Height="22" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <ui:SectionIcon x:Name="Ico" Glyph="&#xE7E8;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}"
                                        HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="{Binding NoIcon, Converter={StaticResource B2V}}"/>
                         </Grid>
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,10,0">
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource RowTitle}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" Style="{StaticResource RowSub}" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+                    <!-- what to do with it, where that is certain -->
+                    <StackPanel Grid.Column="2" Style="{StaticResource RowStatus}" ToolTip="{Binding AdviceTip}" Visibility="{Binding HasAdvice, Converter={StaticResource B2V}}">
+                        <ui:SectionIcon Glyph="{Binding AdviceGlyph}" Style="{StaticResource RowStatusIcon}"/><TextBlock Text="{Binding Advice}"/>
                     </StackPanel>
                     <!-- how much it slows startup -->
-                    <StackPanel Grid.Column="2" Margin="0,0,18,0" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding Impact}">
+                    <StackPanel Grid.Column="3" Margin="0,0,20,0" HorizontalAlignment="Left" Orientation="Horizontal" VerticalAlignment="Center" ToolTip="{Binding Impact}">
                         <StackPanel.Style>
                             <Style TargetType="StackPanel">
                                 <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}"/>
@@ -38,17 +48,17 @@
                         <!-- a meter in the impact's colour: more bars, more delay -->
                         <ui:LiveMark Kind="bars" Width="21" Height="21" Margin="0,0,8,0" Level="{Binding ImpactFill, Mode=OneWay}"
                                      Fill="{Binding Foreground, RelativeSource={RelativeSource Self}}"/>
-                        <TextBlock Text="{Binding ImpactShort}" FontSize="14.5" FontWeight="SemiBold" VerticalAlignment="Center" MinWidth="104"/>
+                        <TextBlock Text="{Binding ImpactShort}" FontSize="13.6" FontWeight="SemiBold" VerticalAlignment="Center"/>
                     </StackPanel>
                     <!-- only on an entry whose program is gone, and on one that was removed -->
-                    <Button Grid.Column="3" Style="{StaticResource MiniButton}" Content="{Binding Action}" ToolTip="{Binding ActionTip}" VerticalAlignment="Center" Margin="0,0,14,0"
+                    <Button Grid.Column="4" Style="{StaticResource RowButton}" Content="{Binding Action}" ToolTip="{Binding ActionTip}" HorizontalAlignment="Right"
                             IsEnabled="{Binding NotBusy}" Visibility="{Binding HasAction, Converter={StaticResource B2V}}" Click="OnAction"/>
-                    <ToggleButton AutomationProperties.Name="{Binding Name}" Grid.Column="4" Visibility="{Binding HasSwitch, Converter={StaticResource B2V}}" Style="{StaticResource Switch}" VerticalAlignment="Center"
+                    <ToggleButton AutomationProperties.Name="{Binding Name}" Grid.Column="5" Visibility="{Binding HasSwitch, Converter={StaticResource B2V}}" Style="{StaticResource Switch}" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="14,0,0,0"
                                   IsChecked="{Binding Enabled, Mode=OneWay}" IsEnabled="{Binding NotBusy}" Click="OnSwitch"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Enabled}" Value="False"><Setter TargetName="Row" Property="Opacity" Value="0.72"/></DataTrigger>
+                <DataTrigger Binding="{Binding Enabled}" Value="False"><Setter TargetName="Logo" Property="Opacity" Value="0.5"/><Setter TargetName="Ico" Property="Foreground" Value="{DynamicResource OffIconBrush}"/><Setter TargetName="Tile" Property="Background" Value="{DynamicResource OffTileBrush}"/></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
@@ -57,18 +67,18 @@
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
         <!-- header: title left, search right -->
-        <Grid Grid.Row="0" Margin="31,12,31,12">
+        <Grid Grid.Row="0" Margin="31,17,31,12">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel Margin="0,0,20,0">
                 <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE7E8;" Content="Startup apps"
                                      Tag="Everything that opens with Windows. Switching one off can always be undone."/>
             </StackPanel>
-            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,14,0,0"/>
-            <Grid Grid.Column="1" Width="249" Margin="0,0,309,0" VerticalAlignment="Center">
-                <TextBox AutomationProperties.Name="Search startup apps" x:Name="Search" ui:SearchField.On="True" TextChanged="OnSearchChanged" Height="38" Padding="40,0,36,0" VerticalContentAlignment="Center" FontSize="15"/>
-                <ui:SectionIcon Glyph="&#xE721;" Width="20" Height="20" Foreground="{DynamicResource IconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                <TextBlock x:Name="SearchHint" Text="Search startup apps" ToolTip="Ctrl+F" IsHitTestVisible="False" FontSize="15" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource SoftTextBrush}" Margin="40,0,8,1" VerticalAlignment="Center"/>
+            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,22,0,0"/>
+            <Grid Grid.Column="1" Width="249" VerticalAlignment="Center">
+                <TextBox AutomationProperties.Name="Search startup apps" x:Name="Search" ui:SearchField.On="True" TextChanged="OnSearchChanged" Style="{StaticResource HeadSearch}"/>
+                <ui:SectionIcon Glyph="&#xE721;" Width="19" Height="19" Foreground="{DynamicResource IconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                <TextBlock x:Name="SearchHint" Text="Search startup apps" ToolTip="Ctrl+F" Style="{StaticResource HeadSearchHint}"/>
             </Grid>
         </Grid>
 
@@ -76,26 +86,25 @@
             <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
             <!-- the page's lists: a row of chips over the full-width content -->
-            <DockPanel Margin="0,0,23,12">
+            <DockPanel x:Name="RailRow" Margin="0,0,23,12">
                     <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
-                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:FillCategoryRow/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource CatChip}" GroupName="startrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
+                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource ListLink}" GroupName="startrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
             </DockPanel>
 
             <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,23,24">
+                <StackPanel Margin="0,0,23,24" ui:Pane.Joined="True">
                     <!-- the chosen list: what it is, and how much of it is done -->
                     <ContentControl Style="{StaticResource ListCard}">
                         <Grid>
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                             </Grid.ColumnDefinitions>
-                            <ui:SectionIcon x:Name="PaneGlyph" Width="32" Height="32" Margin="2,0,18,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                            <Border Style="{StaticResource ListCardTile}"><ui:SectionIcon x:Name="PaneGlyph" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock x:Name="PaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock x:Name="PaneDesc" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis"
@@ -111,21 +120,21 @@
                         </Grid>
                     </ContentControl>
                     <StackPanel>
-                    <ui:Shimmer Columns="1" RowHeight="50" Gap="6" x:Name="Loading" ToolTip="Finding startup programs…"/>
-                    <ui:EmptyNote x:Name="Empty" Glyph="&#xE7E8;" Visibility="Collapsed"/>
+                    <ui:Shimmer x:Name="Loading" ToolTip="Finding startup programs…"/>
+                    <ui:EmptyNote x:Name="Empty" Acted="OnEmptyAct" Glyph="&#xE7E8;" Visibility="Collapsed"/>
                     <Border>
                         <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource ListPanel}">
+                            <Style TargetType="Border" BasedOn="{StaticResource SectionPanel}">
                                 <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=Tiles}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
                             </Style>
                         </Border.Style>
                         <ItemsControl x:Name="Tiles">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="6"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </Border>
-                    <TextBlock FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,12,0,0" TextWrapping="Wrap"
+                    <TextBlock FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,0,0,0" TextWrapping="Wrap"
                                Text="Startup delay is what Windows itself measured and recorded on this PC. Programs Windows never flagged as slowing startup show no figure. Scheduled tasks that belong to Windows itself aren't listed."/>
                     </StackPanel>
                 </StackPanel>

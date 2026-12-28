@@ -76,9 +76,36 @@ public sealed class KeyboardView : GearDrawing
     /// <param name="Code">The key's scan code; 0x100 is added for the keys that send the extended mark.</param>
     sealed record KeyShape(int Code, double X, double Y, double W, double H, string Label);
 
-    static readonly List<KeyShape> Keys = Build();
-    static readonly HashSet<int> Known = Keys.Select(k => k.Code).ToHashSet();
-    const double Wide = 22.5, High = 6.4;
+    /// <summary>The sizes keyboards come in, by the names they are sold under.</summary>
+    public static readonly (string Name, string About)[] Sizes =
+    {
+        ("Full size", "With a number pad"), ("No number pad", "Also called tenkeyless or 80%"), ("75%", "The function keys and arrows, closely packed"),
+        ("65%", "No function keys, but with arrows"), ("60%", "Only the main keys"),
+    };
+    const int Fn = -1;                    // drawn, but no app can see it
+    const double Unit = 1180 / 22.5;      // a key's width at its largest, the same in every size
+
+    List<KeyShape> _keys = Build("");
+    HashSet<int> _known = Build("").Select(k => k.Code).ToHashSet();
+    double _wide = 22.5, _high = 6.4;
+    string _size = Sizes[0].Name;
+
+    /// <summary>Which keyboard is drawn. What was pressed so far stays.</summary>
+    public string KeySize
+    {
+        get => _size;
+        set
+        {
+            _size = Sizes.Any(s => s.Name == value) ? value : Sizes[0].Name;
+            _keys = Build(_size);
+            _known = _keys.Select(k => k.Code).ToHashSet();
+            _wide = _keys.Max(k => k.X + k.W); _high = _keys.Max(k => k.Y + k.H);
+            InvalidateMeasure(); InvalidateVisual();
+        }
+    }
+
+    /// <summary>For the checks: every key of a size with its place.</summary>
+    internal static List<(int Code, Rect At)> Places(string size) => Build(size).Select(k => (k.Code, new Rect(k.X, k.Y, k.W, k.H))).ToList();
 
     readonly HashSet<int> _held = new(), _seen = new();
     Dictionary<int, string>? _names;
@@ -86,10 +113,52 @@ public sealed class KeyboardView : GearDrawing
     public int Held => _held.Count;
     public int Seen => _seen.Count;
     public int Most { get; private set; }
+    readonly List<(int Code, string Name)> _others = new();
     /// <summary>Keys this drawing doesn't have, such as volume keys.</summary>
-    public List<string> Others { get; } = new();
+    public List<string> Others => _others.Select(o => o.Name).ToList();
 
-    static List<KeyShape> Build()
+    static List<KeyShape> Build(string size) => size switch
+    {
+        "No number pad" => Full().Where(k => k.X < 18.2).ToList(),
+        "75%" => Small(true, 16), "65%" => Small(false, 16), "60%" => Small(false, 15),
+        _ => Full(),
+    };
+
+    /// <summary>The main keys with, or without, a row of function keys above and a column of others on the right.</summary>
+    static List<KeyShape> Small(bool functions, double wide)
+    {
+        var keys = new List<KeyShape>();
+        var top = functions ? 1.0 : 0;
+        void Add(double x, double y, int code, string label, double w = 1) => keys.Add(new(code, x, y, w, 1, label));
+        // the four rows of letters and figures are the same on every keyboard
+        foreach (var k in Full().Where(k => k.X < 15 && k.Y is > 1 and < 5))
+            keys.Add(k with { Y = k.Y - 1.4 + top });
+        if (functions)
+        {
+            Add(0, 0, 0x01, "Esc");
+            for (var i = 0; i < 12; i++) Add(1 + i, 0, i < 10 ? 0x3B + i : 0x57 + i - 10, "F" + (i + 1));
+            Add(13, 0, 0x137, "Print"); Add(14, 0, 0x152, "Ins"); Add(15, 0, 0x153, "Del");
+            Add(15, 1, 0x147, "Home"); Add(15, 2, 0x149, "PgUp"); Add(15, 3, 0x151, "PgDn"); Add(15, 4, 0x14F, "End");
+        }
+        else
+        {
+            keys[keys.FindIndex(k => k.Code == 0x29)] = new(0x01, 0, 0, 1, 1, "Esc");   // Esc sits where the key under it would be
+            if (wide > 15) { Add(15, 0, 0x153, "Del"); Add(15, 1, 0x149, "PgUp"); Add(15, 2, 0x151, "PgDn"); Add(15, 3, 0x14F, "End"); }
+        }
+        var low = top + 4;
+        Add(0, low, 0x1D, "Ctrl", 1.25); Add(1.25, low, 0x15B, "Win", 1.25); Add(2.5, low, 0x38, "Alt", 1.25); Add(3.75, low, 0x39, "Space", 6.25);
+        if (wide > 15)
+        {
+            var shift = keys.FindIndex(k => k.Code == 0x36);
+            keys[shift] = keys[shift] with { W = 1.75 };   // the right Shift makes room for the arrows
+            Add(10, low, 0x138, "Alt"); Add(11, low, Fn, "Fn"); Add(12, low, 0x11D, "Ctrl");
+            Add(14, low - 1, 0x148, "Up"); Add(13, low, 0x14B, "Left"); Add(14, low, 0x150, "Down"); Add(15, low, 0x14D, "Right");
+        }
+        else { Add(10, low, 0x138, "Alt", 1.25); Add(11.25, low, Fn, "Fn", 1.25); Add(12.5, low, 0x15D, "Menu", 1.25); Add(13.75, low, 0x11D, "Ctrl", 1.25); }
+        return keys;
+    }
+
+    static List<KeyShape> Full()
     {
         var keys = new List<KeyShape>();
         void Row(double x, double y, params (int Code, double W, string Label)[] row) { foreach (var (c, w, l) in row) { if (c != 0) keys.Add(new(c, x, y, w, 1, l)); x += w; } }
@@ -122,12 +191,18 @@ public sealed class KeyboardView : GearDrawing
         return scan == 0 ? 0 : scan | (extended ? 0x100 : 0);
     }
 
+    /// <summary>A key any of the drawings has is never kept by name, only as a place that lit up.</summary>
+    static readonly HashSet<int> Everything = Full().Select(k => k.Code).ToHashSet();
+
+    /// <summary>Keys that worked but aren't on the size that is drawn: pressed with Fn, or it is the wrong size.</summary>
+    public int NotShown => _seen.Count(c => Everything.Contains(c) && !_known.Contains(c));
+
     public void Down(int code, string name)
     {
         if (code == 0) return;
         _held.Add(code); _seen.Add(code);
         Most = Math.Max(Most, _held.Count);
-        if (!Known.Contains(code) && !Others.Contains(name)) Others.Add(name);
+        if (!Everything.Contains(code) && _others.All(o => o.Code != code)) _others.Add((code, name));
         InvalidateVisual();
     }
 
@@ -143,7 +218,7 @@ public sealed class KeyboardView : GearDrawing
     public bool HasSeen(int code) => _seen.Contains(code);
 
     public void LetGo() { _held.Clear(); InvalidateVisual(); }
-    public void Clear() { _held.Clear(); _seen.Clear(); Others.Clear(); Most = 0; _names = null; InvalidateVisual(); }
+    public void Clear() { _held.Clear(); _seen.Clear(); _others.Clear(); Most = 0; _names = null; InvalidateVisual(); }
 
     /// <summary>The letter on a key in the layout in use.</summary>
     string NameOf(KeyShape k)
@@ -158,20 +233,22 @@ public sealed class KeyboardView : GearDrawing
     protected override Size MeasureOverride(Size room)
     {
         var w = double.IsInfinity(room.Width) ? 1000 : room.Width;
-        return new Size(w, Math.Min(w, 1180) / Wide * High);
+        return new Size(w, Math.Min(w / _wide, Unit) * _high);
     }
 
     protected override void OnRender(DrawingContext d)
     {
-        var u = Math.Min(ActualWidth, 1180) / Wide;
-        var left = (ActualWidth - u * Wide) / 2;
+        var u = Math.Min(ActualWidth / _wide, Unit);
+        var left = (ActualWidth - u * _wide) / 2;
         Brush rest = Ink("KeyFillBrush"), seen = Ink("AccentSoftBrush"), held = Ink("AccentBrush"), text = Ink("MutedBrush"), lit = Ink("TextBrush"), on = Ink("OnAccentBrush");
         Pen edge = new(Ink("KeyEdgeBrush"), 1), seenEdge = new(Ink("AccentPanelBorderBrush"), 1);
-        foreach (var k in Keys)
+        foreach (var k in _keys)
         {
+            if (k.Code == Fn) d.PushOpacity(0.45);
             var r = new Rect(left + k.X * u + 2, k.Y * u + 2, k.W * u - 4, k.H * u - 4);
             bool h = _held.Contains(k.Code), s = _seen.Contains(k.Code);
             d.DrawRoundedRectangle(h ? held : s ? seen : rest, h ? null : s ? seenEdge : edge, r, 5, 5);
+            if (k.Code == Fn) d.Pop();
             var name = NameOf(k);
             if (name.Length == 0) continue;
             var size = Math.Clamp(u * (name.Length > 1 ? 0.27 : 0.34), 8, 16);
@@ -197,25 +274,137 @@ public sealed class PadView : GearDrawing
     PadState? _state;
     readonly HashSet<int> _seen = new();
     PadKind _kind;
+    /// <summary>How far each stick has been pushed in every direction.</summary>
+    public StickReach Left { get; } = new();
+    public StickReach Right { get; } = new();
 
     public void Set(PadState? s)
     {
-        if (s != null && s.Kind != _kind) { _kind = s.Kind; _seen.Clear(); }
-        if (s != null) _seen.UnionWith(s.Buttons);
+        if (s != null && s.Kind != _kind) { _kind = s.Kind; Forget(); }
+        if (s != null) { _seen.UnionWith(s.Buttons); Left.Add(s.LX, s.LY); if (s.RightStick) Right.Add(s.RX, s.RY); }
         _state = s;
         InvalidateVisual();
     }
 
-    public void Clear() { _seen.Clear(); InvalidateVisual(); }
+    void Forget() { _seen.Clear(); Left.Clear(); Right.Clear(); }
+    public void Clear() { Forget(); InvalidateVisual(); }
 
     protected override void OnRender(DrawingContext d)
     {
         if (_state is not { } s || ActualWidth < 300) return;
+        if (s.Kind == PadKind.Other) { Plain(d, s); return; }
+
+        // the controller in the middle, and beside it how far each stick really is
+        var stick = Math.Min(ActualHeight * 0.56, ActualWidth * 0.17);
+        var scale = Math.Min((ActualHeight - 4) / PadHigh, (ActualWidth - 2 * (stick + 40)) / PadWide);
+        if (scale < 0.4) { Plain(d, s); return; }
+        var side = ((ActualWidth - PadWide * scale) / 2 - stick) / 2;   // halfway between the controller and the edge
+        var y = (ActualHeight - 48 - stick) / 2;
+        Stick(d, new Rect(side, y, stick, stick), s.LX, s.LY, "Left stick", Left);
+        if (s.RightStick) Stick(d, new Rect(ActualWidth - side - stick, y, stick, stick), s.RX, s.RY, "Right stick", Right);
+        d.PushTransform(new MatrixTransform(scale, 0, 0, scale, (ActualWidth - PadWide * scale) / 2, (ActualHeight - PadHigh * scale) / 2));
+        Controller(d, s);
+        d.Pop();
+    }
+
+    // ---- the controller, drawn on a grid of its own
+    const double PadWide = 400, PadHigh = 256;
+    static readonly Geometry Body = Shape("M118,52 C100,44 78,44 66,58 C40,88 14,170 14,208 C14,238 34,252 54,244 C78,234 92,206 112,194 C120,189 130,187 142,187 H258 C270,187 280,189 288,194 " +
+                                          "C308,206 322,234 346,244 C366,252 386,238 386,208 C386,170 360,88 334,58 C322,44 300,44 282,52 C268,58 132,58 118,52 Z");
+    static readonly Geometry Triangle = Shape("M0,-5.6 L5.8,4.4 H-5.8 Z"), Cross = Shape("M-4.6,-4.6 L4.6,4.6 M4.6,-4.6 L-4.6,4.6"), Square = Shape("M-4.8,-4.8 H4.8 V4.8 H-4.8 Z"), Circle = Shape("M5.4,0 A5.4,5.4 0 1 1 -5.4,0 A5.4,5.4 0 1 1 5.4,0 Z");
+    static Geometry Shape(string data) { var g = Geometry.Parse(data); g.Freeze(); return g; }
+
+    void Controller(DrawingContext d, PadState s)
+    {
+        var names = PadReader.ButtonsOf(s.Kind);
+        bool On(string name) => s.Buttons.Contains(Array.IndexOf(names, name));
+        // red while it is held; a soft red stays on what was pressed before, so nothing is tried twice
+        (Brush Fill, Pen? Edge, Brush Word) Look(string name) => On(name) ? (Ink("AccentBrush"), null, Ink("OnAccentBrush"))
+            : _seen.Contains(Array.IndexOf(names, name)) ? (Ink("AccentSoftBrush"), new Pen(Ink("AccentPanelBorderBrush"), 1.2), Ink("TextBrush"))
+            : (Ink("KeyFillBrush"), new Pen(Ink("KeyEdgeBrush"), 1.2), Ink("MutedBrush"));
+        void Pill(string name, Rect r, double round, string word = "", double size = 10.5)
+        {
+            var (fill, edge, ink) = Look(name);
+            d.DrawRoundedRectangle(fill, edge, r, round, round);
+            if (word.Length > 0) Middle(d, Text(word, size, ink, true), r);
+        }
+        void Round(string name, double x, double y, double r, string word = "", Geometry? sign = null)
+        {
+            var (fill, edge, ink) = Look(name);
+            d.DrawEllipse(fill, edge, new Point(x, y), r, r);
+            if (word.Length > 0) Middle(d, Text(word, 13, ink, true), new Rect(x - r, y - r, 2 * r, 2 * r));
+            if (sign == null) return;
+            d.PushTransform(new TranslateTransform(x, y));
+            d.DrawGeometry(null, new Pen(ink, 1.8) { LineJoin = PenLineJoin.Round, StartLineCap = PenLineCap.Round, EndLineCap = PenLineCap.Round }, sign);
+            d.Pop();
+        }
+        void Thumb(string press, double x, double y, double dx, double dy, bool known)
+        {
+            const double r = 27;
+            d.DrawEllipse(Ink("BarTrackBrush"), new Pen(Ink("KeyEdgeBrush"), 1.2), new Point(x, y), r, r);
+            var (fill, edge, _) = Look(press);
+            var moved = known && Math.Sqrt(dx * dx + dy * dy) > 0.12;
+            var at = known ? new Point(x + dx * 9, y - dy * 9) : new Point(x, y);
+            d.DrawEllipse(fill, moved ? new Pen(Ink("AccentBrush"), 2.4) : edge ?? new Pen(Ink("AccentBrush"), 1.2), at, 18, 18);
+            d.DrawEllipse(null, new Pen(Ink("QuietEdgeBrush"), 1), at, 11, 11);
+        }
+        void Arrows(double x, double y)
+        {
+            const double w = 15, len = 14;
+            d.DrawRectangle(Ink("KeyFillBrush"), null, new Rect(x - w / 2, y - w / 2, w, w));
+            Pill("Up", new Rect(x - w / 2, y - w / 2 - len, w, len), 3);
+            Pill("Down", new Rect(x - w / 2, y + w / 2, w, len), 3);
+            Pill("Left", new Rect(x - w / 2 - len, y - w / 2, len, w), 3);
+            Pill("Right", new Rect(x + w / 2, y - w / 2, len, w), 3);
+        }
+
+        var sony = s.Kind == PadKind.PlayStation;
+        // triggers behind the body, filled as far as they are pulled
+        foreach (var (left, name, how) in new[] { (true, sony ? "L2" : "LT", s.LT), (false, sony ? "R2" : "RT", s.RT) })
+        {
+            var r = new Rect(left ? 84 : 254, 2, 62, 27);
+            if (!s.Triggers) { Pill(name, r, 8, name); continue; }
+            d.DrawRoundedRectangle(Ink("KeyFillBrush"), new Pen(Ink("KeyEdgeBrush"), 1.2), r, 8, 8);
+            if (how > 0.01)
+            {
+                d.PushClip(new RectangleGeometry(r, 8, 8));
+                d.DrawRectangle(Ink("AccentBrush"), null, new Rect(r.X, r.Bottom - r.Height * how, r.Width, r.Height * how));
+                d.Pop();
+            }
+            Middle(d, Text(name, 11.5, Ink(how > 0.6 ? "OnAccentBrush" : "TextBrush"), true), r);
+            var t = Text($"{how * 100:0}%", 12.5, Ink(how > 0.01 ? "TextBrush" : "MutedBrush"), true);
+            d.DrawText(t, new Point(left ? r.X - 8 - t.Width : r.Right + 8, r.Y + (r.Height - t.Height) / 2));
+        }
+        Pill(sony ? "L1" : "LB", new Rect(72, 32, 82, 17), 7, sony ? "L1" : "LB");
+        Pill(sony ? "R1" : "RB", new Rect(246, 32, 82, 17), 7, sony ? "R1" : "RB");
+        d.DrawGeometry(Ink("CardBrush"), new Pen(Ink("KeyEdgeBrush"), 1.8) { LineJoin = PenLineJoin.Round }, Body);
+
+        if (sony)
+        {
+            Arrows(96, 104);
+            Round("Triangle", 304, 78, 13, sign: Triangle); Round("Cross", 304, 130, 13, sign: Cross); Round("Square", 278, 104, 13, sign: Square); Round("Circle", 330, 104, 13, sign: Circle);
+            Pill("Touchpad", new Rect(156, 64, 88, 44), 7);
+            Pill("Share", new Rect(138, 66, 9, 18), 4); Pill("Options", new Rect(253, 66, 9, 18), 4);
+            Round("PS", 200, 146, 8);
+            Thumb("L3", 146, 152, s.LX, s.LY, true); Thumb("R3", 254, 152, s.RX, s.RY, s.RightStick);
+        }
+        else
+        {
+            Thumb("Left stick", 102, 102, s.LX, s.LY, true); Thumb("Right stick", 250, 152, s.RX, s.RY, s.RightStick);
+            Arrows(150, 150);
+            Round("Y", 298, 76, 13, "Y"); Round("A", 298, 128, 13, "A"); Round("X", 272, 102, 13, "X"); Round("B", 324, 102, 13, "B");
+            Round("View", 176, 100, 8); Round("Menu", 224, 100, 8);
+        }
+    }
+
+    /// <summary>A controller that only numbers its buttons: where they sit isn't known, so they are listed instead of drawn.</summary>
+    void Plain(DrawingContext d, PadState s)
+    {
         var size = Math.Min(ActualHeight - 30, ActualWidth * 0.24);
         var y = (ActualHeight - 30 - size) / 2;
         var pad = 16.0;
-        Stick(d, new Rect(pad, y, size, size), s.LX, s.LY, "Left stick");
-        if (s.RightStick) Stick(d, new Rect(ActualWidth - pad - size, y, size, size), s.RX, s.RY, "Right stick");
+        Stick(d, new Rect(pad, y, size, size), s.LX, s.LY, "Left stick", Left);
+        if (s.RightStick) Stick(d, new Rect(ActualWidth - pad - size, y, size, size), s.RX, s.RY, "Right stick", Right);
         var room = new Rect(pad + size + 30, 0, ActualWidth - 2 * (pad + size + 30), ActualHeight);
         if (s.Triggers)
         {
@@ -226,7 +415,7 @@ public sealed class PadView : GearDrawing
         Buttons(d, s, new Rect(room.X, s.Triggers ? 52 : 8, room.Width, ActualHeight - (s.Triggers ? 60 : 16)));
     }
 
-    void Stick(DrawingContext d, Rect r, double x, double y, string name)
+    void Stick(DrawingContext d, Rect r, double x, double y, string name, StickReach reach)
     {
         var c = new Point(r.X + r.Width / 2, r.Y + r.Height / 2);
         var radius = r.Width / 2 - 2;
@@ -235,11 +424,31 @@ public sealed class PadView : GearDrawing
         d.DrawLine(rule, new Point(c.X - radius, c.Y), new Point(c.X + radius, c.Y));
         d.DrawLine(rule, new Point(c.X, c.Y - radius), new Point(c.X, c.Y + radius));
         d.DrawEllipse(null, rule, c, radius / 2, radius / 2);
+        // where it has been: a full circle when nothing is worn
+        if (reach.Any)
+        {
+            var part = 2 * Math.PI / StickReach.Parts;
+            Point Edge(double angle, double far) => new(c.X + Math.Cos(angle) * far * (radius - 1), c.Y - Math.Sin(angle) * far * (radius - 1));
+            var trace = new StreamGeometry();
+            using (var g = trace.Open())
+                for (var i = 0; i < StickReach.Parts; i++)
+                {
+                    if (reach[i] <= 0) continue;
+                    var far = reach[i];
+                    g.BeginFigure(c, true, true);
+                    g.LineTo(Edge((i - 0.5) * part, far), false, false);
+                    g.ArcTo(Edge((i + 0.5) * part, far), new Size(far * (radius - 1), far * (radius - 1)), 0, false, SweepDirection.Counterclockwise, false, false);
+                }
+            trace.Freeze();
+            d.DrawGeometry(Ink("AccentSoftBrush"), null, trace);
+        }
         var at = new Point(c.X + x * (radius - 9), c.Y - y * (radius - 9));
         d.DrawLine(new Pen(Ink("AccentBrush"), 2), c, at);
         d.DrawEllipse(Ink("AccentBrush"), null, at, 9, 9);
         var t = Text($"{name}  {Math.Min(1, Math.Sqrt(x * x + y * y)) * 100:0}%", 14, Ink("MutedBrush"), true);
         d.DrawText(t, new Point(c.X - t.Width / 2, r.Bottom + 8));
+        var how = Text(reach.Say(), 13.5, Ink(reach.Any ? "TextBrush" : "FaintBrush"));
+        d.DrawText(how, new Point(c.X - how.Width / 2, r.Bottom + 28));
     }
 
     void Trigger(DrawingContext d, Rect r, double v, string name)
@@ -256,15 +465,16 @@ public sealed class PadView : GearDrawing
     void Buttons(DrawingContext d, PadState s, Rect r)
     {
         var names = PadReader.ButtonsOf(s.Kind);
-        // as many to a row as fill every row, if the names still fit
-        var columns = new[] { 5, 6, 7, 8 }.FirstOrDefault(c => names.Length % c == 0 && (r.Width - 8 * (c - 1)) / c >= 78);
-        if (columns == 0) columns = r.Width > 620 ? 5 : 4;
+        // rows as even as can be, each as wide as the others: no row ends in a gap
+        var columns = r.Width > 620 ? 7 : 5;
         var rows = (names.Length + columns - 1) / columns;
-        double gap = 8, w = (r.Width - gap * (columns - 1)) / columns, h = Math.Min(rows < 3 ? 56 : 44, (r.Height - gap * (rows - 1)) / rows);
-        if (w < 20 || h < 10) return;
-        for (var i = 0; i < names.Length; i++)
+        double gap = 8, h = Math.Min(rows < 3 ? 56 : 44, (r.Height - gap * (rows - 1)) / rows);
+        for (int row = 0, i = 0; row < rows; row++)
+        for (int across = (names.Length - i + rows - row - 1) / (rows - row), at = 0; at < across; at++, i++)
         {
-            var k = new Rect(r.X + i % columns * (w + gap), r.Y + i / columns * (h + gap), w, h);
+            var w = (r.Width - gap * (across - 1)) / across;
+            if (w < 20 || h < 10) return;
+            var k = new Rect(r.X + at * (w + gap), r.Y + row * (h + gap), w, h);
             bool on = s.Buttons.Contains(i), seen = _seen.Contains(i);
             d.DrawRoundedRectangle(Ink(on ? "AccentBrush" : seen ? "AccentSoftBrush" : "KeyFillBrush"), on ? null : new Pen(Ink(seen ? "AccentPanelBorderBrush" : "KeyEdgeBrush"), 1), k, 7, 7);
             Middle(d, Text(names[i], Math.Clamp(h * 0.42, 9, 14.5), Ink(on ? "OnAccentBrush" : seen ? "TextBrush" : "MutedBrush"), true, k.Width - 6), k);

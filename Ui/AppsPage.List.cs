@@ -103,6 +103,6 @@ public partial class AppsPage
     {
         _listing = on;
         SaveListBtn.IsEnabled = LoadListBtn.IsEnabled = !on;
-        if (said != null) PaneDesc.Text = said;
+        if (said != null) PaneDesc.Text = Words.Line(said);
     }
 }

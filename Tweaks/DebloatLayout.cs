@@ -91,6 +91,22 @@ public static partial class Catalog
     /// <summary>The list a Debloat setting is under: "Safe" or "Advanced", or "Tool" for the box beside them.</summary>
     public static string DebloatList(string id) => id == DebloatTool ? "Tool" : IsAdvanced.Contains(id) ? "Advanced" : "Safe";
 
+    /// <summary>The headings in the two lists, each with the first setting under it.</summary>
+    static readonly (string From, string Heading)[] DebloatHeadings =
+    {
+        ("extra.restore-point", "Start here"), ("extra.telemetry", "Tracking, ads & suggestions"), ("ai.copilot", "Windows AI"), ("debloat.no-bing-copilot-windows-search", "Search, Start & taskbar"),
+        ("custom.file-ext", "File Explorer"), ("browsers.edge-debloat", "Browsers"), ("extra.services", "Speed, network & updates"), ("extra.delete-temp", "One-time clean-ups"),
+        ("essential.hibernation", "How Windows works"), ("gaming.ultimate-power", "Gaming"), ("debloat.onedrive", "Removes apps"), ("extra.location", "Turns features off"),
+        ("clean.razer-block", "Other makers' software"), ("advanced.teredo", "Network"), ("extra.no-warnings-unsigned-remote-desktop-files", "For a few people"),
+    };
+
+    /// <summary>The heading a setting is under in its list.</summary>
+    public static string DebloatHeading(string id)
+    {
+        var at = DebloatRank(id);
+        return at == int.MaxValue ? "More" : DebloatHeadings.Last(h => DebloatPlace[h.From] <= at).Heading;
+    }
+
     /// <summary>Its place in that list; one that has none yet goes to the end.</summary>
     public static int DebloatRank(string id) => DebloatPlace.GetValueOrDefault(id, int.MaxValue);
 

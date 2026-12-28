@@ -46,6 +46,7 @@ static class Program
         if (args.Contains("--tools-here")) return ToolChecks.Real(args);   // the new tools on this PC; only reads
         if (Array.IndexOf(args, "--sign-out") is >= 0 and var so) return DeepChecks.SignOut(args[so + 1]);   // Sandbox only
         if (args.Contains("--deep-window")) return DeepChecks.Window();   // things going wrong in the real window; nothing is run or changed
+        if (args.Contains("--scroll")) return ScrollChecks.Run();   // the wheel over every page, timed
         if (args.Contains("--places")) return Places.Run();   // opens everything the search can find
         if (args.Contains("--speed")) return Speed.Run();   // how long each page takes to open
         Console.OutputEncoding = Encoding.UTF8;
@@ -85,6 +86,7 @@ static class Program
                 Section("Boot settings in any language, and System info", () => ToolChecks.BootAndSystem(Check));
                 Section("Too hot warning", () => ToolChecks.Heat(Check));
                 Section("Lists of apps", () => ToolChecks.Apps(Check));
+                Section("Labels, counts and bars", () => ToolChecks.Details(Check));
                 Section("Battery health", () => ToolChecks.Battery(Check));
                 Section("Graphics card per game", () => ToolChecks.Games(Check));
             }
@@ -114,6 +116,11 @@ static class Program
                 Section("Debloat: Safe and Advanced", () => GearChecks.Debloat(Check, all));
                 Section("FPS check", () => GearChecks.Fps(Check));
                 Section("Test my gear", () => GearChecks.Gear(Check));
+                Section("Short lines, warnings and headings", () => LookChecks.Words(Check, all));
+                Section("Labels, icons, advice and app updates", () => LookChecks.Rows(Check, all));
+                Section("Sticks, backups, points, screens and recent things", () => LookChecks.Latest(Check, all));
+                Section("Scrolling and the window's place", () => ScrollChecks.Sums(Check));
+                Section("Backgrounds and the PC card", () => LookChecks.GroundsAndCard(Check));
             }
             if (args.Contains("--new"))   // only the newest features
             {
@@ -819,6 +826,9 @@ static class Program
         // stopped half way (power cut): the next start can see and repair it
         Check(e.State.Get(TweakEngine.PendingKey) == null, "a finished apply is still marked as running");
 
+        string L(int n) => TrapShack.Ui.Words.Names(Enumerable.Range(0, n).Select(i => ((char)(65 + i)).ToString()));
+        Check(L(0) == "" && L(1) == "A" && L(2) == "A and B" && L(3) == "A, B and C" && L(7) == "A, B, C and 4 more", "names in a message aren't listed properly: " + L(2) + " | " + L(3) + " | " + L(7));
+        Check(TweakEngine.StatusText(true, false, false, true, true).Contains("TrapShack update") && TweakEngine.StatusText(true, false, true, true, true).Contains("Status: on"), "a setting with a new value blames Windows for being off");
         foreach (var text in new[] { TweakEngine.StatusText(true, false, false, false), TweakEngine.StatusText(true, false, true, true), TweakEngine.StatusText(true, false, true, false), TweakEngine.StatusText(false, false, false, false), TweakEngine.StatusText(true, true, false, false), TweakEngine.StatusText(true, false, false, true) })
             Check(text.StartsWith("Status:"), "a status message is missing");
     }

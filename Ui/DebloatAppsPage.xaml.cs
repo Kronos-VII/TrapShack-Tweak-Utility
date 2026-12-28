@@ -112,6 +112,10 @@ public partial class DebloatAppsPage : UserControl
 
     void OnChanged(WinAppVM vm) { if (!_building) UpdateStats(); }
 
+    List<object> _rows = new();   // what is on show, headings included
+
+    void OnEmptyAct(object sender, RoutedEventArgs e) => Search.Text = "";
+
     void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -178,6 +182,20 @@ public partial class DebloatAppsPage : UserControl
     /// <summary>How many removable Windows apps are still installed, for the page's tab.</summary>
     public event Action<int>? Counted;
 
+    int _shown;
+    const string SafeGroup = "Safe to remove", LookGroup = "Look before you remove", CoreGroup = "Everyday apps most people keep", LockedGroup = "Required by Windows";
+
+    static string GroupOf(WinAppDef d) => d.Tier == RemoveTier.Protected ? LockedGroup : d.Tier == RemoveTier.Core ? CoreGroup : WinAppCatalog.IsSafePick(d) ? SafeGroup : LookGroup;
+
+    /// <summary>The apps under a heading for how safe removing them is. A label that only repeats its heading goes; the ones that say something of their own stay.</summary>
+    internal static List<object> InGroups(List<WinAppVM> apps, bool group)
+    {
+        var groups = new[] { SafeGroup, LookGroup, CoreGroup, LockedGroup }.Select(g => (Name: g, Apps: apps.Where(a => GroupOf(a.Def) == g).ToList())).Where(g => g.Apps.Count > 0).ToList();
+        if (groups.Count < 2) group = false;
+        foreach (var a in apps) a.Grouped = group && GroupOf(a.Def) is CoreGroup or LockedGroup;
+        return group ? groups.SelectMany(g => g.Apps.Prepend<object>(new RowHead(g.Name, g.Apps.Count.ToString()))).ToList() : apps.ToList<object>();
+    }
+
     void Refresh()
     {
         var q = Search.Text.Trim();
@@ -196,14 +214,17 @@ public partial class DebloatAppsPage : UserControl
         FoundPart.Visibility = removed ? Visibility.Collapsed : Visibility.Visible;
         var tiles = removed ? _gone.OrderByDescending(a => a.CanGetBack).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList() : live.Where(a => a.Matches(q) && (q.Length > 0 || _kind == "All apps" || KindOf(a.Def) == _kind))
             .OrderBy(a => a.Def.Tier == RemoveTier.Protected ? 1 : 0).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        if (Tiles.ItemsSource is not List<WinAppVM> shown || !shown.SequenceEqual(tiles)) Tiles.ItemsSource = tiles;   // the same apps keep their rows
+        var rows = InGroups(tiles, q.Length == 0 && !removed);
+        if (!_rows.SequenceEqual(rows)) { _rows = rows; Pane.Show(Tiles, ListPart, PanelGroup.Of(rows)); }   // the same apps keep their rows
+        _shown = tiles.Count;
         var kind = Kinds.First(k => k.Key == _kind);
         PaneGlyph.Glyph = q.Length > 0 ? "\uE721" : kind.Glyph;
         PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : kind.Key;
-        PaneDesc.Text = q.Length > 0 ? $"{tiles.Count} app{(tiles.Count == 1 ? "" : "s")} found" : kind.Desc;
+        PaneDesc.Text = Words.Line(q.Length > 0 ? $"{tiles.Count} app{(tiles.Count == 1 ? "" : "s")} found" : kind.Desc);
         if (_loaded) Chapter.Total(ChapterBig, tiles.Count, "app", "apps"); else Chapter.Hide(ChapterBig);
         Empty.Visibility = tiles.Count == 0 && _loaded ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = q.Length > 0 ? "Nothing matches that." : removed ? "No app on this list was removed from this PC." : "None of the apps on this list are installed on this PC. Nothing to remove.";
+        Empty.Action = q.Length > 0 ? "Clear search" : "";
         UpdateStats();
     }
 
@@ -214,7 +235,7 @@ public partial class DebloatAppsPage : UserControl
         var live = _all.Where(a => !a.Removed).ToList();
         StatFound.Text = _loaded ? Words.Count(live.Count, "app") : "Checking…";
         // the count at the end of the card already says it while every app is on show
-        StatFound.Visibility = FoundLabel.Visibility = _loaded && (Tiles.ItemsSource as List<WinAppVM>)?.Count == live.Count ? Visibility.Collapsed : Visibility.Visible;
+        StatFound.Visibility = FoundLabel.Visibility = _loaded && _shown == live.Count ? Visibility.Collapsed : Visibility.Visible;
         var p = Picked;
         PickBar.Visibility = p.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         PickText.Text = $"{p.Count} app{(p.Count == 1 ? "" : "s")} ticked";
@@ -290,6 +311,7 @@ public partial class DebloatAppsPage : UserControl
 
         int ok = 0, bad = 0, left = 0;
         string? why = null;
+        var kept = new List<string>();
         try
         {
             for (var i = 0; i < queue.Count; i++)
@@ -308,19 +330,19 @@ public partial class DebloatAppsPage : UserControl
                 });
                 a.Busy = false;
                 if (removed) { ok++; a.Removed = true; dock.EndStep(i); }
-                else { bad++; dock.EndStep(i); }
+                else { bad++; kept.Add(a.Name); dock.EndStep(i); }
             }
         }
         finally { foreach (var a in queue) a.Busy = false; _working = false; _host.Busy = false; }
 
         var off = queue.Where(a => a.Removed).Select(a => a.Name).ToList();
         if (off.Count > 0) Journal.Add(Journal.Change, off.Count == 1 ? off[0] + " removed" : $"{off.Count} Windows apps removed", off.Count == 1 ? null : string.Join(", ", off));
-        var note = (queue.Count == 1 && ok == 1 ? $"{off[0]} is removed." : $"{ok} of {Words.Count(queue.Count, "app")} removed.") + (bad > 0 ? $" {bad} couldn't be removed. {why ?? "Windows still lists " + (bad == 1 ? "it." : "them.")}" : "") +
+        var note = (queue.Count == 1 && ok == 1 ? $"{off[0]} is removed." : $"{ok} of {Words.Count(queue.Count, "app")} removed.") + (bad > 0 ? $" Still installed: {Words.Names(kept, 5)}. {why ?? "Windows still lists " + (bad == 1 ? "it." : "them.")}" : "") +
                    (left > 0 ? $" {left} not started, and still ticked." : "");
         if (ok > 0) { _gone = await Task.Run(ReadGone); _ = LoadLogosAsync(_gone); }
-        dock.Finish(left > 0 ? "Stopped" : bad == 0 ? "Removed" : ok > 0 ? "Some were removed" : "Couldn't remove " + (bad == 1 ? "it" : "them"), note, ok, bad, bad == 0 && left == 0);
+        dock.Finish(left > 0 ? "Stopped" : bad == 0 ? "Removed" : ok > 0 ? $"{ok} of {queue.Count} apps removed" : queue.Count == 1 ? "Couldn't remove " + queue[0].Name : "None of the apps could be removed", note, ok, bad, bad == 0 && left == 0);
         Refresh();
-        if (ok > 0) _host.SuggestRestart("Restart recommended after removing Windows apps, so everything is cleaned up.");
+        if (ok > 0) _host.SuggestRestart("Restart to finish removing " + Words.Names(off) + ".");
     }
 
 }

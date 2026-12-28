@@ -255,8 +255,8 @@ public partial class App : Application
         if (_telling) return;   // the same fault again, from a timer say: one message is enough
         _telling = true;
         MessageBox.Show(
-            "Something unexpected happened.\n\n" + e.Exception.Message +
-            "\n\nDetails were saved to:\n" + Log.FilePath,
+            "TrapShack ran into an error it didn't expect. You can keep using it. If something looks wrong, close it and open it again.\n\nThe error was: " + e.Exception.Message +
+            "\n\nIt is saved in the log:\n" + Log.FilePath,
             "TrapShack", MessageBoxButton.OK, MessageBoxImage.Warning);
         _telling = false;
     }

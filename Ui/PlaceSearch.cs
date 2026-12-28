@@ -16,6 +16,10 @@ public static class PlaceSearch
     public const string Pages = "Pages", Tools = "Repair tools", Troubles = "Something stopped working?", WindowsTools = "Windows tools",
                         Apps = "Apps you can install", WinApps = "Windows apps you can remove";
 
+    /// <summary>The parts the results can be narrowed down to.</summary>
+    public const string Settings = "Settings", ToolsPart = "Tools", AppsPart = "Apps";
+    public static string Part(string kind) => kind switch { Pages => Pages, Apps or WinApps => AppsPart, _ => ToolsPart };
+
     const int PerKind = 12;   // enough to find it, without pushing the settings off the page
 
     static readonly Place[] Fixed =
@@ -42,7 +46,7 @@ public static class PlaceSearch
         P("Test my gear", "Mouse, keyboard, controller, screen and headset", "\uE962", "gear", "polling rate stick drift dead pixels microphone tester"),
         P("Temperatures", "Processor, graphics card and drives", "\uE9CA", "temps", "temps heat hot cpu gpu ssd cooling monitor load"),
         P("System info", "This PC's hardware and Windows", "\uE950", "system", "specs hardware model serial"),
-        P("Accent colour and light theme", "In Settings, Appearance", "\uE790", "settings:Appearance", "color dark mode look theme"),
+        P("Accent colour, background and light theme", "In Settings, Appearance", "\uE790", "settings:Appearance", "color dark mode look theme black oled charcoal"),
         P("Profiles", "Save your settings, or load someone else's", "\uE8F1", "settings:Profiles", "export import share backup file"),
         P("Restore point question", "In Settings, Safety", "\uEA18", "settings:Safety", "ask"),
         P("Too hot warning", "In Settings, Safety", "\uE9CA", "settings:heat", "temperature overheating notification alert hot"),

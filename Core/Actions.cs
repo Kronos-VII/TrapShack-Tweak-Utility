@@ -152,11 +152,10 @@ public sealed class RegistryAction : TweakAction
 
     static string Display(object v) => v is byte[] b ? BitConverter.ToString(b).Replace('-', ' ') : v.ToString() ?? "";
 
-    public override bool IsApplied()
-    {
-        var current = RegUtil.Read(_hive, _path, _name);
-        return _matcher != null ? _matcher(current) : Same(current, _value());
-    }
+    public override bool IsApplied() => IsOnWith(RegUtil.Read(_hive, _path, _name));
+
+    /// <summary>Would this count as on if the registry value were this? Null: the value isn't there.</summary>
+    public bool IsOnWith(object? value) => _matcher != null ? _matcher(value) : Same(value, _value());
 
     static bool Same(object? a, object b)
     {
@@ -306,6 +305,9 @@ public sealed class RegistryBitAction : TweakAction
 
     public override bool IsApplied() => Bit() == _set;
 
+    /// <summary>The same for a value that was saved earlier.</summary>
+    public bool IsOnWith(object? value) => value is byte[] b && b.Length > _index && (b[_index] & _mask) != 0 == _set;
+
     public override string? Capture() => Bit() switch { true => "1", false => "0", _ => null };
 
     void Write(bool on)
@@ -354,6 +356,7 @@ public sealed class RegistryKeyAction : TweakAction
 
     public override string Describe() => $"{HiveName}\\{_path}  →  key {(_present ? "added" : "removed")}";
 
+    public bool Present => _present;
     public override bool IsApplied() => RegUtil.KeyExists(_hive, _path) == _present;
 
     /// <summary>"absent", or "present" followed by the key's own values, so switching off puts back exactly that.</summary>
@@ -453,23 +456,28 @@ public sealed class ServiceAction : TweakAction
     string? CurrentMode()
     {
         var start = RegUtil.ReadInt(RegistryHive.LocalMachine, KeyPath, "Start");
-        if (start == null) return null;
-        var delayed = RegUtil.ReadInt(RegistryHive.LocalMachine, KeyPath, "DelayedAutostart") == 1;
-        return start switch
-        {
-            0 => "boot",
-            1 => "system",
-            2 => delayed ? "delayed-auto" : "auto",
-            3 => "demand",
-            _ => "disabled",
-        };
+        return start == null ? null : Mode(start.Value, RegUtil.ReadInt(RegistryHive.LocalMachine, KeyPath, "DelayedAutostart") == 1);
     }
+
+    static string Mode(int start, bool delayed) => start switch
+    {
+        0 => "boot",
+        1 => "system",
+        2 => delayed ? "delayed-auto" : "auto",
+        3 => "demand",
+        _ => "disabled",
+    };
+
+    bool IsOnWith(string mode) => mode == _target || _disabledCounts && mode == Disabled;
+
+    /// <summary>Would this count as on with the startup type a registry backup holds?</summary>
+    public bool IsOnWith(int start, bool delayed) => IsOnWith(Mode(start, delayed));
 
     static string? StartWord(string number) => number switch { "0" => "boot", "1" => "system", "2" => "auto", "3" => "demand", "4" => "disabled", _ => null };
 
     bool IsRunning() => Shell.Run("sc.exe", $"query {_name}", 15_000).Output.Contains("RUNNING", StringComparison.OrdinalIgnoreCase);
 
-    public override bool IsApplied() => CurrentMode() is { } mode && (mode == _target || (_disabledCounts && mode == Disabled));
+    public override bool IsApplied() => CurrentMode() is { } mode && IsOnWith(mode);
 
     public override string? Capture() => $"{CurrentMode()}|{(IsRunning() ? 1 : 0)}";
 
@@ -483,7 +491,7 @@ public sealed class ServiceAction : TweakAction
     public override void Apply()
     {
         var r = Shell.Run("sc.exe", $"config {_name} start= {_target}", 30_000);
-        if (!r.Ok) throw new InvalidOperationException($"Could not change service {_name}: {(r.Output + r.Error).Trim()}");
+        if (!r.Ok) throw new InvalidOperationException($"Windows didn't allow the change to its service {_name}: {(r.Output + r.Error).Trim()}");
         if (_target == Disabled) Shell.Run("sc.exe", $"stop {_name}", 30_000);
     }
 
@@ -505,7 +513,7 @@ public sealed class ServiceAction : TweakAction
         }
 
         var r = Shell.Run("sc.exe", $"config {_name} start= {mode}", 30_000);
-        if (!r.Ok) throw new InvalidOperationException($"Could not restore service {_name}: {(r.Output + r.Error).Trim()}");
+        if (!r.Ok) throw new InvalidOperationException($"Windows didn't allow its service {_name} to be put back: {(r.Output + r.Error).Trim()}");
         if (wasRunning) Shell.Run("sc.exe", $"start {_name}", 30_000);
     }
 }
@@ -539,7 +547,7 @@ public sealed class ScheduledTaskAction : TweakAction
     public override void Apply()
     {
         var r = Shell.Run("schtasks.exe", $"/Change /TN \"{_fullPath}\" /DISABLE", 30_000);
-        if (!r.Ok) throw new InvalidOperationException($"Could not disable task {_fullPath}: {(r.Output + r.Error).Trim()}");
+        if (!r.Ok) throw new InvalidOperationException($"Windows didn't allow its scheduled task {_fullPath} to be turned off: {(r.Output + r.Error).Trim()}");
         Caches.SetTaskState(_fullPath, "Disabled");
     }
 
@@ -548,7 +556,7 @@ public sealed class ScheduledTaskAction : TweakAction
         // Only re-enable tasks that were enabled before we touched them.
         if (string.Equals(saved, "Disabled", StringComparison.OrdinalIgnoreCase) || (saved == null && _shippedOff)) return;
         var r = Shell.Run("schtasks.exe", $"/Change /TN \"{_fullPath}\" /ENABLE", 30_000);
-        if (!r.Ok) throw new InvalidOperationException($"Could not re-enable task {_fullPath}: {(r.Output + r.Error).Trim()}");
+        if (!r.Ok) throw new InvalidOperationException($"Windows didn't allow its scheduled task {_fullPath} to be turned on again: {(r.Output + r.Error).Trim()}");
         Caches.SetTaskState(_fullPath, saved ?? "Ready");
     }
 }

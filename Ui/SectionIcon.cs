@@ -101,6 +101,9 @@ public sealed class SectionIcon : FrameworkElement
         return s;
     }
 
+    /// <summary>True for an icon that is drawn here, so no font is needed for it.</summary>
+    internal static bool Draws(string glyph) => Outlined.TryGetValue(glyph, out var s) && (glyph.Length > 1 || s.Line != null) || Filled.ContainsKey(glyph);
+
     static readonly Dictionary<string, Shape> Outlined = new(StringComparer.Ordinal);
     static readonly Dictionary<string, Shape> Filled = new(StringComparer.Ordinal);
 

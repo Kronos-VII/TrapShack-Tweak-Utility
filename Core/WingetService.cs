@@ -22,14 +22,18 @@ public static class WingetService
     const int NoUpdate = -1978335189;           // 0x8A15002B
 
     static string? _exe;
+    static long _lookedAt;
 
     /// <summary>Full path of winget.exe, or null when this PC does not have it.</summary>
     public static string? Exe
     {
         get
         {
-            if (_exe != null) return _exe.Length == 0 ? null : _exe;
+            // App Installer can arrive, or move with an update, while TrapShack is open
+            if (_exe is { Length: > 0 } && File.Exists(_exe)) return _exe;
+            if (_exe is { Length: 0 } && Environment.TickCount64 - _lookedAt < 10_000) return null;
             _exe = Find() ?? "";
+            _lookedAt = Environment.TickCount64;
             return _exe.Length == 0 ? null : _exe;
         }
     }
@@ -294,7 +298,7 @@ public static class WingetService
         0x8A150014 => NotListed,
         0x8A150008 or 0x80072EE7 or 0x80072EFD or 0x80072EE2 => "It couldn't be downloaded. Check the internet connection, then try again.",
         0x8A150010 or 0x8A150113 => "Its maker has no version for this PC.",
-        0x8A150104 or 0x8A150110 => "Something it needs didn't install. Try again.",
+        0x8A150104 or 0x8A150110 => "Another program it needs couldn't be installed. Try again.",
         0x8A150106 => "There isn't enough free memory. Close some programs, then try again.",
         0x8A15010D or 0x8A15010E => "Another version of it is already on this PC.",
         0x8A150056 => "Its setup refuses administrator rights, and it couldn't be started without them. Get it from its own website.",

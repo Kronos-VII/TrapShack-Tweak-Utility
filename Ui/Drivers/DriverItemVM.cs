@@ -41,6 +41,8 @@ public sealed class OfferVM : Notify
         ? (Offer.CurrentDate is { } cd ? $"{cd:MMM yyyy}  →  {nd:MMM yyyy}" : $"Released {nd:MMM yyyy}")
         : "";
     public string Badge => Offer.VerifiedBy;
+    /// <summary>Every driver here is checked and nearly all by Microsoft, which the page says once. Only the exceptions carry a label.</summary>
+    public bool HasBadge => Badge.Length > 0 && Badge != "Microsoft verified";
 
     public bool HasInfo => Offer.Description.Length > 0 || Offer.InfoUrl.Length > 0;
     public bool HasInfoUrl => Offer.InfoUrl.Length > 0;
@@ -120,7 +122,17 @@ public sealed class DeviceVM
     public string Sub => string.Join(", ", new[] { DriverScanner.Category(Device.Class), Device.DriverProvider }.Where(s => s.Length > 0));
     public string Version => Device.DriverVersion;
     public string Icon => Glyphs.ForCategory(DriverScanner.Category(Device.Class));
-    public string Date => Device.DriverDate is { } d ? d.ToString("MMM yyyy") : "";
+    public string Date => AgeOf(Device, DateTime.Today);
+
+    /// <summary>"Mar 2026, 9 months old". Windows' own drivers all carry a made-up date from 2006 and come with Windows updates, so they get no age.</summary>
+    public static string AgeOf(DeviceInfo device, DateTime today)
+    {
+        if (device.DriverProvider.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase)) return "Comes with Windows";
+        if (device.DriverDate is not { } d) return "";
+        if (d.Year < 2010 || d.Date > today) return d.Year < 2010 ? "" : d.ToString("MMM yyyy");   // some makers write an old date on purpose, so Windows never prefers theirs
+        var months = (today.Year - d.Year) * 12 + today.Month - d.Month;
+        return $"{d:MMM yyyy}, " + (months < 1 ? "new" : months < 24 ? Words.Count(months, "month") + " old" : Words.Count(months / 12, "year") + " old");
+    }
 }
 
 static class Glyphs

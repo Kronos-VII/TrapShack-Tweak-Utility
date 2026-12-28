@@ -18,6 +18,32 @@ public static class ThemeMode
 
     static Dictionary<string, Color>? _dark;   // the original (dark) value of every themed key
     public static bool IsLight { get; private set; }
+    /// <summary>The background chosen for the dark look; the light one has its own.</summary>
+    public static string Ground { get; private set; } = Grounds.NearBlack;
+    static (string Ground, Color Accent)? _shaded;   // what the greys were last shaded for
+
+    public static void SetGround(string? key)
+    {
+        Ground = Grounds.Known(key);
+        AccentTheme.Apply(AccentTheme.Current);
+    }
+
+    /// <summary>Puts the app's own dark greys on the chosen background. Called with every accent change, because one background carries the accent.</summary>
+    internal static void ShadeGreys(ResourceDictionary res, Color accent)
+    {
+        if (IsLight) return;
+        var want = (Ground, Ground == Grounds.Tint ? accent : default);
+        if (_shaded == want || _shaded == null && Ground == Grounds.NearBlack) return;
+        _dark ??= Capture(res);
+        _shaded = want;
+        foreach (var (key, dark) in _dark)
+        {
+            var c = Grounds.Shade(dark, Ground, accent);
+            if (Grounds.Raised(Ground) && key == "FaintBrush") c = Color.FromRgb(0x93, 0x93, 0x9D);
+            if (key.StartsWith("InkC_")) res[key] = c;
+            else { var b = new SolidColorBrush(c); b.Freeze(); res[key] = b; }
+        }
+    }
     /// <summary>For what can't follow the resources by itself: the tiles behind app icons.</summary>
     public static event Action? Changed;
 
@@ -36,6 +62,7 @@ public static class ThemeMode
             if (key.StartsWith("InkC_")) res[key] = c;
             else { var b = new SolidColorBrush(c); b.Freeze(); res[key] = b; }
         }
+        _shaded = null;   // the greys above are the plain ones again
         AccentTheme.Apply(AccentTheme.Current);   // redo the accent tints for this background
         Changed?.Invoke();
     }

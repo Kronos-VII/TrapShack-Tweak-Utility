@@ -7,11 +7,13 @@ namespace TrapShack.Core.Gear;
 public static class TestTone
 {
     public const int Rate = 48000;
+    /// <summary>How long both notes take together.</summary>
+    public const double Seconds = 1.1;
 
     /// <summary>Two short notes as a complete WAV file, on the left, the right, or both.</summary>
     public static byte[] Make(bool left, bool right)
     {
-        const double seconds = 1.1, loud = 0.16;
+        const double seconds = Seconds, loud = 0.16;
         var n = (int)(Rate * seconds);
         var data = new short[n * 2];
         for (var i = 0; i < n; i++)
@@ -47,11 +49,12 @@ public static class TestTone
 /// </summary>
 public sealed class MicMeter : IDisposable
 {
-    public const int Rate = 44100, LongestSeconds = 10;
-    const int Block = Rate / 20, Blocks = 4;   // a twentieth of a second each
+    public const int Rate = 44100, LongestSeconds = 10, PerSecond = 20;
+    const int Block = Rate / PerSecond, Blocks = 4;
 
     readonly Thread _thread;
     readonly List<short> _kept = new();
+    readonly List<float> _levels = new();
     readonly object _lock = new();
     volatile bool _stop;
     volatile float _level, _peak;
@@ -71,6 +74,9 @@ public sealed class MicMeter : IDisposable
         _thread = new Thread(Run) { IsBackground = true, Name = "Microphone test" };
         _thread.Start();
     }
+
+    /// <summary>How loud each moment was, <see cref="PerSecond"/> of them for a second.</summary>
+    public float[] Levels() { lock (_lock) return _levels.ToArray(); }
 
     /// <summary>What was heard, as a WAV file in memory.</summary>
     public byte[] Recording() { lock (_lock) return TestTone.Wav(_kept.ToArray(), 1, Rate); }
@@ -124,7 +130,7 @@ public sealed class MicMeter : IDisposable
                     Marshal.Copy(data[next], piece, 0, n);
                     _level = (float)LevelOf(piece.AsSpan(0, n));
                     _peak = Math.Max(_peak, _level);
-                    lock (_lock) _kept.AddRange(piece.AsSpan(0, n).ToArray());
+                    lock (_lock) { _kept.AddRange(piece.AsSpan(0, n).ToArray()); _levels.Add(_level); }
                     if (waveInAddBuffer(device, heads[next], size) != 0) { Problem = "The microphone was unplugged."; return; }
                     next = (next + 1) % Blocks;
                 }

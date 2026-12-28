@@ -5,6 +5,9 @@ namespace TrapShack.Core;
 /// <summary>An installed app with a newer version ready. <paramref name="Source"/> is winget's name for where it comes from.</summary>
 public sealed record AppUpdate(string Id, string Name, string Installed, string Available, string Source);
 
+/// <summary>What else is known about a newer version: its maker's page on what changed, and how big the download is. Null and 0 when it isn't given.</summary>
+public sealed record UpdateAbout(string? Notes, long Bytes);
+
 /// <summary>Newer versions of the apps on this PC, found and installed through winget. Nothing here throws to the caller.</summary>
 public static class AppUpdates
 {
@@ -56,6 +59,51 @@ public static class AppUpdates
         Log.Error($"winget upgrade ended with 0x{code:X8}");
         return null;
     }
+
+    /// <summary>
+    /// The two addresses in what "winget show" prints. Its headings are translated, so they are told by their place and by the
+    /// address itself: the setup file is the last address, what changed is one of its maker's pages that says so.
+    /// </summary>
+    public static (string? Notes, string? Setup) ReadShow(string output)
+    {
+        string? notes = null, setup = null;
+        foreach (var line in output.Replace("\r", "\n").Split('\n'))
+        {
+            if (Regex.Match(line, @"^(\s*)[^:\s][^:]*:\s+(https://\S+)\s*$") is not { Success: true } m || !Uri.TryCreate(m.Groups[2].Value, UriKind.Absolute, out var at)) continue;
+            if (m.Groups[1].Length > 0) setup = at.AbsoluteUri;
+            else if (Regex.IsMatch(at.PathAndQuery, @"releas|change-?log|changes|what.?s-?new|version-?history|(?:^|[/_-])(?:news|notes|history)", RegexOptions.IgnoreCase)) notes = at.AbsoluteUri;
+        }
+        return (notes, setup);
+    }
+
+    static readonly Lazy<System.Net.Http.HttpClient> Web = new(() =>
+    {
+        var h = new System.Net.Http.HttpClient { Timeout = TimeSpan.FromSeconds(8) };
+        h.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0");
+        return h;
+    });
+
+    /// <summary>Asks winget for the maker's notes, and the maker's server how big the file is. Nothing is downloaded.</summary>
+    public static async Task<UpdateAbout> AboutAsync(AppUpdate u, CancellationToken ct = default)
+    {
+        if (!WingetService.Available || u.Source != "winget") return new(null, 0);   // the Store tells neither
+        var r = await Task.Run(() => Shell.Ask(WingetService.Exe!, $"show --id {u.Id} -e --source winget --accept-source-agreements --disable-interactivity", 30_000), ct);
+        if (!r.Ok) return new(null, 0);
+        var (notes, setup) = ReadShow(r.Output);
+        if (setup == null) return new(notes, 0);
+        try
+        {
+            using var ask = new System.Net.Http.HttpRequestMessage(System.Net.Http.HttpMethod.Head, setup);
+            using var said = await Web.Value.SendAsync(ask, ct);
+            // a web page in place of the file says nothing about its size
+            var real = said.IsSuccessStatusCode && said.Content.Headers.ContentType?.MediaType?.StartsWith("text/") != true;
+            return new(notes, real ? said.Content.Headers.ContentLength ?? 0 : 0);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested) { return new(notes, 0); }
+    }
+
+    /// <summary>"96 MB", or "" when it isn't known.</summary>
+    public static string SizeText(long bytes) => bytes < 1024 ? "" : bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : bytes >= 1 << 20 ? $"{Math.Max(1, bytes / (double)(1 << 20)):0} MB" : $"{bytes / 1024} KB";
 
     const int Nothing = unchecked((int)0x8A15002B), None = unchecked((int)0x8A150014);
     const int RestartToFinish = unchecked((int)0x8A150109), Restarting = unchecked((int)0x8A15010B);

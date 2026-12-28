@@ -26,6 +26,20 @@ public sealed record Found(FoundLevel Level, string Title, string? Detail = null
     public bool Serious { get; init; }
 
 
+    /// <summary>The one line shown under the title: what it means, in its first sentence. The rest opens on a click.</summary>
+    public string Line => First(string.IsNullOrEmpty(Detail) ? Fix : Detail);
+
+    /// <summary>What there is to read besides that line, and what to do about it.</summary>
+    public string Rest => string.IsNullOrEmpty(Detail) ? "" : Detail.Trim()[Line.Length..].Trim();
+    public string Steps => string.IsNullOrEmpty(Detail) ? (Fix ?? "").Trim()[Line.Length..].Trim() : Fix ?? "";
+
+    static string First(string? text)
+    {
+        text = (text ?? "").Trim();
+        var end = System.Text.RegularExpressions.Regex.Match(text, @"(?<=[a-z0-9)'""][.!?])\s+(?=[A-Z0-9""])");
+        return end.Success ? text[..end.Index] : text;
+    }
+
     public static Found Good(string title) => new(FoundLevel.Good, title);
     public static Found Note(string title, string? detail = null, string? fix = null) => new(FoundLevel.Note, title, detail, fix);
     public static Found Problem(string title, string? detail = null, string? fix = null) => new(FoundLevel.Problem, title, detail, fix);

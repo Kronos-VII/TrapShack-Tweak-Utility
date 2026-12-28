@@ -84,6 +84,9 @@ static class GearChecks
         FullSpeed.Check C(params Found[]? f) => new("k", "n", "", f?.ToList());
         var note = Found.Note("x", "y", "z") with { Key = "speed:a" };
         check(FpsPage.Count(new() { C(), C(note) }, Array.Empty<string>()) == 1 && FpsPage.Count(new() { C(), C(note) }, new[] { "speed:a" }) == 0, "hidden lines are still counted");
+        // a BIOS setting only changes with a restart: what was read before it is not shown as if it were now
+        var at = new DateTime(2026, 6, 1, 12, 0, 0);
+        check(Age.BeforeRestart(at.AddHours(-2), at, 3_600_000) && !Age.BeforeRestart(at.AddMinutes(-30), at, 3_600_000), "a result from before the restart is still trusted");
         check(FpsPage.Count(new() { C(null), C(null) }, Array.Empty<string>()) == -1, "a PC where nothing can be judged reads as all good");
     }
 

@@ -13,7 +13,7 @@ public sealed record UtilStep(string Label, string File, string Args, bool Unico
 /// </summary>
 public sealed record UtilTool(string Id, string Section, string Title, string Desc, string Glyph, UtilStep[] Steps,
     string? Confirm = null, bool Restart = false, string? Open = null, string? OpenArgs = null, string? OpenAfter = null, bool LaptopOnly = false,
-    bool Builtin = false, bool OpenOnlyIfNeeded = false);
+    bool Builtin = false, bool OpenOnlyIfNeeded = false, bool Read = false);
 
 /// <summary>A shortcut to a built-in Windows tool.</summary>
 public sealed record WinTool(string Name, string Glyph, string Target, string? Args = null);
@@ -57,12 +57,22 @@ public static class UtilityCatalog
         new UtilStep("Clear the DNS cache", "ipconfig.exe", "/flushdns"),
     }, Confirm: "This sets " + title + " as the DNS server on every network adapter that goes to the internet. A VPN keeps its own. \"Automatic\" puts Windows' default back.");
 
+    /// <summary>What a tool does to the PC, for the longer sections: look, repair, or start over. "" in a section short enough to read at a glance.</summary>
+    public static string PartOf(string id) => id switch
+    {
+        "diagnose-pc" or "diagnose-network" or "wifi-check" or "net-test" or "net-info" => "Check",
+        "repair-system" or "sfc" or "repair-tweaks" or "net-quick" or "dns-flush" => "Repair",
+        "wu-reset" or "store-reset" or "restart-explorer" or "component-cleanup" => "Reset and clean up",
+        "net-reset" => "Reset",
+        _ => "",
+    };
+    public static readonly string[] Parts = { "Check", "Repair", "Reset and clean up", "Reset" };
+
     public static readonly UtilTool[] Tools =
     {
         // ------------------------------------------------------------------ Repair Windows
         new("diagnose-pc", "Repair Windows", "Diagnose my PC",
-            "Finds out what is wrong before you repair anything: failing drives, crashes, hardware errors, broken devices, failed updates, stopped services " +
-            "and damaged Windows files. Tells you which tool fixes each one. Changes nothing.",
+            "Finds failing drives, crashes, broken devices, failed updates and damaged Windows files, and says which tool fixes each one. Changes nothing.",
             "\uE9D9", Array.Empty<UtilStep>(), Builtin: true),
         new("repair-system", "Repair Windows", "Full system repair",
             "Checks the Windows image, repairs it from Windows Update, then repairs system files. Microsoft's recommended order. 10 to 30 minutes.",
@@ -166,7 +176,7 @@ public static class UtilityCatalog
             }),
         new("net-info", "Network", "Show network details",
             "Lists every adapter with its address, gateway and DNS servers.",
-            "", new[] { new UtilStep("Network details", "ipconfig.exe", "/all") }),
+            "", new[] { new UtilStep("Network details", "ipconfig.exe", "/all") }, Read: true),
 
         // ------------------------------------------------------------------ DNS
         Dns("dns-cloudflare", "Cloudflare (1.1.1.1)", "Usually the fastest. Doesn't sell or log your lookups long term.", Cloudflare),

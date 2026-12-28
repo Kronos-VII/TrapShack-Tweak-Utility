@@ -4,12 +4,11 @@ using System.Windows.Media;
 
 namespace TrapShack.Ui;
 
-/// <summary>
-/// What a list shows when there is nothing in it, or while it loads: an icon and one line, in the same card style on
-/// every page.
-/// </summary>
+/// <summary>What a list shows when there is nothing in it, or when it could not be read: an icon, one plain line and, where there is something to do, a button. It is a panel like any other.</summary>
 public sealed class EmptyNote : Border
 {
+    public static readonly DependencyProperty ActionProperty = DependencyProperty.Register(nameof(Action), typeof(string), typeof(EmptyNote),
+        new PropertyMetadata("", (d, e) => ((EmptyNote)d).ShowAction()));
     public static readonly DependencyProperty TextProperty = DependencyProperty.Register(nameof(Text), typeof(string), typeof(EmptyNote),
         new PropertyMetadata("", (d, e) => ((EmptyNote)d)._text.Text = (string)e.NewValue));
     public static readonly DependencyProperty GlyphProperty = DependencyProperty.Register(nameof(Glyph), typeof(string), typeof(EmptyNote),
@@ -18,28 +17,37 @@ public sealed class EmptyNote : Border
     public string Text { get => (string)GetValue(TextProperty); set => SetValue(TextProperty, value); }
     public string Glyph { get => (string)GetValue(GlyphProperty); set => SetValue(GlyphProperty, value); }
 
-    readonly TextBlock _text = new() { FontSize = 18, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
-    readonly SectionIcon _glyph = new() { Width = 38, Height = 38, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    /// <summary>The words on its button; without any there is none.</summary>
+    public string Action { get => (string)GetValue(ActionProperty); set => SetValue(ActionProperty, value); }
+    public event RoutedEventHandler? Acted;
+
+    void ShowAction()
+    {
+        _act.Content = Action;
+        _act.Visibility = Action.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    readonly Button _act = new() { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
+    readonly TextBlock _text = new() { FontSize = 16, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 620, Margin = new Thickness(0, 13, 0, 0) };
+    readonly SectionIcon _glyph = new() { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
     public EmptyNote()
     {
-        CornerRadius = new CornerRadius(10);
-        BorderThickness = new Thickness(1);
-        Padding = new Thickness(20, 24, 20, 24);
-        Margin = new Thickness(0, 4, 0, 10);
-        SetResourceReference(BackgroundProperty, "ListCardFillBrush");
-        SetResourceReference(BorderBrushProperty, "CardEdgeBrush");
+        SetResourceReference(StyleProperty, "SectionPanel");
+        Padding = new Thickness(24, 30, 24, 32);
 
         var pill = new Border
         {
-            Width = 69, Height = 62, CornerRadius = new CornerRadius(8), BorderThickness = new Thickness(1),
+            Width = 52, Height = 52, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
             HorizontalAlignment = HorizontalAlignment.Center, Child = _glyph,
         };
         pill.SetResourceReference(BackgroundProperty, "IconTileBrush");
         pill.SetResourceReference(BorderBrushProperty, "IconTileEdgeBrush");
         _glyph.SetResourceReference(SectionIcon.ForegroundProperty, "AccentBrush");
         _text.SetResourceReference(TextBlock.ForegroundProperty, "SoftTextBrush");
-        Child = new StackPanel { Children = { pill, _text } };
+        _act.SetResourceReference(StyleProperty, "RowButton");
+        _act.Click += (s, e) => Acted?.Invoke(s, e);
+        Child = new StackPanel { Children = { pill, _text, _act } };
     }
 }
 

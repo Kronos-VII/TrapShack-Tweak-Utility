@@ -4,15 +4,35 @@ using TrapShack.Core;
 
 namespace TrapShack.Ui;
 
+/// <summary>A finding shown as one line: what it means and what to do open underneath.</summary>
+public abstract class FindingRow : Notify
+{
+    public string Line { get; init; } = "";
+    public string Means { get; init; } = "";
+    public string Steps { get; init; } = "";
+    public string MeansTitle { get; init; } = "Good to know";
+    public bool HasLine => Line.Length > 0;
+    public bool HasMeans => Means.Length > 0;
+    public bool HasSteps => Steps.Length > 0;
+    /// <summary>There is more to read than the line says, or something else to choose.</summary>
+    public bool CanOpen => HasMeans || HasSteps || HasMore;
+    protected virtual bool HasMore => false;
+    bool _open;
+    public bool Open { get => _open; set => Set(ref _open, value); }
+}
+
 /// <summary>One finding on the PC Health page, with its fix.</summary>
-public sealed class HealthRowVM
+public sealed class HealthRowVM : FindingRow
 {
     public required Found Found { get; init; }
     /// <summary>Which check it came from, so only that one runs again after a fix.</summary>
     public int Part { get; init; }
     public string Title => Found.Title;
-    public string Sub { get; init; } = "";
-    public bool HasSub => Sub.Length > 0;
+    /// <summary>What it takes off the score.</summary>
+    public int Cost { get; init; }
+    public bool HasCost => Cost > 0;
+    public string CostText => $"\u2212{Words.Count(Cost, "point")}";
+    protected override bool HasMore => HasSecond;
     public string Glyph => Found.Level switch { FoundLevel.Problem => "warn", FoundLevel.Good => "tick", _ => "info" };
     /// <summary>"Fix" where TrapShack can do something about it; the name of the Windows tool where only that can.</summary>
     public string Button => Found.Do is not { } fix ? "" : IsProblem && fix.Kind != FixKind.Open ? "Fix" : fix.Label;
@@ -28,6 +48,7 @@ public sealed class HealthRowVM
     public bool HasStep => Found.Do != null && Found.Level is FoundLevel.Note or FoundLevel.Unknown;
     /// <summary>A problem from Windows' log can be marked as solved; a note can be hidden. Anything else stays until it is really gone.</summary>
     public string Second => Found.Level is FoundLevel.Problem or FoundLevel.Note && Found.Logged ? "Solved" : Found.Level == FoundLevel.Note ? "Hide" : "";
+    public string SecondText => Second == "Solved" ? "Mark as solved" : "Hide this note";
     public string SecondTip => Second == "Solved" ? "It comes back here if it happens again" : "Don't show this note again";
     public bool HasSecond => Second.Length > 0;
 }
@@ -66,7 +87,11 @@ public sealed class PastRowVM : Notify
 /// <summary>One setting of a history line, and how it stands now.</summary>
 public sealed record PastSetting(string Id, string Title, string State, bool CanUndo);
 
-public sealed record HealthSectionVM(string Title, List<object> Items);
+public sealed record HealthSectionVM(string Title, List<object> Items)
+{
+    public string Count => Items.Count.ToString();
+    public bool HasTitle => true;
+}
 
 /// <summary>PC Health: one score, what is wrong with a fix beside it, and the history of what changed before a problem.</summary>
 public partial class HealthPage : UserControl
@@ -95,26 +120,33 @@ public partial class HealthPage : UserControl
         ShowRail();
         Show();
         // back from a Windows tool: look again at what you went to fix
-        host.Win.Activated += (_, _) => { if (IsVisible && _again.Count > 0) _ = LoadAsync(); };
+        host.Win.Activated += (_, _) => { if (IsVisible) _ = LoadAsync(); };
     }
 
     DiagnosisPart[] Parts => PcDiagnosis.Build(key => Age.Past(_host!.Cfg.HealthSolved.GetValueOrDefault(key, DateTime.MinValue)));
 
     // ------------------------------------------------------------------ checking
 
-    /// <summary>Checks when it is needed: the first time, after ten minutes, and what you just went to fix.</summary>
+    readonly Dictionary<int, DateTime> _lookedAt = new();
+    Task _running = Task.CompletedTask;
+    bool _quiet;   // only looking again whether something is fixed by now: the page stays usable
+
+    /// <summary>Checks when it is needed: everything the first time and after ten minutes, and otherwise whether what it found is still there.</summary>
     public async Task LoadAsync()
     {
         if (_host == null || _checking) return;
         if (MainWindow.CheckMode) { ShowExample(_view); return; }
-        if (_found.Count == 0 || _host.Cfg.HealthAt is not { } at || Age.Over(at, TimeSpan.FromMinutes(10))) await CheckAsync(null);
+        if (_found.Count == 0 || _host.Cfg.HealthAt is not { } at || Age.Over(at, TimeSpan.FromMinutes(10))) await CheckAsync(null, quiet: _found.Count > 0);
         else if (_again.Count > 0) await CheckAsync(_again.ToList());
+        else if (_found.Where(p => p.Value.Any(f => f.Level != FoundLevel.Good) && Age.Over(_lookedAt.GetValueOrDefault(p.Key), TimeSpan.FromSeconds(20))).Select(p => p.Key).Order().ToList() is { Count: > 0 } open)
+            await CheckAsync(open, quiet: true);
     }
 
-    async Task CheckAsync(List<int>? only)
+    Task CheckAsync(List<int>? only, bool quiet = false) => _checking || _host == null ? Task.CompletedTask : _running = RunAsync(only, quiet);
+
+    async Task RunAsync(List<int>? only, bool quiet)
     {
-        if (_checking || _host == null) return;
-        _checking = true; CheckBtn.IsEnabled = false;
+        _checking = true; _quiet = quiet; CheckBtn.IsEnabled = false;
         var parts = Parts;
         var todo = only ?? Enumerable.Range(0, parts.Length).ToList();
         if (only == null) { _news = null; _tried.Clear(); }
@@ -124,12 +156,13 @@ public partial class HealthPage : UserControl
             var firstTime = _found.Count == 0;
             foreach (var (i, n) in todo.Select((i, n) => (i, n)))
             {
-                if (_view == Now)
+                if (_view == Now && !quiet)
                 {
                     if (firstTime) { Loading.Visibility = Visibility.Visible; Sections.ItemsSource = null; PaneTitle.Text = "Checking this PC"; ScorePill.Visibility = Visibility.Collapsed; Mark.Level = (double)n / todo.Count; }
-                    PaneDesc.Text = $"Looking at: {parts[i].Name.ToLowerInvariant()}";
+                    PaneDesc.Text = Words.Line($"Looking at: {parts[i].Name.ToLowerInvariant()}");
                 }
                 _found[i] = await Task.Run(() => parts[i].Run(CancellationToken.None));
+                _lookedAt[i] = DateTime.Now;
             }
             Remember(only == null);
         }
@@ -176,7 +209,10 @@ public partial class HealthPage : UserControl
 
     async void OnFix(object sender, RoutedEventArgs e)
     {
-        if (_host == null || _host.Busy || _checking || MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not HealthRowVM { Found: { Do: { } fix } f } row) return;
+        if (_host == null || _host.Busy || _checking && !_quiet || MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not HealthRowVM { Found: { Do: { } fix } f } row) return;
+        // clicking into the window also looks again; the click still counts. Only opening something needs no waiting
+        if (_checking && fix.Kind is not (FixKind.Page or FixKind.Open)) await _running;
+        if (_host.Busy || _checking && !_quiet) return;
         switch (fix.Kind)
         {
             case FixKind.Games:
@@ -203,9 +239,11 @@ public partial class HealthPage : UserControl
         Show();
     }
 
-    void OnSecond(object sender, RoutedEventArgs e)
+    async void OnSecond(object sender, RoutedEventArgs e)
     {
-        if (_host == null || _checking || MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not HealthRowVM row) return;
+        if (_host == null || _checking && !_quiet || MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not HealthRowVM row) return;
+        if (_checking) await _running;
+        if (_checking) return;
         var cfg = _host.Cfg;
         if (row.Second == "Solved")
         {
@@ -259,15 +297,16 @@ public partial class HealthPage : UserControl
 
     void Show()
     {
+        PastTabs.Visibility = _view == History ? Visibility.Visible : Visibility.Collapsed;
         if (_host == null) return;
         if (_view == History) { _ = ShowHistoryAsync(); return; }
         Empty.Visibility = Visibility.Collapsed;
         var hidden = _found.Values.SelectMany(f => f).Count(f => f.Level == FoundLevel.Note && _host.Cfg.HealthIgnored.Contains(f.Key));
         if (_found.Count > 0) ShowFound(Visible.ToList(), hidden, _host.Cfg.HealthAt);
-        else { PaneTitle.Text = "Not checked yet"; PaneDesc.Text = "Takes a few seconds and changes nothing."; ScorePill.Visibility = Visibility.Collapsed; Mark.Level = -1; Mark.Glyph = "\uEA18"; Sections.ItemsSource = null; HiddenLine.Visibility = Visibility.Collapsed; }
+        else { PaneTitle.Text = "Not checked yet"; PaneDesc.Text = Words.Line("Takes a few seconds and changes nothing."); ScorePill.Visibility = Visibility.Collapsed; Mark.Level = -1; Mark.Glyph = "\uEA18"; Sections.ItemsSource = null; HiddenLine.Visibility = Visibility.Collapsed; }
         if (_checking && _found.Count == 0) Loading.Visibility = Visibility.Visible;
-        Foot.Text = $"The score starts at 100. A problem takes off {Health.ProblemCost}, one that can lose your files {Health.SeriousCost}, and a note {Health.NoteCost}. " +
-                    "It comes from what Windows and your hardware report, going back 30 days. For a deeper look at Windows' own files, run Diagnose my PC under Repair tools.";
+        ScorePill.ToolTip = $"The score starts at 100. A problem takes off {Health.ProblemCost}, one that can lose your files {Health.SeriousCost}, and a note {Health.NoteCost}.";
+        Foot.Text = "From what Windows and your hardware reported in the last 30 days. For a deeper look, run Diagnose my PC under Repair tools.";
     }
 
     void ShowFound(List<(int Part, Found Found)> all, int hidden, DateTime? at)
@@ -278,17 +317,18 @@ public partial class HealthPage : UserControl
         PaneTitle.Text = Health.Word(found);
         var problems = found.Count(f => f.Level == FoundLevel.Problem);
         var notes = found.Count(f => f.Level == FoundLevel.Note);
-        PaneDesc.Text = _news ?? (problems == 0 && notes == 0 ? "Nothing needs your attention"
+        PaneDesc.Text = Words.Line(_news ?? (problems == 0 && notes == 0 ? "Nothing needs your attention"
+            : problems > 0 && !found.Any(f => f.Level == FoundLevel.Problem && f.Serious) ? (problems == 1 ? "Its fix is" : "Each one's fix is") + " listed below" + (notes > 0 ? $", with {Words.Count(notes, "note")}" : "")   // the title has the number
             : string.Join(" and ", new[] { problems > 0 ? Words.Count(problems, "problem") : null, notes > 0 ? Words.Count(notes, "note") : null }.Where(x => x != null))) +
-            (at is { } t ? $". Checked {Words.Day(t)}" : "");
-        ScorePill.Visibility = Visibility.Visible; ScorePill.Tag = problems == 0 ? "tick" : "list";
-        ScoreText.Text = $"{score} of 100";
+            (at is { } t ? $". Checked {Words.Day(t)}" : ""));
+        Chapter.Score(ScoreText, score, 100, "");
 
         var order = Health.Sort(found);
+        var costs = Health.Costs(order);
         object Row(Found f)
         {
             var still = _tried.Contains(f.Key) && f.Level == FoundLevel.Problem ? "Still there after the repair. " : "";
-            return new HealthRowVM { Found = f, Part = all.First(x => ReferenceEquals(x.Found, f)).Part, Sub = still + string.Join(" ", new[] { f.Detail, f.Fix }.Where(x => !string.IsNullOrEmpty(x))) };
+            return new HealthRowVM { Found = f, Part = all.First(x => ReferenceEquals(x.Found, f)).Part, Cost = costs[f], Line = still + f.Line, Means = f.Rest, Steps = f.Steps };
         }
         var sections = new List<HealthSectionVM>();
         void Section(string title, FoundLevel level)
@@ -302,18 +342,23 @@ public partial class HealthPage : UserControl
         // what is fine takes one row, however much of it there is
         var good = order.Where(f => f.Level == FoundLevel.Good).ToList();
         if (good.Count > 0)
-            sections.Add(new("In good shape", new() { new HealthRowVM { Found = Found.Good($"{good.Count} of {Math.Max(good.Count, _found.Count)} checks found nothing wrong"), Sub = string.Join(". ", good.Select(f => f.Title)) + "." } }));
-        Sections.ItemsSource = sections;
+            sections.Add(new("In good shape", new() { new HealthRowVM { Found = Found.Good($"{good.Count} of {Math.Max(good.Count, _found.Count)} checks found nothing wrong"), Line = "Open this to see each one.", MeansTitle = "All fine", Means = string.Join("\n", good.Select(f => f.Title)) } }));
+        var looks = string.Join("\n", sections.SelectMany(s => s.Items.OfType<HealthRowVM>().Select(r => $"{s.Title}|{r.Found.Key}|{r.Found.Title}|{r.Cost}|{r.Line}|{r.Means}|{r.Steps}")));
+        if (looks != _looks || Sections.ItemsSource == null || !ReferenceEquals(Sections.ItemsSource, _shown)) Sections.ItemsSource = _shown = sections;   // nothing new: the rows aren't made again
+        _looks = looks;
         HiddenLine.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
         HiddenText.Text = hidden == 1 ? "1 note is hidden" : $"{hidden} notes are hidden";
     }
+
+    string _looks = "";
+    List<HealthSectionVM>? _shown;
 
     async Task ShowHistoryAsync()
     {
         HiddenLine.Visibility = ScorePill.Visibility = Visibility.Collapsed;
         Mark.Glyph = "\uE81C"; Mark.Level = -1;
         PaneTitle.Text = "Health history";
-        PaneDesc.Text = "Problems and changes side by side, from the last 30 days";
+        PaneDesc.Text = Words.Line("Problems and changes side by side, from the last 30 days");
         Foot.Text = "From Windows' own logs and what TrapShack did. A change shortly before a problem is a good place to look first, but it isn't proof.";
         if (_past == null)
         {
@@ -343,6 +388,11 @@ public partial class HealthPage : UserControl
         if (((FrameworkElement)sender).DataContext is PastRowVM { CanOpen: true } row) row.Open = !row.Open;
     }
 
+    void OnRowClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (((FrameworkElement)sender).DataContext is FindingRow { CanOpen: true } row) row.Open = !row.Open;
+    }
+
     async void OnUndoPast(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not PastRowVM { CanUndo: true } row || _host == null || _host.Busy) return;
@@ -353,14 +403,37 @@ public partial class HealthPage : UserControl
         if (_view == History) await ShowHistoryAsync();
     }
 
+    string _pastView = "all";
+    Action? _pastAgain;
+
+    /// <summary>Which lines each of the three buttons shows. A problem that went away belongs to the problems.</summary>
+    public static bool InPast(string view, PastKind kind) => view switch
+    {
+        "problems" => kind is PastKind.Problem or PastKind.Solved,
+        "changes" => kind is not (PastKind.Problem or PastKind.Solved),
+        _ => true,
+    };
+
+    void OnPastTab(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized || (string)((FrameworkElement)sender).Tag == _pastView) return;
+        _pastView = (string)((FrameworkElement)sender).Tag;
+        if (_view != History || Loading.Visibility == Visibility.Visible) return;
+        _pastAgain?.Invoke();
+        Scroller.ScrollToTop();
+        Fx.Appear(Sections);
+    }
+
     void ShowPast(List<Past> past, List<string> unread, Func<Past, List<PastSetting>?>? settings = null)
     {
-        Sections.ItemsSource = past.GroupBy(p => p.At.Date).Select(g => new HealthSectionVM(Day(g.Key), g.Select(p => (object)new PastRowVM(p, settings?.Invoke(p) ?? SettingsOf(p)) { Open = p.At == _openAt }).ToList())).ToList();
+        _pastAgain = () => ShowPast(past, unread, settings);
+        var shown = past.Where(p => InPast(_pastView, p.Kind)).ToList();
+        Sections.ItemsSource = shown.GroupBy(p => p.At.Date).Select(g => new HealthSectionVM(Day(g.Key), g.Select(p => (object)new PastRowVM(p, settings?.Invoke(p) ?? SettingsOf(p)) { Open = p.At == _openAt }).ToList())).ToList();
         var problems = past.Count(p => p.Kind == PastKind.Problem);
-        PaneDesc.Text = $"{(problems == 0 ? "No problems" : Words.Count(problems, "problem"))} and {Words.Count(past.Count(p => p.Kind is not (PastKind.Problem or PastKind.Solved)), "change")} in the last 30 days" +
-                        (unread.Count > 0 ? $". Couldn't read: {string.Join(", ", unread)}" : "");
-        Empty.Text = "Nothing was recorded in the last 30 days.";
-        Empty.Visibility = past.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        PaneDesc.Text = Words.Line($"{(problems == 0 ? "No problems" : Words.Count(problems, "problem"))} and {Words.Count(past.Count(p => p.Kind is not (PastKind.Problem or PastKind.Solved)), "change")} in the last 30 days" +
+                        (unread.Count > 0 ? $". Couldn't read: {string.Join(", ", unread)}" : ""));
+        Empty.Text = _pastView switch { "problems" => "No problems in the last 30 days.", "changes" => "Nothing was changed in the last 30 days.", _ => "Nothing was recorded in the last 30 days." };
+        Empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
     static string Day(DateTime d) => d == DateTime.Today ? "Today" : d == DateTime.Today.AddDays(-1) ? "Yesterday" : d.ToString("dddd, d MMMM");
@@ -376,6 +449,7 @@ public partial class HealthPage : UserControl
         {
             var d = DateTime.Today;
             _openAt = d.AddDays(-2).AddHours(11);
+            PastTabs.Visibility = Visibility.Visible;
             Mark.Glyph = "\uE81C"; Mark.Level = -1; ScorePill.Visibility = HiddenLine.Visibility = Visibility.Collapsed; PaneTitle.Text = "Health history";
             ShowPast(HealthHistory.Arrange(new Past[]
             {
@@ -402,6 +476,7 @@ public partial class HealthPage : UserControl
         list.AddRange(new[] { "Both drives report good health", "No hardware errors in the last 30 days", "No failed updates", "The services Windows needs are running", "No harmful tweaks from other tools", "Antivirus and firewall are on", "Windows' own files are healthy" }.Select(Found.Good));
         for (var i = 0; i < 11; i++) _found[i] = new();
         ShowFound(list.Select(f => (0, f)).ToList(), 1, DateTime.Now);
+        if (_shown is { Count: > 0 } && _shown[0].Items.OfType<HealthRowVM>().LastOrDefault() is { } open) open.Open = true;   // one open, so the picture shows both
         _found.Clear();
     }
 }

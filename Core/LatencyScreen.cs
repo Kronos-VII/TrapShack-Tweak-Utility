@@ -5,7 +5,7 @@ namespace TrapShack.Core;
 /// <summary>Screens: the highest refresh rate each one reports at the resolution in use.</summary>
 public sealed class ScreenRefresh : DeviceSwitch
 {
-    const int Current = -1, Attached = 1, Mirroring = 8, Interlaced = 2;
+    const int Current = -1, Attached = 1, Primary = 4, Mirroring = 8, Interlaced = 2;
     const int FieldsSizeDepthRate = 0x40000 | 0x80000 | 0x100000 | 0x400000;
     const uint Test = 2, UpdateRegistry = 1;
 
@@ -37,6 +37,53 @@ public sealed class ScreenRefresh : DeviceSwitch
     /// <summary>For PC Health: every real screen, now and at its best. Made-up screens of remote and streaming apps aren't on a graphics card.</summary>
     internal static List<FullSpeed.Rate> Rates() => Screens(all: true).Where(s => s.OnCard).GroupBy(s => s.Monitor).Select(g => g.First())
         .Select(s => new FullSpeed.Rate(s.Monitor, s.Mode.dmPelsWidth, s.Mode.dmPelsHeight, s.Mode.dmDisplayFrequency, s.Highest)).ToList();
+
+    /// <summary>For System info: every screen that is on, the main one first.</summary>
+    internal static List<ScreenNow> Now()
+    {
+        var list = new List<ScreenNow>();
+        var names = ScreenNames.Read();
+        for (uint i = 0; ; i++)
+        {
+            var card = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+            if (!EnumDisplayDevices(null, i, ref card, 0)) break;
+            if ((card.StateFlags & Attached) == 0 || (card.StateFlags & Mirroring) != 0) continue;
+            var mode = NewMode();
+            if (!EnumDisplaySettings(card.DeviceName, Current, ref mode)) continue;
+            var before = list.Count;
+            for (uint n = 0; ; n++)   // two screens showing the same picture hang on one output
+            {
+                var m = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+                if (!EnumDisplayDevices(card.DeviceName, n, ref m, 1)) break;
+                if ((m.StateFlags & Attached) == 0) continue;
+                Add(names.GetValueOrDefault(m.DeviceID) ?? (m.DeviceString.StartsWith("Generic", StringComparison.OrdinalIgnoreCase) ? "" : m.DeviceString));
+            }
+            if (list.Count == before) Add("");
+            void Add(string name) => list.Add(new(name, mode.dmPelsWidth, mode.dmPelsHeight, mode.dmDisplayFrequency, (card.StateFlags & Primary) != 0));
+        }
+        return list.OrderByDescending(s => s.Main).ToList();
+    }
+
+    /// <summary>The screens' own names by the output they hang on ("\\.\DISPLAY1").</summary>
+    internal static Dictionary<string, string> Names()
+    {
+        var found = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var names = ScreenNames.Read();
+        for (uint i = 0; ; i++)
+        {
+            var card = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+            if (!EnumDisplayDevices(null, i, ref card, 0)) return found;
+            if ((card.StateFlags & Attached) == 0) continue;
+            var here = new List<string>();
+            for (uint n = 0; ; n++)
+            {
+                var m = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+                if (!EnumDisplayDevices(card.DeviceName, n, ref m, 1)) break;
+                if ((m.StateFlags & Attached) != 0 && names.TryGetValue(m.DeviceID, out var name)) here.Add(name);
+            }
+            if (here.Count > 0) found[card.DeviceName] = string.Join(" and ", here.Distinct());
+        }
+    }
 
     /// <summary>59 and 60 (or 143 and 144) are the same rate, rounded.</summary>
     static bool Below(int now, int highest) => now < highest - 1;

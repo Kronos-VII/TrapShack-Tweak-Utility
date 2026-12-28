@@ -13,6 +13,10 @@ public partial class MainWindow
 {
     /// <summary>Every setting as the app shows it (with its verdict for this PC), for the Apply recommended checks.</summary>
     internal IReadOnlyList<TweakVM> CheckVms => _vms;
+    internal IReadOnlyList<PaneGroup> CheckGroups => _groups;
+    internal Func<TweakVM, bool> CheckTabScope => TabScope();
+    internal Func<TweakVM, bool> CheckPageScope => PageScope();
+    internal void CheckPickTab(RailItem tab) => OnTabPicked(tab);
 
     /// <summary>True only during the page check: no welcome or "interrupted change" question at startup.</summary>
     public static bool CheckMode;
@@ -28,10 +32,13 @@ public partial class MainWindow
     {
         yield return ("home", "Home");
         yield return ("search", "Search");
+        yield return ("search:", "Search - Recent");
         yield return ("search:dns", "Search - DNS");
+        yield return ("search:update", "Search - Update");
         yield return ("debloat", "Debloat");
         foreach (var list in new[] { "Safe", "Advanced" }) yield return ("debloat:" + list, "Debloat - " + list);
         foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimize - " + PageDefs.Get(key).Title);
+        foreach (var list in new[] { "Start menu", "Taskbar & clock" }) yield return ("customize:" + list, "Customization - " + list);
         yield return ("winapps", "Debloat apps");
         yield return ("winapps:ticked", "Debloat apps - Ticked");
         yield return ("winapps:removed", "Debloat apps - Removed");
@@ -50,6 +57,7 @@ public partial class MainWindow
         yield return ("drivers:saved", "Drivers - Saved");
         yield return ("startup", "Startup apps");
         yield return ("temps", "Temperatures");
+        yield return ("temps:driver", "Temperatures - driver missing");
         yield return ("temps:600", "Temperatures - 10 minutes");
         yield return ("temps:3600", "Temperatures - 1 hour");
         yield return ("system", "System info");
@@ -62,7 +70,7 @@ public partial class MainWindow
         yield return ("health", "PC Health");
         yield return ("health:history", "PC Health - History");
         yield return ("fps", "FPS check");
-        foreach (var g in new[] { "mouse", "keys", "pad", "screen", "sound" }) yield return ("gear:" + g, "Test my gear - " + g);
+        foreach (var g in new[] { "mouse", "keys", "keys-No number pad", "keys-75%", "keys-65%", "keys-60%", "pad", "screen", "sound" }) yield return ("gear:" + g, "Test my gear - " + g);
         yield return ("apps:updates", "Apps - Updates");
         foreach (var s in SettingsSections) yield return ("settings:" + s.Key, "Settings - " + s.Key);
         yield return ("profile", "Settings - Loaded profile");
@@ -90,6 +98,13 @@ public partial class MainWindow
     /// <summary>Opens a page the same way clicking it in the menu does.</summary>
     internal void CheckOpen(string key)
     {
+        if (key.StartsWith("customize:"))
+        {
+            SelectNav("customize");
+            UpdateLayout();
+            JumpTo(key["customize:".Length..]);
+            return;
+        }
         if (key.StartsWith("debloat:"))
         {
             SelectNav("debloat");
@@ -104,6 +119,7 @@ public partial class MainWindow
             return;
         }
         if (key == "profile") { ((IPageHost)this).GoTo("settings:Profiles"); ShowProfileExample(); return; }
+        if (key == "search:") { SearchAllBox.Text = ""; SelectNav("search"); return; }
         if (key.StartsWith("search:")) { SearchAllBox.Text = key["search:".Length..]; SelectNav("search"); return; }
         if (key.StartsWith("settings:"))
         {
@@ -120,6 +136,7 @@ public partial class MainWindow
         if (key == "health") { SelectNav("health"); HealthPanel.ShowExample("now"); return; }
         if (key.StartsWith("gear:")) { SelectNav("gear"); GearPanel.ShowExample(key["gear:".Length..]); return; }
         if (key.StartsWith("utilities:") && key != "utilities:dns") { SelectNav("utilities"); UtilitiesPanel.ShowTroubleExample(key == "utilities:trouble" ? null : key["utilities:".Length..]); return; }
+        if (key == "temps:driver") { SelectNav("temps"); MonitorPanel.ShowExample(noDriver: true); return; }
         if (key.StartsWith("temps:")) { SelectNav("temps"); MonitorPanel.ShowExample(double.Parse(key["temps:".Length..])); return; }
         if (key == "utilities:dns") { SelectNav("utilities"); UtilitiesPanel.ShowDnsExample(); return; }
         if (key.StartsWith("cleaner:")) { SelectNav("cleaner"); CleanerPanel.ShowDriveExample(key == "cleaner:files"); return; }
@@ -130,6 +147,7 @@ public partial class MainWindow
         if (key is "apps:updates" or "apps:uninstall" or "apps:list") { ((IPageHost)this).GoTo(key); return; }
         SelectNav(key);
         if (key == "cleaner") CleanerPanel.ShowRules();
+        if (key == "apps") _ = AppsPanel.CheckUpdatesAsync();   // the made-up updates, on the apps' own rows
         if (key == "winapps") DebloatAppsPanel.ShowAll();
         if (key == "restore") RestorePanel.ShowAllPoints();
         if (key == "temps" && !CheckMotion) MonitorPanel.ShowExample();
@@ -144,6 +162,17 @@ public partial class MainWindow
         QuickPop.Child = null;
         _checkMenu = menu;
         yield return ("quick actions", menu);
+        // the open drop-downs that have pictures
+        foreach (var g in _vms.Where(v => v.PageKey == _cat && v.T.ChoiceGroup is { } name && ChoicePicture.Has(name)).GroupBy(v => v.T.ChoiceGroup!))
+        {
+            var row = new System.Windows.Controls.ContentPresenter { Content = new ChoiceVM(g.Key, g), ContentTemplate = (DataTemplate)FindResource("ChoiceRow") };
+            row.ApplyTemplate();
+            var grid = (System.Windows.Controls.Grid)((System.Windows.Controls.Border)System.Windows.Media.VisualTreeHelper.GetChild(row, 0)).Child;
+            var pop = grid.Children.OfType<System.Windows.Controls.Primitives.Popup>().First();
+            var list = (FrameworkElement)pop.Child;
+            pop.Child = null; list.DataContext = row.Content;
+            yield return ("options " + g.Key, list);
+        }
         var i = 0;
         foreach (var v in _vms.Where(v => v.PageKey == _cat && !v.T.OneShot).OrderByDescending(v => v.T.Actions.Count).Take(1)
                      .Concat(_vms.Where(v => v.PageKey == _cat && v.T.RestartRequired).Take(1)).Concat(_vms.Where(v => v.PageKey == _cat && v.HasNote).Take(1)))
@@ -155,7 +184,7 @@ public partial class MainWindow
     {
         foreach (var g in CategoryGroups(_page!, _rail.First(r => r.Key == _cat)))
         {
-            yield return $"  [{g.Title}] {g.Count}";
+            yield return $"  [{g.Title}] {g.Rows.Count}";
             foreach (var r in g.Rows) yield return "     " + (r is ChoiceVM c ? "{" + c.Title + "}" : ((TweakVM)r).T.Title);
         }
     }
@@ -197,12 +226,13 @@ public partial class MainWindow
             case "apply done": Apply.Finish("42 settings applied", "42 changed, 121 were already on, 14 can't be used on this PC.\nEvery change was read back from Windows.", 42, 0, false); Apply.Visibility = Visibility.Visible; break;
             case "restart":
                 Apply.SetConsole(false);
-                RestartTitle.Text = "Restart to finish"; RestartSub.Text = "3 settings need a restart."; RestartNowBtn.IsEnabled = true;
+                RestartTitle.Text = "Restart to finish"; foreach (var v in _vms.Where(v => v.T.RestartRequired).OrderByDescending(v => v.T.Title.Length).Take(5)) _restartIds.Add(v.T.Id);   // the longest names there are
+                RestartSub.Text = RestartText(); _restartIds.Clear(); RestartNowBtn.IsEnabled = true;
                 RestartBar.Opacity = 1; RestartBar.Visibility = Visibility.Visible; break;
             case "busy": BusyText.Text = "Creating a restore point"; BusySlide.X = 90; BusyOverlay.Visibility = Visibility.Visible; break;
             case "install":
                 DriversPanel.PanelTitle.Text = "Installing drivers"; DriversPanel.PanelText.Text = "Keep the app open until this is done.";
-                DriversPanel.StageText.Text = "Downloading: Realtek Audio"; DriversPanel.PercentText.Text = "38%"; DriversPanel.Bar.Value = 0.38;
+                DriversPanel.StageText.Text = "Downloading: Realtek Audio"; DriversPanel.PercentText.Text = "38%"; DriversPanel.Bar.Level = 0.38;
                 DriversPanel.Overlay.Visibility = Visibility.Visible; break;
         }
     }

@@ -12,7 +12,7 @@ public sealed record RegBackupFile(string Path, DateTime Made, string Name);
 /// Writes a normal Windows .reg file with the current value of everything a batch is about to change, so it can be put
 /// back even without TrapShack (double-click the file). A value that doesn't exist yet is written as "remove it again".
 /// </summary>
-public static class RegBackup
+public static partial class RegBackup
 {
     const int Keep = 20;
 
@@ -54,18 +54,21 @@ public static class RegBackup
         : name.EndsWith("before applying") ? "Before settings were applied" : "Registry backup";
 
     /// <summary>Every value a backup file would change: (key, value name). A null name is a whole key it would remove.</summary>
-    public static List<(string Key, string? Value)> Touches(string text)
+    public static List<(string Key, string? Value)> Touches(string text) => Lines(text).Select(l => (l.Key, l.Value)).ToList();
+
+    /// <summary>The same with what each value is set to, as the file writes it.</summary>
+    internal static List<(string Key, string? Value, string Data)> Lines(string text)
     {
-        var list = new List<(string, string?)>();
+        var list = new List<(string, string?, string)>();
         var key = "";
         foreach (var raw in text.Split('\n'))
         {
             var line = raw.TrimEnd('\r');
-            if (line.StartsWith("[-") && line.EndsWith(']')) { list.Add((line[2..^1], null)); key = ""; }
+            if (line.StartsWith("[-") && line.EndsWith(']')) { list.Add((line[2..^1], null, "")); key = ""; }
             else if (line.StartsWith('[') && line.EndsWith(']')) key = line[1..^1];
-            else if (key.Length > 0 && line.StartsWith("@=")) list.Add((key, ""));
+            else if (key.Length > 0 && line.StartsWith("@=")) list.Add((key, "", line[2..]));
             else if (key.Length > 0 && System.Text.RegularExpressions.Regex.Match(line, "^\"((?:[^\"\\\\]|\\\\.)*)\"=") is { Success: true } m)
-                list.Add((key, System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, @"\\(.)", "$1")));
+                list.Add((key, System.Text.RegularExpressions.Regex.Replace(m.Groups[1].Value, @"\\(.)", "$1"), line[m.Length..]));
         }
         return list;
     }

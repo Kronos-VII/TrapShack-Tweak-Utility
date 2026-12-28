@@ -71,14 +71,14 @@ public static class AccentTheme
     }
 
     // Maintain readable labels even with user-defined accents near black or white.
-    static Color VisibleColor(Color accent, bool light, bool text = false)
+    static Color VisibleColor(Color accent, bool light, bool text = false, bool raised = false)
     {
         var target = light ? Colors.Black : Colors.White;
         for (int i = 0; i < 20; i++)
         {
             var candidate = Mix(target, accent, i / 20.0);
             if (light ? Lum(candidate) <= (text ? 0.095 : 0.19)
-                      : Lum(candidate) >= (text ? 0.235 : 0.14)) return candidate;
+                      : Lum(candidate) >= (raised ? text ? 0.30 : 0.16 : text ? 0.235 : 0.14)) return candidate;
         }
         return target;
     }
@@ -126,9 +126,11 @@ public static class AccentTheme
         var light = ThemeMode.IsLight;
         // Keep the picker and saved hex exact. Adjust the rendered shade only
         // when controls would disappear against the active theme.
-        c = VisibleColor(c, light);
-        var hot = VisibleColor(light ? Mix(c, Colors.Black, 0.82) : Brighter(c), light, text: true);
-        var page = light ? ThemeMode.Map(Color.FromRgb(0x08, 0x08, 0x08)) : Color.FromRgb(0x08, 0x08, 0x08);
+        var raised = !light && Grounds.Raised(ThemeMode.Ground);
+        c = VisibleColor(c, light, raised: raised);
+        ThemeMode.ShadeGreys(res, c);
+        var hot = VisibleColor(light ? Mix(c, Colors.Black, 0.82) : Brighter(c), light, text: true, raised);
+        var page = light ? ThemeMode.Map(Color.FromRgb(0x08, 0x08, 0x08)) : Grounds.Shade(Color.FromRgb(0x08, 0x08, 0x08), ThemeMode.Ground, c);
 
         Put(res, "AccentColor", c);
         Put(res, "AccentHotColor", hot);
@@ -160,7 +162,7 @@ public static class AccentTheme
         Color Acc(double a) => Color.FromArgb((byte)(a * 255), c.R, c.G, c.B);
         res["ShadowStrength"] = light ? 0.28 : 1.0;   // a grey page needs far less shadow than a black one
         // one solid surface and one hairline for every box, menu and list, so no two ever look like a different grey
-        static Color Rgb(byte r, byte g, byte b) => Color.FromRgb(r, g, b);
+        Color Rgb(byte r, byte g, byte b) => light ? Color.FromRgb(r, g, b) : Grounds.Shade(Color.FromRgb(r, g, b), ThemeMode.Ground, c);
         var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x0F, 0x0F, 0x0F);
         var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1B, 0x1B, 0x1C);
         var edge = light ? K(0.12) : Rgb(0x2A, 0x2A, 0x2B);
@@ -203,6 +205,18 @@ public static class AccentTheme
         Brush(res, "PrimaryEdgeBrush", Colors.Transparent);
         Brush(res, "AccentPillBrush", Acc(0.13));
         Brush(res, "AccentPillEdgeBrush", Acc(0.23));
+
+        // a section and the rows in it: one panel, a strip on top, a fine line above every row
+        Brush(res, "PanelFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x11, 0x11, 0x13));
+        Brush(res, "PanelHeadBrush", light ? Rgb(0xEC, 0xEC, 0xF0) : Rgb(0x16, 0x16, 0x18));
+        Brush(res, "PanelHeadHoverBrush", light ? Rgb(0xF2, 0xF2, 0xF5) : Rgb(0x1C, 0x1C, 0x1F));
+        Brush(res, "PanelEdgeBrush", light ? K(0.12) : Rgb(0x23, 0x23, 0x25));
+        Brush(res, "PanelLineBrush", light ? K(0.08) : Rgb(0x1E, 0x1E, 0x20));
+        Brush(res, "RowHoverBrush", light ? Rgb(0xFD, 0xFD, 0xFE) : Rgb(0x19, 0x19, 0x1B));
+        Brush(res, "OffTileBrush", light ? Rgb(0xE4, 0xE4, 0xE9) : Rgb(0x1B, 0x1B, 0x1D));
+        Brush(res, "OffIconBrush", light ? Rgb(0x6A, 0x6A, 0x76) : Rgb(0x8C, 0x8C, 0x96));
+        Brush(res, "SwitchOffBrush", light ? Rgb(0xB9, 0xB9, 0xC2) : Rgb(0x37, 0x37, 0x3B));
+        Brush(res, "FilterOnBrush", light ? Rgb(0xFF, 0xFF, 0xFF) : Rgb(0x2A, 0x2A, 0x2D));
 
         Brush(res, "KeyFillBrush", surface);
         Brush(res, "KeyHoverFillBrush", hover);

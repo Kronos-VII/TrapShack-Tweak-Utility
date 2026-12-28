@@ -3,6 +3,13 @@ using System.Runtime.InteropServices;
 
 namespace TrapShack.Core.Gear;
 
+/// <summary>One screen with its place on the desktop, in the screens' own pixels.</summary>
+public sealed record ScreenPlace(string Device, string Name, int Hz, bool Main, ScreenMeter.RECT Area)
+{
+    public string Title => (Name.Length > 0 ? Name : "Screen") + (Main ? ", main" : "");
+    public string Facts => $"{Area.Right - Area.Left} x {Area.Bottom - Area.Top}" + (Hz > 0 ? $", {Hz} Hz" : "");
+}
+
 /// <summary>
 /// How often a screen really draws a new picture: it waits for the screen's own signal between two pictures and times it.
 /// That is the screen's true rate, whatever Windows says it is set to.
@@ -10,10 +17,23 @@ namespace TrapShack.Core.Gear;
 public static class ScreenMeter
 {
     /// <summary>The screen a window is on: its device name and what it is set to. Null when Windows doesn't say.</summary>
-    public static (string Device, int Width, int Height, int Hz, RECT Area)? On(IntPtr window)
+    public static (string Device, int Width, int Height, int Hz, RECT Area)? On(IntPtr window) => About(MonitorFromWindow(window, 2));
+
+    /// <summary>Every screen that is on, where Windows has it. Names come from the caller: reading them takes longer than the rest.</summary>
+    public static List<ScreenPlace> All(Func<string, string> name)
+    {
+        var found = new List<IntPtr>();
+        MonitorSeen see = (m, _, _, _) => { found.Add(m); return true; };
+        EnumDisplayMonitors(IntPtr.Zero, IntPtr.Zero, see, IntPtr.Zero);
+        GC.KeepAlive(see);
+        return found.Select(About).Where(s => s != null).Select(s => s!.Value)
+            .Select(s => new ScreenPlace(s.Device, name(s.Device), s.Hz, s.Area.Left == 0 && s.Area.Top == 0, s.Area)).ToList();   // the main screen is where Windows counts from
+    }
+
+    static (string Device, int Width, int Height, int Hz, RECT Area)? About(IntPtr monitor)
     {
         var info = new MONITORINFOEX { Size = Marshal.SizeOf<MONITORINFOEX>() };
-        if (!GetMonitorInfo(MonitorFromWindow(window, 2), ref info)) return null;
+        if (!GetMonitorInfo(monitor, ref info)) return null;
         var dc = CreateDC(null, info.Device, null, IntPtr.Zero);
         if (dc == IntPtr.Zero) return null;
         var hz = GetDeviceCaps(dc, 116);   // VREFRESH; 0 or 1 means "whatever the hardware does"
@@ -53,7 +73,9 @@ public static class ScreenMeter
         return pictures * 1000 / (at[^1] - at[0]);
     }
 
-    [StructLayout(LayoutKind.Sequential)] public struct RECT { public int Left, Top, Right, Bottom; }
+    [StructLayout(LayoutKind.Sequential)] public record struct RECT(int Left, int Top, int Right, int Bottom);
+    delegate bool MonitorSeen(IntPtr monitor, IntPtr dc, IntPtr area, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumDisplayMonitors(IntPtr dc, IntPtr clip, MonitorSeen each, IntPtr data);
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     struct MONITORINFOEX { public int Size; public RECT Monitor, Work; public int Flags; [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string Device; }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]

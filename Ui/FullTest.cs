@@ -82,12 +82,15 @@ public static class FullTest
     /// Opens the app's main window, visits every page the way a click would, and saves a picture of each one.
     /// Questions the app would ask are noted and answered "no", so nothing is started. Must be called on the UI thread.
     /// </summary>
+    /// <summary>The pages a "--only new" run opens: the ones that changed last.</summary>
+    static readonly HashSet<string> NewPages = new() { "search:", "customize", "drivers", "startup", "system", "health", "apps", "restore", "gear:pad", "settings:Profiles", "settings:Appearance" };
+
     public static async Task<List<Row>> RunPageCheck(string picturesDir, Action<int, int, string>? progress, string? only = null)
     {
         const string part = "Pages";
         var rows = new List<Row>();
         Directory.CreateDirectory(picturesDir);
-        var pages = MainWindow.CheckPages().Where(_ => only == null).ToList();
+        var pages = MainWindow.CheckPages().Where(p => only == null || only == "new" && NewPages.Contains(p.Key)).ToList();
 
         var crashes = new List<string>();
         var errors = new List<string>();
@@ -139,7 +142,8 @@ public static class FullTest
             var outDir = Path.GetDirectoryName(Path.GetFullPath(picturesDir))!;
             void Say(string what) => progress?.Invoke(pages.Count, pages.Count + 1, what);
             var all = w.CheckVms.Select(v => v.T).ToList();
-            if (SelfTest.Allowed && only == "apps") rows.AddRange(await SandboxApps.Window(w));
+            if (only == "new") { if (SelfTest.Allowed) rows.AddRange(await w.CheckNewButtonsAsync(picturesDir)); }
+            else if (SelfTest.Allowed && only == "apps") rows.AddRange(await SandboxApps.Window(w));
             else if (SelfTest.Allowed)
             {
                 // Windows Sandbox: defaults first, while this copy of Windows is still untouched
@@ -568,8 +572,52 @@ public static class FullTest
             Add(new(F, "App updates: winget's list is read", updates == null ? "INFO" : "PASS", updates == null ? "winget isn't available here" : $"{updates.Count} found: {string.Join(", ", updates.Take(10).Select(u => u.Id))}"));
         });
 
+        Step("Processor temperature driver", () =>
+        {
+            var had = Sensors.HasDriver;
+            var said = new List<string>();
+            var r = Within(TimeSpan.FromMinutes(5), () => WingetService.InstallAsync(Sensors.Driver, new Progress<DlProgress>(p => { lock (said) if (said.LastOrDefault() != p.Phase) said.Add(p.Phase); }), CancellationToken.None).GetAwaiter().GetResult());
+            Add(new(F, "Temperatures: Install driver", !had && r is { Finished: true, Error: null } && r.Value!.Ok && Sensors.HasDriver ? "PASS" : "FAIL",
+                $"there before: {had}; there now: {Sensors.HasDriver}; {(r.Error?.Message ?? (r.Finished ? $"ok {r.Value!.Ok}, restart {r.Value.Restart}. {r.Value.Message}" : "still running"))}; {string.Join(", ", said)}"));
+            using var s = new Sensors();
+            var first = s.Start() ? s.Read().Count : -1;
+            var again = Within(TimeSpan.FromMinutes(1), () => s.Restart() ? s.Read().Count : -1);
+            Add(new(F, "Temperatures: the sensors start again after it", again is { Finished: true, Error: null } && (first < 0 || again.Value >= 0) ? "PASS" : "FAIL", $"{first} readings, then {(again.Finished ? again.Value : -2)}. {s.Problem}"));
+        });
+        Step("What an app update brings", () =>
+        {
+            var zip = AppUpdates.AboutAsync(new AppUpdate("7zip.7zip", "7-Zip", "1", "2", "winget")).GetAwaiter().GetResult();
+            Add(new(F, "App updates: size and the maker's notes", zip.Bytes > 500_000 && zip.Notes?.StartsWith("https://") == true ? "PASS" : "FAIL", $"7-Zip: {AppUpdates.SizeText(zip.Bytes)}, {zip.Notes}"));
+        });
+        Step("How full each drive is", () =>
+        {
+            var disks = HardwareInfo.Collect(sys).SelectMany(c => c.Rows).Where(x => x.Label.StartsWith("Drive ")).ToList();
+            Add(new(F, "System: how full each drive is", disks.Any(d => d.HasFull) ? "PASS" : "INFO", string.Join("; ", disks.Select(d => $"{d.Value.Replace("\n", ", ")}: {(d.HasFull ? d.FullText : "not known")}"))));
+        });
+        Step("What is in a registry backup", () =>
+        {
+            var some = tweaks.Where(t => !t.OneShot && t.ChoiceGroup == null && t.Actions.Count > 0 && t.Actions.All(a => a is RegistryAction r && r.Hive == Microsoft.Win32.RegistryHive.CurrentUser && a.IsApplicable()) && !engine.IsApplied(t)).Take(5).ToList();
+            var file = RegBackup.Create(some, "before applying");
+            string Changes() => string.Join(", ", RegBackup.Contents(file, tweaks).Where(i => i.Changes).Select(i => i.Title).OrderBy(x => x));
+            var before = Changes();
+            foreach (var t in some) foreach (var a in t.Actions) a.Apply();
+            var during = Changes();
+            var turns = RegBackup.Contents(file, tweaks).Where(i => i.Changes).Select(i => i.Turn).Distinct().ToList();
+            var back = RegBackup.Restore(file);
+            var after = Changes();
+            var want = string.Join(", ", some.Select(t => t.Title).OrderBy(x => x));
+            Add(new(F, "Registry backup: says what putting it back would change", some.Count == 5 && before == "" && during == want && turns.SequenceEqual(new[] { BackupItem.Off }) && back.Ok && after == "" ? "PASS" : "FAIL",
+                $"right after saving: {(before == "" ? "nothing" : before)}; after switching {want} on: {during} ({string.Join(", ", turns)}); after putting it back: {(after == "" ? "nothing" : after)}"));
+        });
+        Step("Every screen", () =>
+        {
+            var card = HardwareInfo.Collect(sys).FirstOrDefault(c => c.Title == "Screens");
+            Add(new(F, "System: every screen", card?.Rows.Count > 0 ? "PASS" : "FAIL", card == null ? "no screens listed" : string.Join("; ", card.Rows.Select(r => r.Value.Replace("\n", ", ")))));
+        });
+        if (only == "new") steps = steps.Take(1).Concat(steps.TakeLast(2)).ToList();
+
         var before = steps.Count;
-        SandboxApps.Steps(Step, Add, T);
+        if (only != "new") SandboxApps.Steps(Step, Add, T);
         if (only == "apps") steps = steps.Take(1).Concat(steps.Skip(before)).ToList();
         var quick = steps.Count;
 
@@ -652,7 +700,7 @@ public static class FullTest
         foreach (var id in new[] { "clean.store-search", "clean.razer-block", "clean.logi-block", "clean.adobe-block", "ai.recall-feature",
                                    "clean.reserved-storage", "extra.restore-point", "clean.bitlocker", "debloat.onedrive", "browsers.edge-remove" })
             if (T(id) is { } hard) Step(hard.Title, () => Add(ForReal("Hard-to-test settings, for real", engine, hard)));
-        if (T("extra.disk-cleanup") is { } cleanup)
+        if (only == "cleanup" && T("extra.disk-cleanup") is { } cleanup)
             Step(cleanup.Title, () =>
             {
                 string? said = null;
@@ -690,6 +738,7 @@ public static class FullTest
         foreach (var tool in UtilityCatalog.Tools.Where(t => last.Contains(t.Id)))
             Step(tool.Title, () => Add(RunUtility(U, tool, sys, longRepairs)));
         if (only == "apps") steps = steps.Take(quick).ToList();
+        if (only == "new") steps = steps.Take(quick).ToList();
         if (only == "live") steps = steps.Where(s => s.Name.EndsWith("straight away")).ToList();
 
         // ---------------------------------------------------------------- run them

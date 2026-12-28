@@ -30,9 +30,9 @@ public partial class MainWindow
     {
         p.Init(this);
         p.ScanFinished += () => { if (HomePanel.Visibility == Visibility.Visible) RefreshHome(); };
-        p.Counted += (installed, all) => Tab("apps", $"{installed} of {all} installed", all > 0 ? (double)installed / all : -1);
+        p.Counted += (installed, all) => Tab("apps", $"{installed} installed", all > 0 ? (double)installed / all : -1);
     });
-    DebloatAppsPage DebloatAppsPanel => _debloatAppsPage ?? AddPage(_debloatAppsPage = new DebloatAppsPage(), p => { p.Init(this); p.Counted += ShowWinAppsTab; });
+    DebloatAppsPage DebloatAppsPanel => _debloatAppsPage ?? AddPage(_debloatAppsPage = new DebloatAppsPage(), p => { p.Init(this); p.Counted += ShowWinAppsTab; p.Tabs.Picked += OnTabPicked; p.Tabs.ToolRun += OnRunNowClick; });
     CleanerPage CleanerPanel => _cleanerPage ?? AddPage(_cleanerPage = new CleanerPage(), p => { p.Init(this); p.Measured += ShowCleanSize; });
     UtilitiesPage UtilitiesPanel => _utilitiesPage ?? AddPage(_utilitiesPage = new UtilitiesPage(), p => p.Init(this, _sys.IsLaptop));
     StartupPage StartupPanel => _startupPage ?? AddPage(_startupPage = new StartupPage(), p => p.Counted += ShowHomeStartup);
@@ -90,6 +90,7 @@ public partial class MainWindow
                         if (_rowCache.ContainsKey(key)) return;   // opened meanwhile
                         var (list, _) = KeepRows(key, () => CategoryGroups(page, cat));
                         list.Measure(new Size(width, double.PositiveInfinity));
+                        list.Arrange(new Rect(0, 0, width, list.DesiredSize.Height));   // and drawn, which is the larger part of opening it
                         list.Visibility = Visibility.Collapsed;
                     });
                 }
@@ -179,34 +180,37 @@ public partial class MainWindow
         catch (Exception ex) { Log.Error("Tab figures: " + ex.Message); if (_restorePage == null) HomeRestoreText.Text = "Open to see your restore points"; }
     }
 
-    /// <summary>Debloat apps: how many of the removable Windows apps are still installed; the ring fills as they go.</summary>
+    /// <summary>Debloat apps: how many of the removable Windows apps are still installed.</summary>
     void ShowWinAppsTab(int found)
     {
-        var all = WinAppCatalog.All.Length;
-        Tab("winapps", found == 0 ? "All removed" : $"{found} installed", all > 0 ? 1 - (double)found / all : -1);
+        _winAppsFigure = found == 0 ? "All removed" : $"{found} installed";
+        if (_open == "winapps") ShowWinAppsTabs();
+        else if (_page?.Key == "debloat") PageTabs.Show(DebloatTabs(_rail, null));
     }
 
     /// <summary>PC Health's tab: the last score, its ring filled that far.</summary>
     void ShowHealthTab()
     {
-        var score = CheckMode ? 64 : _settings.HealthScore;
+        var old = !CheckMode && _settings.HealthAt is { } at && Age.BeforeRestart(at);
+        var score = CheckMode ? 64 : old ? -1 : _settings.HealthScore;
         Tab("health", score < 0 ? "Not checked" : $"{score} of 100", score < 0 ? -1 : score / 100.0);
         HomeHealthValue.Text = score < 0 ? "Check" : $"{score} of 100";
-        HomeHealthText.Text = score < 0 ? "Not checked yet. It takes a few seconds." : _settings.HealthOpen.Count > 0 ? "Something needs fixing" : "What is wrong with this PC, and a fix for each problem";
-        Highlight(HomeHealthTile, _settings.HealthOpen.Count > 0);
+        HomeHealthText.Text = old ? "Not checked since the PC restarted. It takes a few seconds." : score < 0 ? "Not checked yet. It takes a few seconds." : _settings.HealthOpen.Count > 0 ? Words.Count(_settings.HealthOpen.Count, "problem") + ": " + Words.Names(_settings.HealthOpen.Values) : "What is wrong with this PC, and a fix for each problem";
+        Highlight(HomeHealthTile, !old && _settings.HealthOpen.Count > 0);
     }
 
     /// <summary>The FPS check's tab and its line on the Dashboard: how many things hold games back.</summary>
     void ShowFpsTab()
     {
-        var n = CheckMode ? 2 : _settings.FpsCount;
+        var old = !CheckMode && _settings.FpsAt is { } at && Age.BeforeRestart(at);
+        var n = CheckMode ? 2 : old ? null : _settings.FpsCount;
         var word = n switch { null => "Not checked", < 0 => "Can't tell", 0 => "All good", _ => $"{n} to fix" };
         Tab("fps", word, n == 0 ? 1 : -1);
         HomeFpsValue.Text = n == null ? "Check" : word;
         HomeFpsText.Text = n switch
         {
-            null => "Not checked yet. It takes a few seconds.", < 0 => "This PC doesn't report enough to judge",
-            0 => "Nothing is holding your games back", 1 => "One thing can hold your games back", _ => $"{Words.Number(n.Value)} things can hold your games back",
+            null => old ? "Not checked since the PC restarted. It takes a few seconds." : "Not checked yet. It takes a few seconds.", < 0 => "This PC doesn't report enough to judge",
+            0 => "Nothing is holding your games back", _ => "Holding your games back: " + (_settings.FpsNames.Count > 0 ? Words.Names(_settings.FpsNames) : Words.Count(n.Value, "finding") + " in the last check"),
         };
         Highlight(HomeFpsTile, n > 0);
     }
