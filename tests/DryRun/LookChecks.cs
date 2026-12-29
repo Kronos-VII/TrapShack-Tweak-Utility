@@ -543,9 +543,10 @@ static class LookChecks
         var some = w.CheckGroups.First();
         some.Refresh(0, 5, 3); await settle(w);
         Is(!some.Done && some.Warn && some.Todo == "3 not advised" && some.Act == "Switch off 3 not advised", $"a section with 3 not advised says \"{some.Todo}\", \"{some.Act}\", done {some.Done}");
+        var share = w.CheckVms.Where(v => some.All.Contains(v) && !v.T.OneShot && v.FitKind != "Unavailable").ToList() is var its ? (double)its.Count(v => v.IsOn) / its.Count : -1;
         some.Refresh(2, 5, 3); Is(!some.Done && !some.Warn && some.Todo == "2 recommended", $"with 2 left to apply it says \"{some.Todo}\"");
-        Is(Math.Abs(some.Level - 0.6) < 0.001, $"with 3 of 5 recommended on the line is at {some.Level}");
-        some.Refresh(0, 5); Is(some.Level == 1 && some.DoneSays == "Recommended on" && deck.Shown(some)!.Says.EndsWith("recommended on"), $"a finished section has its line at {some.Level} and says \"{deck.Shown(some)!.Says}\"");
+        Is(Math.Abs(some.Level - share) < 0.001, $"with \"{some.Figure}\" the line is at {some.Level}");
+        some.Refresh(0, 5); Is(Math.Abs(some.Level - share) < 0.001 && some.DoneSays == "Recommended on" && deck.Shown(some)!.Says.EndsWith("recommended on"), $"a finished section has its line at {some.Level} and says \"{deck.Shown(some)!.Says}\"");
         Is(some.Done && !some.Warn && some.Todo == "" && some.Act == "", "a section where all is well has something to do");
 
         // the menu says how much is left on Debloat: the same as its two lists together
@@ -615,6 +616,75 @@ static class LookChecks
     public static async Task Decks(MainWindow w, List<string> problems, Func<Window, Task> settle)
     {
         void Is(bool ok, string what) { if (!ok) problems.Add(what); }
+        // a section of settings: what is recommended comes first, nothing is lost, and its header lines up with its rows
+        void Parts(MainWindow.PaneGroup g, Section shown, string key)
+        {
+            static bool Pick(object r) => r is TweakVM v ? v.V.Fit == Fit.Recommended : ((ChoiceVM)r).Options.Any(o => o.IsPick);
+            var at = $"{key}, {g.Title}";
+            var laid = g.Laid; var rows = laid.Where(r => r is not PartHead).ToList(); var heads = laid.OfType<PartHead>().ToList();
+            Is(rows.Count == g.Items.Count && rows.ToHashSet().SetEquals(g.Items), $"{at}: a setting is missing or there twice");
+            Is(g.Items.All(r => Pane.RowOf(shown, r) is { ActualHeight: > 20 }), $"{at}: a setting has no row");
+            if (g.Title != SectionTexts.Missing)
+            {
+                var picks = rows.TakeWhile(Pick).Count();
+                Is(picks == rows.Count(Pick), $"{at}: something optional comes before something recommended");
+                Is(heads.Count == (rows.Count >= 4 && picks > 0 && picks < rows.Count ? 2 : 0), $"{at}: {heads.Count} lines between {picks} recommended and {rows.Count - picks} optional settings");
+                if (heads.Count == 2)
+                {
+                    static int[] Sum(string s) => System.Text.RegularExpressions.Regex.Match(s, @"^(\d+) of (\d+) on$") is { Success: true } m ? new[] { int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value) } : new[] { 0, 0 };
+                    int[] a = Sum(heads[0].Count), b = Sum(heads[1].Count), whole = Sum(g.Figure);
+                    Is(ReferenceEquals(laid[picks + 1], heads[1]) && a[0] + b[0] == whole[0] && a[1] + b[1] == whole[1], $"{at}: its parts say {heads[0].Count} and {heads[1].Count}, its header {g.Figure}");
+                }
+                Is(!(g.Free && g.Title == SectionTexts.Danger), $"{at}: is called optional");
+                Is(!g.Free || picks == 0, $"{at}: says Optional with {picks} recommended");
+            }
+            if (g.Level >= 0) Is(System.Text.RegularExpressions.Regex.Match(g.Figure, @"^(\d+) of (\d+) on$") is { Success: true } m && Math.Abs(g.Level - double.Parse(m.Groups[1].Value) / double.Parse(m.Groups[2].Value)) < 0.001, $"{at}: the line is {g.Level:0.00} full, the words say {g.Figure}");
+            Is(new[] { g.Done, g.Free, g.Todo.Length > 0 }.Count(x => x) <= 1, $"{at}: says two things at once");
+            var words = Under<TextBlock>(shown).Where(t => t.IsVisible && t.ActualWidth > 0).ToList();
+            double End(TextBlock t) => t.TranslatePoint(new Point(t.ActualWidth, 0), shown).X;
+            var said = words.FirstOrDefault(t => g.Free ? t.Text == "Optional" : g.Done && t.Text == g.DoneSays);
+            Is(said != null || !g.Free && !g.Done, $"{at}: doesn't say it is {(g.Free ? "optional" : "done")}");
+            var tag = words.FirstOrDefault(t => t.DataContext is TweakVM v && t.Text.Length > 0 && t.Text == v.Label);
+            if (said != null && tag != null) Is(Math.Abs(End(said) - End(tag)) < 1.6, $"{at}: \"{said.Text}\" ends at {End(said):0.0}, \"{tag.Text}\" under it at {End(tag):0.0}");
+        }
+        // the same in a small window, where the columns are narrower
+        var (wide, high) = (w.Width, w.Height);
+        (w.Width, w.Height) = (1100, 760); await settle(w); await Task.Delay(300);
+        foreach (var key in new[] { "gaming", "power", "debloat:Advanced" })
+        {
+            w.CheckOpen(key); await settle(w); await Task.Delay(250);
+            if (w.CheckDeckNow is not { } small) { problems.Add($"{key}: no sections in a small window"); continue; }
+            Is(PageFit.GetSmall(small.Shown(small.Sections[0])!), "a window of 1100 wide isn't a small one");
+            small.OpenAll(); await settle(w);
+            foreach (var g in small.Sections.OfType<MainWindow.PaneGroup>()) Parts(g, small.Shown(g)!, key + " in a small window");
+            small.CloseAll(); await settle(w);
+        }
+        // the short names on the Temperatures cards stay on one line, small window or not
+        async Task OneLine(string at)
+        {
+            w.CheckOpen("temps:600"); await settle(w); await Task.Delay(250);
+            var names = Under<TextBlock>(w).Where(t => t.IsVisible && t.DataContext is MonitorStat s && t.Text == s.Label && t.Text is "Load" or "Clock" or "Power" or "VRAM" or "In use").ToList();
+            Is(names.Any(t => t.Text == "VRAM"), $"Temperatures {at}: no graphics card with its memory");
+            foreach (var t in names) Is(t.ActualHeight < t.FontSize * 1.9, $"Temperatures {at}: \"{t.Text}\" is broken over two lines");
+        }
+        await OneLine("in a small window");
+        (w.Width, w.Height) = (wide, high); await settle(w);
+        await OneLine("in a normal window");
+        // a setting that stops being recommended while the app is open moves to the other part, and back
+        w.CheckOpen("gaming"); await settle(w);
+        if (w.CheckDeckNow is { } live && live.Sections.OfType<MainWindow.PaneGroup>().First(g => g.Laid.OfType<PartHead>().Any()) is var group)
+        {
+            live.OpenAll(); await settle(w);
+            var moved = group.Laid.OfType<TweakVM>().First(v => v.V.Fit == Fit.Recommended); var verdict = moved.V;
+            double At(object row) => Pane.RowOf(live.Shown(group)!, row)!.TranslatePoint(default, live.Shown(group)!).Y;
+            var before = At(moved);
+            moved.SetVerdict(new Verdict(Fit.Optional, "")); group.Refresh(0, 5); await settle(w);
+            Is(At(moved) > before + 60, $"{moved.Title} is no longer recommended and stays among what is");
+            Parts(group, live.Shown(group)!, "gaming after a change");
+            moved.SetVerdict(verdict); group.Refresh(0, 5); await settle(w);
+            Is(Math.Abs(At(moved) - before) < 1, $"{moved.Title} is recommended again and doesn't go back");
+            live.CloseAll(); await settle(w);
+        }
         foreach (var key in new[] { "gaming", "customize", "power", "notifications", "debloat:Safe", "debloat:Advanced", "winapps", "cleaner", "drivers:saved", "startup", "apps", "utilities", "restore", "health", "fps", "system", "settings" })
         {
             w.CheckOpen(key); await settle(w); await Task.Delay(250); await settle(w);
@@ -634,6 +704,14 @@ static class LookChecks
             if (key != "cleaner")
                 foreach (var twins in shown.Select(s => deck.Shown(s)!).GroupBy(s => s.Glyph is "\uE71D" ? "start" : s.Glyph is "\uE8FD" ? "list" : s.Glyph is "\uE950" ? "chip" : s.Glyph).Where(g => g.Count() > 1))
                     problems.Add($"{key}: {string.Join(" and ", twins.Select(s => s.Title))} have the same icon");
+            // one left and one right edge for the whole page: the cards, the line above them, "Open all" and the note under them
+            var card = deck.Shown(shown[0])!;
+            double Left(FrameworkElement e) => e.TranslatePoint(default, w.RootGrid).X; double Right(FrameworkElement e) => e.TranslatePoint(new Point(e.ActualWidth, 0), w.RootGrid).X;
+            double cardLeft = Left(card), cardRight = Right(card);
+            foreach (var note in Under<TextBlock>(w).Where(t => t.IsVisible && t.Text.Length > 0 && (ReferenceEquals(t.Style, t.TryFindResource("PageFoot")) || ReferenceEquals(t.Style, t.TryFindResource("PageBarText")) && !PageFit.GetInset(t))))
+                Is(Math.Abs(Left(note) - cardLeft) <= 1.1, $"{key}: \"{note.Text}\" starts at {Left(note):0.0}, the cards at {cardLeft:0.0}");
+            foreach (var all in Under<Button>(w).Where(b => b.IsVisible && b.Content as string == "Open all").SelectMany(Under<TextBlock>))
+                Is(Math.Abs(Right(all) - cardRight) <= 1.6, $"{key}: \"Open all\" ends at {Right(all):0.0}, the cards at {cardRight:0.0}");
             var quiet = shown.Select(s => deck.Shown(s)!.Quiet).ToList();
             Is(quiet.SequenceEqual(quiet.OrderBy(q => q)), $"{key}: a section with nothing in it comes before one with something");
             async Task Press(ISection s) { var head = deck.Shown(s)!.Head!; head.IsChecked = head.IsChecked != true; head.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await settle(w); }
@@ -643,6 +721,9 @@ static class LookChecks
             await Press(shown[0]); Is(Open() == shown[0].Key, $"{key}: after opening {shown[0].Key}, open are: {Open()} ({deck.Shown(shown[0])?.Open}, {deck.Sections.Contains(shown[0])}, {deck.Shown(shown[0])?.Head?.IsChecked})");
             await Press(shown[1]); Is(Open() == shown[1].Key, $"{key}: opening {shown[1].Key} leaves open: {Open()}");
             deck.OpenAll(); await settle(w);
+            foreach (var s in deck.Sections.Where(s => s.Shown).Select(s => deck.Shown(s)!))
+                Is(Math.Abs(Right(s) - cardRight) < 0.6 && Math.Abs(Left(s) - cardLeft) < 0.6, $"{key}: {s.Title} open goes from {Left(s):0.0} to {Right(s):0.0}, closed from {cardLeft:0.0} to {cardRight:0.0}");
+            foreach (var g in deck.Sections.OfType<MainWindow.PaneGroup>()) Parts(g, deck.Shown(g)!, key);
             Is(deck.Sections.Where(s => s.Shown).All(s => s.Open), $"{key}: Open all leaves one closed");
             Is(Main()?.Content as string == says, $"{key}: its button says \"{says}\" with everything closed, \"{Main()?.Content}\" with everything open");
             deck.CloseAll(); await settle(w); Is(Open() == "", $"{key}: Close all leaves open: {Open()}");

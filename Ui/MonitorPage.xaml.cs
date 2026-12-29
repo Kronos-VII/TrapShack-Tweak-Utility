@@ -298,7 +298,7 @@ public partial class MonitorPage : UserControl
             double? work = rows.FirstOrDefault(r => Kind(r.Label) == "load") is { Pct: >= 0 } l ? l.Pct : null;
             var hot = isCpu ? 85 : 83;
             var level = t is null ? "none" : t >= hot ? "hot" : t >= hot - 15 ? "warm" : "ok";
-            var stats = rows.Where(r => r != temp).Select(r => new MonitorStat(Cap(Kind(r.Label)), r.Value)).ToList();
+            var stats = rows.Where(r => r != temp).Select(r => new MonitorStat(Kind(r.Label) == "memory" ? "VRAM" : Cap(Kind(r.Label)), r.Value)).ToList();
             device.Update(now, t, work, t is null ? "No reading" : $"{t:0} °C", level, stats);
         }
 

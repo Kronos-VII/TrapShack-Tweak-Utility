@@ -93,7 +93,7 @@ public sealed class DebloatRowSelector : DataTemplateSelector
     public DataTemplate? TweakTemplate { get; set; }
     public DataTemplate? ChoiceTemplate { get; set; }
     public override DataTemplate? SelectTemplate(object item, DependencyObject container) =>
-        item is ChoiceVM ? ChoiceTemplate : TweakTemplate;
+        item is ChoiceVM ? ChoiceTemplate : item is PartHead ? null : TweakTemplate;
 }
 
 /// <summary>One option inside a drop-down.</summary>

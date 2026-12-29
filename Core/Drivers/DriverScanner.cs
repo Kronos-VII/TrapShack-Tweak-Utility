@@ -26,13 +26,7 @@ public static class DriverScanner
     {
         var res = new ScanResult();
         status("Reading your hardware");
-        var pc = await Task.Run(PcDetect.Read, ct);
-        res.Pc = pc;
-        read?.Invoke(pc);
-
-        status("Checking Microsoft's driver catalog");
-        // self-built desktops only: laptops and brand PCs get a chipset package made for their model from the brand's tool
-        var amdDesktop = pc.CpuVendor == "AMD" && !pc.IsOemSystem;
+        // Microsoft takes longest to answer and doesn't need to know the hardware, so it is asked first, beside everything else
         var policyOn = WuDriverPolicy.IsOn();
         var lift = policyOn && liftPolicy;
         var wuTask = Task.Run(() =>
@@ -40,8 +34,22 @@ public static class DriverScanner
             using (lift ? WuDriverPolicy.Lift() : null)
                 return WindowsUpdateDrivers.Search();
         }, ct);
-        var amdTask = amdDesktop ? AmdChipset.LatestAsync(pc, ct) : Task.FromResult<AmdChipset.Latest?>(null);
         var appsTask = Task.Run(AppFinder.Prime, ct);
+        PcProfile pc;
+        try { pc = await Task.Run(PcDetect.Read, ct); }
+        catch
+        {
+            // the scan is over, but the policy has to be back before anything else can start
+            try { await wuTask; } catch { }
+            throw;
+        }
+        res.Pc = pc;
+        read?.Invoke(pc);
+
+        status("Checking Microsoft's driver catalog");
+        // self-built desktops only: laptops and brand PCs get a chipset package made for their model from the brand's tool
+        var amdDesktop = pc.CpuVendor == "AMD" && !pc.IsOemSystem;
+        var amdTask = amdDesktop ? AmdChipset.LatestAsync(pc, ct) : Task.FromResult<AmdChipset.Latest?>(null);
         await Task.WhenAll(wuTask, amdTask, appsTask);
 
         var (hits, wuError) = wuTask.Result;

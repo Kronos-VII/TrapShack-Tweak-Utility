@@ -546,8 +546,11 @@ public sealed class ScheduledTaskAction : TweakAction
 
     public override void Apply()
     {
-        var r = Shell.Run("schtasks.exe", $"/Change /TN \"{_fullPath}\" /DISABLE", 30_000);
-        if (!r.Ok) throw new InvalidOperationException($"Windows didn't allow its scheduled task {_fullPath} to be turned off: {(r.Output + r.Error).Trim()}");
+        if (!Caches.SwitchTask(_fullPath, false))
+        {
+            var r = Shell.Run("schtasks.exe", $"/Change /TN \"{_fullPath}\" /DISABLE", 30_000);
+            if (!r.Ok) throw new InvalidOperationException($"Windows didn't allow its scheduled task {_fullPath} to be turned off: {(r.Output + r.Error).Trim()}");
+        }
         Caches.SetTaskState(_fullPath, "Disabled");
     }
 
@@ -555,8 +558,11 @@ public sealed class ScheduledTaskAction : TweakAction
     {
         // Only re-enable tasks that were enabled before we touched them.
         if (string.Equals(saved, "Disabled", StringComparison.OrdinalIgnoreCase) || (saved == null && _shippedOff)) return;
-        var r = Shell.Run("schtasks.exe", $"/Change /TN \"{_fullPath}\" /ENABLE", 30_000);
-        if (!r.Ok) throw new InvalidOperationException($"Windows didn't allow its scheduled task {_fullPath} to be turned on again: {(r.Output + r.Error).Trim()}");
+        if (!Caches.SwitchTask(_fullPath, true))
+        {
+            var r = Shell.Run("schtasks.exe", $"/Change /TN \"{_fullPath}\" /ENABLE", 30_000);
+            if (!r.Ok) throw new InvalidOperationException($"Windows didn't allow its scheduled task {_fullPath} to be turned on again: {(r.Output + r.Error).Trim()}");
+        }
         Caches.SetTaskState(_fullPath, saved ?? "Ready");
     }
 }

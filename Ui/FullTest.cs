@@ -252,6 +252,41 @@ public static class FullTest
             Add(cards.Count >= 4 ? new(F, "System info cards", "PASS", $"{cards.Count} cards: " + string.Join(", ", cards.Select(c => c.Title)))
                                  : new(F, "System info cards", "FAIL", $"only {cards.Count} cards were read"));
         });
+        // the quick way of asking Windows has to say what PowerShell says, also with administrator rights
+        Step("Quick readings", () =>
+        {
+            void Same(string what, IEnumerable<string> quick, IEnumerable<string> slow, bool strict = true)
+            {
+                var (a, b) = (quick.ToList(), slow.ToList());
+                var odd = a.Except(b).Select(l => "quick: " + l).Concat(b.Except(a).Select(l => "PowerShell: " + l)).ToList();
+                Add(new(F, "Quick reading: " + what, odd.Count == 0 ? "PASS" : strict ? "FAIL" : "INFO", odd.Count == 0 ? $"the same {b.Count} answers as PowerShell" : string.Join("; ", odd.Take(6))));
+            }
+            static IEnumerable<string> Rows(List<InfoSection> all) => all.SelectMany(s => s.Rows.Select(r => $"{s.Title}: {r.Label} = {r.Value}"));
+            Same("System info", Rows(HardwareInfo.Collect(sys, false)), Rows(HardwareInfo.Collect(sys, true)), strict: false);
+            static IEnumerable<string> Devices(TrapShack.Core.Drivers.PcProfile p) => p.Devices.Select(d => $"{d.InstanceId} {d.DriverVersion} {d.DriverDate:yyyy-MM-dd} {d.ProblemCode}");
+            Same("devices and drivers", Devices(TrapShack.Core.Drivers.PcDetect.Read(false)), Devices(TrapShack.Core.Drivers.PcDetect.Read(true)));
+            var (one, two) = (SystemInfo.Detect(), SystemInfo.Detect());
+            if (!one.ProbeDirect()) Add(new(F, "Quick reading: hardware", "INFO", "Windows didn't answer directly, so the app asks PowerShell"));
+            else
+            {
+                two.ProbeByPowerShell();
+                Same("hardware", new[] { $"{one.SystemDriveIsSsd} {one.RecallFeatureState}" }, new[] { $"{two.SystemDriveIsSsd} {two.RecallFeatureState}" }, strict: false);
+            }
+        });
+        Step("Scheduled task switch", () =>
+        {
+            const string task = @"\TrapShack test task";
+            try
+            {
+                var made = Shell.Run("schtasks.exe", $"/Create /F /TN \"{task}\" /SC ONCE /ST 23:59 /TR notepad.exe", 30_000);
+                string? State() { Caches.RefreshTasks(); return Caches.TaskState(task); }
+                var off = Caches.SwitchTask(task, false); var isOff = State();
+                var on = Caches.SwitchTask(task, true); var isOn = State();
+                Add(made.Ok && off && on && isOff == "Disabled" && isOn == "Ready" ? new(F, "Scheduled task switch", "PASS", "a task was switched off and on again")
+                    : new(F, "Scheduled task switch", "FAIL", $"made {made.Ok}, off {off} ({isOff}), on {on} ({isOn})"));
+            }
+            finally { Shell.Run("schtasks.exe", $"/Delete /F /TN \"{task}\"", 30_000); }
+        });
         Step("Temperature sensors", () =>
         {
             using var s = new Sensors();

@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace TrapShack.Core.Drivers;
 
@@ -45,13 +46,70 @@ $dev = @(Get-CimInstance Win32_PnPEntity | Where-Object { $_.DeviceID -and $_.Pr
     // chassis types that mean a portable PC (Win32_SystemEnclosure)
     static readonly int[] LaptopChassis = { 8, 9, 10, 11, 12, 14, 18, 21, 30, 31, 32 };
 
-    public static PcProfile Read()
+    static string ByPowerShell()
     {
         var r = Shell.AskPowerShell(Script, 300_000);
         var json = r.Output.Trim();
         var start = json.IndexOf('{');
-        if (start < 0) throw new InvalidOperationException("Windows didn't return the device list. " + r.Error.Trim());
-        using var doc = JsonDocument.Parse(json[start..]);
+        return start >= 0 ? json[start..] : throw new InvalidOperationException("Windows didn't return the device list. " + r.Error.Trim());
+    }
+
+    /// <summary>What the script above reads, asked straight from Windows and all at the same time. Null when it doesn't answer; the script is asked then.</summary>
+    static string? Direct()
+    {
+        if (Shell.DryRunner != null) return null;
+        try
+        {
+            static Task<List<Wmi.Row>> Get(string query) => Task.Run(() => Wmi.Ask(Wmi.Main, query, 120));
+            var pc = Get("SELECT Manufacturer, Model, SystemFamily, PCSystemType FROM Win32_ComputerSystem");
+            var product = Get("SELECT Version FROM Win32_ComputerSystemProduct");
+            var board = Get("SELECT Manufacturer, Product FROM Win32_BaseBoard");
+            var bios = Get("SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS");
+            var box = Get("SELECT ChassisTypes FROM Win32_SystemEnclosure");
+            var battery = Get("SELECT DeviceID FROM Win32_Battery");
+            var cpu = Get("SELECT Name, Manufacturer FROM Win32_Processor");
+            var gpu = Get("SELECT Name FROM Win32_VideoController");
+            var os = Get("SELECT Caption FROM Win32_OperatingSystem");
+            var signed = Get("SELECT DeviceID, DriverVersion, DriverDate, DriverProviderName, InfName FROM Win32_PnPSignedDriver");
+            var devices = Get("SELECT DeviceID, Name, PNPClass, Manufacturer, HardwareID, CompatibleID, ConfigManagerErrorCode, Present FROM Win32_PnPEntity");
+            Task.WaitAll(pc, product, board, bios, box, battery, cpu, gpu, os, signed, devices);
+            if (devices.Result.Count == 0 || signed.Result.Count == 0) return null;
+
+            static string Day(DateTime? at) => at?.ToUniversalTime().ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture) ?? "";
+            static JsonArray Words(IEnumerable<string> all) => new(all.Select(w => (JsonNode?)w).ToArray());
+            var drivers = new Dictionary<string, Wmi.Row>(StringComparer.OrdinalIgnoreCase);
+            foreach (var d in signed.Result) if (d.Text("DeviceID") is { Length: > 0 } id) drivers.TryAdd(id, d);
+            var (cs, b, f, c) = (pc.Result.FirstOrDefault(), board.Result.FirstOrDefault(), bios.Result.FirstOrDefault(), cpu.Result.FirstOrDefault());
+            string Version(string value) => RegUtil.Read(Microsoft.Win32.RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion", value)?.ToString() ?? "";
+            return new JsonObject
+            {
+                ["maker"] = cs?.Text("Manufacturer") ?? "", ["model"] = cs?.Text("Model") ?? "", ["family"] = cs?.Text("SystemFamily") ?? "", ["version"] = product.Result.FirstOrDefault()?.Text("Version") ?? "",
+                ["pcType"] = cs?.Number("PCSystemType") ?? 0, ["battery"] = battery.Result.Count,
+                ["chassis"] = new JsonArray(box.Result.SelectMany(e => (e["ChassisTypes"] as ushort[]) ?? Array.Empty<ushort>()).Select(t => (JsonNode?)(int)t).ToArray()),
+                ["boardMaker"] = b?.Text("Manufacturer") ?? "", ["board"] = b?.Text("Product") ?? "", ["biosVer"] = f?.Text("SMBIOSBIOSVersion") ?? "", ["biosDate"] = Day(f?.Time("ReleaseDate")),
+                ["cpu"] = c?.Text("Name") ?? "", ["cpuMaker"] = c?.Text("Manufacturer") ?? "", ["gpu"] = Words(gpu.Result.Select(g => g.Text("Name")).Where(g => g.Length > 0)),
+                ["os"] = (os.Result.FirstOrDefault()?.Text("Caption") ?? "").Replace("Microsoft ", "").Trim(), ["build"] = Version("CurrentBuild") + "." + Version("UBR"), ["display"] = Version("DisplayVersion"),
+                ["devices"] = new JsonArray(devices.Result.Where(d => d.Text("DeviceID").Length > 0 && d["Present"] is not false).Select(d =>
+                {
+                    var driver = drivers.GetValueOrDefault(d.Text("DeviceID"));
+                    return (JsonNode?)new JsonObject
+                    {
+                        ["id"] = d.Text("DeviceID"), ["name"] = d.Text("Name"), ["cls"] = d.Text("PNPClass"), ["mfr"] = d.Text("Manufacturer"),
+                        ["hw"] = Words(d.Texts("HardwareID")), ["compat"] = Words(d.Texts("CompatibleID")), ["err"] = d.Number("ConfigManagerErrorCode"),
+                        ["ver"] = driver?.Text("DriverVersion") ?? "", ["date"] = Day(driver?.Time("DriverDate")), ["prov"] = driver?.Text("DriverProviderName") ?? "", ["inf"] = driver?.Text("InfName") ?? "",
+                    };
+                }).ToArray()),
+            }.ToJsonString();
+        }
+        catch (Exception ex) { Log.Quiet("[Drivers] Devices: asking PowerShell instead (" + (ex.InnerException ?? ex).Message.Trim() + ")"); return null; }
+    }
+
+    public static PcProfile Read() => Read(false);
+
+    /// <param name="slowly">Only the tests: with PowerShell, to compare the two.</param>
+    internal static PcProfile Read(bool slowly)
+    {
+        using var doc = JsonDocument.Parse((slowly ? null : Direct()) ?? ByPowerShell());
         var root = doc.RootElement;
 
         var pc = new PcProfile

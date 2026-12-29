@@ -322,6 +322,13 @@ public static class TweakDoctor
     // --- Defender and firewall switched off by policy (only when no other product protects the PC)
     static (bool OtherAntivirus, bool OtherFirewall) OtherSecurity()
     {
+        if (Shell.DryRunner == null)
+            try
+            {
+                static bool Other(string kind, string own) => Wmi.Ask(@"root\SecurityCenter2", $"SELECT displayName FROM {kind}").Any(p => !Regex.IsMatch(p.Text("displayName"), own, RegexOptions.IgnoreCase));
+                return (Other("AntiVirusProduct", "Defender"), Other("FirewallProduct", "Defender|Windows"));
+            }
+            catch (Exception ex) { Log.Quiet("Other security programs: asking PowerShell instead (" + ex.Message.Trim() + ")"); }
         try
         {
             var r = Shell.PowerShell(
@@ -412,19 +419,15 @@ public static class TweakDoctor
     public static List<Finding> Scan()
     {
         LoadManaged();
-        var all = new List<Finding>();
-        void Add(string what, Func<IEnumerable<Finding>> f)
+        // each looks at something else, so they run side by side; what they find keeps this order
+        return new (string What, Func<IEnumerable<Finding>> Look)[]
         {
-            try { all.AddRange(f()); }
-            catch (Exception ex) { Log.Error($"Repair tool: {what} check failed: {ex.Message}"); }
-        }
-        Add("service", ServiceChecks);
-        Add("boot", BootChecks);
-        Add("registry", RegistryChecks);
-        Add("page file", PageFileCheck);
-        Add("security", SecurityChecks);
-        Add("update server", FakeUpdateServer);
-        return all;
+            ("service", ServiceChecks), ("boot", BootChecks), ("registry", RegistryChecks), ("page file", PageFileCheck), ("security", SecurityChecks), ("update server", FakeUpdateServer),
+        }.AsParallel().AsOrdered().WithDegreeOfParallelism(6).SelectMany(c =>
+        {
+            try { return c.Look().ToList(); }
+            catch (Exception ex) { Log.Error($"Repair tool: {c.What} check failed: {ex.Message}"); return new List<Finding>(); }
+        }).ToList();
     }
 
     /// <summary>Everything the scan looks at, for the description shown before it runs.</summary>

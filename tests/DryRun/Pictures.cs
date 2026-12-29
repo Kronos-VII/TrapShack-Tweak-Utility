@@ -172,6 +172,7 @@ static class Pictures
                     CheckPageBackdrop(w, key == "home", $"{name} @ {s.Name} {look}", problems);
                     Look(root, root, $"{name} @ {s.Name} {look}", problems);
                     Picture(root, s.Scale, Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.png"));
+                    if (Environment.GetEnvironmentVariable("TS_MEASURE") == "1") File.WriteAllLines(Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.txt"), Places(root, root));
                 }
                 if (key == "system")
                 {
@@ -320,6 +321,22 @@ static class Pictures
             (win as Ui.RunWindow)?.Finish("", "", true, true);   // it can't be closed while something runs
             win.Close();
         } }
+    }
+
+    /// <summary>Where every text, button and panel sits, to compare one page with another (TS_MEASURE=1).</summary>
+    static IEnumerable<string> Places(DependencyObject at, FrameworkElement root)
+    {
+        for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++)
+        {
+            if (VisualTreeHelper.GetChild(at, i) is not UIElement { IsVisible: true } c) continue;
+            if (c is FrameworkElement { ActualWidth: > 0, ActualHeight: > 0 } f && (f is TextBlock { Text.Length: > 0 } or Control or Ui.SectionIcon or Border { ActualWidth: > 20, BorderBrush: not null }))
+            {
+                var r = f.TransformToAncestor(root).TransformBounds(new Rect(f.RenderSize));
+                if (r.Top < root.ActualHeight && r.Bottom > 0)
+                    yield return string.Join("\t", f.GetType().Name, r.Left.ToString("0.0"), r.Right.ToString("0.0"), r.Top.ToString("0.0"), r.Bottom.ToString("0.0"), (f as TextBlock)?.FontSize.ToString("0.0") ?? "", f.Name, (f as TextBlock)?.Text ?? "");
+            }
+            foreach (var x in Places(c, root)) yield return x;
+        }
     }
 
     /// <summary>Finds elements Windows had to cut because their place is too small.</summary>

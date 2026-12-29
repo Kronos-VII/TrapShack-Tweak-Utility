@@ -25,7 +25,39 @@ public static class AppFinder
     /// <summary>Reads the Start menu app list and Installed apps once per scan.</summary>
     public static void Prime()
     {
-        _startApps = new();
+        _startApps = StartApps() ?? StartAppsByPowerShell();
+        PrimeInstalled();
+    }
+
+    /// <summary>The Start menu's own list, asked the way Get-StartApps does, without starting PowerShell. Null when Windows didn't answer.</summary>
+    internal static List<(string Name, string AppId)>? StartApps()
+    {
+        if (Shell.DryRunner != null) return null;
+        List<(string Name, string AppId)>? list = null;
+        // the Windows shell wants a thread of its own kind
+        var ask = new Thread(() =>
+        {
+            try
+            {
+                dynamic shell = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application", true)!)!;
+                var found = new List<(string Name, string AppId)>();
+                foreach (dynamic item in shell.NameSpace("shell:::{4234d49b-0245-4df3-b780-3893943456e1}").Items())
+                {
+                    string name = item.Name ?? "", id = item.Path ?? "";
+                    if (name.Length > 0 && id.Length > 0) found.Add((name, id));
+                }
+                list = found.OrderBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+            }
+            catch (Exception ex) { Log.Quiet("[Drivers] Start menu: asking PowerShell instead (" + ex.Message.Trim() + ")"); }
+        }) { IsBackground = true };
+        ask.SetApartmentState(ApartmentState.STA);
+        ask.Start();
+        return ask.Join(20_000) && list is { Count: > 0 } ? list : null;
+    }
+
+    internal static List<(string Name, string AppId)> StartAppsByPowerShell()
+    {
+        var list = new List<(string Name, string AppId)>();
         try
         {
             var r = Shell.AskPowerShell("[Console]::OutputEncoding = [Text.Encoding]::UTF8\n" +
@@ -39,12 +71,16 @@ public static class AppFinder
                 {
                     var n = e.TryGetProperty("n", out var nv) ? nv.GetString() ?? "" : "";
                     var id = e.TryGetProperty("id", out var iv) ? iv.GetString() ?? "" : "";
-                    if (n.Length > 0 && id.Length > 0) _startApps.Add((n, id));
+                    if (n.Length > 0 && id.Length > 0) list.Add((n, id));
                 }
             }
         }
         catch (Exception ex) { Log.Error("[Drivers] Start menu list failed: " + ex.Message); }
+        return list;
+    }
 
+    static void PrimeInstalled()
+    {
         _installed = new();
         foreach (var hive in new[] { RegistryHive.LocalMachine, RegistryHive.CurrentUser })
         foreach (var view in new[] { RegistryView.Registry64, RegistryView.Registry32 })

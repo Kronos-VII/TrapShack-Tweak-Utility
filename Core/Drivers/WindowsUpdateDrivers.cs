@@ -237,7 +237,7 @@ public static class WuDriverPolicy
         {
             Put(PolicyKey, PolicyValue, oldPolicy);
             Put(StateKey, StateValue, oldState);
-            RestartService();
+            RestartService(settle: false);
             try { File.Delete(MarkerPath); } catch { }
             Log.Info("[Drivers] Restored the 'no drivers from Windows Update' policy");
         });
@@ -261,7 +261,7 @@ public static class WuDriverPolicy
             object? Val(string x) => int.TryParse(x, out var n) ? (object?)n : null;
             Put(PolicyKey, PolicyValue, parts.Length > 0 ? Val(parts[0]) : null);
             Put(StateKey, StateValue, parts.Length > 1 ? Val(parts[1]) : null);
-            RestartService();
+            RestartService(settle: false);
             File.Delete(MarkerPath);
             Log.Info("[Drivers] Put back the driver policy after an interrupted run");
         }
@@ -280,8 +280,9 @@ public static class WuDriverPolicy
     }
 
     /// <summary>The update service reads policies when it starts, so it's restarted for a change to count.</summary>
-    static void RestartService() =>
-        Shell.PowerShell("Restart-Service -Name wuauserv -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 2", 90_000);
+    /// <param name="settle">Give it a moment, because it is asked something next.</param>
+    static void RestartService(bool settle = true) =>
+        Shell.PowerShell("Restart-Service -Name wuauserv -Force -ErrorAction SilentlyContinue" + (settle ? "; Start-Sleep -Seconds 2" : ""), 90_000);
 
     static object? Read(string key, string name)
     {

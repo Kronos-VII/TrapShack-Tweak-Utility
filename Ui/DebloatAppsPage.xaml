@@ -29,6 +29,7 @@
                         <TextBlock x:Name="Tag" Text="{Binding ShortTag}" Style="{StaticResource RowFigure}" Margin="0"/>
                     </StackPanel>
                     <CheckBox x:Name="Pick" Grid.Column="3" AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Center"/>
+                    <ui:SectionIcon x:Name="Lock" Grid.Column="3" Glyph="&#xE72E;" Width="17" Height="17" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                     <!-- a removed one: the way back -->
                     <Button x:Name="Back" Grid.Column="3" Style="{StaticResource RowButton}" Content="{Binding BackText}" ToolTip="{Binding BackTip}" AutomationProperties.HelpText="{Binding Name}" Margin="16.9,0,0,0" Click="OnGetBack" Visibility="Collapsed"/>
                 </Grid>
@@ -39,7 +40,7 @@
                 <DataTrigger Binding="{Binding TagKind}" Value="goes"><Setter TargetName="Mark" Property="Visibility" Value="Collapsed"/><Setter TargetName="Tag" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/></DataTrigger>
                 <DataTrigger Binding="{Binding TagKind}" Value="warn"><Setter TargetName="Tag" Property="Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger>
                 <DataTrigger Binding="{Binding Quiet}" Value="True"><Setter TargetName="Logo" Property="Opacity" Value="0.5"/><Setter TargetName="Tile" Property="Background" Value="{DynamicResource OffTileBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding ShowLock}" Value="True"><Setter TargetName="Row" Property="Cursor" Value="Arrow"/><Setter TargetName="Pick" Property="Visibility" Value="Hidden"/></DataTrigger>
+                <DataTrigger Binding="{Binding ShowLock}" Value="True"><Setter TargetName="Lock" Property="Visibility" Value="Visible"/><Setter TargetName="Row" Property="Cursor" Value="Arrow"/><Setter TargetName="Pick" Property="Visibility" Value="Hidden"/></DataTrigger>
                 <DataTrigger Binding="{Binding Removed}" Value="True"><Setter TargetName="Row" Property="Cursor" Value="Arrow"/><Setter TargetName="Pick" Property="Visibility" Value="Hidden"/></DataTrigger>
                 <DataTrigger Binding="{Binding CanGetBack}" Value="True"><Setter TargetName="Back" Property="Visibility" Value="Visible"/><Setter TargetName="Pick" Property="Visibility" Value="Collapsed"/></DataTrigger>
             </DataTemplate.Triggers>

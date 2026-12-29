@@ -44,7 +44,8 @@ public partial class MainWindow : Window, IPageHost
         MinHeight = Math.Min(MinHeight, screen.Height);
         Width = Math.Min(Width, screen.Width);
         Height = Math.Min(Height, screen.Height);
-        SourceInitialized += (_, _) => WorkArea.Hook(this);   // maximised = the screen minus the taskbar
+        SourceInitialized += (_, _) => { WorkArea.Hook(this); _ownShape = WindowShape.Prepare(this); ShapeWindow(); };   // maximised = the screen minus the taskbar
+        LocationChanged += (_, _) => ShapeWindow();   // snapped, or pulled away from the edge again
         Closing += OnWindowClosing;
         if (!CheckMode) WindowPlace.Keep(this, _settings);   // after the line above: a close that is called off saves nothing
         TaskbarProgress.Attach(this);
@@ -115,6 +116,7 @@ public partial class MainWindow : Window, IPageHost
                 try { _engine.AdoptRetired(Catalog.Retired, tweaks); }
                 catch (Exception ex) { Log.Error("Moving merged settings' originals: " + ex.Message); }   // still saved where they were; tried again next start
             TweakVM.HasBattery = _sys.IsLaptop;
+            CleanerEngine.HardDisk = _sys.SystemDriveIsSsd == false;
             _vms = tweaks.Select(t => new TweakVM(t, Judge(t))).ToList(); Step("settings list");
 
             TweakVM.HasBackup = _engine.HasBackup;
@@ -510,7 +512,32 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>The size the app is drawn for; any other window shows it larger or smaller, in the same proportions.</summary>
     const double DrawnWidth = 1672, DrawnHeight = 941;
 
+    bool _ownShape;
+    bool? _filled;
+    double _shapeZoom;
+
+    /// <summary>Round corners in a window, square ones when it fills its place.</summary>
+    void ShapeWindow()
+    {
+        if (!_ownShape) return;
+        var filled = WindowShape.Filled(this);
+        if (filled == _filled && _shapeZoom == ShellZoom.ScaleX) return;
+        (_filled, _shapeZoom) = (filled, ShellZoom.ScaleX);
+        var r = filled ? 0 : WindowShape.Radius;
+        WindowFill.CornerRadius = SplashBack.CornerRadius = WindowEdge.CornerRadius = new CornerRadius(r);
+        BusyFill.CornerRadius = new CornerRadius(r / ShellZoom.ScaleX);   // this one is inside what grows with the window
+        WindowEdge.Visibility = filled ? Visibility.Collapsed : Visibility.Visible;
+        if (filled) SetResourceReference(BackgroundProperty, "BgBrush"); else Background = Brushes.Transparent;
+    }
+
     void OnRootResized(object sender, SizeChangedEventArgs e)
+    {
+        ResizeShell();
+        ShapeWindow();
+        if (_ownShape) Dispatcher.InvokeAsync(ShapeWindow, DispatcherPriority.Background);   // Windows can say "snapped" a moment after the size
+    }
+
+    void ResizeShell()
     {
         var fit = Math.Min(RootGrid.ActualWidth / DrawnWidth, RootGrid.ActualHeight / DrawnHeight);
         if (fit > 1) fit = 1 + (fit - 1) * 0.65;   // a big screen shows more as well as larger, so nothing looks blown up
@@ -959,6 +986,7 @@ public partial class MainWindow : Window, IPageHost
         var (left, cleanUps) = (toApply.Count, toApply.Count(v => v.T.OneShot));
         PageApplyBtn.Content = left > 0 ? ApplyWords(left, cleanUps) : RecommendedSet(TabScope()).Count > 0 ? "All recommended on" : "Nothing to recommend";
         PageApplyBtn.IsEnabled = left > 0;
+        PageApplyBtn.Tag = left == 0 && RecommendedSet(TabScope()).Count > 0 ? "done" : null;   // a tick beside the words
         ShowPicks.Visibility = left > 0 || _show == ShowRecommended ? Visibility.Visible : Visibility.Collapsed;
         PageApplyBtn.ToolTip = left > 0 && cleanUps == left ? $"Every recommended setting under {tab.Name} is on. This runs the one-time clean-ups that are left." : left > 0 ? $"Turns on what is recommended for this PC under {tab.Name}. The other tabs are left alone." : $"There is nothing left to turn on under {tab.Name}";
     }
@@ -2451,6 +2479,7 @@ public partial class MainWindow : Window, IPageHost
     {
         var max = WindowState == WindowState.Maximized;
         RootGrid.Margin = max ? new Thickness(7) : new Thickness(0);
+        ShapeWindow();
         MaxIcon.Data = Geometry.Parse(max ? "M1.5,3.5 H8.5 V10.5 H1.5 Z M3.5,3.5 V1.5 H10.5 V8.5 H8.5" : "M1.5,1.5 H10.5 V10.5 H1.5 Z");
         MaxButton.ToolTip = max ? "Restore" : "Maximize";
         System.Windows.Automation.AutomationProperties.SetName(MaxButton, (string)MaxButton.ToolTip);

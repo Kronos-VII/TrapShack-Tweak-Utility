@@ -227,7 +227,9 @@
     </Window.Resources>
 
     <Grid x:Name="RootGrid" SizeChanged="OnRootResized">
-        <Grid x:Name="ShellGrid" Background="{DynamicResource BgBrush}" SizeChanged="OnShellResized">
+        <!-- the window itself: round corners, square when it fills the screen or its half of it (Ui/WindowShape.cs) -->
+        <Border x:Name="WindowFill" Background="{DynamicResource BgBrush}"/>
+        <Grid x:Name="ShellGrid" Background="Transparent" SizeChanged="OnShellResized">
             <!-- the whole app grows and shrinks with the window, so it has the same proportions on every screen -->
             <Grid.LayoutTransform><ScaleTransform x:Name="ShellZoom"/></Grid.LayoutTransform>
             <Grid.RowDefinitions>
@@ -1251,7 +1253,8 @@
             </Grid>
 
             <!-- ============ BUSY OVERLAY ============ -->
-            <Grid x:Name="BusyOverlay" Grid.RowSpan="3" Background="{DynamicResource Ink_D80B0B0E}" Visibility="Collapsed">
+            <Grid x:Name="BusyOverlay" Grid.RowSpan="3" Visibility="Collapsed">
+                <Border x:Name="BusyFill" Background="{DynamicResource Ink_D80B0B0E}"/>
                 <Border Style="{StaticResource FloatPanel}" BorderBrush="{DynamicResource AccentPanelBorderBrush}"
                         Padding="36,30" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="380" MaxWidth="560">
                     <StackPanel>
@@ -1274,7 +1277,7 @@
         <!-- =========================== SPLASH =========================== -->
         <!-- the logo with one live loading bar under it; then the logo moves to its place on the Dashboard -->
         <Grid x:Name="Splash" Panel.ZIndex="100" SizeChanged="OnSplashSized">
-            <Grid x:Name="SplashBack" Background="{DynamicResource BgBrush}"/>
+            <Border x:Name="SplashBack" Background="{DynamicResource BgBrush}"/>
             <ui:StartScene x:Name="SplashScene"/>
             <!-- 220 high: StartScene puts the bar 172 from its top, measured from the same middle -->
             <Grid Width="600" Height="220" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -1290,5 +1293,8 @@
                 </Grid>
             </Grid>
         </Grid>
+
+        <!-- a fine line round the window, so it stands out on a dark desktop -->
+        <Border x:Name="WindowEdge" Panel.ZIndex="101" BorderBrush="{DynamicResource WindowEdgeBrush}" BorderThickness="1" IsHitTestVisible="False" Visibility="Collapsed"/>
     </Grid>
 </Window>

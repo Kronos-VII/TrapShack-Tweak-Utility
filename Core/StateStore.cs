@@ -91,6 +91,29 @@ public sealed class StateStore
         }
     }
 
+    /// <summary>
+    /// Several changes at once with a single save: a value to keep, or null to forget the key. With <paramref name="must"/>
+    /// it refuses to carry on if they can't be written to disk, and nothing is remembered then (see <see cref="SetOriginal"/>).
+    /// </summary>
+    public void Change(IEnumerable<KeyValuePair<string, string?>> changes, bool must = false)
+    {
+        lock (_gate)
+        {
+            var before = new List<KeyValuePair<string, string?>>();
+            void Put(string key, string? value) { if (value == null) _data.Remove(key); else _data[key] = value; }
+            foreach (var (key, value) in changes)
+            {
+                var old = _data.GetValueOrDefault(key);
+                if (old == value) continue;
+                before.Add(new(key, old));
+                Put(key, value);
+            }
+            if (before.Count == 0 || Save() || !must) return;
+            for (var i = before.Count - 1; i >= 0; i--) Put(before[i].Key, before[i].Value);
+            throw new IOException($"The undo backup couldn't be saved in {Log.Dir}, so nothing was changed. Check that the drive isn't full or write-protected.");
+        }
+    }
+
     /// <summary>Several keys at once with a single save (first run after an update can mark dozens).</summary>
     public void SetMany(IEnumerable<string> keys, string value)
     {

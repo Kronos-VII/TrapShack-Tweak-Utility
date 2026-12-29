@@ -23,6 +23,39 @@ public partial class MainWindow
             _settings = All.SelectMany(r => r switch { TweakVM v => new[] { v }, ChoiceVM c => c.Options.Select(o => o.Vm), _ => Enumerable.Empty<TweakVM>() }).ToHashSet();
         }
 
+        static bool Pick(object row) => row switch { TweakVM v => v.V.Fit == Fit.Recommended, ChoiceVM c => c.Options.Any(o => o.IsPick), _ => false };
+        List<object> _picks = new();
+        internal const string PickWords = "Recommended for this PC", RestWords = "Optional, up to you";
+        /// <summary>
+        /// What is recommended first, then what is up to the person. A whole section says so with a few words over each part; a
+        /// very short one, and what a search or a filter leaves, is only put in that order.
+        /// </summary>
+        public override List<object> Laid => _laid ??= Lay();
+        List<object>? _laid;
+        List<object> Lay()
+        {
+            _picks = Items.Where(Pick).ToList();
+            _heads = Array.Empty<PartHead>();
+            if (Title == SectionTexts.Missing || _picks.Count == 0 || _picks.Count == Items.Count) return Items;
+            var rest = Items.Except(_picks).ToList();
+            if (Items.Count < 4 || Items.Count < All.Count) return _picks.Concat(rest).ToList();
+            _heads = new[] { new PartHead(PickWords, _picks), new PartHead(RestWords, rest) };
+            CountParts();
+            return _picks.Prepend<object>(_heads[0]).Append(_heads[1]).Concat(rest).ToList();
+        }
+
+        PartHead[] _heads = Array.Empty<PartHead>();
+        /// <summary>Counted the way the header is, so the two parts add up to it.</summary>
+        void CountParts()
+        {
+            foreach (var h in _heads)
+            {
+                var switches = Switches(h.Rows);
+                h.Count = switches.Count > 0 ? $"{switches.Count(v => v.IsOn)} of {switches.Count} on" : Words.Count(h.Rows.Count, h.Rows.All(r => r is ChoiceVM) ? "choice" : "setting");
+            }
+        }
+        static List<TweakVM> Switches(IEnumerable<object> rows) => rows.OfType<TweakVM>().Where(v => v.FitKind != nameof(Fit.Unavailable) && !v.T.OneShot).ToList();
+
         readonly HashSet<TweakVM> _settings;
         public string Tab { get; }
         public List<object> Rows => Items;
@@ -36,8 +69,11 @@ public partial class MainWindow
         /// <param name="cleanUps">How many of the ones left are one-time clean-ups.</param>
         public void Refresh(int left, int recommended, int unfit = 0, int cleanUps = 0)
         {
+            // what is recommended can change while the app is open, for example when Windows keeps putting a setting back
+            if (_laid != null && !_picks.SequenceEqual(Items.Where(Pick))) { _laid = null; Raise(nameof(Laid)); }
+            CountParts();
             var here = All.OfType<TweakVM>().Where(v => v.FitKind != nameof(Fit.Unavailable)).ToList();
-            var switches = here.Where(v => !v.T.OneShot).ToList();
+            var switches = Switches(All);
             var on = switches.Count(v => v.IsOn);
             // what isn't on this PC is only counted: "1 of 1 on" with a full bar would say it is all done
             var absent = Title == SectionTexts.Missing;
@@ -45,13 +81,14 @@ public partial class MainWindow
                 : here.Count == 1 && All.Count == 1 ? "Runs once"
                 : here.Count > 0 && here.Count == All.Count ? Words.Count(here.Count, "clean-up")
                 : Words.Count(All.Count, "setting");
-            // the line is how much of what is recommended is on: full when that is done, however many more there are to choose from
-            Level = absent || switches.Count == 0 ? -1 : recommended > 0 ? (double)(recommended - left) / recommended : (double)on / switches.Count;
+            // the line is as full as the words beside it say
+            Level = absent || switches.Count == 0 ? -1 : (double)on / switches.Count;
             var clean = left > 0 && cleanUps == left;
             Todo = clean ? $"{left} to run" : left > 0 ? $"{left} recommended" : "";
             Act = left > 0 ? ApplyWords(left, cleanUps) : "";
             ActTip = clean ? $"Runs what is left under {Title}, and nothing else. You see the list first"
                 : left > 0 ? $"Turns on what is recommended for this PC under {Title}, and nothing else" : "";
+            Free = !absent && recommended == 0 && unfit == 0 && switches.Count > 0 && Title != SectionTexts.Danger;
             Done = left == 0 && recommended > 0 && unfit == 0;
             DoneSays = switches.Count > 0 ? "Recommended on" : "Done";
             // what is recommended comes first; once that is on, what doesn't suit this PC is next

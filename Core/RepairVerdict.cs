@@ -94,9 +94,9 @@ public static class RepairVerdict
     {
         SfcReading o = new(false, 0, new(), false);
         // the log is written by another Windows service, which can be a moment behind
-        for (var i = 0; i < 6 && !o.Finished; i++)
+        for (var i = 0; i < 21 && !o.Finished; i++)
         {
-            if (i > 0) Thread.Sleep(1000);
+            if (i > 0) Thread.Sleep(250);
             o = ReadSfc(SfcLog(r.Started), r.Started.AddSeconds(-1));
         }
         return SystemFiles(r.Code, o);
@@ -160,7 +160,7 @@ public static class RepairVerdict
     /// <summary>Unplugged adapters make "renew" report an error even when the one in use is fine, so the result is what counts.</summary>
     public static Outcome? NewAddress(StepResult r)
     {
-        for (var i = 0; i < 10; i++) { if (HasConnection()) return Outcome.Good("This PC has an address from the router."); Thread.Sleep(1000); }
+        for (var i = 0; i < 40; i++) { if (HasConnection()) return Outcome.Good("This PC has an address from the router."); Thread.Sleep(250); }
         return Outcome.Bad("This PC still has no address from a router. Run Diagnose my network to see where it stops.");
     }
 
@@ -214,11 +214,11 @@ public static class RepairVerdict
     /// <summary>Done when the taskbar is really back. Started once more if it isn't.</summary>
     public static Outcome? Taskbar(StepResult _)
     {
-        for (var i = 0; i < 40; i++)
+        for (var i = 0; i < 200; i++)
         {
             if (FindWindow("Shell_TrayWnd", null) != IntPtr.Zero) return Outcome.Good("The taskbar and desktop are back.");
-            if (i == 20) CommandRunner.Open("explorer.exe");
-            Thread.Sleep(500);
+            if (i == 100) CommandRunner.Open("explorer.exe");
+            Thread.Sleep(100);
         }
         return Outcome.Bad("The taskbar didn't come back. Press Ctrl+Shift+Esc, choose Run new task, type explorer and press Enter.");
     }

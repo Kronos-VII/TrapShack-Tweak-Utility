@@ -42,7 +42,7 @@ public partial class PageTabs : ItemsControl
 /// <summary>
 /// Everything in it is as wide as its neighbours. In a small window, or when the widest one doesn't fit, each is as wide as its
 /// own words. Then they move closer together in steps, so they stay on one line; only when that isn't enough do they go back to
-/// their usual size on two lines. Nothing is ever cut.
+/// their usual size on two lines, in columns as wide as each other. Nothing is ever cut.
 /// </summary>
 public sealed class EqualRow : Panel
 {
@@ -68,6 +68,16 @@ public sealed class EqualRow : Panel
         return on;
     }
 
+    /// <summary>How many go beside each other when they need more than one line: shared out evenly, all as wide as each other. 0 when the widest one is too wide for that.</summary>
+    internal static int Columns(IReadOnlyList<double> widths, double room, double gap)
+    {
+        var lines = Lines(widths, room, gap)[^1] + 1;
+        if (lines == 1) return 0;
+        var across = (widths.Count + lines - 1) / lines;
+        return Equal(across, widths.Max(), room, gap) ? across : 0;
+    }
+
+    int _columns;
     List<double> _widths = new();
     bool _equal;
 
@@ -110,6 +120,8 @@ public sealed class EqualRow : Panel
             var more = (room.Width - _widths.Sum() - (all.Count - 1) * gap) / all.Count;
             if (more > 0) _widths = _widths.Select(w => w + more).ToList();
         }
+        _columns = _equal ? 0 : Columns(_widths, room.Width, gap);
+        if (_columns > 0) return new Size(room.Width, (all.Count + _columns - 1) / _columns * (high + gap) - gap);
         if (_equal) return new Size(endless ? all.Count * _widths.Max() + (all.Count - 1) * gap : room.Width, high);
         return new Size(room.Width, (Lines(_widths, room.Width, gap)[^1] + 1) * (high + gap) - gap);
     }
@@ -119,6 +131,12 @@ public sealed class EqualRow : Panel
         var all = Shown;
         if (all.Count == 0) return size;
         double gap = GapNow, high = all.Max(c => c.DesiredSize.Height), each = Math.Max(0, (size.Width - (all.Count - 1) * gap) / all.Count), x = 0;
+        if (_columns > 0)
+        {
+            var wide = (size.Width - (_columns - 1) * gap) / _columns;
+            for (var i = 0; i < all.Count; i++) all[i].Arrange(new Rect(i % _columns * (wide + gap), i / _columns * (high + gap), wide, high));
+            return size;
+        }
         var lines = _equal ? null : Lines(_widths, size.Width, gap);
         for (var i = 0; i < all.Count; i++)
         {

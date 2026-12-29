@@ -74,19 +74,18 @@ public static class WingetService
         var found = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         try
         {
-            var tokens = ReadWingetTokens();
+            // winget takes the longest, so its list is read while the files and the registry are looked at
+            var list = Task.Run(ReadWingetTokens);
             var names = ReadUninstallNames();
-            var storeApps = new List<AppDef>();
-            foreach (var a in AppCatalog.All)
-            {
-                if (IsPresent(a, tokens, names)) { found.Add(a.Id); continue; }
-                // Store apps are often missing from the bulk list, so ask about them directly
-                if (Available && Regex.IsMatch(a.Winget, @"^9[A-Z0-9]{11}$")) storeApps.Add(a);
-            }
-            // a few at a time instead of one after another: each check is its own winget run
+            var rest = AppCatalog.All.Where(a => !IsPresent(a, null, names)).ToList();
+            foreach (var a in AppCatalog.All.Except(rest)) found.Add(a.Id);
+            // Store apps are often missing from that list, so they are asked about directly: a few at a time, each is its own winget run
             var extra = new System.Collections.Concurrent.ConcurrentBag<string>();
-            Parallel.ForEach(storeApps, new ParallelOptions { MaxDegreeOfParallelism = 3 }, a => { if (IsInstalled(a)) extra.Add(a.Id); });
+            var direct = rest.Where(a => Available && Regex.IsMatch(a.Winget, @"^9[A-Z0-9]{11}$")).ToList();
+            Parallel.ForEach(direct, new ParallelOptions { MaxDegreeOfParallelism = 4 }, a => { if (IsInstalled(a)) extra.Add(a.Id); });
             foreach (var id in extra) found.Add(id);
+            var tokens = list.GetAwaiter().GetResult();
+            foreach (var a in rest) if (!found.Contains(a.Id) && Listed(a, tokens)) found.Add(a.Id);
         }
         catch (Exception ex) { Log.Error("Installed-app scan failed: " + ex.Message); }
         return found;
@@ -117,6 +116,12 @@ public static class WingetService
         if (PresentByFiles(a)) return true;
         if (PresentByRegistry(a, names)) return true;
         if (AppDetect.Present(a, names)) return true;
+        return Listed(a, tokens);
+    }
+
+    /// <summary>It is in winget's own list of what is installed.</summary>
+    static bool Listed(AppDef a, HashSet<string>? tokens)
+    {
         if (tokens == null) return false;
         if (tokens.Contains(a.Winget)) return true;
         // winget shortens very long ids with an ellipsis when its output is narrow.
@@ -317,12 +322,13 @@ public static class WingetService
         if (look != null) await look;
         if (cancelled) return new InstallResult(false, "Stopped", true);
         // some uninstallers hand over to a copy of themselves and report "done" early: it only counts once it is really gone
-        for (var i = 0; i < (code == 0 ? 10 : 1); i++)
+        for (var waited = System.Diagnostics.Stopwatch.StartNew(); ;)
         {
             var there = await Task.Run(() => StillThere(a));
             // no answer: then the uninstaller's own word counts
             if (there == false || there == null && code == 0) return new InstallResult(true, "Uninstalled");
-            if (code == 0) await Task.Delay(2000, CancellationToken.None);
+            if (code != 0 || waited.Elapsed.TotalSeconds > 20) break;
+            await Task.Delay(400, CancellationToken.None);
         }
         if (code == 0) { Log.Error($"winget uninstall {a.Winget} finished, but it is still there"); return new InstallResult(false, "Its uninstaller finished without removing it, or is still open."); }
         Log.Error($"winget uninstall {a.Winget} exited {code}: {Summarise(text, code)}");

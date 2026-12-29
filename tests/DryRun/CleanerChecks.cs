@@ -125,6 +125,56 @@ static class CleanerChecks
         check(!again[0].Checked, "the shader cache starts ticked after one clean with it");
     }
 
+    /// <summary>Deleting many files at the same time: the counts are right, odd names go to the right file, and stopping stops.</summary>
+    public static void Many(Action<bool, string> check)
+    {
+        var root = Directory.CreateTempSubdirectory("trapshack-many-").FullName;
+        try
+        {
+            CleanScan Plant(string name, int files)
+            {
+                var s = new CleanScan { Rule = new CleanRule { Name = name } };
+                for (var i = 0; i < files; i++)
+                {
+                    var f = Path.Combine(root, name, "d" + i % 40, $"f{i}.tmp");
+                    Directory.CreateDirectory(Path.GetDirectoryName(f)!);
+                    File.WriteAllBytes(f, new byte[i % 7]);
+                    s.Add(f, i % 7);
+                }
+                return s;
+            }
+            var all = Plant("all", 3000);
+            File.Delete(all.Files[10]); File.Delete(all.Files[11]);   // went by themselves since the scan
+            var meter = new CleanMeter();
+            CleanResult r;
+            using (new FileStream(all.Files[20], FileMode.Open, FileAccess.Read, FileShare.None))
+                r = CleanerEngine.Clean(all, default, null, meter);
+            var bytes = all.Sizes.Where((_, i) => i is not (10 or 11 or 20)).Sum();
+            check(r.Count == 2997 && r.Bytes == bytes && r.Left == 1 && File.Exists(all.Files[20]), $"the counts after cleaning are wrong: {r}");
+            check(meter.Done == 3000 && meter.Count == r.Count && meter.Bytes == r.Bytes && meter.Left == 1, "the progress doesn't end where the result does");
+
+            // two rules that found the same file count it once
+            var one = Plant("shared", 500); var two = new CleanScan { Rule = new CleanRule { Name = "again" } };
+            for (var i = 0; i < one.Files.Count; i++) two.Add(one.Files[i], one.Sizes[i]);
+            var claimed = new System.Collections.Concurrent.ConcurrentDictionary<string, byte>(StringComparer.OrdinalIgnoreCase);
+            var both = new[] { one, two }.AsParallel().Select(s => CleanerEngine.Clean(s, default, claimed)).ToList();
+            check(both.Sum(b => b.Count) == 500 && both.Sum(b => b.Left) == 0, "a file two rules found is counted twice");
+
+            // "name." and "name" are two files; the plain way of asking would delete the wrong one
+            var plain = Path.Combine(root, "name"); var dotted = @"\\?\" + plain + ".";
+            File.WriteAllText(plain, "keep"); File.WriteAllText(dotted, "go");
+            var odd = new CleanScan { Rule = new CleanRule { Name = "odd" } }; odd.Add(plain + ".", 2);
+            CleanerEngine.Clean(odd, default);
+            check(File.Exists(plain) && !File.Exists(dotted), "a name that ends in a dot deletes another file");
+
+            var stop = new CancellationTokenSource(); stop.Cancel();
+            var kept = Plant("stop", 200); var stopped = false;
+            try { CleanerEngine.Clean(kept, stop.Token); } catch (OperationCanceledException) { stopped = true; }
+            check(stopped && kept.Files.All(File.Exists), "cleaning goes on after Stop");
+        }
+        finally { Directory.Delete(@"\\?\" + root, true); }
+    }
+
     public static void Safety(Action<bool, string> check)
     {
         foreach (var r in CleanRules.Bundled())

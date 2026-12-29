@@ -80,6 +80,25 @@ public static class Caches
     }
 
     /// <summary>
+    /// Switches a scheduled task on or off through the Task Scheduler itself, a moment instead of starting schtasks for each.
+    /// False when that didn't work or didn't stick; the caller then uses schtasks, which also says why.
+    /// </summary>
+    internal static bool SwitchTask(string path, bool on)
+    {
+        if (Shell.DryRunner != null) return false;
+        try
+        {
+            dynamic service = Activator.CreateInstance(Type.GetTypeFromProgID("Schedule.Service", true)!)!;
+            service.Connect();
+            dynamic folder = service.GetFolder("\\");
+            folder.GetTask(path).Enabled = on;
+            bool now = folder.GetTask(path).Enabled;   // asked again, not taken for granted
+            return now == on;
+        }
+        catch (Exception ex) { Log.Quiet($"Scheduled task {path}: using schtasks instead ({ex.Message.Trim()})"); return false; }
+    }
+
+    /// <summary>
     /// Apps Windows installs for every new account (provisioned), read from the registry list Windows keeps of them.
     /// The same answer as Get-AppxProvisionedPackage, without the several seconds DISM takes. Null when the list can't be read.
     /// </summary>

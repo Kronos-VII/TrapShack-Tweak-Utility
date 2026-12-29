@@ -47,7 +47,11 @@ static class Program
         if (Array.IndexOf(args, "--sign-out") is >= 0 and var so) return DeepChecks.SignOut(args[so + 1]);   // Sandbox only
         if (args.Contains("--deep-window")) return DeepChecks.Window();   // things going wrong in the real window; nothing is run or changed
         if (args.Contains("--scroll")) return ScrollChecks.Run();   // the wheel over every page, timed
+        if (args.Contains("--shape")) return ShapeChecks.Run(Array.IndexOf(args, "--shape") is var sh && sh + 1 < args.Length ? args[sh + 1] : null);   // the window's round corners, measured on the screen
         if (args.Contains("--places")) return Places.Run();   // opens everything the search can find
+        if (args.Contains("--clean-times")) return CleanTimes.Run();   // how long the PC Cleaner takes; only reads this PC
+        if (args.Contains("--times")) return FeatureTimes.Run().GetAwaiter().GetResult();   // how long every look at this PC takes; only reads
+        if (args.Contains("--same")) return SameAnswers.Run();   // asked directly and with PowerShell: the answers have to match
         if (args.Contains("--speed")) return Speed.Run();   // how long each page takes to open
         Console.OutputEncoding = Encoding.UTF8;
         if (Array.IndexOf(args, "--part") is >= 0 and var at) { var p = args[at + 1].Split('/'); _part = (int.Parse(p[0]), int.Parse(p[1])); }
@@ -157,6 +161,7 @@ static class Program
             Section("Hardware rules", () => Hardware(all));
             Section("Latency settings on pretend hardware", () => LatencyChecks.Run(Check, Safely, (cpu, gpu, laptop) => Pc(cpu, gpu, laptop)));
             Section("PC Cleaner: files, links and read-only", () => CleanerChecks.Files(Check));
+            Section("PC Cleaner: many at once, odd names and stopping", () => CleanerChecks.Many(Check));
             Section("Repair results and both diagnoses", () => DiagnosisChecks.Run(Check));
             Section("Health score, history and app updates", () => HealthChecks.Run(Check));
             Section("PC Cleaner: never undoes a setting", () => CleanerChecks.Overlap(all, Check));
@@ -859,6 +864,42 @@ static class Program
         var e = new TweakEngine();
         e.Apply(t); e.Revert(t);
         Check(RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "A") == 1 && RegUtil.Read(RegistryHive.CurrentUser, @"Software\Test", "B") == null, "a value that was already set was removed by undo");
+
+        // The originals are saved together before anything changes. Two parts for one value, one that fails, and one never reached
+        RegistryAction V(string name, object to) => new(RegistryHive.CurrentUser, @"Software\Test", name, to);
+        string? Saved(string key) => new StateStore().Get(key);   // what is really on the disk
+        Tweak Of(string id, params TweakAction[] parts) { var x = new Tweak { Id = id, Category = Category.Gaming, Title = "t", Summary = "s" }; x.Actions.AddRange(parts); return x; }
+        CustomAction Do(Action apply) => new("does something", isApplied: () => false, apply: apply, revert: _ => { });
+
+        Sandbox.Reset();
+        Sandbox.Set(RegistryHive.CurrentUser, @"Software\Test", "A", 7);
+        var seen = "";
+        var watch = Of("test.watch", Do(() => seen = $"{Saved("test.watch/1")} {Saved("test.watch/2")} {Saved(TweakEngine.PendingKey)} {RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "A")}"), V("A", 1), V("B", 1));
+        e.Apply(watch);
+        Check(seen == "DWord|7 absent test.watch 7", "the originals aren't on the disk before the first change: " + seen);
+        Check(Saved("test.watch/0") == "" && Saved("test.watch/1") == "DWord|7" && Saved(TweakEngine.PendingKey) == null, "the originals changed while applying");
+        e.Revert(watch);
+        Check(RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "A") == 7 && RegUtil.Read(RegistryHive.CurrentUser, @"Software\Test", "B") == null && !new StateStore().HasPrefix("test.watch/"), "undo leaves something behind");
+
+        var twice = Of("test.twice", V("A", 1), V("A", 1), V("A", 2));
+        e.Apply(twice);
+        Check(e.State.Get("test.twice/0") == "DWord|7" && e.State.Get("test.twice/1") == TweakEngine.AlreadySet && e.State.Get("test.twice/2") == "DWord|1", "parts that share a value don't save what they really saw");
+        e.Revert(twice);
+        Check(RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "A") == 7, "parts that share a value aren't undone in the right order");
+
+        var fails = Of("test.fails", V("A", 1), Do(() => throw new InvalidOperationException("no")), V("B", 1), V("C", 1));
+        Sandbox.Set(RegistryHive.CurrentUser, @"Software\Test", "C", 1);
+        var said = false;
+        try { e.Apply(fails); } catch (TweakException) { said = true; }
+        Check(said && RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "A") == 7 && !new StateStore().HasPrefix("test.fails/") && Saved(TweakEngine.PendingKey) == null, "an apply that failed leaves a value or a record behind");
+
+        // the undo file can't be written: nothing at all may change
+        var stateFile = Path.Combine(Log.Dir, "state.json.tmp");
+        Directory.CreateDirectory(stateFile);
+        said = false;
+        try { e.Apply(Of("test.full", V("A", 1), V("B", 1))); } catch (TweakException) { said = true; }
+        finally { Directory.Delete(stateFile); }
+        Check(said && RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "A") == 7 && RegUtil.Read(RegistryHive.CurrentUser, @"Software\Test", "B") == null && !e.State.HasPrefix("test.full/"), "something changed without a saved backup");
 
         // stopped half way (power cut): the next start can see and repair it
         Check(e.State.Get(TweakEngine.PendingKey) == null, "a finished apply is still marked as running");

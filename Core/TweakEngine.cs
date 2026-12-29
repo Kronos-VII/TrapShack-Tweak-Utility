@@ -75,26 +75,47 @@ public sealed class TweakEngine
         RequireAdmin(actions.Select(x => x.Action));
 
         var touched = new List<int>();
+        var reached = new HashSet<int>();
         var ordinal = 0;
-        // Written to disk before anything changes and removed when done: if the PC or the app goes down mid-way,
-        // the next start knows which setting may be half-applied and offers to put it back.
-        State.Set(PendingKey, t.Id);
+        var early = new List<(int Index, string Key, string? Before)>();
         try
         {
+            // Written to disk before anything changes and removed when done: if the PC or the app goes down mid-way,
+            // the next start knows which setting may be half-applied and offers to put it back. The originals of its registry
+            // values go in with the same save, because a save per value is most of the time an apply takes. Every part is
+            // still looked at again when its turn comes. (Putting back a value that wasn't changed yet changes nothing.)
+            var first = new Dictionary<string, string?> { [PendingKey] = t.Id };
+            foreach (var (action, i) in actions)
+            {
+                var (key, before) = (Key(t, i), State.Get(Key(t, i)));
+                if (action is not (RegistryAction or RegistryDeleteAction) || before is not (null or AlreadySet)) continue;
+                try { first[key] = action.IsApplied() ? AlreadySet : action.Capture() ?? ""; }
+                catch (Exception ex) { Log.Quiet($"Reading {key} before its turn: {ex.Message}"); continue; }
+                early.Add((i, key, before));
+            }
+            State.Change(first, must: true);
+
             foreach (var (action, i) in actions)
             {
                 onStep?.Invoke(ordinal++);
                 var key = Key(t, i);
+                reached.Add(i);
+                var saved = State.Get(key);
+                var isEarly = early.Any(e => e.Index == i);
                 if (action.IsApplied())
                 {
                     // Already in the tweaked state (you set it yourself, Windows ships that way, or another setting that
                     // shares the value is on): TrapShack changes nothing, and undoing must not change it either.
-                    if (!State.Has(key)) State.SetOriginal(key, AlreadySet);
+                    if (saved == null || isEarly && saved != AlreadySet) State.SetOriginal(key, AlreadySet);
                     continue;
                 }
 
                 // A part that was "already set" last time but isn't any more has a new original worth keeping.
-                if (!State.Has(key) || State.Get(key) == AlreadySet) State.SetOriginal(key, action.Capture() ?? "");
+                if (saved is null or AlreadySet || isEarly)
+                {
+                    var original = action.Capture() ?? "";
+                    if (original != saved) State.SetOriginal(key, original);
+                }
                 touched.Add(i);
                 action.Apply();
             }
@@ -103,6 +124,8 @@ public sealed class TweakEngine
         {
             Log.Error($"Apply {t.Id} failed: {ex.Message}. Rolling back.");
             for (var n = touched.Count - 1; n >= 0; n--) TryPutBack(t, touched[n]);
+            // parts it never got to keep the record they had
+            State.Change(early.Where(e => !reached.Contains(e.Index)).Select(e => new KeyValuePair<string, string?>(e.Key, e.Before)));
             // parts that were already set and not touched need no record of a tweak that didn't go through
             if (touched.Count == 0 || actions.All(x => State.Get(Key(t, x.Index)) is null or AlreadySet)) State.RemovePrefix(t.Id + "/");
             throw Friendly(ex);
@@ -213,6 +236,10 @@ public sealed class TweakEngine
         var restored = 0;
         var leftAlone = 0;
         var errors = new List<string>();
+        // What is back is forgotten with one save instead of one per part. If the PC goes down before it, the backup is still
+        // there, and putting a registry value back twice does no harm; anything else is noted at once.
+        var back = new Dictionary<string, string?>();
+        void Forget() { State.Change(back); back.Clear(); }
         for (var n = actions.Count - 1; n >= 0; n--)   // last change first, the reverse of applying
         {
             var (action, index) = actions[n];
@@ -229,7 +256,8 @@ public sealed class TweakEngine
                     foreach (var (k, original) in others) State.SetOriginal(k, original);
                     restored++;
                 }
-                State.Remove(key);
+                back[key] = null;
+                if (action is not (RegistryAction or RegistryDeleteAction) && saved != AlreadySet) Forget();
             }
             catch (Exception ex)
             {
@@ -237,6 +265,10 @@ public sealed class TweakEngine
                 errors.Add(Friendly(ex).Message);
             }
         }
+
+        // everything went back: whatever else was noted for it goes in the same save
+        if (unknown.Count == 0 && errors.Count == 0) for (var i = 0; i < t.Actions.Count; i++) back[Key(t, i)] = null;
+        Forget();
 
         if (unknown.Count > 0)
             throw new TweakException("Windows' list of scheduled tasks couldn't be read, so " + (unknown.Count == 1 ? "one task" : $"{unknown.Count} tasks") +

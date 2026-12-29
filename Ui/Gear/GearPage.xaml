@@ -184,7 +184,7 @@
                                 </StackPanel>
                             </Grid>
                         </Border>
-                        <Border Style="{StaticResource Panel}" Padding="17.8,17,21.6,17">
+                        <Border Style="{StaticResource Panel}" Padding="16.9,17,21.6,17">
                             <StackPanel>
                                 <Grid>
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>

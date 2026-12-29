@@ -4,7 +4,7 @@ using System.Runtime.InteropServices;
 namespace TrapShack.Core;
 
 /// <summary>
-/// Three questions asked straight from Windows instead of through PowerShell, which takes seconds just to start. Each
+/// Questions asked straight from Windows instead of through PowerShell, which takes seconds just to start. Each
 /// is the same source the PowerShell command reads. Only reads. Null means Windows didn't answer: ask PowerShell then.
 /// </summary>
 public static class WindowsAnswers
@@ -79,6 +79,44 @@ public static class WindowsAnswers
         catch (Exception ex) { Ask("Reserved storage", ex); return null; }
     }
 
+    /// <summary>
+    /// Whether a Windows feature is on, in the words Get-WindowsOptionalFeature uses. Null when this Windows doesn't have it.
+    /// </summary>
+    /// <returns>False when Windows didn't answer (the caller then asks PowerShell).</returns>
+    public static bool Feature(string name, out string? state)
+    {
+        state = null;
+        try
+        {
+            lock (DismGate)
+            {
+                Marshal.ThrowExceptionForHR(DismInitialize(0, null, null));
+                try
+                {
+                    Marshal.ThrowExceptionForHR(DismOpenSession("DISM_{53BFAE52-B167-4E2F-A258-0A37B57FF845}", null, null, out var session));
+                    try
+                    {
+                        var said = DismGetFeatureInfo(session, name, null, 0, out var info);
+                        if (said == unchecked((int)0x800F080C)) return true;   // no feature by that name
+                        Marshal.ThrowExceptionForHR(said);
+                        try
+                        {
+                            // its name comes first, then the state
+                            var number = Marshal.ReadInt32(info, IntPtr.Size);
+                            if (number is < 0 or > 7) return false;
+                            state = new[] { "NotPresent", "DisablePending", "Disabled", "DisabledWithPayloadRemoved", "Enabled", "EnablePending", "Superseded", "PartiallyInstalled" }[number];
+                            return true;
+                        }
+                        finally { DismDelete(info); }
+                    }
+                    finally { DismCloseSession(session); }
+                }
+                finally { DismShutdown(); }
+            }
+        }
+        catch (Exception ex) { Ask(name, ex); return false; }
+    }
+
     static ManagementObjectSearcher Search(string scope, string query) =>
         new(new ManagementScope(scope), new ObjectQuery(query), new System.Management.EnumerationOptions { Timeout = TimeSpan.FromSeconds(20) });
 
@@ -91,6 +129,8 @@ public static class WindowsAnswers
     [DllImport("dismapi.dll", CharSet = CharSet.Unicode)] static extern int DismInitialize(int logLevel, string? logFile, string? scratchFolder);
     [DllImport("dismapi.dll", CharSet = CharSet.Unicode)] static extern int DismOpenSession(string image, string? windowsFolder, string? systemDrive, out uint session);
     [DllImport("dismapi.dll")] static extern int DismGetReservedStorageState(uint session, out uint state);
+    [DllImport("dismapi.dll", CharSet = CharSet.Unicode)] static extern int DismGetFeatureInfo(uint session, string name, string? package, int packageKind, out IntPtr info);
+    [DllImport("dismapi.dll")] static extern int DismDelete(IntPtr info);
     [DllImport("dismapi.dll")] static extern int DismCloseSession(uint session);
     [DllImport("dismapi.dll")] static extern int DismShutdown();
 }

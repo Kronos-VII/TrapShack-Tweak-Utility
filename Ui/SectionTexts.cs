@@ -6,7 +6,7 @@ namespace TrapShack.Ui;
 /// </summary>
 public static class SectionTexts
 {
-    public const string Missing = "Not on this PC", More = "More settings", All = "Settings", Tool = "Tool";
+    public const string Missing = "Not on this PC", More = "More settings", All = "Settings", Tool = "Tool", Danger = "Danger zone";
 
     /// <summary>By tab ("gaming", "Safe") and heading.</summary>
     static readonly Dictionary<(string Tab, string Heading), (string Glyph, string About)> Known = new()

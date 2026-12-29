@@ -32,8 +32,13 @@ public class SectionVM : Notify, ISection
     public string About { get => _about; set => Set(ref _about, value); }
     string _about = "";
     public string Glyph { get; init; }
-    public virtual List<object> Items { get => _items; set => Set(ref _items, value); }
+    public virtual List<object> Items { get => _items; set { if (Set(ref _items, value)) Raise(nameof(Laid)); } }
     List<object> _items = new();
+    /// <summary>The rows as they are shown: with a few words between them where that helps.</summary>
+    public virtual List<object> Laid => Items;
+    /// <summary>Nothing in it is recommended: it is all up to the person.</summary>
+    public bool Free { get => _free; set => Set(ref _free, value); }
+    bool _free;
     /// <summary>Something of its own above the rows, for example "Tick all".</summary>
     public object? Extra { get; init; }
     public bool Shown => true;
@@ -68,6 +73,16 @@ public class SectionVM : Notify, ISection
     public bool Solo { get => _solo; set => Set(ref _solo, value); }
 }
 
+/// <summary>The words over one part of a section, and how much of that part is on.</summary>
+public sealed class PartHead : Notify
+{
+    public PartHead(string text, List<object> rows) { Text = text; Rows = rows; }
+    public string Text { get; }
+    public List<object> Rows { get; }
+    string _count = "";
+    public string Count { get => _count; set => Set(ref _count, value); }
+}
+
 /// <summary>
 /// One section of a page: a header that says what is inside and how much of it is done, and the rows under it, which are only
 /// built when it is opened. The whole header opens and closes it. Its look is in Theme.xaml, once, for every page.
@@ -87,12 +102,14 @@ public sealed class Section : ContentControl, ISection
     public static readonly DependencyProperty LevelProperty = Reg(nameof(Level), typeof(double), -1.0);
     public static readonly DependencyProperty TodoProperty = Reg(nameof(Todo), typeof(string), "", Said);
     public static readonly DependencyProperty DoneProperty = Reg(nameof(Done), typeof(bool), false, Said);
+    public static readonly DependencyProperty FreeProperty = Reg(nameof(Free), typeof(bool), false, Said);
+    public bool Free { get => (bool)GetValue(FreeProperty); set => SetValue(FreeProperty, value); }
     public static readonly DependencyProperty DoneSaysProperty = Reg(nameof(DoneSays), typeof(string), "Recommended on", Said);
     public static readonly DependencyProperty WarnProperty = Reg(nameof(Warn), typeof(bool), false);
     public static readonly DependencyProperty ActMainProperty = Reg(nameof(ActMain), typeof(bool), false);
     public static readonly DependencyProperty ActProperty = Reg(nameof(Act), typeof(string), "");
     public static readonly DependencyProperty ActTipProperty = Reg(nameof(ActTip), typeof(string), "");
-    public static readonly DependencyProperty SoloProperty = Reg(nameof(Solo), typeof(bool), false);
+    public static readonly DependencyProperty SoloProperty = Reg(nameof(Solo), typeof(bool), false, (d, _) => ((Section)d).Round());
     public static readonly DependencyProperty StuckProperty = Reg(nameof(Stuck), typeof(bool), false);
     public static readonly DependencyProperty SaysProperty = Reg(nameof(Says), typeof(string), "");
     public static readonly DependencyProperty OpenProperty = DependencyProperty.Register(nameof(Open), typeof(bool), typeof(Section),
@@ -128,7 +145,7 @@ public sealed class Section : ContentControl, ISection
     static void Said(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var s = (Section)d;
-        s.Says = string.Join(", ", new[] { s.Title, s.Figure, s.Todo.Length > 0 ? s.Todo : s.Done ? s.DoneSays.ToLowerInvariant() : "" }.Where(x => x.Length > 0));
+        s.Says = string.Join(", ", new[] { s.Title, s.Figure, s.Todo.Length > 0 ? s.Todo : s.Done ? s.DoneSays.ToLowerInvariant() : s.Free ? "optional" : "" }.Where(x => x.Length > 0));
     }
 
     /// <summary>Someone opened or closed it with its header.</summary>
@@ -154,8 +171,19 @@ public sealed class Section : ContentControl, ISection
         _body = GetTemplateChild("PART_Body") as FrameworkElement;
         if (_top != null) _top.RenderTransform = _hold;
         if (_body != null) _body.RenderTransform = _slide;
+        if (_body != null) _body.SizeChanged += (_, _) => Round();
+        Round();
         if (_head != null) _head.Click += (_, e) => { e.Handled = true; RaiseEvent(new RoutedEventArgs(FoldedEvent, this)); };
         if (GetTemplateChild("PART_Act") is Button act) act.Click += (_, e) => { e.Handled = true; RaiseEvent(new RoutedEventArgs(ActedEvent, this)); };
+    }
+
+    /// <summary>Without a header the first row is at the top of the panel: the line over it goes, and it follows the round corners.</summary>
+    void Round()
+    {
+        if (_body == null) return;
+        var (w, h) = (_body.ActualWidth, _body.ActualHeight);
+        _body.Margin = new Thickness(0, Solo ? -1 : 0, 0, 0);
+        _body.Clip = Solo && w > 0 && h > 1 ? new RectangleGeometry(new Rect(0, 1, w, h - 1), 12.2, 12.2) : null;
     }
 
     /// <summary>The rows fade in and settle, unless Windows' animation effects are off.</summary>

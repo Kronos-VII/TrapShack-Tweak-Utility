@@ -33,6 +33,17 @@ public sealed class CleanScan
 /// <summary>What a clean did: things deleted, space freed, and things left because they're in use.</summary>
 public readonly record struct CleanResult(int Count, long Bytes, int Left);
 
+/// <summary>How far a clean is, for the page. It counts while files go, so a program with thousands of them doesn't look stuck.</summary>
+public sealed class CleanMeter
+{
+    internal int DoneItems, GoneItems, LeftItems; internal long GoneBytes;
+    /// <summary>Files looked at so far, whether they could go or not.</summary>
+    public int Done => Volatile.Read(ref DoneItems);
+    public int Count => Volatile.Read(ref GoneItems);
+    public int Left => Volatile.Read(ref LeftItems);
+    public long Bytes => Interlocked.Read(ref GoneBytes);
+}
+
 /// <summary>PC Cleaner at work: finds what a rule may clean, and deletes it when you press Clean.</summary>
 public static class CleanerEngine
 {
@@ -123,45 +134,44 @@ public static class CleanerEngine
 
     // ------------------------------------------------------------------------------------------ clean (deletes)
     /// <summary>
-    /// Deletes what a scan found. Big rules delete several files at once. When several rules are cleaned at the same
+    /// Deletes what a scan found, several files at once. When several rules are cleaned at the same
     /// time, pass one shared <paramref name="claimed"/> set so a file two rules both found is deleted and counted once.
     /// </summary>
     public static CleanResult Clean(CleanScan scan, CancellationToken token,
-        System.Collections.Concurrent.ConcurrentDictionary<string, byte>? claimed = null)
+        System.Collections.Concurrent.ConcurrentDictionary<string, byte>? claimed = null, CleanMeter? meter = null)
     {
         CleanSafety.LookAgain();
         int count = 0, left = 0; long bytes = 0;
         var keptKeys = KeptKeys(scan.Rule);
         var haveSizes = scan.Sizes.Count == scan.Files.Count;
 
+        meter ??= new();
         void One(int i)
         {
             var f = scan.Files[i];
-            if (claimed != null && !claimed.TryAdd(f, 0)) return;
             try
             {
-                var size = haveSizes ? scan.Sizes[i] : new FileInfo(f).Length;
-                if (!File.Exists(f)) return;   // already gone: nothing freed
+                if (claimed != null && !claimed.TryAdd(f, 0)) return;
                 if (IsProtected(f) || CleanSafety.IsKept(f)) return;   // checked again right before deleting
-                DeleteFile(f);
-                Interlocked.Increment(ref count);
-                Interlocked.Add(ref bytes, size);
+                var size = haveSizes ? scan.Sizes[i] : new FileInfo(f).Length;
+                if (!DeleteFile(f)) return;   // already gone: nothing freed
+                Interlocked.Increment(ref count); Interlocked.Increment(ref meter.GoneItems);
+                Interlocked.Add(ref bytes, size); Interlocked.Add(ref meter.GoneBytes, size);
             }
-            catch { if (File.Exists(f)) Interlocked.Increment(ref left); }   // a running program is using it
+            catch { if (File.Exists(f)) { Interlocked.Increment(ref left); Interlocked.Increment(ref meter.LeftItems); } }   // a running program is using it
+            finally { Interlocked.Increment(ref meter.DoneItems); }
         }
 
-        if (scan.Files.Count >= 400)
-            Parallel.For(0, scan.Files.Count, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 4 }, One);
-        else
-            for (var i = 0; i < scan.Files.Count; i++) { token.ThrowIfCancellationRequested(); One(i); }
+        Parallel.For(0, scan.Files.Count, new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = AtOnce }, One);
 
         foreach (var (key, value) in scan.Registry)
         {
             if (claimed != null && !claimed.TryAdd($"registry:{key}|{value}", 0)) continue;
-            try { if (DeleteReg(new(key, value), keptKeys)) count++; } catch { left++; }
+            try { if (DeleteReg(new(key, value), keptKeys)) { count++; Interlocked.Increment(ref meter.GoneItems); } }
+            catch { left++; Interlocked.Increment(ref meter.LeftItems); }
         }
         foreach (var target in scan.Rule.Targets.Where(t => t.Reach == CleanReach.SubfoldersThenFolder))
-            foreach (var folder in CleanPlaces.Find(target.Folder, followLinks: false)) PruneEmpty(folder);
+            PruneEmpty(CleanPlaces.Find(target.Folder, followLinks: false));
         var binned = scan.Files.Where(InRecycleBin).ToList();
         if (binned.Count > 0)
         {
@@ -171,15 +181,31 @@ public static class CleanerEngine
         return new(count, bytes, left);
     }
 
-    /// <summary>Deletes a file, read-only ones included. If it can't go, it's left exactly as it was.</summary>
-    static void DeleteFile(string f)
+    /// <summary>
+    /// How many files or folders go at the same time. More than eight is no faster on an SSD; a hard disk would only have
+    /// to jump back and forth more.
+    /// </summary>
+    internal static int AtOnce => Math.Clamp(Environment.ProcessorCount, 2, HardDisk ? 4 : 8);
+    /// <summary>Set once the app knows Windows is on a hard disk.</summary>
+    internal static bool HardDisk;
+
+    /// <summary>
+    /// Deletes a file, read-only ones included. False when it was gone already. If it can't go it throws, and the file is
+    /// left exactly as it was. Windows is asked once for a file, not first whether it is there and then to delete it.
+    /// </summary>
+    static bool DeleteFile(string f)
     {
-        try { File.Delete(f); return; }
-        catch (UnauthorizedAccessException) when (IsReadOnly(f)) { }
+        if (DeleteFileW(Exact(f))) return true;
+        var why = Marshal.GetLastPInvokeError();
+        if (why is 2 or 3) return false;   // no such file, no such folder
+        if (why != 5 || !IsReadOnly(f)) throw new IOException("Windows didn't delete it.", why);
         var before = File.GetAttributes(f);
-        try { File.SetAttributes(f, before & ~FileAttributes.ReadOnly); File.Delete(f); }
+        try { File.SetAttributes(f, before & ~FileAttributes.ReadOnly); File.Delete(f); return true; }
         catch { try { File.SetAttributes(f, before); } catch { } throw; }
     }
+
+    /// <summary>The path taken as it is written, however long, so a name ending in a dot can't turn into another file's.</summary>
+    static string Exact(string path) => path.Length > 2 && path[1] == ':' && path[2] == '\\' && !path.Contains('/') ? @"\\?\" + path : path;
 
     static bool IsReadOnly(string f) { try { return (File.GetAttributes(f) & FileAttributes.ReadOnly) != 0; } catch { return false; } }
 
@@ -223,24 +249,54 @@ public static class CleanerEngine
     /// </summary>
     static void PruneRecycleBin(List<string> cleaned)
     {
-        var tops = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        // thousands of files can come from one deleted folder: each folder is looked at once
+        var tops = new HashSet<(string Account, string Name)>();
         foreach (var f in cleaned)
         {
             // X:\$Recycle.Bin\<account>\$Rxxxxxx\…
             var parts = f[(f.IndexOf(RecycleBin, StringComparison.OrdinalIgnoreCase) + RecycleBin.Length)..].Split('\\');
             if (parts.Length < 3 || !parts[1].StartsWith("$R", StringComparison.OrdinalIgnoreCase)) continue;
             var account = f[..(f.IndexOf(RecycleBin, StringComparison.OrdinalIgnoreCase) + RecycleBin.Length)] + parts[0];
-            if (!File.Exists(Path.Combine(account, "$I" + parts[1][2..]))) tops.Add(Path.Combine(account, parts[1]));
+            tops.Add((account, parts[1]));
         }
-        foreach (var t in tops) PruneEmpty(t);
+        PruneEmpty(tops.Where(t => !File.Exists(Path.Combine(t.Account, "$I" + t.Name[2..]))).Select(t => Path.Combine(t.Account, t.Name)));
     }
 
-    static void PruneEmpty(string path)
+    /// <summary>
+    /// Removes the empty folders in these, and these when nothing is left in them. The list is made from the top down, a level
+    /// at a time, then emptied from the bottom up, so the folders of one level can all go at once. Windows itself refuses to
+    /// remove a folder that has anything in it, so something put there meanwhile is safe.
+    /// </summary>
+    static void PruneEmpty(IEnumerable<string> paths)
     {
+        var together = new ParallelOptions { MaxDegreeOfParallelism = AtOnce };
         // linked folders are never entered or removed; one folder that can't be read doesn't stop the rest
-        if (!Directory.Exists(path) || CleanPlaces.IsLink(path) || IsProtected(path + "\\")) return;
-        try { foreach (var d in Directory.GetDirectories(path)) PruneEmpty(d); } catch { }
-        try { if (!Directory.EnumerateFileSystemEntries(path).Any()) Directory.Delete(path); } catch { }
+        var level = paths.Distinct(StringComparer.OrdinalIgnoreCase).Where(p => Directory.Exists(p) && !CleanPlaces.IsLink(p) && !IsProtected(p + "\\")).ToList();
+        var levels = new List<ConcurrentBag<string>>();
+        while (level.Count > 0)
+        {
+            var next = new ConcurrentBag<string>();
+            var here = new ConcurrentBag<string>();   // the ones with no files in them
+            Parallel.ForEach(level, together, folder =>
+            {
+                var files = false;
+                try
+                {
+                    foreach (var d in new FileSystemEnumerable<(string Path, bool Folder, bool Link)>(folder,
+                        (ref FileSystemEntry e) => (e.IsDirectory ? e.ToFullPath() : "", e.IsDirectory, (e.Attributes & FileAttributes.ReparsePoint) != 0),
+                        new EnumerationOptions { AttributesToSkip = 0, IgnoreInaccessible = false }))
+                    {
+                        if (!d.Folder || d.Link || IsProtected(d.Path + "\\")) files = true;
+                        else next.Add(d.Path);
+                    }
+                }
+                catch { files = true; }
+                if (!files) here.Add(folder);
+            });
+            levels.Add(here);
+            level = next.ToList();
+        }
+        for (var i = levels.Count - 1; i >= 0; i--) Parallel.ForEach(levels[i], together, folder => RemoveDirectoryW(Exact(folder)));
     }
 
     // ------------------------------------------------------------------------------------------ helpers
@@ -281,6 +337,12 @@ public static class CleanerEngine
 
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr template);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool DeleteFileW(string name);
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    static extern bool RemoveDirectoryW(string name);
 
     [DllImport("shell32.dll")]
     static extern void SHUpdateRecycleBinIcon();

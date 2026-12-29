@@ -196,7 +196,7 @@
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </StackPanel>
-                    <TextBlock Grid.Row="3" Style="{StaticResource PageFoot}" Margin="3.8,11.3,3.8,0"
+                    <TextBlock Grid.Row="3" Style="{StaticResource PageFoot}" Margin="0,11.3,0,0"
                                Text="Green is cool, amber is warm, red is hot (85 °C and up for a processor, 83 °C for a graphics card; a drive uses its own limit). Hot under a long game or render is normal for a short while; hot at rest means the cooling needs a look."/>
                 </Grid>
             </Grid>

@@ -437,7 +437,9 @@ public partial class CleanerPage : UserControl, ISectionPage
             {
                 p.Rule.IsBusy = false; p.Rule.Scan = p.Res;
                 done++; if (p.Rule.Checked) total += p.Res.Bytes;
-                StateLine.Text = $"Checked {done} of {queue.Count}, {CleanScan.Format(total)} found so far. {p.Rule.Name}";
+                // near the end: what it is still busy with, usually one big folder
+                var last = queue.Count - done is > 0 and <= 3 ? queue.First(r => r.IsBusy).Rule.Name : null;
+                StateLine.Text = $"Checked {done} of {queue.Count}, {CleanScan.Format(total)} found so far. " + (last != null ? "Still looking through " + last : p.Rule.Name);
                 WorkBar.Value = (double)done / queue.Count;
                 foreach (var c in _all) c.Refresh();
             });
@@ -504,7 +506,18 @@ public partial class CleanerPage : UserControl, ISectionPage
         _host.Busy = true;
         _cts = new CancellationTokenSource();
         var token = _cts.Token;
-        int count = 0, left = 0; long freed = 0; var done = 0; var note = "";
+        // counted while files go, so a program with thousands of them moves too, and Stop knows what went before it
+        var meter = new CleanMeter();
+        var all = Math.Max(1, queue.Sum(r => r.Scan!.Files.Count));
+        var done = 0; var note = ""; var began = System.Diagnostics.Stopwatch.StartNew();
+        var beat = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(120) };
+        beat.Tick += (_, _) =>
+        {
+            if (meter.Done == 0) return;
+            StateLine.Text = $"Cleaned {done} of {queue.Count}, {CleanScan.Format(meter.Bytes)} freed so far. {Words.Count(meter.Count, "item")} removed";
+            WorkBar.Value = Math.Min(1, (double)meter.Done / all);
+            TaskbarProgress.Show("clean", WorkBar.Value);
+        };
         try
         {
             // several rules at once; a file two rules both found is deleted (and counted) once
@@ -513,11 +526,8 @@ public partial class CleanerPage : UserControl, ISectionPage
             StateLine.Text = $"Cleaning {Words.Count(queue.Count, "rule")}…";
             var progress = new Progress<(CleanRuleVM R, CleanResult Res)>(p =>
             {
-                count += p.Res.Count; freed += p.Res.Bytes; left += p.Res.Left; done++;
+                done++;
                 p.R.IsBusy = false; p.R.Scan = new CleanScan { Rule = p.R.Rule }; p.R.Left = p.Res.Left;
-                StateLine.Text = $"Cleaned {done} of {queue.Count}, {CleanScan.Format(freed)} freed so far. {p.R.FullName}";
-                WorkBar.Value = (double)done / queue.Count;
-                if (_working) TaskbarProgress.Show("clean", WorkBar.Value);
                 foreach (var cat in _all) cat.Refresh();
             });
             IProgress<(CleanRuleVM, CleanResult)> report = progress;
@@ -533,22 +543,27 @@ public partial class CleanerPage : UserControl, ISectionPage
                     note = " Registry items were left alone because they couldn't be backed up.";
                 }
             }
+            beat.Start();
             await Task.Run(() => Parallel.ForEach(BiggestFirst(jobs, j => j.Scan.Files.Count), new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = 3 }, j =>
             {
-                report.Report((j.Vm, CleanerEngine.Clean(j.Scan, token, claimed)));
+                report.Report((j.Vm, CleanerEngine.Clean(j.Scan, token, claimed, meter)));
             }), token);
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);   // let the last reports land
-            StateLineAfter = $"Cleaned {CleanScan.Format(freed)}: {Words.Count(count, "item")} removed." + (left > 0 ? $" {left:N0} in use {(left == 1 ? "was" : "were")} skipped." : "") + note + " Scan again any time.";
+            var left = meter.Left;
+            StateLineAfter = $"Cleaned {CleanScan.Format(meter.Bytes)}: {Words.Count(meter.Count, "item")} removed." + (left > 0 ? $" {left:N0} in use {(left == 1 ? "was" : "were")} skipped." : "") + note + " Scan again any time.";
             well = true;
         }
-        catch (OperationCanceledException) { StateLineAfter = $"Stopped. {CleanScan.Format(freed)} freed, {Words.Count(count, "item")} removed before stopping."; }
+        catch (OperationCanceledException) { StateLineAfter = $"Stopped. {CleanScan.Format(meter.Bytes)} freed, {Words.Count(meter.Count, "item")} removed before stopping."; }
         catch (Exception ex)
         {
             Log.Error("Cleaner clean failed: " + ex);
-            StateLineAfter = $"Cleaning stopped early. {PlainError.Say(ex)} {CleanScan.Format(freed)} was freed before that. Scan again to see what is left.";
+            StateLineAfter = $"Cleaning stopped early. {PlainError.Say(ex)} {CleanScan.Format(meter.Bytes)} was freed before that. Scan again to see what is left.";
         }
         finally
         {
+            beat.Stop();
+            var (count, freed) = (meter.Count, meter.Bytes);
+            Log.Quiet($"Cleaner: {count} items, {CleanScan.Format(freed)}, {meter.Left} in use, in {began.ElapsedMilliseconds} ms");
             foreach (var r in queue) if (r.IsBusy) { r.IsBusy = false; r.RaiseSize(); }
             _host.Busy = false;
             TaskbarProgress.End("clean", well);

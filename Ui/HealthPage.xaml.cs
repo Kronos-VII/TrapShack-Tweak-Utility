@@ -162,16 +162,26 @@ public partial class HealthPage : UserControl, ISectionPage
         try
         {
             var firstTime = _found.Count == 0;
-            foreach (var (i, n) in todo.Select((i, n) => (i, n)))
+            if (!quiet && firstTime) Loading.Visibility = Visibility.Visible;
+            // each part asks Windows something else, so a few are looked at side by side
+            using var few = new SemaphoreSlim(4);
+            var left = todo.ToList();
+            void Say()
             {
-                if (!quiet)
-                {
-                    if (firstTime) Loading.Visibility = Visibility.Visible;
-                    StateLine.Text = $"Looking at {parts[i].Name.ToLowerInvariant()}, {n + 1} of {todo.Count}";
-                }
-                _found[i] = await Task.Run(() => parts[i].Run(CancellationToken.None));
-                _lookedAt[i] = DateTime.Now;
+                if (!quiet && left.Count > 0) StateLine.Text = $"Looking at {parts[left[0]].Name.ToLowerInvariant()}, {todo.Count - left.Count + 1} of {todo.Count}";
             }
+            Say();
+            await Task.WhenAll(todo.Select(async i =>
+            {
+                await few.WaitAsync();
+                List<Found> found;
+                try { found = await Task.Run(() => parts[i].Run(CancellationToken.None)); }
+                finally { few.Release(); }
+                _found[i] = found;
+                _lookedAt[i] = DateTime.Now;
+                left.Remove(i);
+                Say();
+            }));
             Remember(only == null);
         }
         catch (Exception ex) { Log.Error("PC Health: " + ex); }

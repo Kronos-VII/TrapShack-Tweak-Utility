@@ -221,7 +221,38 @@ public sealed class SystemInfo
     static extern int PowerDeterminePlatformRoleEx(uint version);
 
     /// <summary>Slower checks (PowerShell). Safe to call from a background thread.</summary>
-    public void ProbeSlow()
+    public void ProbeSlow() { if (!ProbeDirect()) ProbeByPowerShell(); }
+
+    /// <summary>The same three answers asked straight from Windows, at the same time. False when one of them didn't come.</summary>
+    internal bool ProbeDirect()
+    {
+        if (Shell.DryRunner != null) return false;
+        try
+        {
+            var disk = Task.Run(() =>
+            {
+                var letter = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").TrimEnd(':');
+                var number = DriveTemps.LettersByDisk().Where(d => d.Value.Any(l => l.StartsWith(letter, StringComparison.OrdinalIgnoreCase))).Select(d => (int?)d.Key).FirstOrDefault();
+                var drive = number == null ? null : Wmi.Ask(@"root\Microsoft\Windows\Storage", "SELECT DeviceId, MediaType, BusType FROM MSFT_PhysicalDisk").FirstOrDefault(d => d.Text("DeviceId") == number.ToString());
+                // some drives don't say what they are; everything on the NVMe bus is an SSD
+                return drive == null ? null : (bool?)(drive.Number("MediaType") switch { 4 or 5 => true, 3 => false, _ => drive.Number("BusType") == 17 ? true : null });
+            });
+            var cards = Task.Run(() => Wmi.Ask(Wmi.Main, "SELECT Name FROM Win32_VideoController").Select(g => g.Text("Name")).ToList());
+            string? recall = null;
+            if (Is24H2OrNewer && !WindowsAnswers.Feature("Recall", out recall)) return false;
+            Task.WaitAll(disk, cards);
+            SystemDriveIsSsd = disk.Result;
+            RecallFeatureState = recall;
+            UseGpuList(RealCards(cards.Result));
+            return true;
+        }
+        catch (Exception ex) { Log.Quiet("Hardware details: asking PowerShell instead (" + (ex.InnerException ?? ex).Message.Trim() + ")"); return false; }
+    }
+
+    static IEnumerable<string> RealCards(IEnumerable<string?> names) => names
+        .Where(n => !string.IsNullOrWhiteSpace(n) && !n!.Contains("Basic", StringComparison.OrdinalIgnoreCase) && !n.Contains("Remote", StringComparison.OrdinalIgnoreCase)).Select(n => n!.Trim());
+
+    internal void ProbeByPowerShell()
     {
         try
         {
@@ -258,11 +289,7 @@ try { $gpus = @(Get-CimInstance Win32_VideoController -ErrorAction Stop | ForEac
             // the graphics cards as Windows' own device list names them: covers PCs where the driver keys can't be read
             if (doc.RootElement.TryGetProperty("gpus", out var g))
             {
-                var names = (g.ValueKind == JsonValueKind.Array ? g.EnumerateArray().Select(x => x.GetString()) : new[] { g.GetString() })
-                    .Where(n => !string.IsNullOrWhiteSpace(n) && !n!.Contains("Basic", StringComparison.OrdinalIgnoreCase)
-                                && !n.Contains("Remote", StringComparison.OrdinalIgnoreCase))
-                    .Select(n => n!.Trim());
-                UseGpuList(names);
+                UseGpuList(RealCards(g.ValueKind == JsonValueKind.Array ? g.EnumerateArray().Select(x => x.GetString()) : new[] { g.GetString() }));
             }
         }
         catch (Exception ex) { Log.Error("Hardware probe failed: " + ex.Message); }

@@ -1,4 +1,6 @@
 using System.Text.Json;
+using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 
 namespace TrapShack.Core;
 
@@ -163,18 +165,167 @@ try {
     internal static bool Same(List<InfoSection> a, List<InfoSection> b) =>
         a.Count == b.Count && a.Zip(b).All(x => x.First.Title == x.Second.Title && x.First.Sub == x.Second.Sub && x.First.Rows.SequenceEqual(x.Second.Rows));
 
-    public static List<InfoSection> Collect(SystemInfo sys)
+    static JsonElement ByPowerShell()
+    {
+        var r = Shell.AskPowerShell(Script, 60_000);
+        if (!r.Ok || string.IsNullOrWhiteSpace(r.Output)) throw new InvalidOperationException(r.Error);
+        var json = r.Output.Trim();
+        var start = json.IndexOf('{');
+        return JsonDocument.Parse(start > 0 ? json[start..] : json).RootElement;
+    }
+
+    /// <summary>
+    /// What the script above reads, asked straight from Windows and all at the same time: a moment instead of seconds. Null
+    /// when one of the main parts doesn't answer; the script is asked then.
+    /// </summary>
+    static JsonElement? Direct()
+    {
+        if (Shell.DryRunner != null) return null;
+        try
+        {
+            static Task<T> Get<T>(Func<T> read) => Task.Run(read);
+            // the parts the script can do without either
+            static Task<T?> Maybe<T>(Func<T?> read) where T : class => Task.Run(() => { try { return read(); } catch { return null; } });
+            static JsonArray List(IEnumerable<JsonNode?> items) => new(items.ToArray());
+            static string Day(DateTime? at, string how = "yyyy-MM-dd") => at?.ToString(how, System.Globalization.CultureInfo.InvariantCulture) ?? "";
+
+            var cpu = Get(() => Wmi.Ask(Wmi.Main, "SELECT Name, NumberOfCores, NumberOfLogicalProcessors, MaxClockSpeed, L3CacheSize, SocketDesignation FROM Win32_Processor")[0]);
+            var gpus = Get(() => Wmi.Ask(Wmi.Main, "SELECT Name, DriverVersion, DriverDate, AdapterRAM, CurrentHorizontalResolution, CurrentVerticalResolution, CurrentRefreshRate FROM Win32_VideoController"));
+            var board = Get(() => Wmi.Ask(Wmi.Main, "SELECT Manufacturer, Product FROM Win32_BaseBoard").FirstOrDefault());
+            var bios = Get(() => Wmi.Ask(Wmi.Main, "SELECT SMBIOSBIOSVersion, ReleaseDate FROM Win32_BIOS").FirstOrDefault());
+            var ram = Get(() => Wmi.Ask(Wmi.Main, "SELECT Capacity, ConfiguredClockSpeed, Manufacturer, PartNumber, SMBIOSMemoryType FROM Win32_PhysicalMemory"));
+            var os = Get(() => Wmi.Ask(Wmi.Main, "SELECT Caption, InstallDate, LastBootUpTime FROM Win32_OperatingSystem")[0]);
+            var slots = Maybe<object>(() => Wmi.Ask(Wmi.Main, "SELECT MemoryDevices FROM Win32_PhysicalMemoryArray").Sum(a => a.Number("MemoryDevices")));
+            var disks = Maybe(() => Wmi.Ask(@"root\Microsoft\Windows\Storage", "SELECT DeviceId, FriendlyName, MediaType, BusType, Size, HealthStatus FROM MSFT_PhysicalDisk"));
+            var vram = Get(VideoMemory);
+            var tpm = Get(Tpm);
+            var guard = Maybe(() => Wmi.Ask(@"root\Microsoft\Windows\DeviceGuard", "SELECT VirtualizationBasedSecurityStatus, SecurityServicesRunning FROM Win32_DeviceGuard").FirstOrDefault());
+            var net = Maybe(Connections);
+            var secure = Get(SecureBootState);
+            Task.WaitAll(cpu, gpus, board, bios, ram, os, slots, disks, vram, tpm, guard, net, secure);
+
+            var (c, b, f, w) = (cpu.Result, board.Result, bios.Result, os.Result);
+            var root = new JsonObject
+            {
+                ["cpu"] = new JsonObject { ["name"] = c.Text("Name"), ["cores"] = c.Number("NumberOfCores"), ["threads"] = c.Number("NumberOfLogicalProcessors"), ["mhz"] = c.Number("MaxClockSpeed"), ["l3"] = c.Number("L3CacheSize"), ["socket"] = c.Text("SocketDesignation") },
+                ["gpu"] = List(gpus.Result.Select(g => new JsonObject
+                {
+                    ["name"] = g.Text("Name"), ["driver"] = g.Text("DriverVersion"), ["date"] = Day(g.Time("DriverDate")?.ToUniversalTime()),
+                    ["vram"] = vram.Result.FirstOrDefault(v => v.Name.Equals(g.Text("Name"), StringComparison.OrdinalIgnoreCase) && v.Bytes > 0) is { Bytes: > 0 } real ? real.Bytes : g.Number("AdapterRAM"),
+                    ["w"] = g.Number("CurrentHorizontalResolution"), ["h"] = g.Number("CurrentVerticalResolution"), ["hz"] = g.Number("CurrentRefreshRate"),
+                })),
+                ["boardMaker"] = b?.Text("Manufacturer") ?? "", ["board"] = b?.Text("Product") ?? "",
+                ["biosVer"] = f?.Text("SMBIOSBIOSVersion") ?? "", ["biosDate"] = Day(f?.Time("ReleaseDate")?.ToUniversalTime()),
+                ["firmware"] = Environment.GetEnvironmentVariable("firmware_type") ?? "",
+                ["ram"] = List(ram.Result.Select(m => new JsonObject { ["cap"] = m.Number("Capacity"), ["mhz"] = m.Number("ConfiguredClockSpeed"), ["maker"] = m.Text("Manufacturer"), ["part"] = m.Text("PartNumber"), ["type"] = m.Number("SMBIOSMemoryType") })),
+                ["slots"] = slots.Result is double many ? many : null,
+                ["disks"] = List((disks.Result ?? new()).Select(d => new JsonObject
+                {
+                    ["id"] = d.Text("DeviceId"), ["name"] = d.Text("FriendlyName"), ["type"] = KindOfDisk(d.Number("MediaType")), ["bus"] = Bus((int)d.Number("BusType")), ["size"] = d.Number("Size"),
+                    ["health"] = d.Number("HealthStatus") switch { 0 => "Healthy", 1 => "Warning", 2 => "Unhealthy", _ => "Unknown" },
+                })),
+                ["os"] = new JsonObject { ["caption"] = w.Text("Caption"), ["installed"] = Day(w.Time("InstallDate")), ["boot"] = Day(w.Time("LastBootUpTime"), "yyyy-MM-dd HH:mm") },
+                ["tpm"] = tpm.Result, ["secureBoot"] = secure.Result,
+                ["dg"] = guard.Result is { } g2 ? new JsonObject { ["vbs"] = g2.Number("VirtualizationBasedSecurityStatus"), ["run"] = List(((g2["SecurityServicesRunning"] as uint[]) ?? Array.Empty<uint>()).Select(r => (JsonNode?)(int)r)) } : null,
+                ["net"] = net.Result ?? new JsonArray(),
+            };
+            return JsonDocument.Parse(root.ToJsonString()).RootElement;
+        }
+        catch (Exception ex) { Log.Quiet("System info: asking PowerShell instead (" + (ex.InnerException ?? ex).Message.Trim() + ")"); return null; }
+    }
+
+    /// <summary>The words PowerShell's Get-PhysicalDisk uses for the same numbers.</summary>
+    internal static string KindOfDisk(double media) => media switch { 3 => "HDD", 4 => "SSD", 5 => "SCM", _ => "Unspecified" };
+    static string Bus(int bus) => bus switch
+    {
+        1 => "SCSI", 2 => "ATAPI", 3 => "ATA", 4 => "1394", 5 => "SSA", 6 => "Fibre Channel", 7 => "USB", 8 => "RAID", 9 => "iSCSI", 10 => "SAS", 11 => "SATA", 12 => "SD", 13 => "MMC",
+        14 => "Virtual", 15 => "File Backed Virtual", 16 => "Spaces", 17 => "NVMe", 18 => "SCM", 19 => "UFS", _ => "Unknown",
+    };
+
+    /// <summary>The real memory of each graphics card, from its driver's own entry.</summary>
+    static List<(string Name, double Bytes)> VideoMemory()
+    {
+        var list = new List<(string, double)>();
+        using var machine = RegUtil.Base(Microsoft.Win32.RegistryHive.LocalMachine);
+        void Add(Microsoft.Win32.RegistryKey? card)
+        {
+            if (card?.GetValue("DriverDesc") is not string name || card.GetValue("HardwareInformation.qwMemorySize") is not { } size) return;
+            list.Add((name.Trim(), size is byte[] { Length: >= 8 } raw ? BitConverter.ToUInt64(raw, 0) : size is long l ? (ulong)l : size is int i ? (uint)i : 0));
+        }
+        void Each(string path, Func<string, string?> entry)
+        {
+            using var all = machine.OpenSubKey(path);
+            foreach (var name in all?.GetSubKeyNames() ?? Array.Empty<string>())
+                if (entry(name) is { } sub)
+                    try { using var k = all!.OpenSubKey(sub); Add(k); } catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException) { }
+        }
+        Each(@"SYSTEM\CurrentControlSet\Control\Class\{4d36e968-e325-11cd-be05-08002be10318}", n => n.StartsWith('0') ? n : null);
+        Each(@"SYSTEM\CurrentControlSet\Control\Video", n => n + @"\0000");
+        return list;
+    }
+
+    /// <summary>The security chip. One of the current kind (2.0) is known at once; for anything else Windows' slower list is asked.</summary>
+    static JsonNode? Tpm()
+    {
+        static JsonNode Chip(string version, bool on, bool active) => new JsonObject { ["ver"] = version, ["on"] = on, ["act"] = active };
+        try { if (Tbsi_GetDeviceInfo(16, out var chip) == 0 && chip.Version == 2) return Chip("2.0", true, true); } catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { }
+        try
+        {
+            return Wmi.Ask(@"root\cimv2\Security\MicrosoftTpm", "SELECT SpecVersion, IsEnabled_InitialValue, IsActivated_InitialValue FROM Win32_Tpm").FirstOrDefault() is { } t
+                ? Chip(t.Text("SpecVersion").Split(',')[0].Trim(), t.Yes("IsEnabled_InitialValue"), t.Yes("IsActivated_InitialValue")) : "none";
+        }
+        catch { return null; }
+    }
+
+    [StructLayout(LayoutKind.Sequential)] struct TpmDevice { public uint Struct, Version, Interface, Revision; }
+    [DllImport("tbs.dll")] static extern uint Tbsi_GetDeviceInfo(uint size, out TpmDevice info);
+
+    /// <summary>What Windows noted when it started. Without a note: a PC with a legacy BIOS can't have it, any other isn't known.</summary>
+    static string SecureBootState()
+    {
+        if (RegUtil.ReadInt(Microsoft.Win32.RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\SecureBoot\State", "UEFISecureBootEnabled") is { } on) return on != 0 ? "True" : "False";
+        return Environment.GetEnvironmentVariable("firmware_type") == "UEFI" ? "unknown" : "unsupported";
+    }
+
+    /// <summary>The real network adapters that are connected.</summary>
+    static JsonArray Connections()
+    {
+        var ways = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces();
+        static int? Index(System.Net.NetworkInformation.NetworkInterface n) { try { return n.GetIPProperties().GetIPv4Properties()?.Index; } catch (System.Net.NetworkInformation.NetworkInformationException) { return null; } }
+        var list = new JsonArray();
+        foreach (var a in Wmi.Ask(@"root\StandardCimv2", "SELECT InterfaceIndex, InterfaceDescription, HardwareInterface, InterfaceOperationalStatus, TransmitLinkSpeed, NdisPhysicalMedium FROM MSFT_NetAdapter"))
+        {
+            if (!a.Yes("HardwareInterface") || a.Number("InterfaceOperationalStatus") != 1) continue;
+            var ip = ways.FirstOrDefault(n => Index(n) == (int)a.Number("InterfaceIndex"))?.GetIPProperties();
+            const System.Net.Sockets.AddressFamily v4 = System.Net.Sockets.AddressFamily.InterNetwork;
+            list.Add(new JsonObject
+            {
+                ["desc"] = a.Text("InterfaceDescription"), ["speed"] = LinkSpeed((decimal)a.Number("TransmitLinkSpeed")),
+                ["media"] = a.Number("NdisPhysicalMedium") switch { 1 => "Wireless LAN", 8 => "Wireless WAN", 9 => "Native 802.11", 10 => "BlueTooth", 14 => "802.3", _ => "Unspecified" },
+                ["ip"] = ip?.UnicastAddresses.FirstOrDefault(u => u.Address.AddressFamily == v4)?.Address.ToString() ?? "",
+                ["dns"] = string.Join(", ", ip?.DnsAddresses.Where(d => d.AddressFamily == v4).Select(d => d.ToString()) ?? Array.Empty<string>()),
+            });
+        }
+        return list;
+    }
+
+    /// <summary>"2.5 Gbps", rounded the way Windows writes it.</summary>
+    internal static string LinkSpeed(decimal bits)
+    {
+        var units = new[] { "", "K", "M", "G", "T" };
+        var i = 0;
+        for (; bits >= 1000 && i < units.Length - 1; i++) bits /= 1000;
+        return Math.Round(bits, 1).ToString("0.#", System.Globalization.CultureInfo.InvariantCulture) + " " + units[i] + "bps";
+    }
+
+    public static List<InfoSection> Collect(SystemInfo sys) => Collect(sys, false);
+
+    /// <param name="slowly">Only the tests: with PowerShell, to compare the two.</param>
+    internal static List<InfoSection> Collect(SystemInfo sys, bool slowly)
     {
         var result = new List<InfoSection>();
         JsonElement root;
-        try
-        {
-            var r = Shell.AskPowerShell(Script, 60_000);
-            if (!r.Ok || string.IsNullOrWhiteSpace(r.Output)) throw new InvalidOperationException(r.Error);
-            var json = r.Output.Trim();
-            var start = json.IndexOf('{');
-            root = JsonDocument.Parse(start > 0 ? json[start..] : json).RootElement;
-        }
+        try { root = (slowly ? null : Direct()) ?? ByPowerShell(); }
         catch (Exception ex)
         {
             Log.Error("Hardware query failed: " + ex.Message);
