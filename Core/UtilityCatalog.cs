@@ -60,6 +60,24 @@ public static class UtilityCatalog
         new UtilStep("Clear the DNS cache", "ipconfig.exe", "/flushdns"),
     }, Confirm: "This sets " + title + " as the DNS server on every network adapter that goes to the internet. A VPN keeps its own. \"Automatic\" puts Windows' default back.");
 
+    /// <summary>A replacement for the arrow on shortcuts whose file is gone shows as a box on every shortcut: Windows' own arrow comes back then.</summary>
+    internal static string ArrowScript(string key) =>
+        "$k = '" + key + "'; $v = (Get-ItemProperty -LiteralPath $k -Name '29' -ErrorAction SilentlyContinue).'29'; " +
+        "if ($null -eq $v) { 'Shortcuts have the arrow from Windows.' } else { " +
+        "$f = [Environment]::ExpandEnvironmentVariables(($v -replace ',\\s*-?\\d+\\s*$', '').Trim().Trim([char]34)); " +
+        "if ($f -and ((Test-Path -LiteralPath $f) -or ($f -notmatch '\\\\' -and (Test-Path -LiteralPath (Join-Path ([Environment]::SystemDirectory) $f))))) { 'Shortcuts use ' + $f } " +
+        "else { Remove-ItemProperty -LiteralPath $k -Name '29' -ErrorAction Stop; 'The picture on shortcuts was missing. The arrow from Windows is back.' } }";
+
+    /// <summary>
+    /// Deletes the icons Windows has saved; it makes them again. Windows starts File Explorer by itself as soon as it is closed,
+    /// so it is closed again as long as a file is in use.
+    /// </summary>
+    internal static string IconScript(string folder, string close) =>
+        "$at = " + folder + "; $left = @(Get-ChildItem -Path (Join-Path $at 'Microsoft\\Windows\\Explorer\\iconcache_*.db'),(Join-Path $at 'IconCache.db') -Force -ErrorAction SilentlyContinue | ForEach-Object FullName); " +
+        "for ($i = 0; $i -lt 10; $i++) { " + close + "; Start-Sleep -Milliseconds 150; " +
+        "$left = @($left | Where-Object { try { [IO.File]::Delete($_); $false } catch { $true } }); if ($left.Count -eq 0) { break } }; " +
+        "if ($left.Count) { 'ICONS LEFT ' + $left.Count } else { 'ICONS CLEARED' }";
+
     public static readonly UtilTool[] Tools =
     {
         // ------------------------------------------------------------------ Repair Windows
@@ -126,6 +144,15 @@ public static class UtilityCatalog
             "", new[]
             {
                 new UtilStep("Close File Explorer", "taskkill.exe", "/f /im explorer.exe", AnyExitIsFine: true),
+                new UtilStep("Start File Explorer", "cmd.exe", "/c start \"\" explorer.exe", AnyExitIsFine: true, Judge: RepairVerdict.Taskbar),
+            }),
+
+        new("fix-icons", "Repair Windows", "Fix icons",
+            "Fixes black boxes on icons, and icons that are blank or wrong. The taskbar and desktop disappear for a moment; open folder windows close.",
+            "\uE91B", new[]
+            {
+                new UtilStep("Check the picture on shortcuts", PS, Ps(ArrowScript(@"HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons"))),
+                new UtilStep("Clear the saved icons", PS, Ps(IconScript("$env:LOCALAPPDATA", "Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue")), Judge: RepairVerdict.IconsCleared),
                 new UtilStep("Start File Explorer", "cmd.exe", "/c start \"\" explorer.exe", AnyExitIsFine: true, Judge: RepairVerdict.Taskbar),
             }),
 

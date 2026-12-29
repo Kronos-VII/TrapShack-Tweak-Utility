@@ -162,6 +162,10 @@ static class Program
             Section("Latency settings on pretend hardware", () => LatencyChecks.Run(Check, Safely, (cpu, gpu, laptop) => Pc(cpu, gpu, laptop)));
             Section("PC Cleaner: files, links and read-only", () => CleanerChecks.Files(Check));
             Section("PC Cleaner: many at once, odd names and stopping", () => CleanerChecks.Many(Check));
+            Section("Delete temporary files", () => CleanerChecks.Temp(Check));
+            Section("Removing several Windows apps", () => CleanerChecks.Apps(Check));
+            Section("Icons", () => CleanerChecks.Icons(Check));
+            Section("How Windows looks", () => WindowsLookChecks.Run(Check));
             Section("Repair results and both diagnoses", () => DiagnosisChecks.Run(Check));
             Section("Health score, history and app updates", () => HealthChecks.Run(Check));
             Section("PC Cleaner: never undoes a setting", () => CleanerChecks.Overlap(all, Check));

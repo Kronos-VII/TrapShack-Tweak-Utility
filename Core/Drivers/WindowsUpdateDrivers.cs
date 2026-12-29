@@ -280,9 +280,12 @@ public static class WuDriverPolicy
     }
 
     /// <summary>The update service reads policies when it starts, so it's restarted for a change to count.</summary>
-    /// <param name="settle">Give it a moment, because it is asked something next.</param>
+    /// <param name="settle">Wait until it answers, because it is asked something next: usually a moment, two seconds at most.</param>
     static void RestartService(bool settle = true) =>
-        Shell.PowerShell("Restart-Service -Name wuauserv -Force -ErrorAction SilentlyContinue" + (settle ? "; Start-Sleep -Seconds 2" : ""), 90_000);
+        Shell.PowerShell("Restart-Service -Name wuauserv -Force -ErrorAction SilentlyContinue" + (settle ? Answers : ""), 90_000);
+
+    internal const string Answers = "; $end = (Get-Date).AddSeconds(2); Start-Sleep -Milliseconds 300; " +
+        "do { try { if ((New-Object -ComObject Microsoft.Update.ServiceManager).Services.Count -gt 0) { break } } catch { }; Start-Sleep -Milliseconds 100 } while ((Get-Date) -lt $end)";
 
     static object? Read(string key, string name)
     {

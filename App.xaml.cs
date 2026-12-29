@@ -91,6 +91,7 @@ public partial class App : Application
         // if a driver install was cut off (power loss) while it had the Windows Update driver setting lifted, put it back
         try { TrapShack.Core.Drivers.WuDriverPolicy.RecoverIfNeeded(); }
         catch (Exception ex) { Log.Error("Driver policy check: " + ex.Message); }
+        Task.Run(() => BlankIcon.Heal());
         Task.Delay(20_000).ContinueWith(_ => Updater.CleanUp());   // once the half that installed an update has closed
         base.OnStartup(e);
         StartClock.Reached("window starting");
@@ -211,24 +212,33 @@ public partial class App : Application
         var started = DateTime.Now;
         var parts = new List<(string, string, int)>();
 
-        int pageFails, applyFails;
+        int pageFails, applyFails; int? lookFails = null;
         try
         {
             var all = await TrapShack.Ui.FullTest.RunPageCheck(System.IO.Path.Combine(outDir, "Pages"), progress, only);
             static string Lines(IEnumerable<TrapShack.Ui.FullTest.Row> rows) =>
                 string.Join("\n", rows.Select(r => $"[{r.Outcome}] {r.Name}" + (r.Detail != null ? "\n      " + r.Detail.Replace("\n", "\n      ") : "")));
-            var pages = all.Where(r => r.Part != "Apply recommended").ToList();
+            var looks = all.Where(r => r.Part == "How Windows looks").ToList();
+            var pages = all.Where(r => r.Part != "Apply recommended" && r.Part != "How Windows looks").ToList();
             var apply = all.Where(r => r.Part == "Apply recommended").ToList();
             System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "TrapShack page check.txt"), Lines(pages));
             System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "TrapShack Apply recommended check.txt"),
                 "Apply recommended, for real: everything applied together, the app restarted, applied again, everything undone, every value compared.\n" +
                 "CHECK = a difference to look at (not counted as a failure).\n\n" + Lines(apply));
+            if (looks.Count > 0)
+            {
+                System.IO.File.WriteAllText(System.IO.Path.Combine(outDir, "TrapShack Windows look check.txt"),
+                    "What Windows looks like before, with everything applied, and after undo.\nCHECK = a difference to look at in the pictures (not counted as a failure).\n\n" + Lines(looks));
+                lookFails = looks.Count(r => r.Outcome == "FAIL");
+            }
             pageFails = pages.Count(r => r.Outcome == "FAIL");
             applyFails = apply.Count(r => r.Outcome == "FAIL");
         }
         catch (Exception ex) { Log.Error("Page check crashed: " + ex); pageFails = -1; applyFails = -1; }
         parts.Add(("Part 1: every page", "TrapShack page check.txt + Pages folder", pageFails));
         parts.Add(("Part 2: Apply recommended for real, undo, everything back exactly", "TrapShack Apply recommended check.txt", applyFails));
+
+        var looked = lookFails is { } odd ? ("Part 2: how Windows looks", "TrapShack Windows look check.txt + Windows pictures folder", odd) : ((string, string, int)?)null;
 
         int settingFails = 0;
         try { if (only == null) settingFails = await Task.Run(() => TrapShack.Ui.SelfTest.Run(outDir, progress)); }
@@ -241,6 +251,7 @@ public partial class App : Application
         if (only != null) parts.RemoveRange(1, 2);   // a quick run says nothing about what it left out
         parts.Add(("Part 4: features, utilities, one-time actions, removals", "TrapShack features and one-time actions.txt", extraFails));
 
+        if (looked is { } l) parts.Insert(2, l);
         var summary = TrapShack.Ui.FullTest.WriteSummary(outDir, "Windows Sandbox", started, parts);
         var total = parts.Any(p => p.Item3 < 0) ? -1 : parts.Sum(p => p.Item3);
         done(total, summary);

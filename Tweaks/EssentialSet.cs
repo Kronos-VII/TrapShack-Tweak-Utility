@@ -171,8 +171,15 @@ public static partial class Catalog
             L(new CustomAction(
                 "Delete the contents of the user and Windows Temp folders (one-time)",
                 isApplied: () => false,
-                apply: () => Shell.PowerShell("Get-ChildItem -LiteralPath $Env:Temp, \"$Env:SystemRoot\\Temp\" -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '.net' } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue; exit 0", 600_000))),
+                apply: EmptyTempFolders)),
             detail: "Empties both Temp folders, yours and Windows' own. Anything a program still has open is left. Deleted files can't be brought back.",
             confirm: "This deletes the contents of your Temp folders. Files in use are skipped. It cannot be undone."));
+    }
+
+    static void EmptyTempFolders()
+    {
+        if (Shell.DryRunner != null) return;   // the dry run never touches a real file
+        var r = CleanerEngine.EmptyTemp(new[] { Environment.GetEnvironmentVariable("TEMP"), Environment.GetEnvironmentVariable("SystemRoot") is { Length: > 0 } windows ? windows + @"\Temp" : null });
+        Log.Info($"Temp folders: {r.Count} files deleted ({CleanScan.Format(r.Bytes)}), {r.Left} in use");
     }
 }

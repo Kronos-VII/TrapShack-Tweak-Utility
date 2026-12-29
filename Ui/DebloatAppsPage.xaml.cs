@@ -304,8 +304,10 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
         int ok = 0, bad = 0, left = 0;
         string? why = null;
         var kept = new List<string>();
+        AppxRemover? remover = null;
         try
         {
+            if (queue.Count > 1) remover = await Task.Run(() => AppxRemover.Start());
             for (var i = 0; i < queue.Count; i++)
             {
                 var a = queue[i];
@@ -315,7 +317,7 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
                 {
                     try
                     {
-                        new AppxAction(a.Def.Appx.Split('|')).Apply();
+                        new AppxAction(a.Def.Appx.Split('|')).Apply(remover);
                         return !Caches.AppxMatchesAny(a.Def.Appx.Split('|'));
                     }
                     catch (Exception ex) { Log.Error("Removing " + a.Name + " failed: " + ex.Message); why ??= a.Name + ": " + ex.Message; return false; }
@@ -325,7 +327,11 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
                 else { bad++; kept.Add(a.Name); dock.EndStep(i); }
             }
         }
-        finally { foreach (var a in queue) a.Busy = false; _working = false; _host.Busy = false; }
+        finally
+        {
+            if (remover != null) _ = Task.Run(remover.Dispose);
+            foreach (var a in queue) a.Busy = false; _working = false; _host.Busy = false;
+        }
 
         var off = queue.Where(a => a.Removed).Select(a => a.Name).ToList();
         if (off.Count > 0) Journal.Add(Journal.Change, off.Count == 1 ? off[0] + " removed" : $"{off.Count} Windows apps removed", off.Count == 1 ? null : string.Join(", ", off));

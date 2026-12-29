@@ -587,10 +587,14 @@ public sealed class AppxAction : TweakAction
 
     public override string? Capture() => null;
 
-    public override void Apply()
+    public override void Apply() => Apply(null);
+
+    /// <param name="remover">When several are removed after each other: the PowerShell they share.</param>
+    internal void Apply(AppxRemover? remover)
     {
         var here = _patterns.Where(p => Caches.AppxMatchesAny(new[] { p })).ToList();
-        var r = Shell.PowerShell(Script(_patterns, Caches.MayBeProvisioned(_patterns)), 900_000);
+        var provisioned = Caches.MayBeProvisioned(_patterns);
+        var r = remover?.Remove(_patterns, provisioned) ?? Shell.PowerShell(Script(_patterns, provisioned), 900_000);
         if (r.ExitCode != 0) Log.Error("App removal reported: " + (r.Error + r.Output).Trim());
         Caches.RefreshAppx();
         if (Caches.AppxValid && Caches.AppxMatchesAny(_patterns))
@@ -612,17 +616,22 @@ public sealed class AppxAction : TweakAction
         return $$"""
             $names = @({{names}})
             {{(provisioned ? "$new = @(Get-AppxProvisionedPackage -Online)" : "$new = @()")}}
-            foreach ($n in $names) {
-              $Error.Clear()
-              $new | Where-Object { $_.DisplayName -like $n } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null
-              Get-AppxPackage -AllUsers -Name $n | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
-              if (Get-AppxPackage -AllUsers -Name $n) { Get-AppxPackage -AllUsers -Name $n -PackageTypeFilter Bundle | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue }
-              if (Get-AppxPackage -Name $n) { Get-AppxPackage -Name $n | Remove-AppxPackage -ErrorAction SilentlyContinue }
-              if (Get-AppxPackage -AllUsers -Name $n) { foreach ($e in $Error) { 'WHY ' + $e.Exception.Message } }
-            }
+            {{Each}}
             exit 0
             """;
     }
+
+    /// <summary>What is done for each of $names, with $new holding the apps for new accounts.</summary>
+    internal const string Each = """
+        foreach ($n in $names) {
+          $Error.Clear()
+          $new | Where-Object { $_.DisplayName -like $n } | Remove-AppxProvisionedPackage -Online -ErrorAction SilentlyContinue | Out-Null
+          Get-AppxPackage -AllUsers -Name $n | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue
+          if (Get-AppxPackage -AllUsers -Name $n) { Get-AppxPackage -AllUsers -Name $n -PackageTypeFilter Bundle | Remove-AppxPackage -AllUsers -ErrorAction SilentlyContinue }
+          if (Get-AppxPackage -Name $n) { Get-AppxPackage -Name $n | Remove-AppxPackage -ErrorAction SilentlyContinue }
+          if (Get-AppxPackage -AllUsers -Name $n) { foreach ($e in $Error) { 'WHY ' + $e.Exception.Message } }
+        }
+        """;
 
     /// <summary>What to tell about an app Windows kept, from the error it gave.</summary>
     internal static string WhyKept(string said) =>

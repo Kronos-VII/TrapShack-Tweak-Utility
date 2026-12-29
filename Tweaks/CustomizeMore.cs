@@ -118,9 +118,9 @@ public static partial class Catalog
             detail: "The same switch as Transparency effects in Windows' own Settings. A little less work for the graphics card.");
         yield return Mk("cz.shortcut-arrow", Category.Customize, "Desktop", "Remove the arrow on shortcuts",
             "Desktop shortcuts lose the small arrow in the corner.", Always,
-            L(new CustomAction($"{BlankIcon}  →  an empty icon is saved (restore deletes it)",
-                isApplied: () => File.Exists(BlankIcon), apply: () => File.WriteAllBytes(BlankIcon, EmptyIcon()), revert: _ => File.Delete(BlankIcon)),
-              LMs(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons", "29", BlankIcon)),
+            L(new CustomAction($"{BlankIcon.Place}  →  an empty icon is saved (restore deletes it)",
+                isApplied: () => File.Exists(BlankIcon.Place), apply: () => File.WriteAllBytes(BlankIcon.Place, BlankIcon.Bytes()), revert: _ => File.Delete(BlankIcon.Place)),
+              LMs(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer\Shell Icons", "29", BlankIcon.Place)),
             detail: "Windows draws the arrow from an icon file; this points it at an empty one. Restore puts the arrow back. Sign out and back in to see it.",
             signOut: true);
 
@@ -205,22 +205,4 @@ public static partial class Catalog
         new RegistryKeyAction(RegistryHive.LocalMachine, key + @"\command", true),
         LMs(key + @"\command", "", command),
     };
-
-    static readonly string BlankIcon = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "blank.ico");
-
-    /// <summary>A valid 16 x 16 icon with nothing in it.</summary>
-    static byte[] EmptyIcon()
-    {
-        using var m = new MemoryStream();
-        using var w = new BinaryWriter(m);
-        const int size = 16, pixels = size * size * 4, mask = size * 4;
-        w.Write((short)0); w.Write((short)1); w.Write((short)1);                                     // one icon
-        w.Write((byte)size); w.Write((byte)size); w.Write((short)0); w.Write((short)1); w.Write((short)32);
-        w.Write(40 + pixels + mask); w.Write(22);
-        w.Write(40); w.Write(size); w.Write(size * 2); w.Write((short)1); w.Write((short)32);         // bitmap header
-        w.Write(0); w.Write(pixels + mask); w.Write(0); w.Write(0); w.Write(0); w.Write(0);
-        w.Write(new byte[pixels]);                                                                    // fully see-through
-        w.Write(Enumerable.Repeat((byte)0xFF, mask).ToArray());
-        return m.ToArray();
-    }
 }

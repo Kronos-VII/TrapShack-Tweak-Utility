@@ -163,8 +163,19 @@ public static class FullTest
                 var pcNote = pcHome.Count > 0 ? "this Sandbox's list + your PC's list" : "this Sandbox's list; your PC's list wasn't handed over";
                 var home = Merge(w.RecommendedSet(null), pcHome);
                 var customize = Merge(w.RecommendedSet(v => v.PageKey == "customize"), pcCustomize);
-                rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"Home ({pcNote})", home, all, Say)));
-                rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"Customization ({pcNote})", customize, all, Say)));
+                // what Windows itself looks like: before, with everything on, and after undo has been compared
+                WindowsLook? look = null;
+                void Look(string stage, bool undone = false) { Say("Taking pictures of Windows: " + stage); look?.Take(stage, undone); }
+                await Task.Run(() =>
+                {
+                    try { look = new WindowsLook(outDir); } catch (Exception ex) { rows.Add(new("How Windows looks", "Pictures of Windows", "FAIL", ex.Message)); }
+                    Look("Before");
+                });
+                rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"Home ({pcNote})", home, all, Say, () => Look("Home applied"))));
+                await Task.Run(() => Look("Home undone", true));
+                rows.AddRange(await Task.Run(() => DeepCheck.RoundTrip($"Customization ({pcNote})", customize, all, Say, () => Look("Customization applied"))));
+                await Task.Run(() => Look("Customization undone", true));
+                if (look != null) rows.AddRange(await Task.Run(look.Finish));
 
                 // each tab's own button: it may only touch its own tab
                 foreach (var key in new[] { "debloat" }.Concat(PageDefs.AreaOrder).Where(k => k != "customize"))
@@ -1223,6 +1234,8 @@ public static class FullTest
         foreach (var (part, file, failures) in parts)
             sb.AppendLine($"  {(failures == 0 ? "OK      " : failures < 0 ? "STOPPED " : $"{failures} FAILED")}  {part}  ->  {file}");
         sb.AppendLine();
+        var pictures = Path.Combine(WindowsLook.Folder, WindowsLook.Page);
+        if (File.Exists(Path.Combine(outDir, pictures))) sb.AppendLine($"Pictures of Windows before, applied and undone, side by side: {pictures}").AppendLine();
         sb.AppendLine(parts.All(p => p.Failures == 0) ? "Everything passed." : "Send the whole results zip to get anything fixed.");
         sb.AppendLine();
         sb.AppendLine("ALL DONE");

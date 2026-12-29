@@ -125,6 +125,124 @@ static class CleanerChecks
         check(!again[0].Checked, "the shader cache starts ticked after one clean with it");
     }
 
+    /// <summary>"Delete temporary files" on made-up Temp folders.</summary>
+    public static void Temp(Action<bool, string> check)
+    {
+        var root = Directory.CreateTempSubdirectory("trapshack-temp-").FullName;
+        var (temp, away) = (Path.Combine(root, "MyTemp"), Path.Combine(root, "away"));
+        string P(string p) { var f = Path.Combine(temp, p); Directory.CreateDirectory(Path.GetDirectoryName(f)!); File.WriteAllText(f, "x"); return f; }
+        var before = CleanSafety.PendingList;
+        try
+        {
+            P("new.tmp"); P(@"a\b\c\old.exe"); P(@"with space\ü.txt"); P(@"a\.net\inner.dll"); Directory.CreateDirectory(Path.Combine(temp, @"empty\inside"));
+            File.SetAttributes(P(@"a\locked.txt"), FileAttributes.ReadOnly | FileAttributes.Hidden);
+            var app = P(@".net\App\app.dll"); var open = P(@"setup\open.dat"); var waits = P(@"setup\waits.dll");
+            Directory.CreateDirectory(away); var other = Path.Combine(away, "mine.txt"); File.WriteAllText(other, "keep");
+            using (var p = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{Path.Combine(temp, "link")}\" \"{away}\"") { UseShellExecute = false, CreateNoWindow = true })!) p.WaitForExit();
+            CleanSafety.PendingList = () => new[] { @"\??\" + waits, @"!\??\C:\Windows\waits.dll" };
+            CleanResult r;
+            using (new FileStream(open, FileMode.Open, FileAccess.Read, FileShare.None)) r = CleanerEngine.EmptyTemp(new[] { temp, temp + @"\", null, "", "relative", Path.Combine(root, "missing") });
+            check(File.Exists(app), "the folder programs run from was emptied");
+            check(File.Exists(open) && File.Exists(waits), "a file in use, or one Windows still needs, was deleted");
+            check(File.Exists(other) && Directory.Exists(Path.Combine(temp, "link")), "it followed a link out of the Temp folder");
+            var left = Directory.EnumerateFileSystemEntries(temp).Select(Path.GetFileName).Order().ToList();
+            check(left.SequenceEqual(new[] { ".net", "link", "setup" }) && r is { Count: 5, Left: 1 }, $"what is left in Temp is wrong: {string.Join(", ", left)}; {r}");
+            CleanerEngine.EmptyTemp(new[] { temp });
+            check(Directory.Exists(temp), "the Temp folder itself is gone");
+            foreach (var bad in new[] { @"C:\", "C:", Environment.GetFolderPath(Environment.SpecialFolder.Windows), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) + @"\", @"C:\Users", Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) })
+                check(CleanerEngine.HoldsMore(bad), $"a wrong TEMP setting would empty {bad}");
+            foreach (var good in new[] { @"D:\Temp", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData) + @"\Temp", Environment.GetFolderPath(Environment.SpecialFolder.Windows) + @"\Temp" })
+                check(!CleanerEngine.HoldsMore(good), $"{good} isn't emptied");
+        }
+        finally
+        {
+            CleanSafety.PendingList = before;
+            if (Directory.Exists(Path.Combine(temp, "link"))) Directory.Delete(Path.Combine(temp, "link"));   // only the link
+            Directory.Delete(root, true);
+        }
+    }
+
+    /// <summary>The empty icon on shortcuts, and "Fix icons" on made-up saved icons and a made-up registry key.</summary>
+    public static void Icons(Action<bool, string> check)
+    {
+        var root = Directory.CreateTempSubdirectory("trapshack-icons-").FullName;
+        var was = Shell.DryRunner;
+        const string key = @"Software\TrapShackIconTest";
+        try
+        {
+            string F(string p) { var f = Path.Combine(root, p); Directory.CreateDirectory(Path.GetDirectoryName(f)!); return f; }
+            var ico = F("blank.ico");
+            File.WriteAllBytes(ico, BlankIcon.Old());
+            check(BlankIcon.Heal(ico) && File.ReadAllBytes(ico).SequenceEqual(BlankIcon.Bytes()) && !BlankIcon.Heal(ico), "the old empty icon isn't replaced once");
+            File.WriteAllText(ico, "somebody else's"); check(!BlankIcon.Heal(ico) && File.ReadAllText(ico) == "somebody else's" && !BlankIcon.Heal(F("none.ico")), "another program's icon is replaced");
+            foreach (var size in new[] { 16, 20, 24, 32, 40, 48, 64, 96, 128, 256 })
+            {
+                using var m = new MemoryStream(BlankIcon.Bytes());
+                var frame = System.Windows.Media.Imaging.BitmapDecoder.Create(m, System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat, System.Windows.Media.Imaging.BitmapCacheOption.OnLoad).Frames.FirstOrDefault(f => f.PixelWidth == size);
+                var px = new byte[size * size * 4]; frame?.CopyPixels(px, size * 4, 0);
+                check(frame != null && Enumerable.Range(0, size * size).All(i => px[i * 4 + 3] == (i == (size - 1) * size ? 1 : 0) && px[i * 4] == 0), $"the empty icon isn't right at {size}");
+            }
+
+            Shell.DryRunner = null;   // both scripts only get made-up places here
+            string Run(string script) { var r = Shell.PowerShell(script, 60_000); return r.Output + r.Error; }
+            string db = F(@"Microsoft\Windows\Explorer\iconcache_48.db"), idx = F(@"Microsoft\Windows\Explorer\iconcache_idx.db"), thumb = F(@"Microsoft\Windows\Explorer\thumbcache_48.db"), old = F("IconCache.db");
+            foreach (var f in new[] { db, idx, thumb, old }) File.WriteAllText(f, "x");
+            var script = UtilityCatalog.IconScript("'" + root + "'", "'closed'");
+            string busy; using (new FileStream(db, FileMode.Open, FileAccess.Read, FileShare.Read)) busy = Run(script);
+            check(RepairVerdict.IconsCleared(new(0, busy, DateTime.Now)) is { Problem: true } && File.Exists(db) && !File.Exists(idx) && !File.Exists(old), "a saved icon file in use isn't told: " + busy);
+            var done = Run(script);
+            check(RepairVerdict.IconsCleared(new(0, done, DateTime.Now)) is { Problem: false } && !File.Exists(db) && File.Exists(thumb), "the saved icons aren't cleared: " + done);
+
+            using (var k = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(key))
+            {
+                string Arrow(string? value) { if (value == null) k.DeleteValue("29", false); else k.SetValue("29", value); Run(UtilityCatalog.ArrowScript(@"HKCU:\" + key)); return k.GetValue("29") as string ?? "gone"; }
+                foreach (var fine in new[] { ico, ico + ",0", "\"" + ico + "\",0", @"%windir%\System32\shell32.dll,-50", "shell32.dll,-50" }) check(Arrow(fine) == fine, "a picture that is there was taken away: " + fine);
+                foreach (var bad in new[] { F("missing.ico"), F("missing.ico") + ",0", "" }) check(Arrow(bad) == "gone", $"a missing picture stays: '{bad}'");
+                check(Arrow(null) == "gone", "Windows' own arrow isn't left alone");
+            }
+        }
+        finally
+        {
+            Shell.DryRunner = was;
+            Microsoft.Win32.Registry.CurrentUser.DeleteSubKey(key, false);
+            Directory.Delete(root, true);
+        }
+    }
+
+    /// <summary>Several Windows apps removed with one PowerShell, with pretend commands in place of Windows' own.</summary>
+    public static void Apps(Action<bool, string> check)
+    {
+        const string pretend = """
+            $here = New-Object Collections.ArrayList; foreach ($a in 'One.App','Two.App','Stuck.App','Three.App') { [void]$here.Add($a) }
+            $script:asked = 0
+            function Get-AppxProvisionedPackage([switch]$Online) { $script:asked++; [pscustomobject]@{ DisplayName = 'One.App' }; [pscustomobject]@{ DisplayName = 'Two.App' } }
+            function Remove-AppxProvisionedPackage { param([switch]$Online, [Parameter(ValueFromPipeline)]$p) process { [Console]::Out.WriteLine('NEW ' + $p.DisplayName) } }
+            function Get-AppxPackage([switch]$AllUsers, $Name, $PackageTypeFilter) { $here | Where-Object { $_ -like $Name } | ForEach-Object { [pscustomobject]@{ Name = $_ } } }
+            function Remove-AppxPackage { [CmdletBinding()] param([switch]$AllUsers, [Parameter(ValueFromPipeline)]$p) process { if ($p.Name -eq 'Stuck.App') { Write-Error 'HRESULT: 0x80073D02 grün' } else { $here.Remove($p.Name); [Console]::Out.WriteLine('GONE ' + $p.Name + ' ' + $script:asked) } } }
+            """;
+        var was = Shell.DryRunner;
+        Shell.DryRunner = null;   // only the pretend commands above can be reached: they come before Windows' own
+        try
+        {
+            using var remover = AppxRemover.Start(pretend);
+            check(remover != null, "the shared PowerShell doesn't start");
+            if (remover == null) return;
+            string Said(bool provisioned, params string[] names) => remover.Remove(names, provisioned, 60_000) is { ExitCode: 0 } r ? r.Output.ReplaceLineEndings("|") : "no answer";
+            var plain = Said(false, "Three.App");
+            var first = Said(true, "One.App"); var second = Said(true, "Two.*", "Not.Here"); var stuck = Said(false, "Stuck.App");
+            check(plain.Contains("GONE Three.App 0"), "the slow list is read for nothing: " + plain);
+            check(first.Contains("NEW One.App") && first.Contains("GONE One.App 1") && !first.Contains("Two.App"), "the first app isn't removed: " + first);
+            check(second.Contains("NEW Two.App") && second.Contains("GONE Two.App 1"), "the next app isn't removed, or the slow list is read again: " + second);
+            check(stuck.Contains("WHY") && stuck.Contains("grün") && AppxAction.WhyKept(stuck).Contains("open"), "why Windows kept an app is lost: " + stuck);
+            check(Said(false, "$(exit)'; exit 5; '") == "" && Said(false, "One.App") == "", "a name is run as a command");
+            check(remover.Remove(new[] { "a|b" }, false) == null, "a name that can't be passed on isn't noticed");
+        }
+        finally { Shell.DryRunner = was; }
+        using var ends = Ends();
+        check(ends == null || ends.Remove(new[] { "Any.App" }, false, 60_000) == null, "a PowerShell that ended counts as an answer");
+        AppxRemover? Ends() { Shell.DryRunner = null; try { return AppxRemover.Start("exit 0"); } finally { Shell.DryRunner = was; } }
+    }
+
     /// <summary>Deleting many files at the same time: the counts are right, odd names go to the right file, and stopping stops.</summary>
     public static void Many(Action<bool, string> check)
     {

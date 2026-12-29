@@ -29,6 +29,11 @@ public sealed record Outcome(TermKind Kind, string Text, bool Problem = false, b
 /// </summary>
 public static class RepairVerdict
 {
+    /// <summary>Whether Windows' saved icons are gone, from what the step printed.</summary>
+    public static Outcome? IconsCleared(StepResult r) => r.Output.Contains("ICONS LEFT")
+        ? Outcome.Bad("Some saved icons are in use, so Windows keeps showing them. Restart the PC, then run this again.")
+        : r.Output.Contains("ICONS CLEARED") ? Outcome.Good("Windows makes its icons again") : null;
+
     static bool Has(string text, string part) => text.Contains(part, StringComparison.OrdinalIgnoreCase);
 
     // ------------------------------------------------------------------ DISM

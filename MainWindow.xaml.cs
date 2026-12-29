@@ -220,7 +220,7 @@ public partial class MainWindow : Window, IPageHost
     static long SinceStart() => StartClock.SinceStart();
 
     /// <summary>
-    /// Work that isn't needed to show the app, done once the window is up, one job at a time so the first seconds stay
+    /// Work that isn't needed to show the app, done once the window is up, a few jobs at a time so the first seconds stay
     /// smooth: PC Cleaner's quick look (Home's "can be freed"), the installed-apps scan, the slow hardware re-check (when
     /// cached), then the lists of the My PC pages. Opening a page earlier simply starts its own
     /// job straight away. Everything here only reads.
@@ -243,17 +243,19 @@ public partial class MainWindow : Window, IPageHost
             // read again every time the app opens: it takes a moment, and a BIOS setting or a part may have changed since
             await One(() => FpsPanel.LoadAsync(true), 60);
             await One(QuietCleanerScanAsync, 30);
-            await One(() => AppsPanel.ScanAsync());
+            // these mostly wait for Windows, so they are read side by side and their pages fill in sooner
+            var together = new List<Task> { One(() => AppsPanel.ScanAsync()) };
             if (probeCached)
-                await One(async () =>
+                together.Add(One(async () =>
                 {
                     var before = HardwareLine;
                     await Task.Run(() => _sys.ProbeSlow());
                     SaveProbe();
                     if (HardwareLine != before) ShowStatusPc();
-                });
-            await One(() => StartupPanel.LoadAsync());
-            await One(() => RestorePanel.LoadAsync());
+                }));
+            together.Add(One(() => StartupPanel.LoadAsync()));
+            together.Add(One(() => RestorePanel.LoadAsync()));
+            await Task.WhenAll(together);
             await One(BuildRemainingPagesAsync);
             await One(() => DebloatAppsPanel.LoadAsync());
             await One(WarmPagesAsync, 40);
@@ -261,8 +263,7 @@ public partial class MainWindow : Window, IPageHost
             await Task.Delay(500);
             DriversPanel.Prefetch();
             // the same for PC Health, so its score is never from before a repair or a restart
-            await One(() => HealthPanel.LoadAsync(), 60);
-            await One(() => AppsPanel.CheckUpdatesAsync(), 60);
+            await Task.WhenAll(One(() => HealthPanel.LoadAsync(), 60), One(() => AppsPanel.CheckUpdatesAsync(), 60));
         }
         catch (Exception ex) { Log.Error("Background start: " + ex.Message); }
     }

@@ -203,7 +203,7 @@ public static class DeepCheck
     }
 
     // ================================================================== 4. Apply recommended for real (Sandbox only)
-    public static List<FullTest.Row> RoundTrip(string name, List<Tweak> set, List<Tweak> all, Action<string>? say)
+    public static List<FullTest.Row> RoundTrip(string name, List<Tweak> set, List<Tweak> all, Action<string>? say, Action? allOn = null)
     {
         if (!SelfTest.Allowed) throw new InvalidOperationException("Only inside Windows Sandbox.");
         var rows = new List<FullTest.Row>();
@@ -260,6 +260,8 @@ public static class DeepCheck
         }
         rows.Add(new(Part, $"{name}: pressing it a second time is harmless", second.Count == 0 ? "PASS" : "FAIL",
             second.Count == 0 ? "applied again after a restart without errors" : string.Join("\n", second)));
+
+        allOn?.Invoke();
 
         // c. undo everything (newest first), as Undo all does
         say?.Invoke($"{name}: undoing everything");

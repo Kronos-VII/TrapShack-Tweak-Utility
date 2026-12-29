@@ -171,8 +171,9 @@ public partial class RestorePage : UserControl, ISectionPage
 
     public async Task LoadAsync()
     {
+        var read = Task.Run(() => (RestorePoints.IsEnabled(), RestorePoints.List()));   // while the backups are read
         await ReadBackupsAsync();
-        var (on, points) = await Task.Run(() => (RestorePoints.IsEnabled(), RestorePoints.List()));
+        var (on, points) = await read;
         if (!_example) { _points = points.Select(p => new RestoreVM(p)).ToList(); _on = on; }
         _say = null;
         Newest = points.Count > 0 && points[0].Created != DateTime.MinValue ? points[0].Created.ToLocalTime() : null;

@@ -206,7 +206,7 @@ public static class Troubles
             C("advanced.hide-gallery", "Gallery is hidden in File Explorer."),
             C("debloat.hide-onedrive-file-explorer", "OneDrive is hidden in File Explorer."),
             C("cz.drag-tray-off", "The tray for sharing a file you drag to the top is off."),
-        }, new[] { "restart-explorer", "sfc", "chkdsk" }),
+        }, new[] { "restart-explorer", "fix-icons", "sfc", "chkdsk" }),
 
         new("keys", "Keyboard, mouse or touch", "\uE765", "keyboard mouse touch pen touchscreen handwriting shortcut sticky keys layout print screen", new[]
         {
@@ -335,7 +335,7 @@ public static class Troubles
             C("opt.show-only-outline-dragging-windows", "Only an outline moves while you drag a window."),
             C("opt.no-desktop-composition-effects", "Window effects are off."),
             C("cz.open-maximized", "Apps open filling the whole screen."),
-        }, new[] { "restart-explorer", "sfc" }, "ms-settings:display", "Display in Windows Settings"),
+        }, new[] { "restart-explorer", "fix-icons", "sfc" }, "ms-settings:display", "Display in Windows Settings"),
 
         new("slow", "Windows or apps open slowly", "\uE916", "slow start boot loading opening hard drive disk", new[]
         {

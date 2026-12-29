@@ -182,6 +182,36 @@ public static class CleanerEngine
     }
 
     /// <summary>
+    /// Empties these Temp folders, the folders themselves stay. Files in use are left, and so is what Windows replaces at the
+    /// next restart. A link to a folder elsewhere is never followed.
+    /// </summary>
+    public static CleanResult EmptyTemp(IEnumerable<string?> roots)
+    {
+        var total = new CleanResult(0, 0, 0);
+        foreach (var root in roots.Where(r => !string.IsNullOrWhiteSpace(r) && Path.IsPathFullyQualified(r)).Select(r => Path.GetFullPath(r!).TrimEnd('\\')).Distinct(StringComparer.OrdinalIgnoreCase))
+            try
+            {
+                if (!Directory.Exists(root)) continue;
+                if (HoldsMore(root)) { Log.Error($"{root} is set as the Temp folder, but it holds more than temporary files, so it was left alone."); continue; }
+                // programs in one file (this app too) run from this one
+                var keep = new List<(string Dir, string? Pattern)> { (root + @"\.net\", null) };
+                var scan = new CleanScan { Rule = new CleanRule { Name = "Temp" } };
+                foreach (var f in Files(root, new[] { "*" }, keep, true, default)) scan.Add(f.Path, f.Size);
+                var r = Clean(scan, default);
+                PruneEmpty(Directory.GetDirectories(root).Where(d => !Path.GetFileName(d).Equals(".net", StringComparison.OrdinalIgnoreCase)));
+                total = new(total.Count + r.Count, total.Bytes + r.Bytes, total.Left + r.Left);
+            }
+            catch (Exception ex) { Log.Error($"Emptying {root}: {ex.Message}"); }
+        return total;
+    }
+
+    /// <summary>True for a drive itself and for every folder that has Windows, programs or somebody's files in it: a wrong TEMP setting must not empty those.</summary>
+    internal static bool HoldsMore(string folder) =>
+        Path.GetPathRoot(folder)?.TrimEnd('\\').Equals(folder.TrimEnd('\\'), StringComparison.OrdinalIgnoreCase) != false
+        || Enum.GetValues<Environment.SpecialFolder>().Distinct().Select(Environment.GetFolderPath).Where(p => p.Length > 0)
+            .Any(p => (p.TrimEnd('\\') + "\\").StartsWith(folder.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
     /// How many files or folders go at the same time. More than eight is no faster on an SSD; a hard disk would only have
     /// to jump back and forth more.
     /// </summary>
