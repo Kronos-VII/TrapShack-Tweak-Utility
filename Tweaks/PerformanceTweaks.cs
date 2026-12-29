@@ -45,7 +45,7 @@ public static partial class Catalog
                 : Verdict.Rec(),
             L(LM(@"SOFTWARE\Policies\Microsoft\Windows\AppPrivacy", "LetAppsRunInBackground", 2),
               CU(@"Software\Microsoft\Windows\CurrentVersion\BackgroundAccessApplications", "GlobalUserDisabled", 1, 0)),
-            detail: "Applies the \"Let Windows apps run in the background: force deny\" policy. Apps that rely on background activity " +
+            detail: "Apps that rely on background activity " +
                     "(some mail, chat and alarm apps) will only notify you while they are open. Classic desktop programs are not affected.");
 
         yield return Mk("perf.search-indexing", Category.Performance, Responsiveness,
@@ -81,8 +81,8 @@ public static partial class Catalog
                 () => (int)Math.Min((ulong)int.MaxValue, SystemInfo.Current.RamKb + 1_048_576UL),
                 RegistryValueKind.DWord, 3670016,   // Windows' own value: 0x380000 KB (3.5 GB)
                 matcher: v => v is int i && i >= 0 && (ulong)i >= SystemInfo.Current.RamKb)),
-            detail: "Windows splits services into separate processes only when RAM is above SvcHostSplitThresholdInKB (3.5 GB by default). " +
-                    "Setting it to just above your installed RAM merges them again, which means a tidier Task Manager and slightly less memory used. " +
+            detail: "Windows splits services into separate processes when a PC has more than 3.5 GB of memory. " +
+                    "Raising that limit above what your PC has merges them again, which means a tidier Task Manager and slightly less memory used. " +
                     "The other side: services in one process also stop together when one of them crashes. It does not make games faster. Takes effect after a restart.",
             restart: true);
     }
@@ -92,7 +92,7 @@ public static partial class Catalog
         yield return Mk("gaming.game-dvr", Category.Gaming, GamingGroup,
             "Turn off background game recording",
             "Stops Windows constantly recording in the background for \"record that\". The Game Bar overlay still works.",
-            s => s.IsAmdCpu && s.HasX3D
+            s => s.IsAmdCpu && s.X3DPicksCores
                 ? Verdict.Rec("Only background recording stops. Game Bar itself, which your Ryzen X3D chip uses to recognise games, keeps working.")
                 : Verdict.Rec(),
             L(CU(@"System\GameConfigStore", "GameDVR_Enabled", 0, 1),
@@ -129,8 +129,8 @@ public static partial class Catalog
                 ? Verdict.No("Power plans don't apply inside a virtual machine.")
                 : s.IsLaptop
                     ? Verdict.Warn("On a laptop this drains the battery quickly and runs hotter.")
-                    : s.IsAmdCpu && s.HasX3D
-                        ? Verdict.Warn("AMD says Ryzen X3D chips should stay on a Balanced plan so the 3D V-Cache driver can place games correctly. Leave this off.")
+                    : s.IsAmdCpu && s.X3DPicksCores
+                        ? Verdict.Warn("Your Ryzen X3D chip has two kinds of cores, and AMD's driver places games correctly on a Balanced plan. Leave this off.")
                         : s.IsAmdCpu
                             ? Verdict.Opt("AMD's chipset driver already installs a tuned Ryzen plan, so the gain here is small.")
                             : s.IsIntelCpu
@@ -152,8 +152,8 @@ public static partial class Catalog
             "Windows tries IPv4 first. IPv6 stays installed and working.",
             s => Verdict.Opt("Harmless, and useful if some sites or games connect slowly."),
             L(LM(@"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters", "DisabledComponents", 0x20)),
-            detail: "Sets DisabledComponents to 0x20, which is Microsoft's documented value for \"prefer IPv4 over IPv6\". " +
-                    "It does NOT turn IPv6 off, which Microsoft recommends against. Takes effect after a restart.",
+            detail: "Can help when websites or games are slow to connect because IPv6 isn't working well on your network. " +
+                    "IPv6 is not turned off, which Microsoft recommends against; this is Microsoft's own setting for using IPv4 first. Takes effect after a restart.",
             restart: true);
     }
 }

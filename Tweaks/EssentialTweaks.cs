@@ -72,7 +72,7 @@ public static partial class Catalog
             "Turns IPv6 off completely. Microsoft recommends \"Prefer IPv4 over IPv6\" instead.",
             s => Verdict.Warn("Some Windows features and apps, including Xbox networking and Remote Assistance, use IPv6. Try \"Prefer IPv4\" first."),
             L(LM(@"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters", "DisabledComponents", 255)),
-            detail: "Sets DisabledComponents to 0xFF. Do not combine with \"Prefer IPv4\": they use the same setting, so turn only one on. Takes effect after a restart.",
+            detail: "Websites and games that only answer over IPv6 can't be reached, and everything else uses IPv4. Do not combine with \"Prefer IPv4\": they use the same setting, so turn only one on. Takes effect after a restart.",
             risk: Risk.Advanced, restart: true);
 
         yield return Mk("advanced.teredo", Category.Debloat, AdvancedGroup,
@@ -85,7 +85,7 @@ public static partial class Catalog
                   isApplied: () => RegUtil.ReadInt(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Services\Tcpip6\Parameters", "DisabledComponents") == 1,
                   apply: () => RunNetsh("interface teredo set state disabled"),
                   revert: _ => RunNetsh("interface teredo set state default"))),
-            detail: "Sets the IPv6 tunnelling switch and runs netsh to turn Teredo off. Restore sets Teredo back to its default. Takes effect after a restart.",
+            detail: "You won't notice anything unless a program needs Teredo. Some Xbox app party chat and multiplayer does: switch it back off if that stops connecting. Restore sets Teredo back to its default. Takes effect after a restart.",
             risk: Risk.Advanced, restart: true);
 
         yield return Mk("advanced.notification-center", Category.Debloat, AdvancedGroup,

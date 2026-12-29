@@ -29,7 +29,7 @@ public sealed class EmptyNote : Border
 
     readonly Button _act = new() { Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 16, 0, 0) };
     readonly TextBlock _text = new() { FontSize = 16, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center, MaxWidth = 620, Margin = new Thickness(0, 13, 0, 0) };
-    readonly SectionIcon _glyph = new() { Width = 28, Height = 28, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    readonly SectionIcon _glyph = new() { Width = 24.5, Height = 24.5, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
 
     public EmptyNote()
     {
@@ -38,16 +38,16 @@ public sealed class EmptyNote : Border
 
         var pill = new Border
         {
-            Width = 52, Height = 52, CornerRadius = new CornerRadius(10), BorderThickness = new Thickness(1),
+            Width = 45, Height = 45, CornerRadius = new CornerRadius(11.3),
             HorizontalAlignment = HorizontalAlignment.Center, Child = _glyph,
         };
-        pill.SetResourceReference(BackgroundProperty, "IconTileBrush");
-        pill.SetResourceReference(BorderBrushProperty, "IconTileEdgeBrush");
-        _glyph.SetResourceReference(SectionIcon.ForegroundProperty, "AccentBrush");
+        pill.SetResourceReference(BackgroundProperty, "RowTileBrush");
+        _glyph.SetResourceReference(SectionIcon.ForegroundProperty, "RowIconBrush");
         _text.SetResourceReference(TextBlock.ForegroundProperty, "SoftTextBrush");
         _act.SetResourceReference(StyleProperty, "RowButton");
         _act.Click += (s, e) => Acted?.Invoke(s, e);
         Child = new StackPanel { Children = { pill, _text, _act } };
+        Loaded += (_, _) => { if (Pane.GetJoined(this)) CornerRadius = new CornerRadius(0, 0, 13.2, 13.2); };   // under a strip that is its heading
     }
 }
 

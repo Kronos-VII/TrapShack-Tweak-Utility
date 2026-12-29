@@ -70,13 +70,16 @@ public static class SettingSearch
     public static bool Hit(TweakVM v, string q) => Rank(v, q) < 4;
 
     /// <summary>0 the name has the whole text, 1 the name has every word, 2 the description does, 3 found by a word for the same thing, 4 no match.</summary>
-    public static int Rank(TweakVM v, string q) => Rank(v.Title, $"{v.Title}\n{v.Summary}\n{v.T.Detail}\n{v.T.ChoiceGroup}", q);
+    public static int Rank(TweakVM v, string q) => v.T.Actions.OfType<Core.RegistryAction>().Any(a => a.ValueName.Length > 7 && a.ValueName.Equals(q.Trim(), StringComparison.OrdinalIgnoreCase))
+        ? 2   // the exact name of the registry value it sets
+        : Rank(v.Title, $"{v.Title}\n{v.Summary}\n{v.T.Detail}\n{v.T.ChoiceGroup}", q);
 
     /// <summary>What is typed the way settings used to be named ("disable copilot", "set phone service to disabled") finds "Turn off ..." as well.</summary>
     static string Renamed(string q) => Regex.Replace(Regex.Replace(q.Trim(), @"^(?:set (.+) to disabled?|no (.+))$", "turn off $1$2", RegexOptions.IgnoreCase), @"\bdisabled?\b", "turn off", RegexOptions.IgnoreCase);
 
     public static int Rank(string title, string all, string q)
     {
+        q = q.Replace("optimis", "optimiz", StringComparison.OrdinalIgnoreCase);   // both spellings find it
         var renamed = Renamed(q);
         return renamed == q.Trim() ? RankOne(title, all, q) : Math.Min(RankOne(title, all, q), RankOne(title, all, renamed));
     }

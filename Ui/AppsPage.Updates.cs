@@ -36,12 +36,15 @@ public sealed class UpdateVM : Notify
     public string SkipText => Skipped ? "Show again" : "Skip";
     public string SkipTip => Skipped ? "Offer updates for this app again" : "Don't offer updates for this app";
     public bool CanUpdate => !Skipped;
+    /// <summary>The only app with an update: there is no "Update all", so its own button is the filled one.</summary>
+    public bool Only { get; init; }
+    public bool OneOfMany => CanUpdate && !Only;
 }
 
-/// <summary>The "Updates" list on the Install apps page: newer versions of what is on this PC, with a way to skip an app.</summary>
+/// <summary>The "Updates" section of the Install apps page: newer versions of what is on this PC, with a way to skip an app.</summary>
 public partial class AppsPage
 {
-    const string UpdatesKey = "updates";
+    const string UpdatesKey = "Updates";
     List<AppUpdate>? _updates;      // null = not looked yet
     readonly Dictionary<string, string> _why = new(StringComparer.OrdinalIgnoreCase);   // what went wrong last time, by app
     bool _checkingUpdates, _updatesFailed;
@@ -58,11 +61,11 @@ public partial class AppsPage
         _askingAbout = true;
         try
         {
-            while (!_working && IsVisible && _group == UpdatesKey && _updates?.FirstOrDefault(u => !_abouts.ContainsKey(AboutKey(u))) is { } next)
+            while (!_working && IsVisible && _new.Open && _updates?.FirstOrDefault(u => !_abouts.ContainsKey(AboutKey(u))) is { } next)
             {
                 var about = await AppUpdates.AboutAsync(next);
                 _abouts[AboutKey(next)] = about;
-                foreach (var row in (Sections.ItemsSource as List<AppSectionVM>)?.SelectMany(s => s.Items).OfType<UpdateVM>().Where(v => AboutKey(v.Update) == AboutKey(next)) ?? Array.Empty<UpdateVM>()) row.About = about;
+                foreach (var row in _updateRows.OfType<UpdateVM>().Where(v => AboutKey(v.Update) == AboutKey(next))) row.About = about;
             }
         }
         catch (Exception ex) { Log.Error("About the updates: " + ex.Message); }
@@ -79,13 +82,11 @@ public partial class AppsPage
     bool IsSkipped(AppUpdate u) => u.Id == _exampleSkip || _host?.Cfg.SkippedUpdates.ContainsKey(u.Id) == true;
     int OpenUpdates => _updates?.Count(u => !IsSkipped(u)) ?? -1;
 
-    /// <summary>Opens the page on its list of updates.</summary>
+    /// <summary>Opens the page on its newer versions.</summary>
     public void ShowUpdates()
     {
-        _group = UpdatesKey;
         if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
-        Scroller.ScrollToTop();
-        _ = CheckUpdatesAsync();
+        Deck.GoTo(UpdatesKey);
     }
 
     /// <summary>Asks winget for newer versions. Looks again after half an hour, or when asked to.</summary>
@@ -95,7 +96,7 @@ public partial class AppsPage
         if (_checkingUpdates || _working || _host == null) return;
         if (!force && _updates != null && DateTime.Now - _updatesAt < TimeSpan.FromMinutes(30)) return;
         _checkingUpdates = true;
-        if (_group == UpdatesKey) Rebuild();
+        Rebuild();
         try
         {
             var found = await Task.Run(() => AppUpdates.ListAsync());
@@ -104,36 +105,30 @@ public partial class AppsPage
         }
         catch (Exception ex) { Log.Error("Update check: " + ex.Message); _updatesFailed = true; }
         finally { _checkingUpdates = false; }
-        if (_group == UpdatesKey) Rebuild(); else UpdateRailCounts();
+        Rebuild();
+        _ = FillAboutAsync();
     }
 
-    /// <summary>The rows, in place of a category's apps.</summary>
-    void ShowUpdateRows()
+    List<object> _updateRows = new();
+    string _updateRowsOf = "";
+
+    /// <summary>The apps with a newer version, then the ones you skipped. The same rows as long as nothing about them changed.</summary>
+    List<object> UpdateRows()
     {
-        var sections = new List<AppSectionVM>();
         var all = _updates ?? new();
-        var open = all.Where(u => !IsSkipped(u)).Select(u => new UpdateVM(u, false) { Phase = _why.GetValueOrDefault(u.Id, ""), About = _abouts.GetValueOrDefault(AboutKey(u)) }).ToList();
-        var skipped = all.Where(IsSkipped).Select(u => new UpdateVM(u, true) { About = _abouts.GetValueOrDefault(AboutKey(u)) }).ToList();
-        if (open.Count > 0) sections.Add(new() { Title = "Ready to update", Items = open.Cast<object>().ToList(), Total = open.Count, ShowTitle = skipped.Count > 0 });
-        if (skipped.Count > 0) sections.Add(new() { Title = "Skipped", Items = skipped.Cast<object>().ToList(), Total = skipped.Count, ShowTitle = true });
-        Pane.SetJoined(ListPart, sections.All(s => !s.ShowTitle));   // one list alone is a single panel with its strip
-        Sections.ItemsSource = sections;
-        var waiting = _checkingUpdates && all.Count == 0;
-        UpdatesLoading.Visibility = waiting ? Visibility.Visible : Visibility.Collapsed;
-        NoMatch.Visibility = sections.Count == 0 && !waiting ? Visibility.Visible : Visibility.Collapsed;
-        NoMatch.Glyph = _updatesFailed || !WingetService.Available ? "\uE774" : "tick";
-        NoMatch.Text = !WingetService.Available ? "Windows' package manager (winget) isn't available on this PC."
-            : _updatesFailed ? "Couldn't check for updates. See if you're online, then check again." : "Every app winget knows is up to date.";
-        NoMatch.Action = "";
-        PaneGlyph.Glyph = "\uE895";
-        PaneTitle.Text = "App updates";
-        PaneDesc.Text = Words.Line(_checkingUpdates ? "Looking for newer versions" : "Newer versions of the apps on this PC. Skip any you'd rather leave alone");
-        UpdateAllBtn.Content = open.Count == 0 ? "Check again" : open.Count == 1 ? "Update 1 app" : $"Update all {open.Count}";
-        UpdateAllBtn.IsEnabled = !_working && !_checkingUpdates && WingetService.Available;
-        if (_updates == null) Chapter.Hide(ChapterBig); else Chapter.Total(ChapterBig, open.Count, "update", "updates");
-        UpdateRailCounts();
-        UpdateStats();
-        _ = FillAboutAsync();
+        var key = string.Join("|", all.Select(u => $"{AboutKey(u)} {IsSkipped(u)} {_why.GetValueOrDefault(u.Id)}")) + $"|{_updates == null} {_checkingUpdates} {_updatesFailed} {WingetService.Available}";
+        if (key == _updateRowsOf) return _updateRows;
+        _updateRowsOf = key;
+        UpdateVM Row(AppUpdate u, bool skipped) => new(u, skipped) { Only = !skipped && OpenUpdates == 1, Phase = skipped ? "" : _why.GetValueOrDefault(u.Id, ""), About = _abouts.GetValueOrDefault(AboutKey(u)) };
+        var rows = all.Where(u => !IsSkipped(u)).Select(u => Row(u, false)).ToList<object>();
+        if (rows.Count == 0) rows.Add(
+            !WingetService.Available ? new RowNote("\uE774", "Updates can't be checked", "Windows' package manager (winget) isn't available on this PC.")
+            : _updatesFailed ? new RowNote("\uE774", "Couldn't check for updates", "See if you're online, then check again.")
+            : _updates == null ? new RowNote("update", "Looking for newer versions", "This takes a few seconds.")
+            : new RowNote("tick", "Everything is up to date", "Every app winget knows has its newest version."));
+        var skipped = all.Where(IsSkipped).Select(u => Row(u, true)).ToList();
+        if (skipped.Count > 0) { rows.Add(new RowHead("Skipped", skipped.Count.ToString())); rows.AddRange(skipped); }
+        return _updateRows = rows;
     }
 
     async void OnUpdateAll(object sender, RoutedEventArgs e)
@@ -141,10 +136,13 @@ public partial class AppsPage
         if (_host == null || _working || _host.Busy || _checkingUpdates || MainWindow.CheckMode) return;
         var todo = (_updates ?? new()).Where(u => !IsSkipped(u)).ToList();
         if (todo.Count == 0) { await CheckUpdatesAsync(true); return; }
-        // the one thing worth asking: a setup may close the app it updates
-        if (todo.Count > 1 && !Dialogs.Confirm(_host.Win, $"Update {todo.Count} apps?",
-                "An app that is open may be closed while it updates, so save your work first.\n\n" +
-                string.Join("\n", todo.Take(12).Select(u => "•  " + u.Name)) + (todo.Count > 12 ? $"\n…and {todo.Count - 12} more" : ""), "Update", "Cancel")) return;
+        // a setup may close the app it updates, and you may want one left alone this time
+        if (todo.Count > 1)
+        {
+            var ask = UpdatePicks.Window(UpdateRows().OfType<UpdateVM>().Where(v => !v.Skipped).ToList(), v => _why.GetValueOrDefault(v.Update.Id, ""));
+            if (!Dialogs.Choose(_host.Win, ask)) return;
+            todo = ask.Chosen<AppUpdate>();
+        }
         await UpdateAppsAsync(todo);
     }
 
@@ -169,15 +167,15 @@ public partial class AppsPage
         if (_host == null || _working || MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not UpdateVM vm) return;
         if (!_host.Cfg.SkippedUpdates.Remove(vm.Update.Id)) _host.Cfg.SkippedUpdates[vm.Update.Id] = vm.Name;
         _host.Cfg.Save();
-        Rebuild(false);
+        Rebuild();
     }
 
     async Task UpdateAppsAsync(List<AppUpdate> todo)
     {
         _working = true; _host!.Busy = true;
-        var rows = (Sections.ItemsSource as List<AppSectionVM>)?.SelectMany(s => s.Items).OfType<UpdateVM>().ToDictionary(v => v.Update.Id, StringComparer.OrdinalIgnoreCase) ?? new();
+        var rows = _updateRows.OfType<UpdateVM>().ToDictionary(v => v.Update.Id, StringComparer.OrdinalIgnoreCase);
         foreach (var r in rows.Values) r.Busy = true;
-        UpdateAllBtn.IsEnabled = false;
+        UpdateStats();
         var dock = _host.Dock;
         dock.Begin(todo.Count == 1 ? $"Updating {todo[0].Name}" : $"Updating {todo.Count} apps", todo.Select(u => (u.Name, $"{u.Installed} to {u.Available}")).ToList(), true);
         using var cts = new CancellationTokenSource();
@@ -229,6 +227,7 @@ public partial class AppsPage
         var note = $"{done.Count} updated" + (problems.Count > 0 ? $", {problems.Count} couldn't be updated" : "") + (stopped ? ", the rest were stopped" : "") + "." +
                    (problems.Count > 0 ? "\n" + string.Join("\n", problems.Take(3)) + (problems.Count > 3 ? $"\n…and {problems.Count - 3} more, shown in the list." : "") : "");
         dock.Finish(stopped ? "Stopped" : problems.Count > 0 ? (done.Count > 0 ? $"{done.Count} of {todo.Count} apps updated" : todo.Count == 1 ? "Couldn't update " + todo[0].Name : "None of the apps could be updated") : "Done", note, done.Count, problems.Count, problems.Count == 0 && !stopped);
+        _updateRowsOf = "";   // their lines say how it went
         Rebuild();
         if (waiting.Count > 0) _host.SuggestRestart(NeedRestart(todo.Where(u => waiting.Contains(u.Id)).Select(u => u.Name).ToList()));
     }
@@ -261,6 +260,6 @@ public partial class AppsPage
         _why["Git.Git"] = AppUpdates.Why(unchecked((int)0x8A150101));
         _exampleSkip = "VideoLAN.VLC";
         foreach (var (u, size, page) in _updates.Zip(new long[] { 1_620_000, 118_000_000, 68_000_000, 0, 44_000_000 }, new[] { "x", null, "x", null, "x" })) _abouts[AboutKey(u)] = new(page, size);
-        if (_group == UpdatesKey) Rebuild(); else UpdateRailCounts();
+        Rebuild();
     }
 }

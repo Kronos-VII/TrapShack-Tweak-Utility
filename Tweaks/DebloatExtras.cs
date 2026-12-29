@@ -63,7 +63,7 @@ public static partial class Catalog
             "The sign-in screen shows your lock screen picture sharp instead of blurred.",
             Sometimes,
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "DisableAcrylicBackgroundOnLogon", 1, RegistryValueKind.DWord, null)),
-            detail: "Sets the DisableAcrylicBackgroundOnLogon policy. Switching it off removes the policy, which is Windows' default (blurred).");
+            detail: "You see your picture clearly behind the password or PIN box. Switching it off brings back Windows' default, a blurred picture.");
 
         yield return Mk("extra.hide-settings-home-page", Category.Customize, "Settings app",
             "Hide the Settings Home page",
@@ -78,7 +78,7 @@ public static partial class Catalog
             "Sleep fully powers down the processor instead of staying half-awake, so laptops don't drain or heat up in a bag.",
             _ => Verdict.Warn("Only works if the PC's firmware supports S3. If it doesn't, Sleep disappears from the power menu until you switch this off again."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control\\Power", "PlatformAoAcOverride", 0, RegistryValueKind.DWord, null)),
-            detail: "Sets PlatformAoAcOverride to 0. Needs a restart. Switching it off removes the value and Modern Standby comes back.", restart: true);
+            detail: "The PC uses almost no power while it sleeps, takes a second or two longer to wake, and gets no mail or updates meanwhile. It only works if your PC's firmware still has S3 sleep. Needs a restart. Switching it off brings Modern Standby back.", restart: true);
 
         yield return Mk("extra.no-network-during-modern-standby", Category.Customize, "Power",
             "No network during Modern Standby (plugged in)",

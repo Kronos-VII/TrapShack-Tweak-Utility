@@ -18,7 +18,7 @@ public sealed partial class UtilVM
     public bool Fastest => _fastest;
     /// <summary>It didn't answer from here, so using it would leave you without websites. Windows' default can always be put back.</summary>
     public bool NoUse => _tested && _ms == null && Tool.Id != DnsSpeed.Automatic;
-    public bool InUse { get => _inUse; set { _inUse = value; Raise(nameof(InUse)); Raise(nameof(ButtonText)); Raise(nameof(ButtonGlyph)); Raise(nameof(CanRun)); } }
+    public bool InUse { get => _inUse; set { _inUse = value; Raise(nameof(InUse)); Raise(nameof(ButtonText)); Raise(nameof(CanRun)); } }
     public string SpeedText => _ms is { } ms ? ms < 1 ? "under 1 ms" : $"{ms:0} ms" : "No answer";
     /// <summary>How long it takes next to the slowest one, 0 to 1.</summary>
     public double SpeedBar => _bar;
@@ -39,6 +39,7 @@ public partial class UtilitiesPage
     {
         _running = true;
         vm.IsRunning = true;
+        ShowRunning(vm, 0.5);
         vm.Said = "Asking each server for the same websites…";
         foreach (var other in _all) other.Blocked = true;
         try
@@ -55,6 +56,7 @@ public partial class UtilitiesPage
         finally
         {
             vm.IsRunning = false;
+            ShowRunning(vm, -1);
             foreach (var other in _all) other.Blocked = false;
             _running = false;
         }
@@ -84,8 +86,7 @@ public partial class UtilitiesPage
     /// <summary>Example results for the pictures; nothing is measured.</summary>
     internal void ShowDnsExample()
     {
-        _key = "DNS";
-        Rebuild();
+        Deck.GoTo("DNS");
         ShowDns(new() { ["dns-cloudflare"] = 8, ["dns-google"] = 14, ["dns-quad9"] = null, [DnsSpeed.Automatic] = 23 }, DnsSpeed.Automatic, null);
     }
 }

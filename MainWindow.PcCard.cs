@@ -54,11 +54,11 @@ public partial class MainWindow
     int _cardStamp;
     async Task SayOnCardButton(string text, string glyph)
     {
-        PcCardText.Text = text; PcCardIcon.Glyph = glyph;
+        PcCardText.Text = text; PcCardIcon.Glyph = glyph; PcCardIcon.Visibility = Visibility.Visible;
         var stamp = ++_cardStamp;
         await Task.Delay(2500);
         if (stamp != _cardStamp) return;
-        PcCardText.Text = "PC card"; PcCardIcon.Glyph = "\uE91B";
+        PcCardText.Text = "PC card"; PcCardIcon.Visibility = Visibility.Collapsed;
     }
 
     /// <summary>Puts something on the clipboard; another program can be holding it for a moment, so it tries a few times.</summary>

@@ -5,30 +5,23 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
 
-        <!-- one restore point: the same row as every list page -->
+        <!-- one restore point -->
         <DataTemplate DataType="{x:Type ui:RestoreVM}">
-            <Border Style="{StaticResource PanelRow}" ToolTip="{Binding Description}">
+            <Border Style="{StaticResource PanelRow}">
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
-                    </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}">
-                        <ui:SectionIcon Glyph="&#xE81C;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
-                        <TextBlock Text="{Binding Description}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis"/>
-                        <TextBlock Text="{Binding Kind}" Style="{StaticResource PanelRowSub}"/>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
+                        <TextBlock Text="{Binding Description}" Style="{StaticResource PanelRowTitle}"/>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <!-- when it was made, and how long ago that is -->
-                    <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="0,0,20,0">
-                        <TextBlock Text="{Binding When}" Style="{StaticResource RowFigure}" Foreground="{DynamicResource TextBrush}"/>
-                        <TextBlock Text="{Binding Ago}" Style="{StaticResource PanelRowSub}" TextAlignment="Right" Foreground="{DynamicResource MutedBrush}"/>
-                    </StackPanel>
-                    <Button AutomationProperties.Name="Delete this restore point" Grid.Column="3" Style="{StaticResource GhostButton}" Padding="0" Width="40" Height="38" VerticalAlignment="Center" Click="OnDelete"
+                    <TextBlock Grid.Column="2" Text="{Binding Ago}" Style="{StaticResource RowFigure}" Margin="16.9,0,0,0"/>
+                    <Button AutomationProperties.Name="Delete this restore point" Grid.Column="3" Style="{StaticResource RowButton}" Padding="0" MinWidth="0" Width="41.4" Margin="16.9,0,0,0" Click="OnDelete"
                             IsEnabled="{Binding NotBusy}" ToolTip="Delete this restore point">
-                        <ui:SectionIcon Glyph="&#xE74D;" Width="17" Height="17" Foreground="{DynamicResource AccentBrush}"/>
+                        <ui:SectionIcon Glyph="&#xE74D;" Width="18" Height="18" Foreground="{DynamicResource RowIconBrush}"/>
                     </Button>
+                    <Button Grid.Column="4" Style="{StaticResource RowButton}" Content="Restore" Margin="9.4,0,0,0" Click="OnOpenRestore" IsEnabled="{Binding NotBusy}"
+                            ToolTip="Opens Windows' System Restore, where you pick this point and confirm it"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -37,22 +30,22 @@
         <DataTemplate DataType="{x:Type ui:RegBackupVM}">
             <Border Style="{StaticResource PanelRow}">
                 <StackPanel>
-                <Grid MouseLeftButtonUp="OnBackupClick" Background="Transparent" MinHeight="57.5" Cursor="Hand">
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="34"/></Grid.ColumnDefinitions>
+                <Grid MouseLeftButtonUp="OnBackupClick" Background="Transparent" MinHeight="60" Cursor="Hand">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="35.7"/></Grid.ColumnDefinitions>
                     <Border Style="{StaticResource RowIcon}">
-                        <ui:SectionIcon Glyph="&#xE8B7;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ui:SectionIcon Glyph="&#xE8B7;" Style="{StaticResource PanelIcon}"/>
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,18,8">
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
                     <Button Grid.Column="2" Style="{StaticResource RowButton}" Content="Restore" Click="OnRegRestoreOne"
                             Visibility="{Binding CanRestore, Converter={StaticResource B2V}}" ToolTip="Puts these values back as they were. You're asked first"/>
-                    <ToggleButton Grid.Column="3" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" IsChecked="{Binding Open}" Click="OnBackupOpen" ToolTip="What is in it"
+                    <ToggleButton Grid.Column="3" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" Margin="0,0,-4.7,0" IsChecked="{Binding Open}" Click="OnBackupOpen" ToolTip="What is in it"
                                   AutomationProperties.Name="{Binding When, StringFormat='What is in the backup of {0}'}" Visibility="{Binding CanRestore, Converter={StaticResource B2V}}"/>
                 </Grid>
                 <!-- what is in it, and what putting it back would change -->
-                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" Margin="54.5,0,0,8">
+                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="62.1,0,35.7,10">
                     <TextBlock Text="{Binding About}" Style="{StaticResource PanelRowSub}" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,0,8" Focusable="False">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -60,7 +53,7 @@
                             <DataTemplate>
                                 <Grid MinHeight="26" Background="Transparent" ToolTip="{Binding Tip}">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Title}" FontSize="15" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <TextBlock Text="{Binding Title}" FontSize="14.5" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Margin="0,0,12,0"/>
                                     <TextBlock Grid.Column="1" Text="{Binding State}" FontSize="14.5" VerticalAlignment="Center">
                                         <TextBlock.Style>
                                             <Style TargetType="TextBlock">
@@ -81,119 +74,104 @@
 
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-
-        <!-- header: title left, the main action right -->
-        <Grid Grid.Row="0" Margin="31,17,31,12">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE81C;" Content="Restore points"
-                                     Tag="Windows' settings and system files, saved to go back to."/>
-            </StackPanel>
-            <!-- the tabs get the whole width; the buttons sit beside the title -->
-            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,22,0,0"/>
-            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0">
-                <Button x:Name="TurnOnBtn" Style="{StaticResource GhostButton}" Height="41.5" Padding="17,0" FontSize="15" Content="Turn on System Restore" Margin="0,0,10,0" Visibility="Collapsed" Click="OnTurnOn"/>
-                <Button Style="{StaticResource GhostButton}" Height="41.5" Padding="17,0" FontSize="15" Content="Go back to a restore point" Margin="0,0,10,0" Click="OnOpenRestore"
-                        ToolTip="Opens Windows' System Restore, where you pick the point to go back to"/>
-                <Button AutomationProperties.Name="Create restore point" x:Name="CreateBtn" Style="{StaticResource PrimaryButton}" Height="41.5" Padding="17,0" FontSize="15" Click="OnCreate">
-                    <StackPanel Orientation="Horizontal">
-                        <ui:SectionIcon Glyph="&#xE710;" Width="19" Height="19" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                        <TextBlock Text="Create restore point"/>
-                    </StackPanel>
-                </Button>
-            </StackPanel>
-        </Grid>
-
-        <Grid Grid.Row="1" Margin="31,0,8,0">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-
-            <!-- the page's lists: a row of chips over the full-width content -->
-            <DockPanel x:Name="RailRow" Margin="0,0,23,12">
-                    <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource ListLink}" GroupName="restorerail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-            </DockPanel>
-
-            <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,23,24">
-                    <StackPanel ui:Pane.Joined="True">
-                    <!-- what is saved, and whether Windows still makes them -->
-                    <ContentControl Style="{StaticResource ListCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource ListCardTile}"><ui:SectionIcon x:Name="StatusGlyph" Glyph="&#xEA18;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock x:Name="StatusTitle" Text="Checking System Restore…" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="StatusLine" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            </StackPanel>
-                            <Button x:Name="RegFolderBtn" Grid.Column="2" Style="{StaticResource RowButton}" Content="Open backups folder" Margin="0,0,20,0" Visibility="Collapsed" Click="OnRegFolder"/>
-                            <ContentControl x:Name="CountHolder" Grid.Column="3" Style="{StaticResource CountPill}" Visibility="Collapsed"><TextBlock x:Name="CountText" FontSize="14" FontWeight="SemiBold"/></ContentControl>
-                        </Grid>
-                    </ContentControl>
-                    <ui:Shimmer x:Name="Loading" Rows="6" ToolTip="Looking for restore points…"/>
-                    <ui:EmptyNote x:Name="Empty" Acted="OnEmptyAct" Glyph="&#xE81C;" Visibility="Collapsed"/>
-                    <Border>
-                        <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource SectionPanel}">
-                                <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=Points}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <ItemsControl x:Name="Points">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </Border>
-                    </StackPanel>
-                    <!-- a restore point isn't the only way back, and often not the quickest -->
-                    <Border x:Name="OtherWays" Style="{StaticResource SectionPanel}">
-                    <StackPanel>
-                        <HeaderedContentControl Style="{StaticResource PanelHead}" Header="Other ways back"/>
-                        <Border Style="{StaticResource PanelRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE945;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
-                                    <TextBlock Text="Undo what TrapShack changed" Style="{StaticResource PanelRowTitle}"/>
-                                    <TextBlock Text="Restore on the Dashboard puts every setting back. Quicker than a restore point, and nothing else changes." Style="{StaticResource PanelRowSub}"/>
-                                </StackPanel>
-                                <Button Grid.Column="2" Style="{StaticResource RowButton}" Content="Open Dashboard" MinWidth="150" Click="OnGoHome"/>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource PanelRow}">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE8B7;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
-                                    <TextBlock Text="Registry backup" Style="{StaticResource PanelRowTitle}"/>
-                                    <TextBlock x:Name="RegLine" Style="{StaticResource PanelRowSub}"/>
-                                </StackPanel>
-                                <Button x:Name="RegRestoreBtn" Grid.Column="2" Style="{StaticResource RowButton}" Content="Restore newest" MinWidth="150" Click="OnRegRestore"
-                                        ToolTip="Puts the values in the newest backup back. You're asked first"/>
-                            </Grid>
-                        </Border>
-                        <Border Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True">
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE81C;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
-                                    <TextBlock Text="Not sure what broke it?" Style="{StaticResource PanelRowTitle}"/>
-                                    <TextBlock Text="See what was installed or changed just before the trouble began." Style="{StaticResource PanelRowSub}"/>
-                                </StackPanel>
-                                <Button Grid.Column="2" Style="{StaticResource RowButton}" Content="Open history" MinWidth="150" Click="OnGoHistory"/>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
-                    </Border>
-                    <TextBlock x:Name="Foot" FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,0,0,0" TextWrapping="Wrap"
-                               Text="Windows keeps restore points in a share of your drive and removes the oldest when it fills up. Deleting one can't be undone."/>
+        <StackPanel>
+            <Grid Style="{StaticResource PageTop}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE81C;" Content="Restore points" Tag="Windows' settings and system files, saved to go back to."/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16.9,0,0,0">
+                    <ui:SearchSpot>
+                        <TextBox AutomationProperties.Name="Search backups" x:Name="Search" ui:SearchField.On="True" Style="{StaticResource HeadSearch}"/>
+                        <ui:SectionIcon Glyph="&#xE721;" Width="19" Height="19" Foreground="{DynamicResource TabIconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SearchHint" Text="Search backups" ToolTip="Ctrl+F" Style="{StaticResource HeadSearchHint}"/>
+                    </ui:SearchSpot>
+                    <Button x:Name="TurnOnBtn" Style="{StaticResource PageButton}" Content="Turn on System Restore" Visibility="Collapsed" Click="OnTurnOn"/>
+                    <Button x:Name="CreateBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Create restore point" Click="OnCreate"/>
                 </StackPanel>
-            </ScrollViewer>
-        </Grid>
+            </Grid>
+            <ui:TabSlot/>
+            <DockPanel Style="{StaticResource PageBar}">
+                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" TextTrimming="CharacterEllipsis" Text="Checking System Restore…"/>
+            </DockPanel>
+        </StackPanel>
+
+        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
+            <StackPanel Margin="0,0,0,26">
+                <ui:Shimmer x:Name="Loading" Rows="4" RowHeight="73.4" Gap="9.4" Closed="True" ToolTip="Looking for restore points…"/>
+                <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
+                <ui:Section x:Name="SecPoints" Title="Restore points" About="Take Windows back to an earlier day" Glyph="&#xE81C;">
+                    <StackPanel>
+                        <Border Style="{StaticResource SectionTools}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource QuietLink}" Content="Open System Restore" Click="OnOpenRestore" VerticalAlignment="Center" Margin="16.9,0,0,0"
+                                        ToolTip="Opens Windows' System Restore, where you pick the point to go back to"/>
+                                <Border x:Name="KindBar" DockPanel.Dock="Right" Style="{StaticResource FilterRow}" Margin="16.9,5,0,5" Visibility="Collapsed">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton x:Name="KindAll" Style="{StaticResource FilterKey}" Content="All" GroupName="pointkind" Tag="" IsChecked="True" Checked="OnKind"/>
+                                        <RadioButton Style="{StaticResource FilterKey}" Content="By TrapShack" GroupName="pointkind" Tag="t" Checked="OnKind"/>
+                                        <RadioButton Style="{StaticResource FilterKey}" Content="By Windows" GroupName="pointkind" Tag="w" Checked="OnKind"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource RowIcon}" Height="1" Background="Transparent"/>
+                                <TextBlock Tag="aside" Text="Windows makes them too, before updates and driver installs." Style="{StaticResource PanelRowSub}" VerticalAlignment="Center" Margin="0,6"/>
+                            </DockPanel>
+                        </Border>
+                        <Border x:Name="Empty" Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True" Visibility="Collapsed">
+                            <DockPanel>
+                                <Button x:Name="EmptyBtn" DockPanel.Dock="Right" Style="{StaticResource RowButton}" Margin="16.9,0,0,0" Click="OnEmptyAct"/>
+                                <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="info" Style="{StaticResource PanelIcon}"/></Border>
+                                <TextBlock x:Name="EmptyText" Style="{StaticResource PanelRowTitle}" VerticalAlignment="Center" Margin="0,8"/>
+                            </DockPanel>
+                        </Border>
+                    <ItemsControl x:Name="Points" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    </StackPanel>
+                </ui:Section>
+                <ui:Section x:Name="SecBackups" Title="Registry backups" About="Copies of Windows' settings, made before bigger changes" Glyph="&#xE8B7;">
+                    <StackPanel>
+                        <Border Style="{StaticResource SectionTools}">
+                            <DockPanel>
+                                <Button x:Name="RegFolderBtn" DockPanel.Dock="Right" Style="{StaticResource QuietLink}" Content="Open backups folder" Margin="16.9,0,0,0" Click="OnRegFolder" VerticalAlignment="Center"/>
+                                <Button x:Name="RegRestoreBtn" DockPanel.Dock="Right" Style="{StaticResource QuietLink}" Content="Restore newest" Margin="16.9,0,0,0" Click="OnRegRestore" VerticalAlignment="Center"
+                                        ToolTip="Puts the values in the newest backup back. You're asked first"/>
+                                <Border Style="{StaticResource RowIcon}" Height="1" Background="Transparent"/>
+                                <TextBlock x:Name="RegLine" Tag="aside" Text="" Style="{StaticResource PanelRowSub}" VerticalAlignment="Center" Margin="0,6"/>
+                            </DockPanel>
+                        </Border>
+                    <ItemsControl x:Name="Backups" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    </StackPanel>
+                </ui:Section>
+                <ui:Section x:Name="SecUndo" Title="Undo what TrapShack changed" About="Quicker than a restore point, and nothing else changes" Glyph="&#xE945;">
+                    <Border Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE945;" Style="{StaticResource PanelIcon}"/></Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,18,8">
+                                <TextBlock Text="Put every setting back" Style="{StaticResource PanelRowTitle}"/>
+                                <TextBlock Text="Undoes everything TrapShack changed. You see the list before anything happens." Style="{StaticResource PanelRowSub}"/>
+                            </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource RowButton}" x:Name="UndoAllBtn" Content="Undo all" Click="OnUndoAll" AutomationProperties.Name="Put every setting back"/>
+                        </Grid>
+                    </Border>
+                </ui:Section>
+                <ui:Section x:Name="SecBroke" Title="Not sure what broke it?" About="See what was installed or changed just before the trouble began" Glyph="help">
+                    <Border Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE81C;" Style="{StaticResource PanelIcon}"/></Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,18,8">
+                                <TextBlock Text="What changed on this PC" Style="{StaticResource PanelRowTitle}"/>
+                                <TextBlock Text="Programs, drivers, updates and settings, side by side with the problems they came before." Style="{StaticResource PanelRowSub}"/>
+                            </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource RowButton}" Content="Open history" Click="OnGoHistory"/>
+                        </Grid>
+                    </Border>
+                </ui:Section>
+                <TextBlock Style="{StaticResource PageFoot}" Text="Windows keeps restore points in a share of your drive and removes the oldest when it fills up. Deleting one can't be undone."/>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

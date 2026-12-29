@@ -4,9 +4,15 @@ using TrapShack.Core;
 
 namespace TrapShack.Ui;
 
+public enum FpsPlace { Fix, Good, Games, Other }
+
 /// <summary>One line of the FPS check.</summary>
-public sealed class FpsRowVM : FindingRow
+public sealed class FpsRowVM : FindingRow, IFindable
 {
+    string IFindable.Words => $"{Title} {Line} {Means} {Steps} {Reading}";
+    /// <summary>Which check it came from, and the section it belongs in.</summary>
+    public string Key { get; init; } = "";
+    public FpsPlace Place { get; init; }
     public required string Title { get; init; }
     public required string Glyph { get; init; }
     public string Reading { get; init; } = "";
@@ -28,7 +34,7 @@ public sealed class FpsRowVM : FindingRow
 /// The FPS check: six places where a PC often runs slower than it could. It uses the same checks as PC Health, but shows
 /// all of them with what was measured, also the ones that are fine. It only reads, except for the button that sets games to the stronger graphics card.
 /// </summary>
-public partial class FpsPage : UserControl
+public partial class FpsPage : UserControl, ISectionPage
 {
     IPageHost? _host;
     List<FullSpeed.Check>? _checks;
@@ -38,7 +44,17 @@ public partial class FpsPage : UserControl
     /// <summary>The number to fix may have changed: the tab and the Dashboard follow.</summary>
     public event Action? Counted;
 
-    public FpsPage() => InitializeComponent();
+    public SectionDeck Deck { get; }
+
+    public FpsPage()
+    {
+        InitializeComponent();
+        Deck = new(PageList, OpenAllBtn);
+        foreach (var s in new[] { SecFix, SecGood, SecGames, SecOther }) s.Has = false;
+        Deck.Keep(Search, SearchHint, NoneFound, SecFix, SecGood, SecGames, SecOther);
+    }
+
+    public void FocusSearch() => Search.Focus();
 
     public void Init(IPageHost host)
     {
@@ -102,7 +118,7 @@ public partial class FpsPage : UserControl
         catch (Exception ex)
         {
             Log.Error("Graphics card per game: " + ex);
-            Dialogs.Info(host.Win, "Nothing was changed", "The games' graphics card couldn't be set. " + ex.Message);
+            Dialogs.Info(host.Win, "Nothing was changed", "The games' graphics card couldn't be set. " + PlainError.Say(ex));
         }
     }
 
@@ -123,54 +139,43 @@ public partial class FpsPage : UserControl
     static string GlyphOf(string key) => key switch { "rebar" => "chip", "channels" => "ram", "memory" => "\uE945", "screens" => "monitor", "games" => "\uE7FC", _ => "gpu" };
 
     string _looks = "";
-    List<FpsRowVM> _rows = new();
-
-    /// <summary>What can be fixed in a panel of its own, then everything that needs nothing.</summary>
-    static List<PanelGroup> Panels(List<FpsRowVM> rows)
-    {
-        List<object> todo = rows.Where(r => r.Glyph == "warn").Cast<object>().ToList(), rest = rows.Where(r => r.Glyph != "warn").Cast<object>().ToList();
-        var panels = new List<PanelGroup>();
-        if (todo.Count > 0) panels.Add(new("Holding your games back", todo.Count.ToString(), "", todo));
-        if (rest.Count > 0) panels.Add(new(rows.All(r => r.Glyph is "warn" or "tick") ? "In good shape" : "Everything else", rest.Count.ToString(), "", rest));
-        return panels;
-    }
 
     void Show()
     {
         Loading.Visibility = _checking && _checks == null ? Visibility.Visible : Visibility.Collapsed;
         if (_checks == null)
         {
-            PaneTitle.Text = _checking ? "Checking this PC" : "Not checked yet";
-            PaneDesc.Text = Words.Line("Takes a few seconds and changes nothing");
-            Pill.Visibility = Visibility.Collapsed; Mark.Level = -1; Rows.ItemsSource = null;
+            StateLine.Text = _checking ? "Checking this PC. It takes a few seconds and changes nothing." : "Not checked yet";
             return;
         }
         var hidden = _host!.Cfg.HealthIgnored;
         var rows = new List<FpsRowVM>();
         foreach (var c in _checks)
         {
-            if (c.Result == null) rows.Add(new() { Title = c.Name, Line = c.Why, Glyph = GlyphOf(c.Key), Reading = c.Reading.Length > 0 ? c.Reading : "Can't tell" });
-            else if (c.Result.Count == 0) rows.Add(new() { Title = c.Name, Line = c.Good, Glyph = "tick", Reading = c.Reading });
+            var fine = c.Key == "games" ? FpsPlace.Games : FpsPlace.Good;
+            if (c.Result == null) rows.Add(new() { Key = c.Key, Title = c.Name, Line = c.Why, Glyph = GlyphOf(c.Key), Place = FpsPlace.Other, Reading = c.Reading.Length > 0 ? c.Reading : "Can't tell" });
+            else if (c.Result.Count == 0) rows.Add(new() { Key = c.Key, Title = c.Name, Line = c.Good, Glyph = GlyphOf(c.Key), Place = fine, Reading = c.Reading });
             else foreach (var f in c.Result)
                 rows.Add(new()
                 {
-                    Title = f.Title, Glyph = f.Level == FoundLevel.Note && !hidden.Contains(f.Key) ? "warn" : GlyphOf(c.Key), Found = f, Hidden = hidden.Contains(f.Key),
+                    Key = c.Key, Title = f.Title, Glyph = GlyphOf(c.Key), Found = f, Hidden = hidden.Contains(f.Key),
+                    Place = f.Level == FoundLevel.Note && !hidden.Contains(f.Key) ? FpsPlace.Fix : f.Level == FoundLevel.Good ? fine : FpsPlace.Other,
                     Reading = c.Result.Count == 1 ? c.Reading : "", Line = f.Line, Means = f.Rest, Steps = f.Steps,
                 });
         }
-        // what needs doing first, then the rest in its own order
-        rows = rows.OrderBy(r => r.Glyph == "warn" ? 0 : 1).ToList();
-        var looks = string.Join("\n", rows.Select(r => $"{r.Title}|{r.Line}|{r.Means}|{r.Steps}|{r.Glyph}|{r.Reading}|{r.Hidden}|{r.Button}"));
-        if (looks != _looks || Rows.ItemsSource == null) { _rows = rows; Rows.ItemsSource = Panels(rows); }   // nothing new: the rows aren't made again
+        var looks = string.Join("\n", rows.Select(r => $"{r.Title}|{r.Line}|{r.Means}|{r.Steps}|{r.Place}|{r.Reading}|{r.Hidden}|{r.Button}"));
+        foreach (var (section, list, place) in new[] { (SecFix, FixList, FpsPlace.Fix), (SecGood, GoodList, FpsPlace.Good), (SecGames, GamesList, FpsPlace.Games), (SecOther, OtherList, FpsPlace.Other) })
+        {
+            var mine = rows.Where(r => r.Place == place).ToList();
+            if (looks != _looks || list.ItemsSource == null) list.ItemsSource = mine;   // nothing new: the rows aren't made again
+            section.Has = mine.Count > 0;
+            section.Figure = place switch { FpsPlace.Fix => $"{mine.Count} to fix", FpsPlace.Games => "All set", _ => Words.Count(mine.Count, "check") };
+        }
+        SecFix.Hot = true;
         _looks = looks;
         var n = Count(_checks, hidden);
-        var judged = _checks.Count(c => c.Result is { } r && r.All(f => f.Level != FoundLevel.Unknown));
-        var fine = _checks.Count(c => c.Result is { } r && r.All(f => f.Level != FoundLevel.Unknown && hidden.Contains(f.Key)));
-        Mark.Level = judged == 0 ? -1 : (double)fine / judged;
-        PaneTitle.Text = n < 0 ? "Nothing to check here" : n == 0 ? "Nothing is holding your games back" : n == 1 ? "One thing can hold your games back" : $"{Words.Number(n)} things can hold your games back";
-        PaneDesc.Text = Words.Line((n > 0 ? "Open a line to see what it costs you and how to fix it" : "Screens, memory, graphics card and Windows' settings for games")
-                      + (judged < _checks.Count ? $". {_checks.Count - judged} can't be judged on this PC" : ""));
-        if (n < 0) Chapter.Hide(PillText); else Chapter.Score(PillText, fine, judged, "checks fine");
+        StateLine.Text = (n < 0 ? "Nothing here can be judged on this PC. " : n == 0 ? "Nothing is holding your games back. " : "") + "The check only reads. Nothing changes until you press a button.";
+        Deck.Fit();
     }
 
     /// <summary>For the pictures: made-up hardware.</summary>
@@ -186,6 +191,6 @@ public partial class FpsPage : UserControl
             new("games", "Graphics card per game", "", GameGpu.Judge(new(1, "NVIDIA GeForce RTX 5070 Ti", true), new(2, "AMD Radeon Graphics", false), new() { new("a", "Example Game", "GpuPreference=1;"), new("b", "Another Game", "GpuPreference=1;") }, false)),
         };
         Show();
-        if (_rows.Count > 0) _rows[0].Open = true;   // one open, so the picture shows both
+        if (FixList.Items.OfType<FpsRowVM>().FirstOrDefault() is { } first) first.Open = true;   // one open, so the picture shows both
     }
 }

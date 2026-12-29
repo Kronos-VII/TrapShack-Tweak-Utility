@@ -46,7 +46,7 @@ public static partial class Catalog
             "Gives the foreground app longer, higher-priority time slices than background services.",
             Sometimes,
             L(LM(@"SYSTEM\CurrentControlSet\Control\PriorityControl", "Win32PrioritySeparation", 38, 2)),
-            detail: "Sets Win32PrioritySeparation to 0x26 (38), a commonly recommended value. The gain is small and mostly noticeable on busy PCs. Windows' own default is 2.");
+            detail: "The game or program in front gets more of the processor than what runs behind it. The gain is small and mostly noticeable on busy PCs.");
 
         yield return Mk("perf.sysmain", Category.Performance, SystemGroup,
             "Turn off SysMain (Superfetch)",
@@ -58,7 +58,7 @@ public static partial class Catalog
                 _ => Verdict.Opt(),
             },
             L(new ServiceAction("SysMain", ServiceAction.Disabled, "auto")),
-            detail: "Stops and disables the SysMain service. Restore sets it back to Automatic, or to the exact startup type it had.");
+            detail: "Less disk activity in the background, but apps you use often can open a little slower, above all from a hard drive. It stops and disables the SysMain service. Restore sets it back to Automatic, or to the exact startup type it had.");
 
         yield return Mk("perf.wallpaper-quality", Category.Performance, SystemGroup,
             "Full-quality desktop wallpaper",
@@ -75,8 +75,8 @@ public static partial class Catalog
             L(LM(MmcssKey, "SystemResponsiveness", 10, 20),
               LM(MmcssKey + @"\Tasks\Games", "Priority", 6, 2),
               LMs(MmcssKey + @"\Tasks\Games", "Scheduling Category", "High", "Medium")),
-            detail: "Sets SystemResponsiveness 10, and the Games task to Priority 6 and Scheduling Category High. Windows' defaults are 20, 2 and Medium. " +
-                    "Expect a small difference at most, and only when other programs are using the CPU while you play.");
+            detail: "Expect a small difference at most, and only when other programs are using the CPU while you play. " +
+                    "Windows keeps less of the processor back for background work, and games that ask for it get a higher priority.");
 
         yield return Mk("gaming.no-game-bar-hints", Category.Gaming, GameExperience,
             "Hide Game Bar start-up tips",

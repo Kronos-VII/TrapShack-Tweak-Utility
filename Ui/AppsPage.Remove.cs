@@ -14,18 +14,15 @@ public partial class AppsPage
         if (((FrameworkElement)sender).DataContext is AppCardVM a) await UninstallAppsAsync(new() { a });
     }
 
-    /// <summary>The bar's Uninstall button: the ticked programs on the Uninstall list, the ticked apps everywhere else.</summary>
+    /// <summary>The Uninstall button beside the page's name: the ticked apps, then the ticked programs. Each asks first.</summary>
     async void OnRemovePicks(object sender, RoutedEventArgs e)
     {
-        if (_group == UninstallKey) await UninstallAsync(Ticked); else await UninstallAppsAsync(Leaving);
+        if (Leaving.Count > 0 && !await UninstallAppsAsync(Leaving)) return;   // they said no, or it was stopped before the first one
+        if (Ticked.Count > 0) await UninstallAsync(Ticked);
     }
 
-    /// <summary>The one question before anything is removed.</summary>
-    internal static string RemoveQuestion(IReadOnlyList<string> names) =>
-        names.Count == 1
-            ? $"{names[0]} will be uninstalled from this PC. If it is open it may be closed, so save your work first.\n\nYou can install it again from this page."
-            : string.Join("\n", names.Take(12).Select(n => "•  " + n)) + (names.Count > 12 ? $"\n…and {names.Count - 12} more" : "") +
-              "\n\nThey go one after another. An app that is open may be closed, so save your work first. You can install them again from this page.";
+    /// <summary>The question for a single app. Several are listed instead.</summary>
+    internal static string RemoveQuestion(string name) => $"{name} will be uninstalled from this PC. If it is open it may be closed, so save your work first.\n\nYou can install it again from this page.";
 
     /// <summary>What the window says when it is over.</summary>
     internal static (string Title, string Note) RemoveOutcome(IReadOnlyList<WingetService.Removal> all)
@@ -42,21 +39,33 @@ public partial class AppsPage
     {
         _building = true;
         foreach (var a in _apps) { a.Selected = false; a.Installed = a.Name is "Steam" or "Epic Games Launcher" or "EA app" or "GOG Galaxy" or "Discord"; }
-        Scanned = true; _group = "Game launchers"; Search.Text = "";
-        foreach (var a in _apps.Where(a => a.Group == _group && a.Installed).Take(2)) a.Selected = true;
-        if (both && _apps.FirstOrDefault(a => a.Group == _group && !a.Installed) is { } add) add.Selected = true;
+        const string group = "Game launchers";
+        Scanned = true; Search.Text = "";
+        foreach (var a in _apps.Where(a => a.Group == group && a.Installed).Take(2)) a.Selected = true;
+        if (both) foreach (var a in _apps.Where(a => a.Group == group && !a.Installed).Take(2)) a.Selected = true;
         _building = false;   // until here, so nothing of theirs is saved
         Rebuild();
+        Deck.GoTo(group);
     }
 
-    async Task UninstallAppsAsync(List<AppCardVM> queue)
+    /// <summary>True once at least one of them was tried.</summary>
+    async Task<bool> UninstallAppsAsync(List<AppCardVM> queue)
     {
-        if (_host == null || _working || _host.Busy || MainWindow.CheckMode) return;
+        if (_host == null || _working || _host.Busy || MainWindow.CheckMode) return false;
         queue = queue.Where(a => a.CanUninstall).ToList();
-        if (queue.Count == 0) return;
-        if (!WingetService.Available) { Dialogs.Info(_host.Win, "Uninstalling isn't available here", "Windows' package manager (winget) wasn't found on this PC. The Uninstall list on this page works without it."); return; }
-        if (!Dialogs.Confirm(_host.Win, queue.Count == 1 ? $"Uninstall {queue[0].Name}?" : $"Uninstall {queue.Count} apps?", RemoveQuestion(queue.Select(a => a.Name).ToList()),
-                queue.Count == 1 ? "Uninstall" : $"Uninstall {queue.Count}", "Cancel") || _working || _host.Busy) return;
+        if (queue.Count == 0) return false;
+        if (!WingetService.Available) { Dialogs.Info(_host.Win, "Uninstalling isn't available here", "Windows' package manager (winget) wasn't found on this PC. The Uninstall list on this page works without it."); return false; }
+        var kept = queue;
+        if (queue.Count == 1) { if (!Dialogs.Confirm(_host.Win, $"Uninstall {queue[0].Name}?", RemoveQuestion(queue[0].Name), "Uninstall", "Cancel")) return false; }
+        else
+        {
+            var ask = ProgramPicks.Window(queue);
+            if (!Dialogs.Choose(_host.Win, ask)) return false;
+            kept = ask.Chosen<AppCardVM>();
+        }
+        if (_working || _host.Busy || kept.Count == 0) return false;
+        foreach (var a in queue.Except(kept)) a.Selected = false;   // you changed your mind about these
+        queue = queue.Where(kept.Contains).ToList();
 
         _working = _removing = true; _host.Busy = true;
         foreach (var a in queue) { a.Failed = false; a.Phase = "Waiting"; a.Busy = true; }
@@ -100,7 +109,7 @@ public partial class AppsPage
         var (title, note) = results.Count > 0 ? RemoveOutcome(results) : ("The uninstall stopped", "TrapShack ran into an error, so nothing more was started: " + broke);
         dock.Finish(title, note, off.Count, results.Count(r => r.Result is { Ok: false }), off.Count == queue.Count);
         SavePicks();
-        if (off.Count > 0 && _group is not (UninstallKey or UpdatesKey)) Rebuild(false);   // what is gone moves to its own part
-        UpdateSectionCounters(); UpdateStats(); ScanFinished?.Invoke();
+        Rebuild(); ScanFinished?.Invoke();   // what is gone moves down
+        return results.Any(r => r.Result != null);
     }
 }

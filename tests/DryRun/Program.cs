@@ -104,6 +104,13 @@ static class Program
                 Section("Profiles made to be shared", () => SearchChecks.Profiles(Check, all));
             }
             if (args.Contains("--search")) { Sharing(); goto done; }
+            void Hunt()
+            {
+                Section("Find the cause: every possible answer", () => HuntChecks.Paper(Check));
+                Section("Find the cause: which settings, and which go together", () => HuntChecks.Settings(Check, all));
+                Section("Find the cause: the whole search on a pretend PC", () => HuntForReal(all));
+            }
+            if (args.Contains("--hunt")) { Hunt(); goto done; }
             if (args.Contains("--upgrades")) { Upgrades(); goto done; }
             void New()
             {
@@ -112,6 +119,7 @@ static class Program
                 Deep();
                 Tools();
                 Sharing();
+                Hunt();
                 Section("Something stopped working?", () => GearChecks.Troubles(Check, all));
                 Section("Debloat: Safe and Advanced", () => GearChecks.Debloat(Check, all));
                 Section("FPS check", () => GearChecks.Fps(Check));
@@ -294,6 +302,35 @@ static class Program
     /// People switch things on and off in every order there is. Whatever the order, with everything off again the PC is
     /// exactly as it was; and switching one setting off leaves the others on.
     /// </summary>
+    static void HuntForReal(List<Tweak> all)
+    {
+        for (var seed = 1; seed <= 4; seed++)
+        {
+            var dice = new Random(seed);
+            var from = all.Where(t => Runnable(t) && Undoable(t) && t.Evaluate(Pc(build: 26100)).Fit != Fit.Unavailable).ToArray();
+            dice.Shuffle(from);
+            // the power plan first, as in the app: the power settings then go into it
+            from = from.OrderBy(t => t.Id == "gaming.ultimate-power" ? 0 : 1).ToArray();
+            var set = new List<Tweak>(); var wants = new Dictionary<string, string>(); var groups = new HashSet<string>();
+            foreach (var t in from)
+            {
+                if (set.Count == 100) break;
+                var writes = t.Actions.Select(a => a switch { RegistryAction r => (r.ValueKey, r.TargetText), RegistryDeleteAction d => (d.ValueKey, "<removed>"), _ => ("", "") }).Where(w => w.Item1 != "").ToList();
+                if (t.ChoiceGroup is { } g && !groups.Add(g) || writes.Any(w => wants.TryGetValue(w.Item1, out var v) && v != w.Item2)) continue;
+                foreach (var w in writes) wants[w.Item1] = w.Item2;
+                set.Add(t);
+            }
+            var s = seed;
+            Safely($"search {seed}", () => HuntChecks.Real(Check, set, l =>
+            {
+                Sandbox.Prepare(Copy(l[0], l.Skip(1).SelectMany(t => t.Actions).ToArray()), s % 2 == 0);
+                // these two look at values every PC has
+                Sandbox.Set(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows NT\CurrentVersion\SystemRestore", "RPSessionInterval", 1);
+                Sandbox.Set(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\Power", "HibernateEnabled", 1);
+            }, s));
+        }
+    }
+
     static void AnyOrder(List<Tweak> all)
     {
         var keep = Environment.GetEnvironmentVariable("TS_OLD") == null;
@@ -945,6 +982,19 @@ static class Program
     static void Hardware(List<Tweak> all)
     {
         Check(Pc("AMD Ryzen 9 9950X3D").HasDualCcdX3D && Pc("AMD Ryzen 9 7945HX3D").HasDualCcdX3D && !Pc().HasDualCcdX3D && Pc().HasX3D, "X3D processors aren't recognised correctly");
+        foreach (var one in new[] { "7 5700X3D", "7 5800X3D", "5 7600X3D", "7 7800X3D", "7 9800X3D" })
+            Check(Pc("AMD Ryzen " + one).HasOneCcdX3D && !Pc("AMD Ryzen " + one).X3DPicksCores, $"{one} is taken for a chip that picks cores");
+        foreach (var two in new[] { "9 7900X3D", "9 7950X3D", "9 9900X3D", "9 9950X3D", "9 9950X3D2", "9 7945HX3D", "9 9955HX3D", "7 1080X3D" })
+            Check(Pc("AMD Ryzen " + two).X3DPicksCores, $"{two} isn't kept on Balanced");
+        Check(!Pc("AMD Ryzen 7 7700X").X3DPicksCores && !Pc("AMD Ryzen 7 7700X").HasOneCcdX3D, "an ordinary Ryzen follows the X3D rules");
+        // one kind of cores: no warning, and still no button switches these on. Two kinds: a warning
+        foreach (var t in all.Where(t => t.Id == "gaming.ultimate-power" || t.Id.StartsWith("opt.power.cpu-") && t.Id != "opt.power.cpu-cores-awake"))
+        {
+            Check(Recommended.Judge(t, Pc()).Fit == Fit.Optional, $"{t.Id} is {Recommended.Judge(t, Pc()).Fit} on a 9800X3D");
+            var two = Recommended.Judge(t, Pc("AMD Ryzen 9 9950X3D"));
+            Check(two.Fit == Fit.Caution && CautionWord.For(two.Note) == "Not for X3D" && CautionWord.AboutThisPc(two.Note), $"{t.Id} doesn't warn on a 9950X3D");
+        }
+        Check(!CautionWord.AboutThisPc("Turns a security feature off.") && !CautionWord.AboutThisPc(null), "a trade-off anyone may choose counts as not for this PC");
         Check(!Pc("AMD Ryzen 7 7700X").HasX3D && !Pc("AMD Ryzen 9 9950X").HasDualCcdX3D, "an ordinary Ryzen is taken for an X3D");
         var throttling = all.First(t => t.Id == "perf.no-intel-power-throttling");
         Fit Throttling(SystemInfo pc) => Recommended.Judge(throttling, pc).Fit;

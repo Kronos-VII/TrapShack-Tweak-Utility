@@ -22,13 +22,24 @@ public interface IPageHost
     /// <summary>Asks, then puts these settings back as they were. Only those still on that TrapShack can undo.</summary>
     Task UndoAsync(IReadOnlyCollection<string> ids);
     bool CanUndo(TweakVM setting);
+    /// <summary>How many settings TrapShack changed that it can put back.</summary>
+    int UndoCount { get; }
+    /// <summary>Asks, then puts back everything TrapShack changed: the same as Restore on the Dashboard.</summary>
+    Task UndoEverythingAsync();
     /// <summary>You are getting a removed app back: a setting that removed it counts as switched off on purpose from now on.</summary>
     void AppComesBack(IReadOnlyCollection<string> packages);
     /// <summary>A registry backup was put back: reads every switch again, and what went off with it counts as meant.</summary>
     Task PutBackDoneAsync();
     /// <summary>Reads every switch from Windows again.</summary>
     void RecheckNow();
+    /// <summary>What a search for the setting behind a problem would test now, and what is on but can't be tested.</summary>
+    (List<TweakVM> Test, List<TweakVM> Not) HuntSettings { get; }
+    /// <summary>One step of that search. The page shows <see cref="Settings.Hunt"/> afterwards.</summary>
+    Task HuntAsync(HuntDo what);
 }
+
+/// <summary>What can be done in the search for the setting behind a problem.</summary>
+public enum HuntDo { Start, Gone, Still, Back, Retry, Restarted, Stop }
 
 /// <summary>True becomes Collapsed, false becomes Visible.</summary>
 public sealed class InverseBoolToVisibility : System.Windows.Data.IValueConverter

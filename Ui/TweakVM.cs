@@ -34,7 +34,9 @@ public sealed class TweakVM : INotifyPropertyChanged
     public string RowGlyph => _glyph ??= TweakGlyph.For(T);
     public string Tip { get; }
 
-    public string DetailText => T.Detail ?? T.Summary;
+    /// <summary>What there is to know beyond the line on its row. That line isn't said twice; "" when there is nothing more.</summary>
+    public string DetailText => T.Detail is not { } d || d.Trim() == T.Summary ? "" : T.Summary.EndsWith('.') && d.StartsWith(T.Summary, StringComparison.Ordinal) ? d[T.Summary.Length..].Trim() : d;
+    public bool HasDetail => DetailText.Length > 0;
 
     public List<string> ChangeLines
     {
@@ -47,8 +49,10 @@ public sealed class TweakVM : INotifyPropertyChanged
     }
 
     public string RestoreNote => T.StoreRestore
-        ? "To restore: reinstall the apps from the Microsoft Store."
-        : "To restore: switch it off, or use Restore Windows defaults under Quick actions.";
+        ? "To get them back, reinstall the apps from the Microsoft Store."
+        : "To undo it, switch it off. Quick actions can undo everything here at once.";
+    /// <summary>How to undo it only matters while it is on.</summary>
+    public bool HasRestoreNote => _isOn;
 
     /// <summary>Set once by the main window: does TrapShack hold the original value of this setting?</summary>
     public static Func<Tweak, bool> HasBackup { get; set; } = _ => false;
@@ -84,6 +88,7 @@ public sealed class TweakVM : INotifyPropertyChanged
 
     public string? Note => _isOn && V.Fit == Fit.Unavailable ? null : V.Note;
     public bool HasNote => !string.IsNullOrEmpty(Note);
+    public bool NoteWarns => CautionWord.IsDownside(V.Fit, Note);
 
     /// <summary>Locked only when the tweak can't apply to this PC and isn't already on (so it can always be undone).</summary>
     public bool CanToggle => !_busy && (V.Fit != Fit.Unavailable || _isOn);
@@ -131,7 +136,7 @@ public sealed class TweakVM : INotifyPropertyChanged
     public string LabelKind => RowTag.Kind;
     public string LabelGlyph => LabelKind switch
     {
-        "rec" => "\uE73E",
+        "rec" => "pick",
         "warn" => "\uE7BA",
         "info" when Label is "Needs a restart" or "Sign out required" => "again",
         _ => "\uE946"
@@ -141,7 +146,7 @@ public sealed class TweakVM : INotifyPropertyChanged
     {
         _isOn = on;
         // Always raise, even if the value is unchanged, so a ToggleButton the user clicked snaps back to the real state.
-        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(AlsoRestart), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
+        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(NoteWarns), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(AlsoRestart), nameof(StatusNote), nameof(HasRestoreNote), nameof(StateLine), nameof(StateTip) })
             Raise(name);
     }
 

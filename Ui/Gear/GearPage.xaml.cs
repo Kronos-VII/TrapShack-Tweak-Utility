@@ -28,6 +28,8 @@ public partial class GearPage : UserControl
     IPageHost? _host;
     string _key = "mouse";
     bool _building, _open;
+    /// <summary>The mouse and keyboard tests are waiting for exactly the buttons and keys that go back a page elsewhere.</summary>
+    internal bool TestsButtons => IsVisible && _key is "mouse" or "keys";
     readonly DispatcherTimer _timer = new(DispatcherPriority.Render);
 
     public GearPage()

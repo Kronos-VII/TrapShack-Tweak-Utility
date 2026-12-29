@@ -10,7 +10,7 @@ public static partial class Catalog
     {
         yield return Once(Mk("extra.restore-point", Category.Debloat, "Tweaks",
             "Create a restore point",
-            "Saves a Windows restore point you can roll back to. TrapShack makes one itself the first time you apply recommended settings.",
+            "Saves a Windows restore point. TrapShack makes one the first time you apply recommended settings.",
             Sometimes,
             L(new CustomAction(
                 "Create a Windows restore point named TrapShack - manual",
@@ -27,7 +27,7 @@ public static partial class Catalog
             "Turns the new Start menu layout off again. Only works on Windows 11 builds that still ship the old layout.",
             s => W11(s, s.Build < 26200 ? Verdict.Rec() : Verdict.Opt("On this Windows version the setting is ignored.")),
             L(new RegistryAction(RegistryHive.LocalMachine, @"SYSTEM\CurrentControlSet\Control\FeatureManagement\Overrides\8\3036241548", "EnabledState", 1, RegistryValueKind.DWord, null)),
-            detail: "Adds one Feature Management override value. On Windows 11 25H2 and newer this has no effect. Restore removes the value.",
+            detail: "Start looks the way it did before the redesign, after a restart. On Windows 11 25H2 and newer this has no effect. Restore brings the new layout back.",
             restart: true);
     }
 }

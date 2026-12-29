@@ -52,27 +52,51 @@ public sealed class LeftoverVM : Notify
     public bool Picked { get => _picked; set { if (Set(ref _picked, value)) Changed?.Invoke(); } }
 }
 
-/// <summary>The "Uninstall" list on the Install apps page: every program on this PC, removed by its own uninstaller, and what it leaves behind.</summary>
+/// <summary>The line over the programs: their order, and what there is to say about them.</summary>
+public sealed class ProgramTools : Notify
+{
+    public const string Usual = "Runs each program's own uninstaller. Tick several to remove them in one go.";
+    int _sort;
+    /// <summary>0 biggest, 1 newest, 2 A to Z.</summary>
+    public int Sort { get => _sort; set { if (Set(ref _sort, value)) { Raise(nameof(Biggest)); Raise(nameof(Newest)); Raise(nameof(ByName)); } } }
+    public bool Biggest => _sort == 0;
+    public bool Newest => _sort == 1;
+    public bool ByName => _sort == 2;
+    string _news = Usual;
+    public string News { get => _news; set => Set(ref _news, value); }
+}
+
+/// <summary>Under the folders a program left behind: keep them, or move the ticked ones to the Recycle Bin.</summary>
+public sealed class LeftoverTools : Notify
+{
+    int _picked; bool _ready = true;
+    public int Picked { get => _picked; set { if (Set(ref _picked, value)) { Raise(nameof(MoveText)); Raise(nameof(CanMove)); } } }
+    public bool Ready { get => _ready; set { if (Set(ref _ready, value)) Raise(nameof(CanMove)); } }
+    public bool CanMove => _ready && _picked > 0;
+    public string MoveText => _picked == 0 ? "Move to Recycle Bin" : $"Move {Words.Count(_picked, "folder")} to Recycle Bin";
+}
+
+/// <summary>The "Uninstall programs" section of the Install apps page: every program on this PC, removed by its own uninstaller, and what it leaves behind.</summary>
 public partial class AppsPage
 {
-    const string UninstallKey = "uninstall";
+    const string UninstallKey = "Uninstall programs";
     List<ProgramVM>? _programs;
     List<LeftoverVM> _left = new();
     /// <summary>Uninstalled, but only finished after a restart: their folders are left alone until then.</summary>
     readonly List<Core.Program> _unfinished = new();
-    int _sort;   // 0 biggest, 1 newest, 2 A to Z
+    readonly ProgramTools _programTools = new();
+    readonly LeftoverTools _leftTools = new();
+    int _sort => _programTools.Sort;
     bool _reading, _filling, _removing;
-    string? _uninstallNews;
+    string? _uninstallNews { get => _programTools.News; set => _programTools.News = value ?? ProgramTools.Usual; }
 
     public void ShowUninstall()
     {
-        _group = UninstallKey;
         if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
-        Scroller.ScrollToTop();
-        _ = LoadProgramsAsync();
+        Deck.GoTo(UninstallKey);
     }
 
-    void OnBackInFront(object? sender, EventArgs e) { if (IsVisible && _group == UninstallKey && !_working) _ = LoadProgramsAsync(); }
+    void OnBackInFront(object? sender, EventArgs e) { if (IsVisible && _gone.Open && !_working) _ = LoadProgramsAsync(); }
 
     /// <summary>Reads Windows' list again; quick, so it is always up to date.</summary>
     async Task LoadProgramsAsync()
@@ -88,12 +112,12 @@ public partial class AppsPage
             if (!same)
             {
                 _programs = list.Select(p => had.GetValueOrDefault(p) ?? new ProgramVM(p) { Changed = UpdateStats }).ToList();
-                if (_group == UninstallKey) Rebuild(); else UpdateRailCounts();
+                Rebuild();
             }
         }
-        catch (Exception ex) { Log.Error("Programs: " + ex); _programs ??= new(); if (_group == UninstallKey) Rebuild(); }
+        catch (Exception ex) { Log.Error("Programs: " + ex); _programs ??= new(); Rebuild(); }
         finally { _reading = false; }
-        if (_filling) return;
+        if (_filling || !_gone.Open) return;   // icons and sizes can wait until someone looks
         _filling = true;
         try { await FillInAsync(_programs!.ToList()); } finally { _filling = false; }
     }
@@ -110,48 +134,39 @@ public partial class AppsPage
             var bytes = await Task.Run(() => Leftovers.Measure(v.Program.Folder!, CancellationToken.None).Bytes);
             if (bytes > 0) { v.Bytes = bytes; changed = true; }
         }
-        if (changed && _group == UninstallKey && !_working && _sort == 0) ShowProgramRows();
+        if (changed && !_working && _sort == 0) Rebuild();
     }
 
-    void ShowProgramRows()
+    readonly Dictionary<string, RowHead> _leftHeads = new();
+    readonly RowHead _programHead = new("Programs");
+    readonly RowNote _reads = new("\uE74D", "Reading the list of programs", "Windows keeps it, so this only takes a moment."), _none = new("\uE74D", "No programs were found", "");
+
+    /// <summary>What an uninstalled program left behind, then every program.</summary>
+    List<object> ProgramRows(string q)
     {
-        var q = Search.Text.Trim();
         var all = _programs ?? new();
         var rows = all.Where(v => v.Matches(q));
         rows = _sort switch { 0 => rows.OrderByDescending(v => v.Bytes).ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase), 1 => rows.OrderByDescending(v => v.Program.Installed ?? DateTime.MinValue).ThenBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase), _ => rows.OrderBy(v => v.Name, StringComparer.CurrentCultureIgnoreCase) };
         var list = rows.ToList();
         var most = list.Count > 0 ? list.Max(v => v.Bytes) : 0;
         foreach (var v in list) v.Share = most > 0 && v.Bytes > 0 ? Math.Max(0.02, (double)v.Bytes / most) : 0;
-        var sections = new List<AppSectionVM>();
-        foreach (var g in _left.GroupBy(l => l.Of)) sections.Add(new() { Title = "Left behind by " + g.Key, Items = g.Cast<object>().ToList(), Total = g.Count(), ShowTitle = true });
-        if (list.Count > 0) sections.Add(new() { Title = "Programs", Items = list.Cast<object>().ToList(), Total = list.Count, ShowTitle = _left.Count > 0 });
-        Pane.SetJoined(ListPart, sections.All(s => !s.ShowTitle));   // one list alone is a single panel with its strip
-        Sections.ItemsSource = sections;
-        UpdatesLoading.Visibility = _programs == null ? Visibility.Visible : Visibility.Collapsed;
-        NoMatch.Visibility = sections.Count == 0 && _programs != null ? Visibility.Visible : Visibility.Collapsed;
-        NoMatch.Glyph = "\uE721"; NoMatch.Text = q.Length > 0 ? "Nothing matches that." : "No programs were found."; NoMatch.Action = q.Length > 0 ? "Clear search" : "";
-        PaneGlyph.Glyph = "\uE74D";
-        PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : "Uninstall programs";
-        PaneDesc.Text = Words.Line(_programs == null ? "Reading Windows' list" : _uninstallNews ?? "Runs each program's own uninstaller. Tick several to remove them in one go. Windows' own apps are in Debloat apps");
-        SortBtn.Content = _sort switch { 0 => "Biggest first", 1 => "Newest first", _ => "A to Z" };
-        SortBtn.Visibility = _left.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (q.Length > 0) return list.ToList<object>();
+        var shown = new List<object>();
+        foreach (var g in _left.GroupBy(l => l.Of))
+        {
+            if (!_leftHeads.TryGetValue(g.Key, out var head)) _leftHeads[g.Key] = head = new("Left behind by " + g.Key);
+            shown.Add(head); shown.AddRange(g);
+        }
         ShowLeftoverButtons();
-        if (_programs == null) Chapter.Hide(ChapterBig); else Chapter.Total(ChapterBig, list.Count, "program", "programs");
-        UpdateRailCounts();
-        UpdateStats();
+        if (_left.Count > 0) { shown.Add(_leftTools); shown.Add(_programHead); }
+        if (list.Count == 0) shown.Add(_programs == null ? _reads : _none);
+        shown.AddRange(list);
+        return shown;
     }
 
-    void ShowLeftoverButtons()
-    {
-        var on = _group == UninstallKey && _left.Count > 0;
-        KeepBtn.Visibility = RecycleBtn.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        var n = _left.Count(l => l.Picked);
-        RecycleBtn.Content = n == 0 ? "Move to Recycle Bin" : $"Move {Words.Count(n, "folder")} to Recycle Bin";
-        RecycleBtn.IsEnabled = n > 0 && !_working;
-        KeepBtn.IsEnabled = !_working;
-    }
+    void ShowLeftoverButtons() => (_leftTools.Picked, _leftTools.Ready) = (_left.Count(l => l.Picked), !_working);
 
-    void OnSort(object sender, RoutedEventArgs e) { _sort = (_sort + 1) % 3; ShowProgramRows(); Scroller.ScrollToTop(); }
+    void OnSort(object sender, RoutedEventArgs e) { _programTools.Sort = int.Parse((string)((FrameworkElement)sender).Tag); Rebuild(); }
 
     void OnLeftoverClick(object sender, MouseButtonEventArgs e) { if (!_working && ((FrameworkElement)sender).DataContext is LeftoverVM l) { l.Picked = !l.Picked; e.Handled = true; } }
 
@@ -160,7 +175,7 @@ public partial class AppsPage
         if (_working || MainWindow.CheckMode) return;
         _uninstallNews = "The folders stay where they are.";
         _left = new();
-        ShowProgramRows();
+        Rebuild();
     }
 
     List<ProgramVM> Ticked => (_programs ?? new()).Where(v => v.Selected).ToList();
@@ -188,7 +203,16 @@ public partial class AppsPage
                 Dialogs.Info(_host.Win, chosen.Count == 1 ? "It can't remove itself" : "They can't remove themselves", string.Join("\n\n", lost.Take(4).Select(v => ProgramRemoval.Say(ProgramRemoval.End.NoUninstaller, v.Name))));
                 return;
             }
-            if (_host.Busy || !Dialogs.Confirm(_host.Win, able.Count == 1 ? $"Uninstall {able[0].Name}?" : $"Uninstall {able.Count} programs?", Question(able, lost.Select(v => v.Name).ToList()), able.Count == 1 ? "Uninstall" : $"Uninstall {able.Count}", "Cancel")) return;
+            var missing = lost.Select(v => v.Name).ToList();
+            if (_host.Busy) return;
+            if (able.Count == 1) { if (!Dialogs.Confirm(_host.Win, $"Uninstall {able[0].Name}?", Question(able[0], missing), "Uninstall", "Cancel")) return; }
+            else
+            {
+                var ask = ProgramPicks.Window(chosen.Except(lost).ToList(), missing);
+                if (!Dialogs.Choose(_host.Win, ask) || ask.Chosen<ProgramVM>() is not { Count: > 0 } kept) return;
+                foreach (var v in chosen.Except(lost).Except(kept)) v.Selected = false;   // you changed your mind about these
+                able = kept.Select(v => v.Program).ToList();
+            }
             queue = ProgramRemoval.InOrder(able).Select(p => chosen.First(v => v.Program == p)).ToList();
         }
         catch (Exception ex) { Log.Error("Uninstall: " + ex); return; }
@@ -197,7 +221,7 @@ public partial class AppsPage
         _host.Busy = true;
         foreach (var v in queue) v.Busy = true;
         _left = new(); _uninstallNews = null;
-        ShowProgramRows();
+        Rebuild();
         var many = queue.Count > 1;
         var dock = _host.Dock;
         dock.Begin(many ? $"Uninstalling {queue.Count} programs" : $"Uninstalling {queue[0].Name}",
@@ -239,30 +263,23 @@ public partial class AppsPage
         if (found.Count > 0)
         {
             _left = found.Select(f => new LeftoverVM(f.Left, f.Of.Name) { Changed = ShowLeftoverButtons }).ToList();
-            Scroller.ScrollToTop();
         }
         _programs = _programs?.Where(v => !off.Contains(v.Program)).ToList();
-        if (_group == UninstallKey) ShowProgramRows(); else UpdateStats();
+        Rebuild();
+        if (found.Count > 0 && IsVisible) Deck.GoTo(UninstallKey);
         await LoadProgramsAsync();
         if (off.Count > 0) _ = ScanAsync(true);
         var restart = results.Where(r => r.End == ProgramRemoval.End.Restart).Select(r => r.Program.Name).ToList();
         if (restart.Count > 0) _host.SuggestRestart(restart.Count == 1 ? $"{restart[0]} needs a restart to finish." : Words.Names(restart) + " need a restart to finish.");
     }
 
-    /// <summary>The one question before it starts: which ones, what to be careful with, and what will happen.</summary>
-    internal static string Question(IReadOnlyList<Core.Program> able, IReadOnlyList<string> lost)
+    /// <summary>The question for a single program: what to be careful with, and what will happen. Several are listed instead.</summary>
+    internal static string Question(Core.Program one, IReadOnlyList<string> lost) => string.Join("\n\n", new[]
     {
-        static string Names(IEnumerable<string> all, int most) { var l = all.ToList(); return string.Join(", ", l.Take(most)) + (l.Count > most ? $" and {l.Count - most} more" : ""); }
-        var parts = new List<string>();
-        var many = able.Count > 1;
-        if (many) parts.Add(Names(able.Select(p => p.Name), 12) + ".");
-        foreach (var g in able.Where(p => Programs.Caution(p.Kind).Length > 0).GroupBy(p => p.Kind)) parts.Add((many ? Names(g.Select(p => p.Name), 5) + ": " : "") + Programs.Caution(g.Key));
-        if (lost.Count > 0) parts.Add($"Skipped, because {(lost.Count == 1 ? "its own uninstaller is" : "their own uninstallers are")} missing: {Names(lost, 5)}.");
-        parts.Add((many ? "They go one after another. Follow the steps in each one's own window, and if one offers to restart the PC, choose later."
-            : able[0].Msi ? "Windows removes it, and may ask you to confirm." : "Its own uninstaller opens. Follow its steps.")
-            + $" After that, TrapShack looks for folders {(many ? "they" : "it")} left behind and lets you choose what happens to them.");
-        return string.Join("\n\n", parts);
-    }
+        Programs.Caution(one.Kind),
+        lost.Count > 0 ? $"Skipped, because {(lost.Count == 1 ? "its own uninstaller is" : "their own uninstallers are")} missing: {Words.Names(lost, 5)}." : "",
+        (one.Msi ? "Windows removes it, and may ask you to confirm." : "Its own uninstaller opens. Follow its steps.") + " After that, TrapShack looks for folders it left behind and lets you choose what happens to them.",
+    }.Where(s => s.Length > 0));
 
     async void OnRecycleLeftovers(object sender, RoutedEventArgs e)
     {
@@ -270,8 +287,8 @@ public partial class AppsPage
         var todo = _left.Where(l => l.Picked).ToList();
         if (todo.Count == 0) return;
         _working = true; _host.Busy = true;
-        RecycleBtn.IsEnabled = KeepBtn.IsEnabled = false;
-        PaneDesc.Text = Words.Line("Moving to the Recycle Bin");
+        ShowLeftoverButtons();
+        _uninstallNews = "Moving to the Recycle Bin";
         var window = new WindowInteropHelper(_host.Win).Handle;
         var moved = new List<LeftoverVM>();
         try
@@ -286,7 +303,7 @@ public partial class AppsPage
             : $"{moved.Count} of {Words.Count(todo.Count, "folder")} moved. The rest is in use, or you chose to keep it.";
         _left = _left.Except(moved).ToList();
         if (_left.Count == 0 || moved.Count == todo.Count) _left = new();
-        if (_group == UninstallKey) ShowProgramRows();
+        Rebuild();
     }
 
     /// <summary>Windows' file functions want a thread of their own kind, and may show a question while they work.</summary>
@@ -311,6 +328,6 @@ public partial class AppsPage
         foreach (var v in _programs) { v.Changed = UpdateStats; v.Selected = picked && v.Name is ("Discord" or "Old Toolbar" or "Photo Editor 2024"); }
         _left = leftovers ? new() { new(new(@"C:\Program Files\Old Video Tool", true, 214L << 20, 1204), "Old Video Tool") { Changed = ShowLeftoverButtons }, new(new(@"C:\Users\You\AppData\Roaming\Old Video Tool", false, 3L << 20, 48), "Old Video Tool") { Changed = ShowLeftoverButtons } } : new();
         _uninstallNews = leftovers ? "Old Video Tool is uninstalled. It left 2 folders behind." : null;
-        if (_group == UninstallKey) Rebuild(); else UpdateRailCounts();
+        Rebuild();
     }
 }

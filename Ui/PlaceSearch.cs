@@ -37,7 +37,8 @@ public static class PlaceSearch
         P("App updates", "Newer versions of the programs you have", "\uE895", "apps:updates", "update programs upgrade"),
         P("Uninstall programs", "Remove a program and what it leaves behind", "\uE74D", "apps:uninstall", "uninstall delete remove programs leftovers folders installed list size"),
         P("Save my list of apps", "Install the same apps on another PC", "\uE8F1", "apps:list", "export import new pc apps list move transfer"),
-        P("Repair tools", "Fix Windows, the network, sound and more", "\uE90F", "utilities", "utilities repair fix broken"),
+        P("Repair tools", "Fix Windows, the network, sound and more", "wrench", "utilities", "utilities repair fix broken"),
+        P("Find the setting that causes a problem", "Switches settings off and on until one is left", "\uE721", "hunt", "bisect culprit which tweak broke broken problem cause narrow down half troubleshoot"),
         P("Restore points", "Go back to how Windows was before", "\uE81C", "restore", "undo backup system restore registry rollback"),
         P("Registry backups", "Pick one by date and put it back", "\uE8B7", "restore:backups", "undo reg restore"),
         P("PC Health", "What is wrong with this PC, and a fix for each problem", "\uEA18", "health", "crash blue screen problem error diagnose check"),
@@ -95,7 +96,6 @@ public sealed class ResultGroups : GroupDescription
     {
         Place p => p.Kind,
         TweakVM v => v.PageTitle + " settings",
-        ProfileRow r => r.Heading,
         _ => "",
     };
 }

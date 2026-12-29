@@ -27,18 +27,24 @@ public sealed class CauseVM : Notify
         : NeedsRestart ? "Undone. Restart the PC, then try again. If it didn't help, put it back." : "Undone. Try again now. If it didn't help, put it back.";
     /// <summary>Removed Windows apps only come back from the Store.</summary>
     public string Button => Undone ? "Put it back" : Setting.T.StoreRestore ? "Open Store" : "Undo";
-    bool NeedsRestart => Setting.T.RestartRequired || Setting.T.SignOutRequired || Setting.T.Actions.OfType<ServiceAction>().Any();
+    bool NeedsRestart => CauseHunt.AsksRestart(Setting.T);
     public void Refresh() { Undone = !Setting.IsOn; Raise(nameof(Undone)); Raise(nameof(Sub)); Raise(nameof(Button)); }
 }
 
 /// <summary>A step that isn't a setting: Windows' own page for the thing.</summary>
 public sealed record StepVM(string Title, string Sub, string Glyph, string Target);
 
-/// <summary>A small title between rows.</summary>
-public sealed record RowHead(string Text, string? Count = null);
+/// <summary>The way to the search through all settings, for when none of the rows above was it.</summary>
+public sealed record HuntLinkVM(string Title, string Sub, string Glyph);
 
-/// <summary>The same with a few words on the right that say what the rows under it have in common.</summary>
-public sealed record GroupHead(string Text, string Count, string About);
+/// <summary>The problem that was picked: its name, and what to do with the rows under it.</summary>
+public sealed record PickedVM(string Title, string Sub, string Glyph);
+
+/// <summary>A small title between rows. <paramref name="Lines"/>: the rows under it, so a search that leaves one of them leaves the title too.</summary>
+public sealed record RowHead(string Text, string? Count = null, List<object>? Lines = null) : IFindable
+{
+    string IFindable.Words => Text + "\n" + string.Join("\n", (Lines ?? new()).OfType<IFindable>().Select(l => l.Words));
+}
 
 /// <summary>
 /// "Something stopped working?" on the Repair tools page: pick what is wrong, see which of the settings you have on can
@@ -64,37 +70,34 @@ public partial class UtilitiesPage
     static bool Matches(Trouble t, string q) => t.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || q.Length > 2 && t.Words.Contains(q, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>The list of problems, or the one that was picked.</summary>
-    void FillTroubles(List<object> rows)
+    List<object> TroubleRows()
     {
-        PaneGlyph.Glyph = "\uE897";
+        var rows = new List<object>();
         if (_trouble is not { } t)
         {
-            PaneTitle.Text = TroubleKey;
-            PaneDesc.Text = Words.Line("Pick what is wrong, to see whether one of your settings can cause it");
             foreach (var (title, keys) in Troubles.Parts)
             {
                 rows.Add(new RowHead(title));
                 rows.AddRange(keys.Select(k => Row(Troubles.All.First(p => p.Key == k))));
             }
-            Chapter.Total(ChapterBig, Troubles.All.Length, "problem", "problems");
-            return;
+            return rows;
         }
+        return Picked(t, CausesOf(t).Select(c => new CauseVM(c.Setting, c.Cause.Why, !c.Setting.IsOn)).ToList());
+    }
 
-        PaneGlyph.Glyph = t.Glyph;
-        PaneTitle.Text = t.Title;
-        var causes = CausesOf(t).ToList();
-        var on = causes.Count(c => c.Setting.IsOn);
-        PaneDesc.Text = Words.Line(causes.Count == 0 ? "None of the settings you have on can cause this. Try the steps below."
-            : "Likeliest first. Undo one, try again, and put it back if it didn't help.");
+    List<object> Picked(Trouble t, List<CauseVM> causes)
+    {
+        var rows = new List<object> { new PickedVM(t.Title, causes.Count == 0 ? "None of the settings you have on can cause this. Try the steps below." : "Likeliest first. Undo one, try again, and put it back if it didn't help.", t.Glyph) };
         if (causes.Count > 0)
         {
             rows.Add(new RowHead("Settings that can play a part"));
-            rows.AddRange(causes.Select(c => new CauseVM(c.Setting, c.Cause.Why, !c.Setting.IsOn)));
+            rows.AddRange(causes);
         }
         rows.Add(new RowHead(causes.Count > 0 ? "If that didn't help" : "What to try"));
         rows.AddRange(t.Tools.Select(id => _all.FirstOrDefault(v => v.Tool.Id == id)).Where(v => v != null)!);
         if (t.Open != null) rows.Add(new StepVM(t.OpenLabel, "Check that it is turned on and set up there.", "\uE713", t.Open));
-        Chapter.Total(ChapterBig, on, "setting", "settings");
+        rows.Add(new HuntLinkVM("Still not found?", "Test all of your settings and narrow it down to the one that causes it.", "\uE721"));
+        return rows;
     }
 
     void OnPickTrouble(object sender, RoutedEventArgs e)
@@ -105,18 +108,17 @@ public partial class UtilitiesPage
     public void OpenTrouble(string key)
     {
         _trouble = Troubles.All.First(t => t.Key == key);
-        _key = TroubleKey;
-        if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
-        Scroller.ScrollToTop();
-        Fx.Appear(Scroller);
+        ShowPicked();
     }
 
-    void OnTroubleBack(object sender, RoutedEventArgs e)
+    void OnHuntLink(object sender, RoutedEventArgs e) => OpenHunt();
+
+    void OnTroubleBack(object sender, RoutedEventArgs e) { _trouble = null; ShowPicked(); }
+
+    void ShowPicked()
     {
-        _trouble = null;
-        Rebuild();
-        Scroller.ScrollToTop();
-        Fx.Appear(Scroller);
+        if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
+        if (Deck.GoTo(TroubleKey) is { } shown) Fx.Appear(shown);
     }
 
     async void OnCause(object sender, RoutedEventArgs e)
@@ -130,7 +132,6 @@ public partial class UtilitiesPage
         if (wasOn) undone[vm.Setting.T.Id] = DateTime.Now; else undone.Remove(vm.Setting.T.Id);
         _host.Cfg.Save();
         vm.Refresh();
-        if (_trouble != null) Chapter.Total(ChapterBig, CausesOf(_trouble).Count(c => c.Setting.IsOn), "setting", "settings");
     }
 
     void OnStep(object sender, RoutedEventArgs e)
@@ -140,22 +141,13 @@ public partial class UtilitiesPage
     }
 
     /// <summary>The page is opened again: settings may have been switched elsewhere meanwhile.</summary>
-    public void Reopened() { if (_key == TroubleKey && _host != null) Rebuild(); }
+    public void Reopened() { if (_host != null) Rebuild(); }
 
     /// <summary>For the pictures: the list, or one problem with the settings that can cause it, whatever this PC has on.</summary>
     internal void ShowTroubleExample(string? key)
     {
-        _key = TroubleKey;
         _trouble = key == null ? null : Troubles.All.First(t => t.Key == key);
-        Rebuild();
-        if (_trouble is not { } t) return;
-        var rows = new List<object> { new RowHead("Settings that can play a part") };
-        rows.AddRange(t.Causes.Take(4).Select((c, i) => new CauseVM(_host!.AllSettings.First(v => v.T.Id == c.Id), c.Why, i == 1)));
-        rows.Add(new RowHead("If that didn't help"));
-        rows.AddRange(t.Tools.Select(id => _all.First(v => v.Tool.Id == id)));
-        if (t.Open != null) rows.Add(new StepVM(t.OpenLabel, "Check that it is turned on and set up there.", "\uE713", t.Open));
-        PaneDesc.Text = Words.Line("Likeliest first. Undo one, try again, and put it back if it didn't help.");
-        Pane.Show(Rows, ListPart, PanelGroup.Of(rows));
-        Chapter.Total(ChapterBig, 3, "setting", "settings");
+        ShowPicked();
+        if (_trouble is { } t) SectionOf(TroubleKey)!.Items = Picked(t, t.Causes.Take(4).Select((c, i) => new CauseVM(_host!.AllSettings.First(v => v.T.Id == c.Id), c.Why, i == 1)).ToList());
     }
 }

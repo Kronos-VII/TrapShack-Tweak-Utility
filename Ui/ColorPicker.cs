@@ -21,12 +21,11 @@ public sealed class HsvState
 public enum ColorPart { Hue, Richness, Brightness }
 
 /// <summary>
-/// One bar of the colour picker: a row of slanted pieces, cut like the letters of the logo, each in the colour you would
-/// get there. Click, drag, or use the arrow keys.
+/// One slider of the colour picker: a thin line in the colours you would get along it, with a round knob on the one that is set.
+/// Click, drag, or use the arrow keys.
 /// </summary>
 public sealed class ColorBar : FrameworkElement
 {
-    const double Pitch = 15, Space = 3, Lean = 0.31;   // the logo's letters lean 31 to the side for every 100 down
     const double Darkest = 0.05;                       // never fully black: the app would vanish
 
     public ColorPart Part { get; set; }
@@ -68,44 +67,29 @@ public sealed class ColorBar : FrameworkElement
         _ => AccentTheme.FromHsv(State.H, State.S, Math.Max(Darkest, v)),
     };
 
-    static Geometry Slanted(double x, double top, double width, double height)
-    {
-        var lean = height * Lean;
-        var g = new StreamGeometry();
-        using (var c = g.Open())
-        {
-            c.BeginFigure(new Point(x + lean, top), true, true);
-            c.PolyLineTo(new[] { new Point(x + lean + width, top), new Point(x + width, top + height), new Point(x, top + height) }, true, true);
-        }
-        g.Freeze();
-        return g;
-    }
-
-    const double TrackHeight = 24, HandleWidth = 14;
-    double Room => Math.Max(1, ActualWidth - TrackHeight * Lean - HandleWidth);
+    const double TrackHeight = 5.6, Knob = 18.8;
+    double Room => Math.Max(1, ActualWidth - Knob);
 
     protected override void OnRender(DrawingContext dc)
     {
         double w = ActualWidth, h = ActualHeight;
-        if (w < 60) return;
-        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));   // the gaps answer the mouse too
-        var count = Math.Max(8, (int)((w - TrackHeight * Lean + Space) / Pitch));
-        var piece = (w - TrackHeight * Lean + Space) / count;
-        var top = (h - TrackHeight) / 2;
-        for (var i = 0; i < count; i++)
-        {
-            var fill = new SolidColorBrush(At((double)i / (count - 1)));
-            fill.Freeze();
-            dc.DrawGeometry(fill, null, Slanted(i * piece, top, piece - Space, TrackHeight));
-        }
+        if (w < 40) return;
+        dc.DrawRectangle(Brushes.Transparent, null, new Rect(0, 0, w, h));   // all of it answers the mouse, not only the thin line
+        var colours = new GradientStopCollection();
+        for (var i = 0; i <= 12; i++) colours.Add(new GradientStop(At(i / 12.0), i / 12.0));
+        var fill = new LinearGradientBrush(colours, 0);
+        fill.Freeze();
+        dc.DrawRoundedRectangle(fill, null, new Rect(0, (h - TrackHeight) / 2, w, TrackHeight), TrackHeight / 2, TrackHeight / 2);
 
-        // the handle: a taller piece in the colour that is set now, with a dark gap and a light edge, so it stands out on any colour
-        const double tall = 34;
-        var x = Value * Room + TrackHeight * Lean / 2 - tall * Lean / 2;
-        var shape = Slanted(x, (h - tall) / 2, HandleWidth, tall);
-        dc.DrawGeometry(null, new Pen(new SolidColorBrush(Color.FromArgb(0xD0, 0, 0, 0)), 7) { LineJoin = PenLineJoin.Round }, shape);
-        dc.DrawGeometry(new SolidColorBrush(Part == ColorPart.Hue ? At(Value) : State.Color), new Pen(Brushes.White, 2.5) { LineJoin = PenLineJoin.Round }, shape);
+        // the knob: white, with a fine dark edge so it stands out on the light theme and on pale colours
+        var at = new Point(Knob / 2 + Value * Room, h / 2);
+        dc.DrawEllipse(new SolidColorBrush(Color.FromArgb(0x50, 0, 0, 0)), null, new Point(at.X, at.Y + 0.8), Knob / 2 + 0.9, Knob / 2 + 0.9);
+        dc.DrawEllipse(Brushes.White, null, at, Knob / 2, Knob / 2);
+        if (_drag || IsMouseOver) dc.DrawEllipse(new SolidColorBrush(Part == ColorPart.Hue ? At(Value) : State.Color), null, at, 4.7, 4.7);
     }
+
+    protected override void OnMouseEnter(MouseEventArgs e) => InvalidateVisual();
+    protected override void OnMouseLeave(MouseEventArgs e) => InvalidateVisual();
 
     // ---------------------------------------------------------------------------------- mouse and keyboard
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
@@ -124,7 +108,7 @@ public sealed class ColorBar : FrameworkElement
         Choose();
     }
 
-    void Pick(MouseEventArgs e) => Value = (e.GetPosition(this).X - (TrackHeight * Lean + HandleWidth) / 2) / Room;
+    void Pick(MouseEventArgs e) => Value = (e.GetPosition(this).X - Knob / 2) / Room;
 
     protected override void OnKeyDown(KeyEventArgs e)
     {

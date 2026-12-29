@@ -80,6 +80,6 @@ public static partial class Catalog
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "ExcludeWUDriversInQualityUpdate", 1, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate", "ExcludeWUDriversInQualityUpdate", 1, RegistryValueKind.DWord, null)),
-            detail: "Applies the \"Do not include drivers with Windows Updates\" policy. Install graphics and other drivers from the maker's own site or with the Drivers page instead. Restore removes the policy.");
+            detail: "A driver you installed yourself is no longer replaced by an older one from Windows Update. Install graphics and other drivers from the maker's own site or with the Drivers page instead. Restore removes the policy.");
     }
 }

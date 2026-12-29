@@ -120,6 +120,7 @@ public static class Recommended
         if (v.Fit is Fit.Unavailable or Fit.Caution) return v;
         // the hardware rules: these stay in the app, but no button applies them on this PC
         if (HardwareRules.HardwareReason(t, pc) is { } hardware) return Verdict.Warn(hardware);
+        if (v.Fit == Fit.Recommended && HardwareRules.OptionalReason(t, pc) is { } optional) return Verdict.Opt(optional);
         return v;
     }
 

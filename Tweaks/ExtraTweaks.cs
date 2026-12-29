@@ -60,7 +60,7 @@ public static partial class Catalog
                : s.IsIntelCpu ? Verdict.Rec("Background tools such as game launchers and capture software keep full speed.")
                : Verdict.Opt("On a desktop this only matters for programs in efficiency mode, such as background browser tabs. They keep full speed instead."),
             L(LM(@"SYSTEM\CurrentControlSet\Control\Power\PowerThrottling", "PowerThrottlingOff", 1)),
-            detail: "Uses Microsoft's own switch for this, PowerThrottlingOff. Takes effect after a restart.",
+            detail: "Programs behind the one you use keep running at full speed, which uses more power and adds some heat. It is Microsoft's own switch for this. Takes effect after a restart.",
             restart: true);
     }
 

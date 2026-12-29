@@ -9,38 +9,26 @@
         <DataTemplate DataType="{x:Type ui:CleanRuleVM}">
             <Border x:Name="Row" Style="{StaticResource PanelRow}" Cursor="Hand" MouseLeftButtonUp="OnRuleRowClick">
                 <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="110"/><ColumnDefinition Width="52"/>
-                    </Grid.ColumnDefinitions>
-                    <Border x:Name="Tile" Style="{StaticResource RowIcon}"><ui:SectionIcon x:Name="Ico" Glyph="{Binding Glyph}" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
-                    <ProgressBar Grid.Column="2" Style="{StaticResource ThinBar}" Width="130" Height="5" Value="{Binding Share, Mode=OneWay}" VerticalAlignment="Center" Visibility="{Binding HasFound, Converter={StaticResource B2V}}"/>
-                    <CheckBox Grid.Column="4" AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding Checked, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
-                        <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                        <TextBlock Text="{Binding Sub}" TextWrapping="Wrap" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis"/>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border x:Name="Tile" Style="{StaticResource RowIcon}"><ui:SectionIcon x:Name="Ico" Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
+                        <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}"/>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="3" TextAlignment="Right" Text="{Binding SizeText}" FontSize="15.5" Typography.NumeralAlignment="Tabular" VerticalAlignment="Center">
+                    <TextBlock Grid.Column="2" Text="{Binding SizeText}">
                         <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource RowFigure}">
                                 <Style.Triggers>
-                                    <DataTrigger Binding="{Binding HasFound}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                                        <Setter Property="FontWeight" Value="Bold"/>
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsBusy}" Value="True">
-                                        <Setter Property="Foreground" Value="{DynamicResource AccentHotBrush}"/>
-                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding HasFound}" Value="False"><Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/></DataTrigger>
+                                    <DataTrigger Binding="{Binding IsBusy}" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentHotBrush}"/></DataTrigger>
                                 </Style.Triggers>
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
+                    <CheckBox Grid.Column="3" AutomationProperties.Name="{Binding FullName}" Style="{StaticResource TsCheck}" IsChecked="{Binding Checked, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsBusy}" Value="True">
-                    <Setter TargetName="Row" Property="Background" Value="{DynamicResource AccentPillBrush}"/>
-                </DataTrigger>
                 <DataTrigger Binding="{Binding Checked}" Value="False">
                     <Setter TargetName="Ico" Property="Foreground" Value="{DynamicResource OffIconBrush}"/>
                     <Setter TargetName="Tile" Property="Background" Value="{DynamicResource OffTileBrush}"/>
@@ -48,12 +36,27 @@
             </DataTemplate.Triggers>
         </DataTemplate>
 
+        <!-- on top of a program's rules: all of them at once, and the ones with nothing in them -->
+        <DataTemplate DataType="{x:Type ui:CleanTools}">
+            <Border Style="{StaticResource SectionTools}">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource RowIcon}" Height="1" Background="Transparent"/>
+                    <Button Grid.Column="1" Style="{StaticResource QuietLink}" Content="{Binding Of.HiddenText}" ToolTip="Rules the scan found nothing for" HorizontalAlignment="Left" Click="OnToggleCleanRules"
+                            Visibility="{Binding Of.HasHidden, Converter={StaticResource B2V}}"/>
+                    <TextBlock Grid.Column="2" Style="{StaticResource RowFigure}" Text="Tick all" Cursor="Hand" MouseLeftButtonUp="OnTickAllText"/>
+                    <CheckBox Grid.Column="3" Style="{StaticResource TsCheck}" IsChecked="{Binding Of.AllTicked, Mode=OneWay}" IsEnabled="{Binding Of.CanEdit}" VerticalAlignment="Center" Click="OnTickAll"
+                              AutomationProperties.Name="{Binding Of.Title, StringFormat='Tick everything under {0}'}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
         <!-- one folder or file on the drive -->
         <DataTemplate DataType="{x:Type ui:DriveRowVM}">
             <Border Style="{StaticResource PanelRow}" Cursor="{Binding Hand}" ToolTip="{Binding Tip}" MouseLeftButtonUp="OnDriveRow">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="110"/><ColumnDefinition Width="112"/>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="100"/><ColumnDefinition Width="96"/>
                     </Grid.ColumnDefinitions>
                     <!-- the same click for the keyboard and screen readers; it has no look of its own -->
                     <Button Grid.ColumnSpan="4" Margin="-4,0,8,0" Cursor="Hand" FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"
@@ -61,14 +64,14 @@
                         <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"/></ControlTemplate></Button.Template>
                     </Button>
                     <Border Style="{StaticResource RowIcon}">
-                        <ui:SectionIcon Glyph="{Binding Glyph}" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ui:SectionIcon Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/>
                     </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,18,8">
                         <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
                     <ProgressBar Grid.Column="2" Style="{StaticResource ThinBar}" Width="130" Height="5" Maximum="1" Value="{Binding Share, Mode=OneWay}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="3" Text="{Binding SizeText}" FontSize="15.5" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular" TextAlignment="Right" VerticalAlignment="Center"/>
+                    <TextBlock Grid.Column="3" Text="{Binding SizeText}" Style="{StaticResource RowFigure}" Margin="0"/>
                     <Button Grid.Column="4" Style="{StaticResource RowButton}" Content="Show" ToolTip="Shows it in File Explorer" AutomationProperties.HelpText="{Binding Name}" HorizontalAlignment="Right"
                             Visibility="{Binding CanShow, Converter={StaticResource B2V}}" Click="OnDriveReveal"/>
                 </Grid>
@@ -77,190 +80,81 @@
     </UserControl.Resources>
 
     <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
-
-        <!-- header: title left, search right -->
-        <Grid Grid.Row="0" Margin="31,17,31,12">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <StackPanel Margin="0,0,20,0">
-                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xEA99;" Content="PC Cleaner"
-                                     Tag="Temporary files and caches. Nothing is deleted until you press Clean."/>
-            </StackPanel>
-            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,22,0,0"/>
-            <Grid Grid.Column="1" Width="249" VerticalAlignment="Center">
-                <TextBox AutomationProperties.Name="Search the cleaner" x:Name="Search" ui:SearchField.On="True" TextChanged="OnSearchChanged" Style="{StaticResource HeadSearch}"/>
-                <ui:SectionIcon Glyph="&#xE721;" Width="19" Height="19" Foreground="{DynamicResource IconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
-                <TextBlock x:Name="SearchHint" Text="Search programs" ToolTip="Ctrl+F" Style="{StaticResource HeadSearchHint}"/>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <StackPanel>
+            <Grid Style="{StaticResource PageTop}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xEA99;" Content="PC Cleaner" Tag="Free up space from temporary files and caches."/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16.9,0,0,0">
+                    <ui:SearchSpot>
+                        <TextBox AutomationProperties.Name="Search the cleaner" x:Name="Search" ui:SearchField.On="True" TextChanged="OnSearchChanged" Style="{StaticResource HeadSearch}"/>
+                        <ui:SectionIcon Glyph="&#xE721;" Width="19" Height="19" Foreground="{DynamicResource TabIconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SearchHint" Text="Search programs" ToolTip="Ctrl+F" Style="{StaticResource HeadSearchHint}"/>
+                    </ui:SearchSpot>
+                    <Button x:Name="ScanBtn" Style="{StaticResource PageButton}" MinWidth="113" Content="Scan" Click="OnScanClick"/>
+                    <Button x:Name="CleanBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Clean" IsEnabled="False" Click="OnCleanClick"/>
+                </StackPanel>
             </Grid>
-        </Grid>
-
-        <!-- the result: how much can be freed, what's happening, and the two buttons -->
-        <Border x:Name="CleanBar" Grid.Row="1" Margin="31,0,31,12" Style="{StaticResource PanelCard}" Padding="20,9">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <StackPanel.Style>
-                        <Style TargetType="StackPanel">
-                            <Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=StateSize}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
-                        </Style>
-                    </StackPanel.Style>
-                    <ui:LiveMark x:Name="StateMeter" Kind="bars" Width="44" Height="44" Margin="-6,0,14,0" VerticalAlignment="Center"/>
-                    <TextBlock x:Name="StateSize" Style="{StaticResource BigNumber}" FontSize="40" LineHeight="44"/>
-                    <TextBlock x:Name="StateUnit" Style="{StaticResource NumberUnit}" FontSize="18" VerticalAlignment="Bottom" Margin="6,0,0,5"/>
-                    <Rectangle Style="{StaticResource RuleV}" Margin="22,2,22,2"/>
-                </StackPanel>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
-                    <TextBlock x:Name="StateRest" Text="Ready to scan" Style="{StaticResource PaneTitle}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="StateLine" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"
-                               Text="Press Scan to see how much space can be freed."/>
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <Button x:Name="ResetBtn" Style="{StaticResource GhostButton}" Height="38" Padding="16,0" Margin="0,0,10,0" Content="Tick the safe ones" Click="OnResetTicks"
-                            ToolTip="Ticks every safe rule again, as it was when the page opened"/>                    <Button AutomationProperties.Name="{Binding Text, ElementName=ScanText}" Style="{StaticResource GhostButton}" Height="38" Padding="18,0" MinWidth="112" Click="OnScanClick">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SectionIcon x:Name="ScanIcon" Glyph="&#xE721;" Width="21" Height="21" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="ScanText" Text="Scan"/>
-                        </StackPanel>
-                    </Button>
-                    <Button AutomationProperties.Name="{Binding Text, ElementName=CleanText}" x:Name="CleanBtn" Style="{StaticResource DestructiveButton}" Height="38" Padding="18,0" MinWidth="140" Margin="10,0,0,0" IsEnabled="False" Click="OnCleanClick">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SectionIcon Glyph="&#xEA99;" Width="21" Height="21" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="CleanText" Text="Clean"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-                <ProgressBar x:Name="WorkBar" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource ThinBar}" Height="3" Margin="0,18,0,0" Maximum="1" Visibility="Collapsed"/>
-            </Grid>
-        </Border>
-
-        <!-- the same bar for the drive view: how full the drive is, which drive, and the scan -->
-        <Border x:Name="DriveBar" Grid.Row="1" Margin="31,0,31,12" Style="{StaticResource PanelCard}" Padding="20,9" Visibility="Collapsed">
-            <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-                <ui:LiveMark x:Name="DriveMark" Kind="ring" Glyph="&#xEDA2;" GlyphSize="19" Thickness="3.5" Outline="True" Width="44" Height="44" Margin="0,0,18,0" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,20,0">
-                    <TextBlock x:Name="DriveTitle" Style="{StaticResource PaneTitle}" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="DriveLine" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0" TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                    <StackPanel x:Name="DriveTabs" Orientation="Horizontal" VerticalAlignment="Center"/>
-                    <Button x:Name="DriveScanBtn" AutomationProperties.Name="{Binding Text, ElementName=DriveScanText}" Style="{StaticResource PrimaryButton}" Height="38" Padding="18,0" MinWidth="112" Margin="6,0,0,0" Click="OnDriveScan">
-                        <StackPanel Orientation="Horizontal">
-                            <ui:SectionIcon x:Name="DriveScanIcon" Glyph="&#xE721;" Width="21" Height="21" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock x:Name="DriveScanText" Text="Scan"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-                <ProgressBar x:Name="DriveWork" Grid.Row="1" Grid.ColumnSpan="3" Style="{StaticResource ThinBar}" Height="3" Margin="0,18,0,0" Maximum="1" Visibility="Collapsed"/>
-            </Grid>
-        </Border>
-
-        <Grid Grid.Row="2" Margin="31,0,8,0">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-
-            <!-- where the space is: programs as chips, biggest first; the two small buttons at the right -->
-            <DockPanel Margin="0,0,23,12">
-                <StackPanel>
-                    <ui:Shimmer x:Name="Loading" Rows="1" Columns="6" RowHeight="36" Gap="4" Bare="True" ToolTip="Finding the programs on this PC…"/>
-                    <ItemsControl x:Name="RailList" Style="{StaticResource CategoryRail}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource ListLink}" GroupName="cleanrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailPick"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <ItemsControl x:Name="EmptyList" Style="{StaticResource CategoryRail}" Visibility="Collapsed">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource ListLink}" GroupName="cleanrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailPick"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
+            <ui:TabSlot/>
+            <DockPanel Style="{StaticResource PageBar}">
+                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                <Button x:Name="ResetBtn" Style="{StaticResource OpenAllButton}" Content="Tick the safe ones" Visibility="Collapsed" Click="OnResetTicks" ToolTip="Ticks every safe rule again, as it was when the page opened"/>
+                <Grid>
+                    <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" Text="Finding the programs on this PC…" AutomationProperties.LiveSetting="Polite"/>
+                    <ProgressBar x:Name="WorkBar" Style="{StaticResource ThinBar}" Height="3" Maximum="1" VerticalAlignment="Bottom" Margin="0,0,0,7" Visibility="Collapsed"/>
+                </Grid>
             </DockPanel>
+        </StackPanel>
 
-            <!-- what takes up the drive -->
-            <ScrollViewer x:Name="DriveScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Visibility="Collapsed">
-                <StackPanel Margin="0,0,23,24">
-                    <StackPanel x:Name="DriveCard" ui:Pane.Joined="True">
-                        <ContentControl Style="{StaticResource ListCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource ListCardTile}"><ui:SectionIcon x:Name="DrivePaneGlyph" Style="{StaticResource PanelIcon}"/></Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock x:Name="DrivePaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                                <TextBlock x:Name="DrivePaneSub" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            </StackPanel>
-                            <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                <Button x:Name="DriveUp" Style="{StaticResource MiniButton}" Content="Back" ToolTip="To the folder this one is in" Margin="0,0,10,0" VerticalAlignment="Center" Click="OnDriveUp"/>
-                                <Button x:Name="DriveFilesBtn" Style="{StaticResource MiniButton}" Margin="0,0,18,0" VerticalAlignment="Center" Click="OnDriveFiles"/>
-                            </StackPanel>
-                            <ContentControl Grid.Column="3" Focusable="False" VerticalAlignment="Center"><TextBlock x:Name="DrivePill" FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/></ContentControl>
-                        </Grid>
-                        </ContentControl>
-                        <Border Style="{StaticResource SectionPanel}">
-                            <ItemsControl x:Name="DriveRows">
+        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
+            <StackPanel Margin="0,0,0,26">
+                <ui:Shimmer x:Name="Loading" Rows="6" RowHeight="73.4" Gap="9.4" Closed="True" ToolTip="Finding the programs on this PC…"/>
+                <ui:EmptyNote x:Name="PaneEmpty" Acted="OnEmptyAct" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
+                <ItemsControl x:Name="Programs" Style="{StaticResource SectionList}"/>
+
+                <!-- what takes up a drive: how full it is, then its folders -->
+                <ui:Section x:Name="DriveSpace" Title="Drive space" About="The biggest folders and files on a drive" Glyph="drive">
+                    <StackPanel>
+                        <Border Style="{StaticResource PanelRow}">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="drive" Style="{StaticResource PanelIcon}"/></Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,18,8">
+                                    <TextBlock x:Name="DriveTitle" Style="{StaticResource PanelRowTitle}"/>
+                                    <TextBlock x:Name="DriveLine" Style="{StaticResource PanelRowSub}"/>
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <StackPanel x:Name="DriveTabs" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,11.3,0"/>
+                                    <Button x:Name="DriveScanBtn" Style="{StaticResource RowButton}" MinWidth="104" Content="Scan" Click="OnDriveScan"/>
+                                </StackPanel>
+                                <ProgressBar x:Name="DriveWork" Grid.ColumnSpan="3" Style="{StaticResource ThinBar}" Height="3" VerticalAlignment="Bottom" Maximum="1" Visibility="Collapsed"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel x:Name="DriveCard">
+                            <Border Style="{StaticResource SectionTools}">
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                    <Border Style="{StaticResource RowIcon}" Height="1" Background="Transparent"/>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,6,16,7">
+                                        <TextBlock x:Name="DrivePaneTitle" Style="{StaticResource PanelRowTitle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+                                        <TextBlock x:Name="DrivePaneSub" Style="{StaticResource PanelRowSub}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                                        <Button x:Name="DriveUp" Style="{StaticResource RowButton}" Content="Back" ToolTip="To the folder this one is in" Margin="0,0,11.3,0" Click="OnDriveUp"/>
+                                        <Button x:Name="DriveFilesBtn" Style="{StaticResource RowButton}" Click="OnDriveFiles"/>
+                                    </StackPanel>
+                                </Grid>
+                            </Border>
+                            <ItemsControl x:Name="DriveRows" Focusable="False">
                                 <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                             </ItemsControl>
-                        </Border>
-                        <TextBlock FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,0,0,0" TextWrapping="Wrap"
-                                   Text="This only shows what is there and deletes nothing. Click a folder to look inside. Show opens File Explorer, where you decide."/>
+                        </StackPanel>
                     </StackPanel>
-                    <ui:EmptyNote x:Name="DriveEmpty" Glyph="&#xEDA2;" Text="Press Scan to see the biggest folders and files. It only looks, and takes a minute at most on most drives." Action="Scan" Acted="OnDriveScan" Visibility="Collapsed"/>
-                </StackPanel>
-            </ScrollViewer>
+                </ui:Section>
 
-            <!-- the chosen program -->
-            <ScrollViewer x:Name="PaneScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,23,24" ui:Pane.Joined="True">
-                    <!-- the chosen list, on one line, so more of the list itself fits -->
-                    <ContentControl Style="{StaticResource ListCard}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
-                        </Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource ListCardTile}"><ui:SectionIcon x:Name="PaneGlyph" Style="{StaticResource PanelIcon}"/></Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                            <TextBlock x:Name="PaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="PaneSub" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                        </StackPanel>
-                        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                            <Button x:Name="EmptyToggle" Style="{StaticResource MiniButton}" ToolTip="Programs the scan found nothing to clean in" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="Collapsed" Click="OnToggleEmptyGroups"/>
-                            <Button x:Name="CleanRulesToggle" Style="{StaticResource MiniButton}" Margin="0,0,18,0" VerticalAlignment="Center" Visibility="Collapsed" Click="OnToggleCleanRules"/>
-                            <CheckBox x:Name="TickAll" Style="{StaticResource TsCheck}" Margin="0,0,18,0" VerticalAlignment="Center" Content="Tick all" FontSize="14.5"
-                                      Foreground="{DynamicResource TextBrush}" Click="OnTickAll"/>
-                        </StackPanel>
-                        <ContentControl Grid.Column="3" Focusable="False" VerticalAlignment="Center"><TextBlock x:Name="ChapterBig" FontSize="14" FontWeight="SemiBold" Typography.NumeralAlignment="Tabular"/></ContentControl>
-                    </Grid>
-                    </ContentControl>
-                    <StackPanel>
-                    <ui:EmptyNote x:Name="PaneEmpty" Acted="OnEmptyAct" Glyph="&#xE73E;" Visibility="Collapsed"/>
-                    <Border>
-                        <Border.Style>
-                            <Style TargetType="Border" BasedOn="{StaticResource SectionPanel}">
-                                <Style.Triggers><DataTrigger Binding="{Binding HasItems, ElementName=Rules}" Value="False"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
-                            </Style>
-                        </Border.Style>
-                        <ItemsControl x:Name="Rules">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                        </ItemsControl>
-                    </Border>
-                    <TextBlock FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,0,0,0" TextWrapping="Wrap"
-                               Text="Cleaning rules: winapp2.ini safe set (CC BY-SA 4.0). Caches are rebuilt by Windows and your apps when needed."/>
-                    </StackPanel>
-                </StackPanel>
-            </ScrollViewer>
-        </Grid>
+                <Button x:Name="EmptyToggle" Style="{StaticResource PageButton}" ToolTip="Programs the scan found nothing to clean in" Margin="0,1.9,0,9.4" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnToggleEmptyGroups"/>
+                <TextBlock Style="{StaticResource PageFoot}" Text="Caches are rebuilt by Windows and your apps when needed. Cleaning rules: winapp2.ini safe set (CC BY-SA 4.0)."/>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

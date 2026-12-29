@@ -11,9 +11,9 @@ public static class Grounds
 {
     public const string NearBlack = "", Black = "black", Charcoal = "charcoal", Tint = "tint";
 
-    /// <summary>What is saved, what it is called, and the word for it under the Appearance tab.</summary>
-    public static readonly (string Key, string Name, string Short)[] All =
-        { (NearBlack, "Near black", "Dark"), (Black, "Pure black", "Black"), (Charcoal, "Charcoal", "Charcoal"), (Tint, "Accent tint", "Tinted") };
+    /// <summary>What is saved, and what it is called.</summary>
+    public static readonly (string Key, string Name)[] All =
+        { (NearBlack, "Near black"), (Black, "Pure black"), (Charcoal, "Charcoal"), (Tint, "Accent tint") };
 
     /// <summary>A name from an edited or newer settings file means the normal look.</summary>
     public static string Known(string? key) => All.Any(g => g.Key == key) ? key! : NearBlack;

@@ -36,6 +36,22 @@ public sealed class TweakEngine
     /// <summary>True when TrapShack itself changed this tweak (so there is a backup to restore from).</summary>
     public bool HasBackup(Tweak t) => State.HasPrefix(t.Id + "/");
 
+    /// <summary>True when TrapShack really changed something for it: not only parts that were like that already.</summary>
+    public bool ChangedByUs(Tweak t) => Enumerable.Range(0, t.Actions.Count).Any(i => State.Get(Key(t, i)) is { } saved && saved != AlreadySet);
+
+    /// <summary>The originals saved for a tweak, by its parts.</summary>
+    public List<(string Part, string Original)> Originals(Tweak t) =>
+        Enumerable.Range(0, t.Actions.Count).Select(i => (Key(t, i), State.Get(Key(t, i)))).Where(x => x.Item2 != null).Select(x => (x.Item1, x.Item2!)).ToList();
+
+    /// <summary>
+    /// Gives a tweak that is on again the originals it had before. Undoing forgets them, so one that stayed on all the same
+    /// would otherwise count as "like this before TrapShack".
+    /// </summary>
+    public void KeepOriginals(IEnumerable<(string Part, string Original)> saved)
+    {
+        foreach (var (part, original) in saved) State.SetOriginal(part, original);
+    }
+
     /// <summary>One plain sentence about where a tweak stands, for its details panel.</summary>
     public static string StatusText(bool available, bool oneShot, bool on, bool saved, bool newValue = false) =>
         oneShot ? "Status: a one-time action. It only runs when you press its button."

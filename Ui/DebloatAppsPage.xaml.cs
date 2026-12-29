@@ -6,14 +6,21 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>Lists the Windows apps found on this PC, with a clear label on each, and removes the ones the user picks.</summary>
-public partial class DebloatAppsPage : UserControl
+public partial class DebloatAppsPage : UserControl, ISectionPage
 {
     IPageHost? _host;
     readonly List<WinAppVM> _all = new();
     bool _working, _loaded, _building;
     DateTime _lastScan = DateTime.MinValue;
 
-    public DebloatAppsPage() => InitializeComponent();
+    public DebloatAppsPage()
+    {
+        InitializeComponent();
+        foreach (var (name, glyph, about, _) in Groups) _sections.Add(new(name, new(), glyph, about));
+        Deck = new(PageList, OpenAllBtn);
+    }
+
+    public SectionDeck Deck { get; }
 
     public void Init(IPageHost host)
     {
@@ -40,7 +47,14 @@ public partial class DebloatAppsPage : UserControl
     public int Found => _all.Count(a => !a.Removed);
 
     public void FocusSearch() => Search.Focus();
-    public void Find(string name) => Search.Text = name;
+
+    /// <summary>Opens an app's section with its row in view and lit for a moment.</summary>
+    public void PointAt(string name)
+    {
+        if (Search.Text.Length > 0) Search.Text = "";
+        if (_all.FirstOrDefault(a => !a.Removed && a.Name == name) is { } app) SectionDeck.Mark(Deck.GoTo(SectionOf(app.Def), app));
+    }
+
     /// <summary>The Windows apps found on this PC that can be removed.</summary>
     public IEnumerable<WinAppDef> Installed => _all.Where(a => !a.Removed && a.Def.Tier != RemoveTier.Protected).Select(a => a.Def).ToList();
 
@@ -112,14 +126,13 @@ public partial class DebloatAppsPage : UserControl
 
     void OnChanged(WinAppVM vm) { if (!_building) UpdateStats(); }
 
-    List<object> _rows = new();   // what is on show, headings included
-
     void OnEmptyAct(object sender, RoutedEventArgs e) => Search.Text = "";
 
     void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         Refresh();
+        PageList.ScrollToTop();
     }
 
     void OnRowClick(object sender, MouseButtonEventArgs e)
@@ -144,87 +157,64 @@ public partial class DebloatAppsPage : UserControl
         _building = false; UpdateStats();
     }
 
-    // ------------------------------------------------------------------ kinds of apps (the list on the left)
-    static readonly (string Key, string Glyph, string Desc)[] Kinds =
+    // ------------------------------------------------------------------ the sections
+    const string Gone = "Removed", Other = "Microsoft apps";
+    /// <summary>In the order of the page. The ones that are not on every PC are only named when there is something in them.</summary>
+    static readonly (string Name, string Glyph, string About, bool Always)[] Groups =
     {
-        ("All apps", "\uE71D", "Every removable app found on this PC"),
-        ("Gaming & Xbox", "\uE7FC", "Xbox, Game Bar and games. Removing some of these stops Game Pass or game capture"),
-        ("Windows & Microsoft apps", "\uE770", "Apps that came with Windows. Most can be reinstalled from the Microsoft Store"),
-        ("Third-party apps", "\uE719", "Games and apps installed by Microsoft or your PC maker as promotions"),
-        ("PC maker apps", "\uE7F8", "Your PC maker's tools. They can handle drivers, fans or battery: read each one first"),
-        ("AI & Copilot", "\uE99A", "Copilot and Windows AI pieces. Some can't be reinstalled once removed"),
-        ("Required by Windows", "\uE72E", "Windows and other apps need these, so they are locked"),
-        (Gone, "\uE81C", "Apps taken off this PC. The Microsoft Store opens on the app's page, and you press Install there"),
+        ("Windows", "start", "Apps that come with Windows itself", true),
+        ("Games", "\uE7FC", "Solitaire and the Xbox apps", true),
+        ("Communication", "\uE8BD", "Teams, Mail and Family Safety", true),
+        ("Media", "play", "Music, films and recording", true),
+        ("Office", "\uE8FD", "Outlook, OneNote and the Microsoft 365 start page", true),
+        ("AI", "\uE99A", "Copilot parts and Office's AI helpers", true),
+        (Other, "box", "Older apps some PCs still come with", true),
+        ("Third-party apps", "\uE719", "Games and apps added as promotions", false),
+        ("PC maker apps", "\uE7F8", "Tools of your PC's maker. Read each one first", false),
+        (Gone, "\uE81C", "Apps you removed. Get one back any time", false),
     };
+    readonly List<SectionVM> _sections = new();
+    /// <summary>The groups with nothing in them, together in one section at the bottom, a row for each.</summary>
+    readonly SectionVM _nothing = new("Nothing to remove", new(), "tick") { Figure = "None installed", Quiet = true };
+    readonly Dictionary<string, RowNote> _empty = Groups.Where(g => g.Always).ToDictionary(g => g.Name, g => new RowNote(g.Glyph, g.Name, g.About));
 
-    static string KindOf(WinAppDef d) =>
-        d.Tier == RemoveTier.Protected ? "Required by Windows" :
-        d.Group == "AI" || d.Name.Contains("Copilot", StringComparison.OrdinalIgnoreCase) ? "AI & Copilot" :
-        d.Group == "Games" || d.Appx.Contains("Xbox", StringComparison.OrdinalIgnoreCase) || d.Appx.Contains("GamingApp", StringComparison.OrdinalIgnoreCase) ? "Gaming & Xbox" :
-        d.Group == "Third-party apps" ? "Third-party apps" :
-        d.Group == "PC maker apps" ? "PC maker apps" : "Windows & Microsoft apps";
+    /// <summary>The section an app is in: every app is in exactly one.</summary>
+    internal static string SectionOf(WinAppDef d) => d.Group != Gone && Groups.Any(g => g.Name == d.Group) ? d.Group : Other;
 
-    const string Gone = "Removed";
-    string _kind = "All apps";
-    readonly List<RailVM> _rail = new();
-
-    void OnRailChecked(object sender, RoutedEventArgs e)
-    {
-        if (_building || ((FrameworkElement)sender).DataContext is not RailVM r) return;
-        if (r.Key == _kind && Search.Text.Length == 0) return;
-        _kind = r.Key;
-        if (Search.Text.Length > 0) { Search.Text = ""; return; }
-        Refresh();
-        Scroller.ScrollToTop();
-        Fx.Appear(Scroller);
-    }
+    /// <summary>What anyone can remove first, then what needs a look, then what most people keep, and the locked ones last.</summary>
+    static int Order(WinAppDef d) => d.Tier == RemoveTier.Protected ? 3 : d.Tier == RemoveTier.Core ? 2 : WinAppCatalog.IsSafePick(d) ? 0 : 1;
 
     /// <summary>How many removable Windows apps are still installed, for the page's tab.</summary>
     public event Action<int>? Counted;
-
-    int _shown;
-    const string SafeGroup = "Safe to remove", LookGroup = "Look before you remove", CoreGroup = "Everyday apps most people keep", LockedGroup = "Required by Windows";
-
-    static string GroupOf(WinAppDef d) => d.Tier == RemoveTier.Protected ? LockedGroup : d.Tier == RemoveTier.Core ? CoreGroup : WinAppCatalog.IsSafePick(d) ? SafeGroup : LookGroup;
-
-    /// <summary>The apps under a heading for how safe removing them is. A label that only repeats its heading goes; the ones that say something of their own stay.</summary>
-    internal static List<object> InGroups(List<WinAppVM> apps, bool group)
-    {
-        var groups = new[] { SafeGroup, LookGroup, CoreGroup, LockedGroup }.Select(g => (Name: g, Apps: apps.Where(a => GroupOf(a.Def) == g).ToList())).Where(g => g.Apps.Count > 0).ToList();
-        if (groups.Count < 2) group = false;
-        foreach (var a in apps) a.Grouped = group && GroupOf(a.Def) is CoreGroup or LockedGroup;
-        return group ? groups.SelectMany(g => g.Apps.Prepend<object>(new RowHead(g.Name, g.Apps.Count.ToString()))).ToList() : apps.ToList<object>();
-    }
 
     void Refresh()
     {
         var q = Search.Text.Trim();
         var live = _all.Where(a => !a.Removed).ToList();
         if (_loaded) Counted?.Invoke(live.Count);
-        // the list on the left: only the kinds this PC has, each with how many were found
-        var kinds = Kinds.Where(k => k.Key == "All apps" || k.Key == Gone && (_gone.Count > 0 || _kind == Gone) || live.Any(a => KindOf(a.Def) == k.Key)).ToList();
-        if (kinds.All(k => k.Key != _kind)) _kind = "All apps";
-        _rail.Clear();
-        foreach (var k in kinds)
-            _rail.Add(new RailVM { Key = k.Key, Title = k.Key, Glyph = k.Glyph, Count = (k.Key == "All apps" ? live.Count : k.Key == Gone ? _gone.Count : live.Count(a => KindOf(a.Def) == k.Key)).ToString(),
-                                   Selected = q.Length == 0 && k.Key == _kind });
-        _building = true; Rail.ItemsSource = null; Rail.ItemsSource = _rail; _building = false;
-
-        var removed = q.Length == 0 && _kind == Gone;
-        FoundPart.Visibility = removed ? Visibility.Collapsed : Visibility.Visible;
-        var tiles = removed ? _gone.OrderByDescending(a => a.CanGetBack).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList() : live.Where(a => a.Matches(q) && (q.Length > 0 || _kind == "All apps" || KindOf(a.Def) == _kind))
-            .OrderBy(a => a.Def.Tier == RemoveTier.Protected ? 1 : 0).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        var rows = InGroups(tiles, q.Length == 0 && !removed);
-        if (!_rows.SequenceEqual(rows)) { _rows = rows; Pane.Show(Tiles, ListPart, PanelGroup.Of(rows)); }   // the same apps keep their rows
-        _shown = tiles.Count;
-        var kind = Kinds.First(k => k.Key == _kind);
-        PaneGlyph.Glyph = q.Length > 0 ? "\uE721" : kind.Glyph;
-        PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : kind.Key;
-        PaneDesc.Text = Words.Line(q.Length > 0 ? $"{tiles.Count} app{(tiles.Count == 1 ? "" : "s")} found" : kind.Desc);
-        if (_loaded) Chapter.Total(ChapterBig, tiles.Count, "app", "apps"); else Chapter.Hide(ChapterBig);
-        Empty.Visibility = tiles.Count == 0 && _loaded ? Visibility.Visible : Visibility.Collapsed;
-        Empty.Text = q.Length > 0 ? "Nothing matches that." : removed ? "No app on this list was removed from this PC." : "None of the apps on this list are installed on this PC. Nothing to remove.";
-        Empty.Action = q.Length > 0 ? "Clear search" : "";
+        var none = new List<object>();
+        foreach (var s in _sections)
+        {
+            var gone = s.Title == Gone;
+            var apps = gone ? _gone.OrderByDescending(a => a.CanGetBack).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList()
+                : live.Where(a => SectionOf(a.Def) == s.Title).OrderBy(a => Order(a.Def)).ThenBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            s.Figure = gone ? $"{apps.Count} removed" : $"{apps.Count} installed";
+            if (apps.Count == 0 && _empty.TryGetValue(s.Title, out var note)) none.Add(note);
+            var rows = apps.Where(a => a.Matches(q) || s.Title.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList<object>();
+            if (!rows.SequenceEqual(s.Items)) s.Items = rows;   // the same apps keep their rows
+        }
+        var shown = _sections.Where(s => s.Items.Count > 0).ToList();
+        // a search finds an empty group by its name too, and says there is nothing in it
+        if (q.Length > 0 && !_nothing.Title.Contains(q, StringComparison.OrdinalIgnoreCase))
+            none.RemoveAll(n => q.Length < 3 || !((RowNote)n).Title.Contains(q, StringComparison.OrdinalIgnoreCase));
+        if (_loaded && none.Count > 0)
+        {
+            if (!none.SequenceEqual(_nothing.Items)) (_nothing.Items, _nothing.About) = (none, Words.Names(none.Cast<RowNote>().Select(n => n.Title), 7));
+            shown.Add(_nothing);
+        }
+        if (Rows.ItemsSource is not List<SectionVM> now || !now.SequenceEqual(shown)) Rows.ItemsSource = shown;
+        Empty.Visibility = shown.Count == 0 && _loaded ? Visibility.Visible : Visibility.Collapsed;
+        Deck.Use("", shown, q.Length > 0);
         UpdateStats();
     }
 
@@ -232,40 +222,35 @@ public partial class DebloatAppsPage : UserControl
 
     void UpdateStats()
     {
-        var live = _all.Where(a => !a.Removed).ToList();
-        StatFound.Text = _loaded ? Words.Count(live.Count, "app") : "Checking…";
-        // the count at the end of the card already says it while every app is on show
-        StatFound.Visibility = FoundLabel.Visibility = _loaded && _shown == live.Count ? Visibility.Collapsed : Visibility.Visible;
         var p = Picked;
-        PickBar.Visibility = p.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        PickText.Text = $"{p.Count} app{(p.Count == 1 ? "" : "s")} ticked";
         var perm = p.Count(a => a.Def.Tier == RemoveTier.Perm);
         var warn = p.Count(a => a.HasWarning && a.Def.Tier != RemoveTier.Perm);
-        PickSub.Text = perm > 0 || warn > 0
+        ClearBtn.Visibility = p.Count > 0 && !_working ? Visibility.Visible : Visibility.Collapsed;
+        BarLine.Text = p.Count == 0 ? "Most of them can be put back from Removed."
+            : perm > 0 || warn > 0
             ? string.Join(", ", new[]
               {
                   perm > 0 ? $"{perm} can't be reinstalled" : null,
                   warn > 0 ? $"{warn} will change how Windows works" : null,
               }.Where(x => x != null)) + ". You'll see exactly what before anything is removed."
-            : string.Join(", ", p.Take(5).Select(a => a.Name)) + (p.Count > 5 ? $" and {p.Count - 5} more" : "");
-        RemoveBtn.Content = $"Remove {p.Count}";
+            : "Ticked: " + Words.Names(p.Select(a => a.Name), 6) + ".";
+        SafeBtn.IsEnabled = _loaded && !_working;
+        RemoveBtn.Content = p.Count > 0 ? $"Remove {Words.Count(p.Count, "app")}" : "Remove apps";
         RemoveBtn.IsEnabled = !_working && p.Count > 0;
+        RemoveBtn.ToolTip = p.Count == 0 ? "Tick the apps you want to remove first" : null;
     }
 
-    /// <summary>Opens the list of removed apps.</summary>
+    /// <summary>Opens the section of removed apps; the first one when nothing was removed.</summary>
     public void ShowRemoved()
     {
-        _kind = Gone;
         if (Search.Text.Length > 0) Search.Text = ""; else Refresh();
+        Deck.GoTo(Gone);
     }
-
-    /// <summary>The first list again, for the pictures.</summary>
-    internal void ShowAll() { _kind = "All apps"; Refresh(); }
 
     /// <summary>Every app that can go, ticked: the longest the line beside the button gets.</summary>
     internal void ShowTickedExample()
     {
-        ShowAll();
+        Deck.GoTo("Windows");
         foreach (var a in _all.Where(a => !a.Locked && !a.Removed)) a.Selected = true;
     }
 
@@ -274,8 +259,17 @@ public partial class DebloatAppsPage : UserControl
     {
         _gone = WinAppCatalog.All.Where(d => d.Name is "Calculator" or "Clipchamp" or "MSN Weather" or "Paint" or "Sticky Notes" or "Solitaire Collection" or "Maps" or "LinkedIn").Select(d => new WinAppVM(d) { Removed = true }).ToList();
         _ = LoadLogosAsync(_gone);
-        _kind = Gone; Search.Text = "";
-        Refresh();
+        ShowRemoved();
+    }
+
+    /// <summary>The question for a single app: what it is, what goes with it, and whether it can come back.</summary>
+    internal static (string Title, string Message) OneApp(WinAppVM a)
+    {
+        var loss = WinAppCatalog.LossOf(a.Def);
+        var back = a.Def.Tier == RemoveTier.Perm ? "It can't be brought back: the Microsoft Store no longer offers it, and a restore point doesn't bring it back either."
+            : a.HasWarning || a.Def.Tier == RemoveTier.Core ? "You can get it back from the Microsoft Store. A restore point doesn't bring it back."
+            : "You can get it back here later, under Removed.";
+        return ($"Remove {a.Name}?", string.Join("\n\n", new[] { a.Desc, loss ?? "", back }.Where(s => s.Length > 0)));
     }
 
     async void OnRemoveClick(object sender, RoutedEventArgs e)
@@ -284,22 +278,20 @@ public partial class DebloatAppsPage : UserControl
         var queue = Picked;
         if (queue.Count == 0) return;
 
-        // spell out every consequence before anything is removed
-        var perm = queue.Where(a => a.Def.Tier == RemoveTier.Perm).ToList();
-        var warned = queue.Where(a => a.HasWarning && a.Def.Tier != RemoveTier.Perm).ToList();
-        var core = queue.Where(a => a.Def.Tier == RemoveTier.Core && !a.HasWarning).Select(a => a.Name).ToList();
-        var risky = perm.Count > 0 || warned.Count > 0 || core.Count > 0;
-        var msg = $"{queue.Count} app{(queue.Count == 1 ? "" : "s")} will be removed from this PC.";
-        if (perm.Count > 0)
-            msg += "\n\nThese can't be brought back. The Microsoft Store no longer offers them:\n•  " +
-                   string.Join("\n•  ", perm.Select(a => a.Name + (WinAppCatalog.LossOf(a.Def) is { } loss ? ": " + loss : "")));
-        if (warned.Count > 0)
-            msg += "\n\nWhat will stop working:\n" + string.Join("\n", warned.Select(a => $"•  {a.Name}: {a.Warning}"));
-        if (core.Count > 0)
-            msg += "\n\nEveryday Windows apps. You can get these back from the Microsoft Store:\n•  " + string.Join("\n•  ", core);
-        msg += risky ? "\n\nA restore point doesn't bring removed apps back. Only continue if you're sure."
-                     : "\n\nYou can get them back here later, under Removed.";
-        if (!Dialogs.Confirm(_host.Win, risky ? "Check before removing" : "Remove these apps?", msg, risky ? "Remove anyway" : "Remove", "Cancel")) return;
+        // spell out every consequence before anything is removed; several are listed, and any of them can still be left out
+        if (queue.Count == 1)
+        {
+            if (!Dialogs.Confirm(_host.Win, OneApp(queue[0]).Title, OneApp(queue[0]).Message, "Remove", "Cancel")) return;
+        }
+        else
+        {
+            var ask = AppPicks.Window(queue);
+            if (!Dialogs.Choose(_host.Win, ask) || ask.Chosen<WinAppVM>() is not { Count: > 0 } chosen) return;
+            _building = true;
+            foreach (var a in queue.Except(chosen)) a.Selected = false;
+            _building = false;
+            queue = chosen;
+        }
 
         _working = true; _host.Busy = true;
         foreach (var a in queue) { a.Busy = true; }

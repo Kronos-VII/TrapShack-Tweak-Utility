@@ -25,7 +25,7 @@ static class Pictures
 
     // a quick look while working on the visuals: a few pages in two looks (--quick)
     static bool _quick;
-    static readonly string[] QuickPages = Environment.GetEnvironmentVariable("TS_PAGES")?.Split(',') ?? new[] { "home", "gaming", "debloat", "temps", "drivers", "settings:Appearance" };
+    static readonly string[] QuickPages = Environment.GetEnvironmentVariable("TS_PAGES")?.Split(';') ?? new[] { "home", "gaming", "debloat", "temps", "drivers", "settings:Appearance" };
     static readonly string[] QuickSizes = Environment.GetEnvironmentVariable("TS_SIZES")?.Split(',') ?? new[] { "design", "window", "100", "150", "4K 150", "smallest" };
 
     static readonly (string Name, bool Light, string Accent)[] Looks =
@@ -80,7 +80,8 @@ static class Pictures
                 Ui.AccentTheme.Apply(selected);
                 if (backdrop.Accent != (Color)window.FindResource("AccentColor") || Ui.AccentTheme.Current != selected)
                     problems.Add($"Accent did not follow picker: {hex}, light={light}");
-                if (Contrast("OnAccentBrush", "PrimaryFillBrush") < 4.5 ||
+                if (Contrast("OnFillBrush", "PrimaryFillBrush") < 4.5 ||
+                    Contrast("OnAccentBrush", "AccentBrush") < 4.5 ||
                     Contrast("AccentHotBrush", "BgBrush") < 4.5 ||
                     Contrast("AccentHotBrush", "CardHoverFillBrush") < 4.5 ||
                     Contrast("AccentBrush", "BgBrush") < 3)
@@ -137,9 +138,10 @@ static class Pictures
             w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
             var into = Path.Combine(folder, look);
             Directory.CreateDirectory(into);
-            foreach (var (key, name) in MainWindow.CheckPages())
+            // "drivers>Up to date" isn't in the list of pages: that page with one section open
+            foreach (var (key, name) in MainWindow.CheckPages().Where(p => !_quick || QuickPages.Contains("*") || QuickPages.Contains(p.Key))
+                                                  .Concat(_quick ? QuickPages.Where(k => k.Contains('>')).Select(k => (k, k.Replace('>', '+').Replace('*', 'x').Replace(':', '-').Replace('?', ' '))) : Array.Empty<(string, string)>()).ToList())
             {
-                if (_quick && !QuickPages.Contains("*") && !QuickPages.Contains(key)) continue;
                 var clock = System.Diagnostics.Stopwatch.StartNew();
                 w.CheckOpen(key);
                 if (key == "settings:Appearance" &&
@@ -234,6 +236,11 @@ static class Pictures
     static async Task Floats(MainWindow w, string into, string look, SortedSet<string> problems)
     {
         Directory.CreateDirectory(into);
+        if (Environment.GetEnvironmentVariable("TS_FLOATS") == "lists")   // only the lists with ticks
+        {
+            await Windows(w.CheckPicks().Select(p => ((Window)p.Window, p.Name)));
+            return;
+        }
         foreach (var small in new[] { true, false })
         foreach (var (part, page) in new[] { ("recommendations", "home"), ("picked", "apps"), ("loading", "startup"), ("removed", "startup"), ("scanning", "drivers"), ("drivers", "drivers"), ("splash", "home"), ("apply", "gaming"), ("apply done", "gaming"), ("restart", "gaming"), ("busy", "restore"), ("install", "drivers") })
         {
@@ -286,17 +293,33 @@ static class Pictures
         if (line.DisplayText != "Checking\nComplete" || line.Text != sample)
             problems.Add("Console progress overwrote output or changed the copied text");
 
-        foreach (var (win, name) in new (Window, string)[] { (ask, "question"), (Ui.UtilitiesPage.RunExample("now"), "run"), (Ui.UtilitiesPage.RunExample("done"), "run done"),
-                     (Ui.UtilitiesPage.RunExample("bad"), "run problem"), (Ui.UtilitiesPage.RunExample("found"), "run found"), (Ui.UtilitiesPage.RunExample("details"), "run details") })
+        await Windows(new (Window, string)[] { (ask, "question"), (Ui.UtilitiesPage.RunExample("now"), "run"), (Ui.UtilitiesPage.RunExample("done"), "run done"),
+                     (Ui.UtilitiesPage.RunExample("bad"), "run problem"), (Ui.UtilitiesPage.RunExample("found"), "run found"), (Ui.UtilitiesPage.RunExample("details"), "run details") }.Concat(w.CheckPicks().Select(p => ((Window)p.Window, p.Name))));
+
+        async Task Windows(IEnumerable<(Window, string)> all) { foreach (var (win, name) in all)
         {
             win.WindowStartupLocation = WindowStartupLocation.Manual; win.Left = -8000; win.Top = 0; win.ShowActivated = false;
             win.Show();
             await Task.Delay(500);
             Look((FrameworkElement)win.Content, (FrameworkElement)win.Content, $"{name} {look}", problems);
-            Picture((FrameworkElement)win.Content, 1, Path.Combine(into, $"Z {name}.png"));
+            if (win is Ui.PickWindow { } pick && name == "choose longest")
+            {
+                // the most settings a section can have still open at once
+                pick.CheckMore[0].Open = false;
+                var most = pick.CheckMore.MaxBy(g => g.Rows.Count)!;
+                win.UpdateLayout();
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                most.Open = true;
+                win.UpdateLayout();
+                Console.WriteLine($"The longest section ({most.Rows.Count} settings) opened in {clock.ElapsedMilliseconds} ms");
+                if (clock.ElapsedMilliseconds > 900) problems.Add($"the longest section took {clock.ElapsedMilliseconds} ms to open");
+                pick.Scroll.ScrollToEnd();
+                await Task.Delay(400);
+            }
+            Picture((FrameworkElement)VisualTreeHelper.GetChild(win, 0), 1, Path.Combine(into, $"Z {name}.png"));   // with the space around the panel, so none of it is cut off
             (win as Ui.RunWindow)?.Finish("", "", true, true);   // it can't be closed while something runs
             win.Close();
-        }
+        } }
     }
 
     /// <summary>Finds elements Windows had to cut because their place is too small.</summary>

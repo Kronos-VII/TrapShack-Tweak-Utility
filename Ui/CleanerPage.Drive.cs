@@ -30,45 +30,32 @@ public sealed class DriveRowVM
 /// <summary>"Drive space" on the PC Cleaner page: which folders and files take up a drive. It only shows them; nothing is deleted here.</summary>
 public partial class CleanerPage
 {
-    public const string DriveKey = "Drive space";
-    readonly CleanCategoryVM _driveChip = new() { Name = DriveKey, Glyph = "\uEDA2", Figure = "" };
     readonly Dictionary<string, (DriveUse Use, DateTime At)> _looked = new(StringComparer.OrdinalIgnoreCase);
-    bool _onDrive, _files, _drivesReady;
+    bool _files, _drivesReady;
     string _drive = "";
     DriveUse.Node? _node;
     CancellationTokenSource? _driveCts;
 
-    /// <summary>Opens the page on the drive view.</summary>
-    public void ShowDrive()
+    /// <summary>Opens the page on "Drive space".</summary>
+    public async void ShowDrive()
     {
         if (Search.Text.Length > 0) Search.Text = "";
-        PickDrive(true);
-    }
-
-    /// <summary>Opens the page on the cleaning rules.</summary>
-    public void ShowRules() { if (_onDrive) PickDrive(false); }
-
-    /// <summary>Changes between the cleaning rules and the drive view.</summary>
-    void PickDrive(bool on)
-    {
-        _onDrive = on;
-        CleanBar.Visibility = PaneScroll.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
-        DriveBar.Visibility = DriveScroll.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
-        if (on && !_drivesReady) ListDrives();
-        Rebuild();
-        if (on) ShowDrivePane();
+        await LoadAsync();
+        Deck.GoTo(nameof(DriveSpace));
     }
 
     void ListDrives()
     {
+        if (_drivesReady) return;
         _drivesReady = true;
-        if (MainWindow.CheckMode) { ExampleDrive(); return; }
+        if (MainWindow.CheckMode) { ExampleDrive(); ShowDrivePane(); return; }
         try
         {
             var all = DriveUse.Drives();
             var windows = System.IO.Path.GetPathRoot(Environment.SystemDirectory) ?? "";
             _drive = (all.FirstOrDefault(d => d.Name.Equals(windows, StringComparison.OrdinalIgnoreCase)) ?? all.FirstOrDefault())?.Name ?? "";
             ShowDriveTabs(all.Select(d => d.Name).ToList());
+            ShowDrivePane();
         }
         catch (Exception ex) { Log.Error("Drives: " + ex.Message); }
     }
@@ -103,7 +90,7 @@ public partial class CleanerPage
         };
         DriveTabs.IsEnabled = false;
         DriveWork.Value = 0; DriveWork.Visibility = Visibility.Visible;
-        DriveScanText.Text = "Stop"; DriveScanIcon.Glyph = "\uE711";
+        DriveScanBtn.Content = "Stop";
         DriveTitle.Text = $"Looking through {drive.TrimEnd('\\')}";
         DriveLine.Text = "Reading folders";
         timer.Start();
@@ -129,14 +116,13 @@ public partial class CleanerPage
         {
             long size = seen.Use?.Size ?? 0, used = seen.Use?.Used ?? 0;
             if (!has) try { var d = new DriveInfo(_drive); size = d.TotalSize; used = size - d.TotalFreeSpace; } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { }
-            DriveMark.Level = size > 0 ? (double)used / size : -1;
+            DriveSpace.Figure = size > 0 ? $"{CleanScan.Format(size - used)} free" : "";
             DriveTitle.Text = size > 0 ? $"{CleanScan.Format(used)} of {CleanScan.Format(size)} used" : "No drive to look at";
             DriveLine.Text = has ? $"{CleanScan.Format(size - used)} free. Looked at {Words.Day(seen.At)}" : $"{CleanScan.Format(size - used)} free. Press Scan to see what takes up the space";
-            DriveScanText.Text = has ? "Scan again" : "Scan"; DriveScanIcon.Glyph = "\uE721";
+            DriveScanBtn.Content = has ? "Scan again" : "Scan";
             DriveScanBtn.IsEnabled = size > 0;
         }
         DriveCard.Visibility = has ? Visibility.Visible : Visibility.Collapsed;
-        DriveEmpty.Visibility = has ? Visibility.Collapsed : Visibility.Visible;
         if (!has) { DriveRows.ItemsSource = null; return; }
 
         var use = seen.Use!;
@@ -145,14 +131,12 @@ public partial class CleanerPage
         DriveFilesBtn.Content = _files ? "Show folders" : "Show biggest files";
         if (_files)
         {
-            DrivePaneGlyph.Glyph = "\uE8A5"; DrivePaneTitle.Text = "Biggest files";
+            DrivePaneTitle.Text = "Biggest files";
             DrivePaneSub.Text = Words.Line($"The {use.Biggest.Count} biggest files on {use.Drive}. Only delete what you know");
             DriveRows.ItemsSource = use.Biggest.Select(f => FileRow(f, use.Biggest.Count > 0 ? use.Biggest[0].Bytes : 0, true)).ToList();
-            Chapter.Total(DrivePill, use.Biggest.Count, "file", "files");
             return;
         }
         var path = node.Path;
-        DrivePaneGlyph.Glyph = node.Parent == null ? "\uEDA2" : "\uE8B7";
         DrivePaneTitle.Text = path;
         var about = DriveUse.About(path);
         DrivePaneSub.Text = Words.Line((about.Length > 0 ? about + ". " : "") + $"{CleanScan.Format(node.Bytes)} in {Words.Count(node.Files, "file")}" + (node.Parent == null && use.Closed > 0 ? $". Windows kept {Words.Count(use.Closed, "folder")} closed" : ""));
@@ -168,7 +152,6 @@ public partial class CleanerPage
         if (node.SmallCount > 0) rows.Add(new() { Name = Words.Count(node.SmallCount, "small folder"), Sub = "Each under 1 MB", Bytes = node.SmallBytes, Share = Part(node.SmallBytes) });
         if (node.Parent == null && use.Hidden > 0) rows.Add(new() { Name = "Not in any file you can see", Sub = "Restore points, and the lists Windows keeps about the drive", Bytes = use.Hidden, Share = Part(use.Hidden), Glyph = "info" });
         DriveRows.ItemsSource = rows;
-        Chapter.Total(DrivePill, node.Kids.Count + node.SmallCount, "folder", "folders");
     }
 
     static DriveRowVM FileRow(DriveUse.BigFile f, long most, bool where)
@@ -197,13 +180,13 @@ public partial class CleanerPage
         if (((FrameworkElement)sender).DataContext is not DriveRowVM { Node: { } n }) return;
         _node = n;
         ShowDrivePane();
-        DriveScroll.ScrollToTop();
+        Deck.GoTo(nameof(DriveSpace));
         Fx.Appear(DriveRows);
     }
 
-    void OnDriveUp(object sender, RoutedEventArgs e) { if (_node?.Parent is { } p) { _node = p; ShowDrivePane(); DriveScroll.ScrollToTop(); Fx.Appear(DriveRows); KeepKeyboard(); } }
+    void OnDriveUp(object sender, RoutedEventArgs e) { if (_node?.Parent is { } p) { _node = p; ShowDrivePane(); Deck.GoTo(nameof(DriveSpace)); Fx.Appear(DriveRows); KeepKeyboard(); } }
 
-    void OnDriveFiles(object sender, RoutedEventArgs e) { _files = !_files; ShowDrivePane(); DriveScroll.ScrollToTop(); Fx.Appear(DriveRows); }
+    void OnDriveFiles(object sender, RoutedEventArgs e) { _files = !_files; ShowDrivePane(); Deck.GoTo(nameof(DriveSpace)); Fx.Appear(DriveRows); }
 
     void OnDriveReveal(object sender, RoutedEventArgs e)
     {
@@ -234,5 +217,5 @@ public partial class CleanerPage
     }
 
     /// <summary>For the pictures: the folders, or the biggest files.</summary>
-    internal void ShowDriveExample(bool files) { ShowDrive(); _node = null; _files = files; ShowDrivePane(); }
+    internal void ShowDriveExample(bool files) { ShowDrive(); _node = null; _files = files; if (_loaded) ShowDrivePane(); }
 }

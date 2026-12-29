@@ -19,15 +19,22 @@ public static class HardwareRules
     internal static IEnumerable<string> HardwareGated => CpuTuning.Concat(MemoryTuning);
 
     /// <summary>
+    /// Fine to switch on here, but not worth it for everyone, so no button does it. An X3D chip with one kind of cores has nothing to
+    /// pick between: these settings do no harm, and gain next to nothing for the extra power.
+    /// </summary>
+    public static string? OptionalReason(Tweak t, SystemInfo pc) => pc.HasOneCcdX3D && CpuTuning.Contains(t.Id)
+        ? "Your choice on this Ryzen X3D chip: games run about the same either way, and it uses more power at rest." : null;
+
+    /// <summary>
     /// Why this PC's hardware rules a setting out of every button, or null. Laptops never get desktop power settings,
-    /// X3D chips stay on AMD's Balanced values, and PCs with little memory keep Windows' memory management.
+    /// X3D chips with two kinds of cores stay on AMD's Balanced values, and PCs with little memory keep Windows' memory management.
     /// </summary>
     public static string? HardwareReason(Tweak t, SystemInfo pc)
     {
         if (pc.IsLaptop && t.Actions.Any(a => a is PowerCfgAction))
             return "This is a laptop: desktop power settings cost battery life and add heat.";
-        if (pc.HasX3D && CpuTuning.Contains(t.Id))
-            return "AMD's X3D chips pick the right cores for games themselves when the power plan is left on Balanced values.";
+        if (pc.X3DPicksCores && CpuTuning.Contains(t.Id))
+            return "Your Ryzen X3D chip has two kinds of cores, and AMD's driver picks the right ones for games when the power plan is left on Balanced values.";
         if (MemoryTuning.Contains(t.Id) && pc.IsLowRam)
             return $"This PC has {pc.RamGb:0} GB of memory, so Windows' own memory management (including memory compression) should stay on.";
         if (MemoryTuning.Contains(t.Id) && pc.IsLaptop)

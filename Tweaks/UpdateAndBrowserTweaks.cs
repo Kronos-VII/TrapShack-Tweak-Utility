@@ -61,7 +61,7 @@ public static partial class Catalog
             // 0 = straight from Microsoft, never from or to other PCs. 99 also shares nothing, so it counts as on.
             L(new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, matcher: v => v is 0 or 99),
               new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Policies\Microsoft\Windows\DeliveryOptimization", "DODownloadMode", 0, matcher: v => v is 0 or 99)),
-            detail: "Sets Delivery Optimization to HTTP only (0): no sharing with other PCs. Updates are still downloaded from Microsoft as usual.");
+            detail: "Your upload isn't used for other people's updates. Yours still come from Microsoft as usual.");
 
         yield return Mk("updates.disable-all", Category.Updates, DangerZone,
             "Turn off Windows Update completely",
@@ -69,8 +69,8 @@ public static partial class Catalog
             s => Verdict.Warn("You'll miss security patches, including Defender definitions. Only for offline or special-purpose PCs."),
             L(LM(WuKey + @"\AU", "NoAutoUpdate", 1),
               new ServiceAction("wuauserv")),
-            detail: "Applies the \"Configure Automatic Updates: disabled\" policy and disables the Windows Update service. " +
-                    "Switch it off again any time to go back to normal updating.",
+            detail: "You get no security fixes at all while this is on. Switch it off again any time to go back to normal updating. " +
+                    "It turns automatic updates off by policy and disables the Windows Update service.",
             risk: Risk.Advanced,
             confirm: "With Windows Update disabled your PC won't receive security patches, which puts it at risk. " +
                      "Microsoft Store apps also can't install or update while it's off. Continue only if you understand that.");
@@ -106,7 +106,7 @@ public static partial class Catalog
               LM(edge, "DefaultBrowserSettingsCampaignEnabled", 0),
               LM(edge, "HubsSidebarEnabled", 0),
               LM(edge, "NewTabPageBingChatEnabled", 0)),
-            detail: "Every setting here is an official Microsoft Edge group policy, including the Copilot sidebar switch. Nothing is deleted and Edge keeps working normally. Takes effect the next time Edge starts.");
+            detail: "Edge gets quieter and keeps working normally: nothing is deleted. Every setting here is one of Microsoft's own Edge policies, so Edge may say it is \"managed by your organization\". Takes effect the next time Edge starts.");
 
         const string webApps = "The browser itself works as before. Only websites and web apps can't notify you while it is closed. Takes effect the next time the browser starts.";
 
@@ -162,6 +162,6 @@ public static partial class Catalog
               LM(brave, "UrlKeyedAnonymizedDataCollectionEnabled", 0),
               LM(brave, "SafeBrowsingExtendedReportingEnabled", 0),
               LM(brave, "MetricsReportingEnabled", 0)),
-            detail: "These are Brave's official group policies, the supported way to switch these features off. Takes effect the next time Brave starts.");
+            detail: "Brave gets quieter and still blocks ads and trackers. These are Brave's own policies, so it may say it is \"managed by your organization\". Takes effect the next time Brave starts.");
     }
 }

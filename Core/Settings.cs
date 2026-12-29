@@ -48,6 +48,8 @@ public sealed class Settings
 
     /// <summary>What the last cleaner scan found, so Home can show it the moment the app opens.</summary>
     public long LastCleanBytes { get; set; } = -1;
+    /// <summary>What you left unticked in your last clean, by name: it stays unticked, and nothing counts it as left to clean.</summary>
+    public List<string> CleanerLeftOut { get; set; } = new();
     public DateTime? LastCleanAt { get; set; }
     /// <summary>The same for Home's Drivers and Startup figures. -1 = never read yet.</summary>
     public int LastDriverCount { get; set; } = -1;
@@ -76,6 +78,8 @@ public sealed class Settings
     public List<string> FpsNames { get; set; } = new();
     /// <summary>Settings undone under "Something stopped working?" and when, so they can be put back there after a restart too.</summary>
     public Dictionary<string, DateTime> TroubleUndone { get; set; } = new();
+    /// <summary>The search for the setting behind a problem, while it runs and until its result is put away. It carries on after a restart.</summary>
+    public CauseHunt? Hunt { get; set; }
     /// <summary>Apps whose updates you skip, by winget id, with their name.</summary>
     public Dictionary<string, string> SkippedUpdates { get; set; } = new();
 
@@ -110,6 +114,12 @@ public sealed class Settings
                     s.TroubleUndone.TryAdd(SettingNames.Now(id), s.TroubleUndone[id]);
                     s.TroubleUndone.Remove(id);
                 }
+                if (s.Hunt is { } hunt)
+                {
+                    hunt.Groups = (hunt.Groups ?? new()).Select(g => g.Select(SettingNames.Now).ToList()).ToList();
+                    hunt.Untested = (hunt.Untested ?? new()).Select(SettingNames.Now).ToList();
+                    hunt.Answers ??= new();
+                }
                 return s;
             }
         }
@@ -117,13 +127,15 @@ public sealed class Settings
         return new Settings();
     }
 
-    public void Save()
+    /// <summary>False when it couldn't be written. Only what must not be lost asks for that.</summary>
+    public bool Save()
     {
         try
         {
             Directory.CreateDirectory(Log.Dir);
             SafeFile.Write(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            return true;
         }
-        catch (Exception ex) { Log.Error("Could not save settings: " + ex.Message); }
+        catch (Exception ex) { Log.Error("Could not save settings: " + ex.Message); return false; }
     }
 }

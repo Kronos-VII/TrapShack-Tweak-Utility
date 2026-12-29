@@ -76,7 +76,7 @@ public static partial class Catalog
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "EnableActivityFeed", 1, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "PublishUserActivities", 0, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\System", "UploadUserActivities", 0, RegistryValueKind.DWord, null)),
-            detail: "Sets the activity feed policies so Windows no longer publishes or uploads your activity. Clipboard history is left alone. Restore removes the policies.");
+            detail: "The list of apps, files and websites you opened is no longer kept or uploaded. Clipboard history is left alone. It uses Windows' own policies for this, and restore removes them.");
 
         yield return Mk("extra.location", Category.Debloat, Essential,
             "Turn off location tracking",
@@ -86,7 +86,7 @@ public static partial class Catalog
               new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Sensor\\Overrides\\{BFA794E4-F964-4FDB-90F6-51056BFE4B44}", "SensorPermissionState", 0, RegistryValueKind.DWord, 1),
               new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\Maps", "AutoUpdateEnabled", 0, RegistryValueKind.DWord, 1),
               new ServiceAction("lfsvc", "disabled", "demand")),
-            detail: "Sets location consent to Deny, turns off the location sensor and map auto-updates, and disables the Geolocation service. Apps that need your location (maps, weather) will stop finding you. Restore puts it back.");
+            detail: "Apps that need your location (maps, weather) will stop finding you. It denies location access, turns off the location sensor and automatic map updates, and disables the Geolocation service. Restore puts it back.");
 
         yield return Mk("extra.services", Category.Debloat, Essential,
             "Adjust background services",
@@ -130,7 +130,7 @@ public static partial class Catalog
               // Edge sends its own diagnostic data
               LM(@"SOFTWARE\Policies\Microsoft\Edge", "PersonalizationReportingEnabled", 0),
               LM(@"SOFTWARE\Policies\Microsoft\Edge", "DiagnosticData", 0)),
-            detail: "Sets the diagnostic data policy to its lowest level, turns off tailored experiences, advertising ID, feedback prompts, handwriting and typing data collection and Defender automatic sample submission, stops Microsoft Edge sending diagnostic data, and disables the telemetry and error reporting services. Windows Update keeps working. Restore removes each setting.");
+            detail: "Windows and Edge stop sending Microsoft reports about how you use this PC. It sets diagnostic data to its lowest level, turns off tailored experiences, advertising ID, feedback prompts, handwriting and typing data collection and Defender automatic sample submission, and disables the telemetry and error reporting services. Windows Update keeps working. Restore removes each setting.");
 
         yield return Mk("extra.explorer-autodiscovery", Category.Debloat, Essential,
             "Stop File Explorer guessing folder types",

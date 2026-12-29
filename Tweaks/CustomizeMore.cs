@@ -146,7 +146,7 @@ public static partial class Catalog
         yield return Mk("cz.explorer-confirm-delete", Category.Customize, ExplorerGroup, "Ask before deleting files",
             "Windows asks \"Are you sure?\" before a file goes to the Recycle Bin.", Sometimes,
             L(CU(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "ConfirmFileDelete", 1)),
-            detail: "Sets Windows' own policy \"Display confirmation dialog when deleting files\". Sign out and back in to see it.", signOut: true);
+            detail: "One more click before a file is gone, so nothing is deleted by accident. Sign out and back in to see it. It is Windows' own policy.", signOut: true);
         yield return Mk("cz.explorer-copy-details", Category.Customize, ExplorerGroup, "Always show copy details",
             "The copy window opens with its speed graph and time left, instead of the small version.", Sometimes,
             L(CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\OperationStatusManager", "EnthusiastMode", 1)));
@@ -157,7 +157,7 @@ public static partial class Catalog
         yield return Mk("cz.explorer-no-store-open-with", Category.Customize, "Context menu", "Don't offer the Store for unknown files",
             "\"Open with\" no longer suggests looking for an app in the Microsoft Store.", Sometimes,
             L(LM(@"SOFTWARE\Policies\Microsoft\Windows\Explorer", "NoUseStoreOpenWith", 1)),
-            detail: "Sets Windows' own policy \"Turn off access to the Store\" for the Open with window. The Store itself keeps working.");
+            detail: "You choose from the programs on this PC instead. The Store itself keeps working.");
 
         // ---------------------------------------------------------------- Windows and snapping
         yield return Mk("cz.drag-tray-off", Category.Customize, windows, "Turn off the drag tray",

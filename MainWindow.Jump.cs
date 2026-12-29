@@ -7,57 +7,24 @@ using TrapShack.Ui;
 
 namespace TrapShack;
 
-/// <summary>Finding your way in a long list of settings: jump straight to one of its groups, or show only some of the settings.</summary>
+/// <summary>Finding your way in a long list of settings: showing only some of them, and the search page.</summary>
 public partial class MainWindow
 {
-    /// <summary>One group of the open list, as a button above it.</summary>
-    public sealed class JumpItem : Notify
-    {
-        public string Title { get; init; } = "";
-        /// <summary>The long headings in short, so all of them fit on one line. The list itself keeps the whole name.</summary>
-        public string Short => Title switch
-        {
-            "Taskbar & clock" => "Taskbar", "Desktop & lock screen" => "Desktop", "Right-click menu" => "Right-click", "Navigation pane & This PC" => "Side pane",
-            "Tracking, ads & suggestions" when Narrow => "Tracking & ads", "Search, Start & taskbar" when Narrow => "Search & Start", "Speed, network & updates" when Narrow => "Speed", "One-time clean-ups" when Narrow => "Clean-ups",
-            "Windows & snapping" => "Snapping", "Mouse, keyboard & accessibility" => "Mouse & keyboard", "Starting up & devices" => "Startup", _ => Title,
-        };
-        public string? Tip => Short == Title ? null : Title;
-        public int Index { get; init; }
-        public int Count { get; init; }
-        bool _narrow;
-        /// <summary>In a small window a few more names are shortened.</summary>
-        public bool Narrow { get => _narrow; set { if (Set(ref _narrow, value)) { Raise(nameof(Short)); Raise(nameof(Tip)); } } }
-        bool _here;
-        /// <summary>The group that is in view.</summary>
-        public bool Here { get => _here; set => Set(ref _here, value); }
-    }
-
     const string ShowAll = "All", ShowOn = "On", ShowOff = "Off", ShowRecommended = "Recommended";
     string _show = ShowAll;
-    ItemsControl? _shownList;
-    List<JumpItem> _jumps = new();
-    double _heldAt = -1;   // where a jump ended; the group you picked stays marked until you scroll
 
     /// <summary>Does this row belong in the list when only some are shown? What this PC doesn't have is only under All.</summary>
     internal static bool Fits(object row, string show) => show == ShowAll || row switch
     {
-        TweakVM v => !v.T.OneShot && v.FitKind != nameof(Fit.Unavailable) && (show == ShowOn ? v.IsOn : show == ShowOff ? !v.IsOn : v.V.Fit == Fit.Recommended),
+        TweakVM { T.OneShot: true } once => show == ShowRecommended && once.V.Fit == Fit.Recommended,   // neither on nor off
+        TweakVM v => v.FitKind != nameof(Fit.Unavailable) && (show == ShowOn ? v.IsOn : show == ShowOff ? !v.IsOn : v.V.Fit == Fit.Recommended),
         ChoiceVM c => c.CanPick && (show == ShowOn ? c.IsChanged : show == ShowOff ? !c.IsChanged : c.Options.Any(o => o.Vm.V.Fit == Fit.Recommended)),
         _ => false,
     };
 
-    /// <summary>The sections with only the rows that fit. They all start open, and folding one here isn't remembered.</summary>
+    /// <summary>The sections with only the rows that fit.</summary>
     static List<PaneGroup> Only(List<PaneGroup> groups, string show) => show == ShowAll ? groups
-        : groups.Select(g => new PaneGroup(g.Title, g.Rows.Where(r => Fits(r, show)).ToList(), g.Rows)).Where(g => g.Rows.Count > 0).ToList();
-
-    void ShowJumps(ItemsControl list, List<PaneGroup> groups)
-    {
-        _shownList = list;
-        _heldAt = -1;
-        _jumps = _searching || groups.Count < 2 ? new() : groups.Select((g, i) => new JumpItem { Title = g.Title, Index = i, Count = g.Rows.Count, Narrow = ShellGrid.ActualWidth < 1480, Here = i == 0 }).ToList();
-        JumpList.ItemsSource = _jumps;
-        foreach (var b in ShowBox.Children.OfType<RadioButton>()) b.IsChecked = (string)b.Content == _show;
-    }
+        : groups.Select(g => new PaneGroup(g.Tab, g.Title, g.Rows.Where(r => Fits(r, show)).ToList(), g.Rows)).Where(g => g.Rows.Count > 0).ToList();
 
     void OnShowOnly(object sender, RoutedEventArgs e)
     {
@@ -81,37 +48,6 @@ public partial class MainWindow
         ApplyPageView();
         TweakScroll.ScrollToTop();
         Fx.Appear(TweakScroll);
-    }
-
-    FrameworkElement? GroupAt(int i) => _shownList?.ItemContainerGenerator.ContainerFromIndex(i) as FrameworkElement;
-
-    double TopOf(FrameworkElement group) => group.TranslatePoint(new Point(0, 0), (UIElement)TweakScroll.Content).Y;
-
-    void OnJump(object sender, RoutedEventArgs e)
-    {
-        if (((FrameworkElement)sender).DataContext is JumpItem j) JumpTo(j.Title);
-    }
-
-    void JumpTo(string title)
-    {
-        if (_jumps.FirstOrDefault(x => x.Title == title) is not { } j || GroupAt(j.Index) is not { } group) return;
-        if (_groups[j.Index] is { Open: false } closed) { closed.Open = true; TweakScroll.UpdateLayout(); }   // one you closed opens again
-        TweakScroll.ScrollToVerticalOffset(j.Index == 0 ? 0 : TopOf(group));
-        TweakScroll.UpdateLayout();
-        _heldAt = TweakScroll.VerticalOffset;
-        foreach (var o in _jumps) o.Here = o == j;
-    }
-
-    /// <summary>The group in view is marked as you scroll.</summary>
-    void OnTweakScrolled(object sender, ScrollChangedEventArgs e)
-    {
-        if (_jumps.Count == 0 || !TweakPanel.IsVisible || _heldAt >= 0 && Math.Abs(TweakScroll.VerticalOffset - _heldAt) < 1) return;
-        _heldAt = -1;
-        var here = 0;
-        for (var i = 1; i < _jumps.Count; i++)
-            if (GroupAt(i) is { } g && TopOf(g) <= TweakScroll.VerticalOffset + 60) here = i; else break;
-        if (TweakScroll.ScrollableHeight > 0 && TweakScroll.VerticalOffset >= TweakScroll.ScrollableHeight - 1) here = _jumps.Count - 1;
-        foreach (var j in _jumps) j.Here = j.Index == here;
     }
 
     // ------------------------------------------------------------------ the search page: your last searches
@@ -175,7 +111,7 @@ public partial class MainWindow
 
     // for the tests
     internal List<object> CheckRows => _rows;
-    internal double CheckTopOf(int i) => GroupAt(i) is { } g ? TopOf(g) - TweakScroll.VerticalOffset : double.NaN;
+    internal SectionDeck CheckDeck => _deck;
 
     static T? Find<T>(DependencyObject at) where T : DependencyObject
     {

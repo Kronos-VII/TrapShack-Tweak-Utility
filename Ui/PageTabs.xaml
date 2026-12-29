@@ -3,7 +3,7 @@
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               xmlns:ui="clr-namespace:TrapShack.Ui"
               xmlns:main="clr-namespace:TrapShack"
-              Focusable="False">
+              Focusable="False" Style="{DynamicResource PageTabRow}">
     <ItemsControl.Resources>
         <!-- one tab: icon, name, and how much of it is on -->
         <DataTemplate DataType="{x:Type main:MainWindow+RailItem}">

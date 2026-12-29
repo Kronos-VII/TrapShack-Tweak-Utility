@@ -189,7 +189,7 @@ static class PutBackChecks
 
             var listed = new RegBackupVM(RegBackup.List().First(b => b.Path == old), 10);
             check(listed is { Title: "Before settings were applied", CanRestore: true } && listed.Sub.Contains("10 registry values") && new RegBackupVM(new("", DateTime.Now, "x"), 0) is { CanRestore: false, Title: "Registry backup" }, "how a backup is listed");
-            check(RegBackup.Title(System.IO.Path.GetFileNameWithoutExtension(undo)) == "Before a backup was put back" && RegBackup.Title("2026 PC Cleaner") == "Before the PC Cleaner ran" && RegBackup.Title("2026 before turning back on") == "Before settings were turned back on", "what each backup is called");
+            check(RegBackup.Title(System.IO.Path.GetFileNameWithoutExtension(undo)) == "Before a backup was put back" && RegBackup.Title("2026 PC Cleaner") == "Before the PC Cleaner ran" && RegBackup.Title("2026 " + RegBackup.UndoLabel) == "Before settings were undone" && RegBackup.Title("2026 before turning back on") == "Before settings were turned back on", "what each backup is called");
 
             // going back many times never pushes out the backups made before settings
             for (var i = 0; i < 24; i++) { var f = System.IO.Path.Combine(RegBackup.Folder, $"2026-02-{i + 1:00} 10-00-00 before going back.reg"); File.WriteAllText(f, "x"); made.Add(f); }

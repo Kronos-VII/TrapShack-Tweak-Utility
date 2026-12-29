@@ -34,7 +34,7 @@ public static partial class Catalog
             Always, L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", @"SubscribedContent-338387Enabled", 0, RegistryValueKind.DWord, 1),
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager", @"RotatingLockScreenOverlayEnabled", 0, RegistryValueKind.DWord, 1))),
-        Mk("debloat.no-find-my-device", Category.Debloat, "", @"Turn off Find My Device", @"Stops Windows sending this PC's location to Microsoft now and then. You can no longer locate it from your Microsoft account.",
+        Mk("debloat.no-find-my-device", Category.Debloat, "", @"Turn off Find My Device", @"Windows stops sending this PC's location to Microsoft, so your account can no longer find it.",
             s => s.IsLaptop ? Verdict.Opt("On a laptop this is how you find it if it is lost or stolen.") : Verdict.Rec(), L(
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\FindMyDevice", @"AllowFindMyDevice", 0, RegistryValueKind.DWord, null))),
         Mk("debloat.no-edge-ads-suggestions-news-feed", Category.Debloat, "", @"Turn off Edge ads, suggestions and news feed", @"Turns off the shopping assistant, sponsored tiles, the MSN feed and other suggestions in Microsoft Edge.",
@@ -105,7 +105,7 @@ public static partial class Catalog
             s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("Needs Windows 11 22H2 or newer."), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Start\Companions\Microsoft.YourPhone_8wekyb3d8bbwe", @"IsEnabled", 0, RegistryValueKind.DWord, 1))),
         Mk("debloat.no-game-bar-pop-ups", Category.Debloat, "", @"Turn off Game Bar pop-ups", @"Stops ""ms-gamebar"" pop-ups when a game starts or a controller connects, once the Game Bar app is removed.",
-            s => s.HasX3D ? Verdict.Warn("Your Ryzen X3D chip uses the Game Bar app to recognise games. Keep it.") : Verdict.Opt(), L(
+            s => s.X3DPicksCores ? Verdict.Warn("Your Ryzen X3D chip uses the Game Bar app to recognise games. Keep it.") : Verdict.Opt(), L(
                 new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Microsoft\GameBar", @"UseNexusForGameBarEnabled", 0, RegistryValueKind.DWord, 1),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebar", @"", @"URL:ms-gamebar", RegistryValueKind.String, @"URL:ms-gamebar"),
                 new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Classes\ms-gamebar", @"URL Protocol", @"", RegistryValueKind.String, @""),

@@ -354,7 +354,7 @@ public partial class MonitorPage : UserControl
             if (now.Any(r => r.Label == "CPU temperature")) NeedDriver.Visibility = Visibility.Collapsed;
             else NeedLine.Text = done.Restart ? "Restart the PC to see the processor's temperature." : "Open TrapShack again to see the processor's temperature. If it still isn't there, this processor doesn't report one.";
         }
-        catch (Exception ex) { Log.Error("PawnIO: " + ex); NeedTitle.Text = "The driver couldn't be installed"; NeedLine.Text = ex.Message; }
+        catch (Exception ex) { Log.Error("PawnIO: " + ex); NeedTitle.Text = "The driver couldn't be installed"; NeedLine.Text = PlainError.Say(ex) + " Try again."; }
         finally { _installing = false; host.Busy = false; NeedBtn.IsEnabled = true; }
     }
 

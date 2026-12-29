@@ -44,6 +44,8 @@ static class Places
         w.Show();
         await w.CheckReady.Task;
         await Task.Delay(9000);
+        await LookChecks.Decks(w, problems, Settle);
+        if (Environment.GetCommandLineArgs().Contains("--decks")) { w.CheckClose(); return; }   // only how the sections of every page behave
         var all = w.CheckPlaces();
         var count = 0;
         foreach (var p in all)
@@ -58,8 +60,8 @@ static class Places
             {
                 PlaceSearch.Pages => p.Key switch
                 {
-                    "home" or "optimize" => "", "utilities" => "Repair tools", "debloat" => "Debloat", "apps:updates" => "Updates", "apps:list" => "Save my list", "settings:Appearance" => "Accent colour", "winapps:removed" => "Removed", "health:history" => "Health history",
-                    "settings:Safety" => "Restore point question", "settings:Updates" => "Updates", "gear" => "Test my gear", "apps" => "Apps", _ => p.Title,
+                    "home" or "optimize" => "", "utilities" => "Repair tools", "debloat" => "Debloat", "apps:updates" => "Updates", "apps:list" => "Save my list", "settings:Appearance" => "Accent colour", "winapps:removed" => "Removed",
+                    "settings:Safety" => "Restore point question", "settings:Updates" => "TrapShack updates", "health:history" => "What changed on this PC before a problem", "gear" => "Test my gear", "apps" => "Apps", _ => p.Title,
                 },
                 _ => p.Title,
             };

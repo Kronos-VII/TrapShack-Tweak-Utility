@@ -190,28 +190,17 @@ public sealed class PairCardVM : Notify
         X64 = x64; X86 = x86;
         Title = Regex.Replace(x64.Name, @"\s*\((x64|x86)\)\s*$", "");
         Art = new TileArt(x64.Id, Title, "C++");
-        x64.PropertyChanged += (_, _) => Raise(nameof(AllInstalled));
-        x86.PropertyChanged += (_, _) => Raise(nameof(AllInstalled));
+        x64.PropertyChanged += (_, _) => { Raise(nameof(AllInstalled)); Raise(nameof(NoneYet)); };
+        x86.PropertyChanged += (_, _) => { Raise(nameof(AllInstalled)); Raise(nameof(NoneYet)); };
     }
 
     public string Title { get; }
     public string Desc => "Needed by many games and programs. Most want both the 64-bit and the 32-bit build.";
     public double CardW { get => _cardW; set => Set(ref _cardW, value); }
     public bool AllInstalled => X64.Installed && X86.Installed;
+    /// <summary>Not on this PC and not ticked either: its logo steps back.</summary>
+    public bool NoneYet => !X64.Installed && !X86.Installed && !X64.Selected && !X86.Selected;
     public bool Matches(string q) => q.Length == 0 || Title.Contains(q, StringComparison.OrdinalIgnoreCase) || X64.Matches(q);
-}
-
-public sealed class AppSectionVM : Notify
-{
-    string _counter = "";
-    public string Title { get; init; } = "";
-    public List<object> Items { get; init; } = new();
-    public int Total { get; init; }
-    public string Counter { get => _counter; set => Set(ref _counter, value); }
-    /// <summary>Its rows are all alike, so its count stays a plain number.</summary>
-    public bool Fixed { get; init; }
-    /// <summary>Show the little heading above the rows (when several categories show at once).</summary>
-    public bool ShowTitle { get; init; }
 }
 
 /// <summary>One removable Windows app on the Debloat apps page.</summary>
@@ -262,11 +251,11 @@ public sealed class WinAppVM : Notify
     public Brush TileBg => _art != null ? Brushes.Transparent : _photo != null ? (Application.Current?.TryFindResource("CardHoverBrush") as Brush ?? PhotoTile) : Tile;
     public Brush Tile { get; }
     public Brush GlyphFg { get; }
-    /// <summary>The little label under the tick box is only shown when it matters: core apps, apps that can't come back, locked apps.</summary>
-    public bool ShowTag => _removed ? !CanGetBack : !_grouped && (Def.Tier != RemoveTier.Ok || HasWarning);
-    bool _grouped;
-    /// <summary>The heading above it already says what its label would.</summary>
-    public bool Grouped { get => _grouped; set { if (Set(ref _grouped, value)) Raise(nameof(ShowTag)); } }
+    /// <summary>The word before the tick box is only shown when it matters: core apps, apps that can't come back, locked apps.</summary>
+    public bool ShowTag => _removed ? !CanGetBack : (Goes || Def.Tier != RemoveTier.Ok || HasWarning);
+
+    /// <summary>Ticked, and there is no warning that matters more: the word before the tick box says what the tick does.</summary>
+    bool Goes => _selected && !_removed && (Def.Tier == RemoveTier.Core || Def.Tier is RemoveTier.Ok or RemoveTier.Optional && !HasWarning);
 
     /// <summary>What stops working if this app is removed (null when nothing noticeable does).</summary>
     public string? Warning { get; }
@@ -283,7 +272,7 @@ public sealed class WinAppVM : Notify
     public bool Selected
     {
         get => _selected;
-        set { if (Locked && value) return; if (Set(ref _selected, value)) Changed?.Invoke(this); }
+        set { if (Locked && value) return; if (Set(ref _selected, value)) { Raise(nameof(Quiet)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); Changed?.Invoke(this); } }
     }
     /// <summary>In the list of removed apps: the button that opens the Store. "" when the Store stopped offering the app.</summary>
     public string BackText => !_removed || Def.Tier == RemoveTier.Perm ? "" : Def.Store is { Length: > 0 } ? "Get it back" : "Search the Store";
@@ -291,39 +280,32 @@ public sealed class WinAppVM : Notify
     public string BackTip => Def.Store is { Length: > 0 } ? "Opens this app in the Microsoft Store, where you press Install" : "Its page isn't known, so this looks for its name in the Microsoft Store";
     public bool ShowLock => Locked && !_removed;
     public bool ShowTick => !Locked && !_removed;
+    /// <summary>It can go, and it isn't ticked: its logo steps back.</summary>
+    public bool Quiet => ShowTick && !_selected && Def.Tier != RemoveTier.Core;
     public bool Busy { get => _busy; set { if (Set(ref _busy, value)) Raise(nameof(CanSelect)); } }
     public bool Removed
     {
         get => _removed;
-        set { if (Set(ref _removed, value)) { if (value) { _selected = false; Raise(nameof(Selected)); } Raise(nameof(CanSelect)); Raise(nameof(TagText)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); } }
+        set { if (Set(ref _removed, value)) { if (value) { _selected = false; Raise(nameof(Selected)); } Raise(nameof(Quiet)); Raise(nameof(CanSelect)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); } }
     }
     public string Phase { get => _phase; set { if (Set(ref _phase, value)) Raise(nameof(HasPhase)); } }
     public bool HasPhase => _phase.Length > 0;
 
-    /// <summary>"reinstall", "core", "perm" or "keep": decides the colour of the tag.</summary>
-    public string TagKind => _removed ? "done" : Def.Tier switch
+    /// <summary>"goes", "reinstall", "core", "perm" or "keep": decides the colour of the tag.</summary>
+    public string TagKind => _removed ? "done" : Goes ? "goes" : Def.Tier switch
     {
         RemoveTier.Ok => HasWarning ? "warn" : "reinstall", RemoveTier.Core => "core", RemoveTier.Perm => "perm",
         RemoveTier.Optional => HasWarning ? "warn" : "optional", _ => "keep",
     };
 
-    public string TagText => _removed ? "Removed" : Def.Tier switch
-    {
-        RemoveTier.Ok => "Reinstall from Store",
-        RemoveTier.Core => "Core app",
-        RemoveTier.Perm => "Can't be reinstalled",
-        RemoveTier.Optional => "Optional",
-        _ => "Keep",
-    };
-
     /// <summary>Short label for the tile; the full wording is in the tooltip.</summary>
-    public string ShortTag => _removed ? "Not in the Store" : Def.Tier switch
+    public string ShortTag => _removed ? "Not in the Store" : Goes ? "Will be removed" : Def.Tier switch
     {
         RemoveTier.Ok => HasWarning ? WinAppCatalog.ReasonFor(Def) : "",
-        RemoveTier.Core => "Core app",
+        RemoveTier.Core => "Best kept",
         RemoveTier.Perm => "No reinstall",
         RemoveTier.Optional => HasWarning ? WinAppCatalog.ReasonFor(Def) : "Optional",
-        _ => "Do not remove",
+        _ => "Required",
     };
 
     public string Hint => Def.Tier switch

@@ -29,7 +29,7 @@ public static class PageDefs
     };
 
     /// <summary>Every Optimizations area on one page: the areas are listed on the left, gaming first, updates last.</summary>
-    public static readonly PageDef OptimizationsPage = new("optimizations", "Optimizations",
+    public static readonly PageDef OptimizationsPage = new("optimizations", "Tweaks",
         "Choose how Windows handles performance, privacy and power.", "\uE945", Optimizations);
 
     /// <summary>The order of the areas: the list on the left and the search results.</summary>

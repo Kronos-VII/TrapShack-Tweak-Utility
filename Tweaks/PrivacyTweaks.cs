@@ -35,8 +35,8 @@ public static partial class Catalog
               CU(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", "ShowCopilotButton", 0, 1),
               // "Ask Copilot" in the right-click menu
               LMs(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Shell Extensions\Blocked", "{CB3B0003-8088-4EDE-8769-8B354AB2FF8C}", "")),
-            detail: "Applies Microsoft's \"Turn off Windows Copilot\" policy and hides the taskbar button. " +
-                    "Microsoft has marked this policy as deprecated on newer builds; the button removal and the app removal below cover those.",
+            detail: "The Copilot button leaves the taskbar and Windows Copilot no longer opens. It uses Microsoft's own policy for this. " +
+                    "Newer Windows builds can ignore that policy: there, hiding the button and \"Remove the Copilot app\" do the work.",
             signOut: true);
 
         yield return Mk("ai.recall-policy", Category.Privacy, WindowsAi,
@@ -51,7 +51,7 @@ public static partial class Catalog
               LM(WindowsAiKey, "DisableAIDataAnalysis", 1),
               LM(WindowsAiKey, "DisableClickToDo", 1),
               CU(@"Software\Policies\Microsoft\Windows\WindowsAI", "DisableAIDataAnalysis", 1)),
-            detail: "Uses Microsoft's documented WindowsAI policies: AllowRecallEnablement=0, DisableAIDataAnalysis=1 and DisableClickToDo=1.",
+            detail: "Recall can't be switched on, no snapshots of your screen are saved, and Click to Do no longer offers actions on what is on screen. It uses Microsoft's own policies for these.",
             restart: true);
 
         yield return Mk("ai.recall-feature", Category.Privacy, WindowsAi,
@@ -84,7 +84,7 @@ public static partial class Catalog
             "Disables the AI features built into Notepad.",
             s => s.Build >= 22621 ? Verdict.Opt() : Verdict.No("Notepad's AI features are part of Windows 11."),
             L(LM(@"SOFTWARE\Policies\WindowsNotepad", "DisableAIFeatures", 1)),
-            detail: "Applies the Notepad \"DisableAIFeatures\" policy. Restore removes it.");
+            detail: "The buttons to rewrite or summarise text are gone from Notepad. The rest of it stays the same. Restore brings them back.");
 
         yield return Mk("ai.hide-settings-page", Category.Privacy, WindowsAi,
             "Hide the AI components page in Settings",

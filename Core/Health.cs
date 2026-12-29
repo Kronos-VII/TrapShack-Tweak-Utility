@@ -3,6 +3,16 @@ namespace TrapShack.Core;
 /// <summary>Turns what the checks found into one score, and remembers what you marked as solved or don't want to see.</summary>
 public static class Health
 {
+    /// <summary>
+    /// What may be said once a tool ran well for something from Windows' log. A blue screen has more than one possible cause,
+    /// so ruling one out never closes it; and a drive that was checked, or an update service that was reset, isn't a problem "repaired".
+    /// </summary>
+    public static (bool Closes, string Said) AfterTool(string key, string tool)
+    {
+        var did = tool switch { "chkdsk" => "The drive has no errors now", "wu-reset" => "Windows Update was reset, so try the update again", "repair-system" => "Windows' own files are fine now", _ => "Repaired" };
+        return key.StartsWith("stop:") ? (false, did + ". The blue screen stays listed until you mark it as solved") : (true, did);
+    }
+
     public const int SeriousCost = 35, ProblemCost = 15, NoteCost = 3, MostForNotes = 9;
 
     /// <summary>

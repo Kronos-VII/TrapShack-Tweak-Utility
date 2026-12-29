@@ -23,6 +23,13 @@ static class DiagnosisChecks
             check(!SystemInfo.IsCard(inside), inside + " counts as a graphics card");
         check(new SystemInfo { Gpus = new() { "AMD Radeon(TM) Graphics", "NVIDIA GeForce RTX 5070 Ti" } }.MainGpu.StartsWith("NVIDIA") && new SystemInfo { Gpus = new() { "Intel(R) UHD Graphics 770" } }.MainGpu.StartsWith("Intel") && new SystemInfo().MainGpu == "", "the main graphics card");
 
+        // an unexpected error is said in plain words, never .NET's own; what TrapShack wrote itself is kept
+        string Said(Action act) { try { act(); return ""; } catch (Exception ex) { return PlainError.Say(ex); } }
+        check(Said(() => new List<int>().First()) == "Something unexpected went wrong." && Said(() => File.ReadAllText(@"Z:\none\none.txt")) == "A file or folder it needs is missing.", "a .NET error is shown as it is");
+        check(Said(() => throw new AggregateException(new UnauthorizedAccessException("Access to the path is denied."))) == "Windows or your antivirus didn't allow it.", "a refused file isn't said plainly");
+        check(Said(() => throw new IOException("x", unchecked((int)0x80070070))) == "The drive is full." && Said(() => throw new TweakException("The screen said no")) == "The screen said no.", "a full drive or the app's own words come out wrong");
+        check(Said(() => ProfileFile.Load(Path.GetTempPath() + Guid.NewGuid())) == "A file or folder it needs is missing.", "a profile that is gone isn't said plainly");
+
         // the log can't grow without end, and keeps whole lines
         var log = Path.Combine(Path.GetTempPath(), "trapshack-log-" + Guid.NewGuid().ToString("N"));
         try
@@ -95,6 +102,27 @@ static class DiagnosisChecks
         const long GB = 1L << 30;
         Pc(PcDiagnosis.Space(new() { ("C:", 200 * GB, 900 * GB), ("D:", 300 * GB, 900 * GB) }, "C:"), FoundLevel.Good, "enough space");
         Pc(PcDiagnosis.Space(new() { ("C:", 4 * GB, 900 * GB) }, "C:"), FoundLevel.Problem, "full system drive");
+        // low on space: PC Cleaner while there is something to clean, Uninstall once there isn't
+        foreach (var free in new[] { 4 * GB, 15 * GB })
+            foreach (var (toClean, page) in new[] { (-1L, "cleaner"), (5 * GB, "cleaner"), (0L, "apps:uninstall"), (200L << 20, "apps:uninstall") })
+            {
+                var low = PcDiagnosis.Space(new() { ("C:", free, 900 * GB) }, "C:", toClean).Single();
+                check(low.Do?.Target == page && low.Fix!.Contains("Run the PC Cleaner") == (page == "cleaner"), $"{free / GB} GB free, {toClean} to clean: it leads to {low.Do?.Target} and says \"{low.Fix}\"");
+            }
+        // a clean check never closes a blue screen, and is never called a repair
+        check(!Health.AfterTool("stop:0x24", "chkdsk").Closes && !Health.AfterTool("stop:0xEF", "repair-system").Closes && Health.AfterTool("disk:ntfs", "chkdsk").Closes && Health.AfterTool("update:x", "wu-reset").Closes, "the wrong problems are closed after a tool ran");
+        check(new[] { "chkdsk", "wu-reset", "repair-system" }.All(t => !Health.AfterTool("x", t).Said.Contains("Repaired")), "a check is called a repair");
+        // orange is for downsides only
+        foreach (var (fit, note, warns) in new[] { (Fit.Caution, "Anything", true), (Fit.Unavailable, "Needs an NVIDIA graphics card. You lose it.", false), (Fit.Recommended, "Also saves battery on a laptop.", false), (Fit.Optional, "A higher refresh rate uses more battery.", true),
+                                                   (Fit.Recommended, "Uses an undocumented Windows feature override that a Windows update may change.", true), (Fit.Recommended, "Microsoft's own Windows 11 feature, free and safe.", false), (Fit.Optional, "Fast Startup helps on a hard disk. You will lose it.", true) })
+            check(CautionWord.IsDownside(fit, note) == warns, $"the note \"{note}\" is {(warns ? "not " : "")}shown as a warning");
+        // "Fix" is only on a button that repairs something here
+        foreach (var level in new[] { FoundLevel.Problem, FoundLevel.Note })
+        {
+            string Says(FixAction a) { var row = new TrapShack.Ui.HealthRowVM { Found = new Found(level, "x") { Do = a } }; check(row.HasFix != row.HasStep && (!row.HasFix || row.Button == "Fix"), $"{a.Target} has the wrong kind of button"); return row.Button; }
+            check(Says(FixAction.Tool("repair-system")) == "Fix" && Says(FixAction.Page("drivers", "Open Drivers")) == "Open Drivers" && Says(FixAction.Tool("open-memtest")) == "Open" && Says(FixAction.Tool("chkdsk")) == "Check drive" && Says(FixAction.Open("x", "Open it")) == "Open it",
+                "a button says Fix but only opens something, or the other way round");
+        }
         // ---- full speed: only what is really held back counts
         FullSpeed.Stick S(string part, int type, int speed, int now) => new(part, type, speed, now);
         List<FullSpeed.Stick> Two(FullSpeed.Stick s) => new() { s, s };

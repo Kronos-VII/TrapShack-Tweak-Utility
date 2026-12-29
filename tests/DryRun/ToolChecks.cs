@@ -155,7 +155,7 @@ static class ToolChecks
         check(Go(_ => new(true, ""), busyLooks: 3).R.All(r => r.Gone), "waiting for Windows Installer ends the run");
         var no = AppsPage.RemoveOutcome(new[] { new WingetService.Removal(all[0], new(false, "In use")) });
         check(no.Title == "Couldn't uninstall it" && no.Note.Contains("still installed") && no.Note.Contains("In use"), "a single failure doesn't say so");
-        check(AppsPage.RemoveQuestion(new[] { "One" }).Contains("One will be uninstalled") && AppsPage.RemoveQuestion(Enumerable.Range(1, 15).Select(i => "App" + i).ToList()).Contains("and 3 more"), "the question doesn't name the apps");
+        check(AppsPage.RemoveQuestion("One").Contains("One will be uninstalled"), "the question doesn't name the app");
 
         // what a tick means: install when it isn't here, uninstall when it is, and never one after the other
         var vm = new AppCardVM(all[0]);
@@ -182,6 +182,14 @@ static class ToolChecks
             check(!(turnsOff.IsMatch(t.Title) && says.IsMatch(t.Summary)), $"{t.Id}: \"{t.Title}\" is described as the opposite: {t.Summary}");
             check(!(turnsOff.IsMatch(t.Title) && t.Detail != null && says.IsMatch(t.Detail)), $"{t.Id}: its longer text says the opposite: {t.Detail}");
             check(t.Summary.EndsWith('.') || t.Summary.EndsWith('!') || t.Summary.EndsWith('?') || t.Summary.EndsWith(')'), $"{t.Id}: the description stops without a full stop: {t.Summary}");
+        }
+        // the longer text starts with what you notice: the raw values are listed under it, and searching for one finds the setting
+        var raw = new System.Text.RegularExpressions.Regex(@"\b[A-Z][a-z]+[A-Z]\w*\b.*?(=| to )\s?\d|\b0x[0-9A-F]+\b");
+        foreach (var t in Catalog.Build())
+        {
+            var names = t.Actions.OfType<RegistryAction>().Select(a => a.ValueName).Where(n => n.Length > 7 && n.Skip(1).Any(char.IsUpper)).ToList();
+            check(t.Detail == null || !raw.IsMatch(t.Detail) && !names.Any(n => t.Detail.Contains(n)), $"{t.Id}: its longer text names a raw registry value: {t.Detail}");
+            check(names.All(n => Ui.SettingSearch.Rank(new Ui.TweakVM(t, Verdict.Rec()), n) < 4), $"{t.Id}: searching for the value it sets doesn't find it");
         }
         // one way to name a setting that turns something off, and the names they used to have still find them
         var all = Catalog.Build();
@@ -306,10 +314,9 @@ static class ToolChecks
         check(ProgramRemoval.Sum(ok.Results) == "4 of 4 programs uninstalled." && ProgramRemoval.Sum(mixed.Results) == "2 of 4 programs uninstalled. Restart the PC to finish Three. Still installed: One, Two.", ProgramRemoval.Sum(mixed.Results));
         check(ProgramRemoval.Sum(stopped.Results) == "1 of 4 programs uninstalled. May still be open: Two. Not started: Three, Four.", ProgramRemoval.Sum(stopped.Results));
         check(ProgramRemoval.Sum(new[] { new ProgramRemoval.Result(all[0], End.Gone) }) == ProgramRemoval.Say(End.Gone, "One"), "one program");
-        var q = AppsPage.Question(new[] { P("Tool"), P("NVIDIA Graphics Driver 581.1") }, new[] { "Lost" });
-        check(q.Contains("Tool, NVIDIA") && q.Contains("NVIDIA Graphics Driver 581.1: " + Programs.Caution(ProgramKind.Driver)) && q.Contains("missing: Lost.") && q.Contains("choose later"), "the question: " + q);
-        check(AppsPage.Question(Enumerable.Range(0, 80).Select(i => P("Program " + i)).ToList(), Array.Empty<string>()).Length < 600, "the question for 80 programs is endless");
-        check(!AppsPage.Question(new[] { P("Tool") }, Array.Empty<string>()).Contains("one after another"), "the question for one program");
+        var q = AppsPage.Question(P("NVIDIA Graphics Driver 581.1"), new[] { "Lost" });   // several are listed: LookChecks.Picks
+        check(q.Contains(Programs.Caution(ProgramKind.Driver)) && q.Contains("missing: Lost."), "the question: " + q);
+        check(!AppsPage.Question(P("Tool"), Array.Empty<string>()).Contains("one after another"), "the question for one program");
 
         // what they left, together: on this test's own folders, only looked at
         var root = Folder();

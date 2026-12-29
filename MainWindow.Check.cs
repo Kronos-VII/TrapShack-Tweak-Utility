@@ -65,6 +65,7 @@ public partial class MainWindow
         yield return ("utilities:trouble", "Utilities - Something stopped working");
         yield return ("utilities:mic", "Utilities - One problem");
         yield return ("utilities:dns", "Utilities - DNS speed");
+        foreach (var at in new[] { "start", "round", "restart", "few", "found", "none" }) yield return ("hunt:" + at, "Utilities - Find the setting, " + at);
         yield return ("restore", "Restore points");
         yield return ("restore:backups", "Restore points - Registry backups");
         yield return ("health", "PC Health");
@@ -72,8 +73,9 @@ public partial class MainWindow
         yield return ("fps", "FPS check");
         foreach (var g in new[] { "mouse", "keys", "keys-No number pad", "keys-75%", "keys-65%", "keys-60%", "pad", "screen", "sound" }) yield return ("gear:" + g, "Test my gear - " + g);
         yield return ("apps:updates", "Apps - Updates");
-        foreach (var s in SettingsSections) yield return ("settings:" + s.Key, "Settings - " + s.Key);
-        yield return ("profile", "Settings - Loaded profile");
+        yield return ("settings", "Settings");
+        foreach (var s in SettingsSections) yield return ("settings:" + s, "Settings - " + s);
+        yield return ("profile", "Settings - Profile to save");
     }
 
     // Synchronize the preview controls without saving a test theme to the user's settings.
@@ -95,14 +97,29 @@ public partial class MainWindow
     internal List<Place> CheckPlaces() => PlaceSearch.All(_sys.IsLaptop, DebloatAppsPanel.Installed);
     internal bool CheckOnSearch => SearchPanel.IsVisible;
 
+    /// <summary>The sections of the page that is showing.</summary>
+    internal SectionDeck? CheckDeckNow => TweakPanel.IsVisible ? _deck : SystemPanel.IsVisible ? _sysDeck : SettingsPanel.IsVisible ? _setDeck : PageHost.Children.OfType<ISectionPage>().FirstOrDefault(p => ((UIElement)p).IsVisible)?.Deck;
+
     /// <summary>Opens a page the same way clicking it in the menu does.</summary>
     internal void CheckOpen(string key)
     {
+        // "drivers>Up to date": that section of the page, open; "drivers>*": all of them
+        if (key.IndexOf('>') is var cut and > 0)
+        {
+            CheckOpen(key[..cut]);
+            UpdateLayout();
+            if (CheckDeckNow is not { } deck) return;
+            deck.CloseAll();
+            if (key[(cut + 1)..] is var which && which == "*") deck.OpenAll();
+            else if (deck.Sections.FirstOrDefault(s => s.Shown && (s.Key == which || s.Key.EndsWith("|" + which))) is { } s) deck.GoTo(s.Key);
+            else Console.WriteLine($"No section \"{which}\" on {key[..cut]}: {string.Join(", ", deck.Sections.Where(x => x.Shown).Select(x => x.Key))}");
+            return;
+        }
         if (key.StartsWith("customize:"))
         {
             SelectNav("customize");
             UpdateLayout();
-            JumpTo(key["customize:".Length..]);
+            _deck.GoTo("customize|" + key["customize:".Length..]);
             return;
         }
         if (key.StartsWith("debloat:"))
@@ -124,18 +141,22 @@ public partial class MainWindow
         if (key.StartsWith("settings:"))
         {
             if (_navByKey["settings"].IsChecked != true) _navByKey["settings"].IsChecked = true;
-            CloseProfile(); ProfileNameBox.Text = ProfileAboutBox.Text = "";
+            ProfileNameBox.Text = ProfileAboutBox.Text = "";
+            UpdateLayout();
+            _setDeck.CloseAll();
             ShowSettingsSection(key["settings:".Length..]);
             return;
         }
-        if (key == "health:history") { SelectNav("health"); HealthPanel.ShowExample("history"); return; }
+        if (key == "power:unfit") { CheckOpen("power"); foreach (var g in _groups.Take(1)) g.Refresh(0, 5, 3); return; }
+        if (key == "health:history") { SelectNav("health"); HealthPanel.OpenHistory(); return; }
         if (key == "drivers:saved") { SelectNav("drivers"); DriversPanel.ShowExample(); return; }
         if (key == "winapps:ticked") { SelectNav("winapps"); DebloatAppsPanel.ShowTickedExample(); return; }
         if (key == "winapps:removed") { SelectNav("winapps"); DebloatAppsPanel.ShowRemovedExample(); return; }
         if (key == "restore:backups") { SelectNav("restore"); RestorePanel.ShowBackupsExample(); return; }
-        if (key == "health") { SelectNav("health"); HealthPanel.ShowExample("now"); return; }
+        if (key == "health") { SelectNav("health"); HealthPanel.ShowExample(); return; }
         if (key.StartsWith("gear:")) { SelectNav("gear"); GearPanel.ShowExample(key["gear:".Length..]); return; }
         if (key.StartsWith("utilities:") && key != "utilities:dns") { SelectNav("utilities"); UtilitiesPanel.ShowTroubleExample(key == "utilities:trouble" ? null : key["utilities:".Length..]); return; }
+        if (key.StartsWith("hunt")) { SelectNav("utilities"); UtilitiesPanel.ShowHuntExample(key.Split(':')[^1]); return; }
         if (key == "temps:driver") { SelectNav("temps"); MonitorPanel.ShowExample(noDriver: true); return; }
         if (key.StartsWith("temps:")) { SelectNav("temps"); MonitorPanel.ShowExample(double.Parse(key["temps:".Length..])); return; }
         if (key == "utilities:dns") { SelectNav("utilities"); UtilitiesPanel.ShowDnsExample(); return; }
@@ -146,10 +167,8 @@ public partial class MainWindow
         if (key == "apps:leftovers") { SelectNav("apps"); AppsPanel.ShowUninstall(); AppsPanel.ExamplePrograms(true); return; }
         if (key is "apps:updates" or "apps:uninstall" or "apps:list") { ((IPageHost)this).GoTo(key); return; }
         SelectNav(key);
-        if (key == "cleaner") CleanerPanel.ShowRules();
         if (key == "apps") _ = AppsPanel.CheckUpdatesAsync();   // the made-up updates, on the apps' own rows
-        if (key == "winapps") DebloatAppsPanel.ShowAll();
-        if (key == "restore") RestorePanel.ShowAllPoints();
+        if (key == "restore") RestorePanel.ShowExample();
         if (key == "temps" && !CheckMotion) MonitorPanel.ShowExample();
         if (key == "search") SearchAllBox.Text = "power";   // shows that search finds settings across every page
     }
@@ -179,6 +198,93 @@ public partial class MainWindow
             yield return ($"details {++i}", new System.Windows.Controls.ContentPresenter { Content = v, ContentTemplate = (DataTemplate)FindResource("InfoPopupBody") });
     }
 
+    internal IReadOnlyList<TweakVM> CheckAll => _vms;
+
+    /// <summary>The question with ticks, the ways it can look: everything, a section open with some unticked, one tab, and an undo.</summary>
+    internal IEnumerable<(string Name, Ui.PickWindow Window)> CheckPicks()
+    {
+        var all = _vms.Where(v => InHomeSet(v)).OrderBy(v => v.T.OneShot ? 1 : 0).ToList();
+        // as if little of it had been done yet
+        var shelf = ShelfFor(null, all) with { Optional = _vms.Where(v => !v.T.OneShot && !all.Contains(v) && v.V.Fit != Core.Fit.Unavailable && v.T.ChoiceLabel?.Contains("default", StringComparison.OrdinalIgnoreCase) != true).ToList() };
+        yield return ("choose all", new(ApplyQuestion(all, false, true, shelf), all, shelf));
+        var optional = new Ui.PickWindow(ApplyQuestion(all, false, false, shelf), all, shelf);
+        optional.MoreKey.IsChecked = true;
+        yield return ("choose optional", optional);
+        var added = new Ui.PickWindow(ApplyQuestion(all, false, false, shelf), all, shelf);
+        foreach (var r in added.CheckMore.Take(2).SelectMany(g => g.Rows).Where(r => r.Vm.T.Id is "opt.no-memory-integrity" or "opt.no-virtualization-based-security" or "browsers.edge-remove")) r.Picked = true;
+        added.MoreKey.IsChecked = true;
+        added.CheckMore[0].Open = true;
+        yield return ("choose optional open", added);
+        var longest = new Ui.PickWindow(ApplyQuestion(all, false, false, shelf), all, shelf);
+        longest.MoreKey.IsChecked = true;
+        longest.CheckMore[0].Open = true;
+        yield return ("choose longest", longest);
+        var mine = new Ui.PickWindow(ApplyQuestion(all, false, false, shelf), all, shelf);
+        foreach (var r in mine.CheckMore.Take(2).SelectMany(g => g.Rows).Where(r => r.Vm.T.Id is "opt.no-memory-integrity" or "browsers.edge-remove")) r.Picked = true;
+        mine.MoreKey.IsChecked = true; mine.ListKey.IsChecked = true;
+        yield return ("choose added", mine);
+        var find = new Ui.PickWindow(ApplyQuestion(all, false, false, shelf), all, shelf);
+        find.FindBox.Text = "edge";
+        yield return ("choose search", find);
+        var none = new Ui.PickWindow(ApplyQuestion(all, false, false, shelf), all, shelf);
+        none.FindBox.Text = "zebra";
+        yield return ("choose search none", none);
+        var done = new Ui.PickWindow(ApplyQuestion(new List<TweakVM>(), false, false, shelf), new List<TweakVM>(), shelf);
+        yield return ("choose all on", done);
+        var some = new Ui.PickWindow(ApplyQuestion(all, false, false), all);
+        var first = some.CheckGroups[0];
+        first.Open = true;
+        first.Rows[1].Picked = first.Rows[3].Picked = false;
+        some.CheckGroups[2].All = false;
+        yield return ("choose some", some);
+        var gaming = all.Where(v => v.PageKey == "gaming").ToList();
+        yield return ("choose tab", new(ApplyQuestion(gaming, false, false), gaming));
+        yield return ("choose few", new(ApplyQuestion(gaming.Take(3).ToList(), true, false), gaming.Take(3).ToList()));
+        var once = all.Where(v => v.T.OneShot).ToList();
+        yield return ("choose clean-ups", new(ApplyQuestion(once, false, false), once));
+        // removing Windows apps: a few of every kind, and only ones that are easy to get back
+        List<Ui.WinAppVM> Apps(Func<Ui.WinAppVM, bool> which, int n) => Core.WinAppCatalog.All.Where(d => d.Tier != Core.RemoveTier.Protected).Select(d => new Ui.WinAppVM(d)).Where(which).Take(n).ToList();
+        var some3 = Apps(a => a.Def.Tier == Core.RemoveTier.Perm, 3).Concat(Apps(a => a.Def.Tier != Core.RemoveTier.Perm && a.HasWarning, 3)).Concat(Apps(a => a.Def.Tier == Core.RemoveTier.Core && !a.HasWarning, 2)).Concat(Apps(a => a.Def.Tier == Core.RemoveTier.Ok && !a.HasWarning, 5)).ToList();
+        yield return ("choose apps", Ui.AppPicks.Window(some3));
+        var programs = new (string Name, string Maker, double Gb)[] { ("NVIDIA Graphics Driver 581.1", "NVIDIA Corporation", 1.3), ("Microsoft Visual C++ 2015-2022 Redistributable (x64)", "Microsoft Corporation", 0.02), ("Malwarebytes", "Malwarebytes", 0.4), ("Example Racing Game", "Example Studios", 94.2), ("Discord", "Discord Inc.", 0.62), ("Old Toolbar", "Unknown Maker", 0) }
+            .Select(p => new Ui.ProgramVM(new(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64, p.Name, p.Name, p.Maker, "1.0", (long)(p.Gb * (1L << 30)), new DateTime(2026, 6, 1), null, null, "x", false))).ToList();
+        yield return ("choose programs", Ui.ProgramPicks.Window(programs, new[] { "Example Editor" }));
+        yield return ("choose store apps", Ui.ProgramPicks.Window(Core.AppCatalog.All.Where(a => a.Name is "Steam" or "Discord" or "Spotify" or "OBS Studio").Select(a => new Ui.AppCardVM(a)).ToList()));
+        foreach (var (key, each) in new[] { ("choose profile", 2), ("choose profile few", 40) })
+        {
+            var file = ExampleProfile(each);
+            var plan = Ui.ProfilePlan.For(file, _vms);
+            yield return (key, new(ProfileQuestion(file, file.Name, plan), plan.Ready, ProfileShelf(plan)));
+            if (each == 2)
+            {
+                var read = new Ui.PickWindow(ProfileQuestion(file, file.Name, plan), plan.Ready, ProfileShelf(plan));
+                read.MoreKey.IsChecked = true; read.CheckMore[0].All = true;
+                yield return ("choose profile read first", read);
+            }
+        }
+        var updates = new (string Id, string Name, string From, string To, long Mb)[] { ("Discord.Discord", "Discord", "1.0.9180", "1.0.9201", 118), ("OBSProject.OBSStudio", "OBS Studio", "31.0.1", "32.0.2", 152), ("Valve.Steam", "Steam", "2.10.91.91", "3.0.0.1", 0), ("VideoLAN.VLC", "VLC media player", "3.0.20", "3.0.21", 43) }
+            .Select(u => new Ui.UpdateVM(new(u.Id, u.Name, u.From, u.To, "winget"), false) { About = new(null, u.Mb << 20) }).ToList();
+        yield return ("choose updates", Ui.UpdatePicks.Window(updates, u => u.Name == "Steam" ? "Its setup finished, but the old version is still there. Restart the app or the PC, or skip it." : ""));
+        yield return ("choose repairs", Ui.RepairPicks.Window(ExampleFindings()));
+        var programs2 = Ui.CleanerPage.CheckExample();
+        yield return ("choose clean", Ui.CleanPicks.Window(programs2, "Brave and Steam"));
+        var opened = Ui.CleanPicks.Window(programs2, "");
+        opened.CheckGroups[0].Open = true;
+        opened.CheckGroups[0].Rows[1].Picked = false;
+        opened.CheckGroups[^1].All = false;
+        yield return ("choose clean open", opened);
+        yield return ("choose apps safe", Ui.AppPicks.Window(Apps(a => a.Def.Tier == Core.RemoveTier.Ok && !a.HasWarning, 4)));
+    }
+
+    internal static List<Core.TweakDoctor.Finding> ExampleFindings() => new (string Area, string Title, string Problem, bool Restart)[]
+    {
+        ("Services", "Windows Update is disabled", "Windows gets no security updates, and the Store can't install apps.", false),
+        ("Boot settings", "Games are forced onto the slow HPET timer (useplatformclock)", "An old tip that lowers FPS and adds stutter on any modern PC.", true),
+        ("Security", "The firewall is off (public networks)", "Other devices on a public Wi-Fi can reach this PC.", false),
+        ("Performance", "SSD TRIM is switched off", "The drive slows down and wears faster over time.", false),
+        ("Stability", "The page file is switched off", "Games and programs crash when memory runs out.", true),
+    }.Select((f, i) => new Core.TweakDoctor.Finding("example." + i, f.Area, f.Title, f.Problem, "Puts it back to Windows' default", f.Restart, () => { }, () => false)).ToList();
+
     /// <summary>Every heading and row of the open category, in the order they show, to read through.</summary>
     internal IEnumerable<string> CheckOutline()
     {
@@ -203,7 +309,7 @@ public partial class MainWindow
             // the list only opens while something is left to apply
             HomeTodoTitle.Text = "3 pending"; HomeTodoMark.Glyph = "\uE945"; HomeTodoMark.Level = 0.98;
             HomeTodoList.ItemsSource = _vms.Where(v => InHomeSet(v) && !v.T.OneShot).Take(3).Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
-            HomeAllOn.Visibility = Visibility.Collapsed;
+            HomeAllOn.Visibility = HomeAddMore.Visibility = Visibility.Collapsed;
             ReviewChoices.Visibility = ApplyAllButton.Visibility = Visibility.Visible;
             ApplyAllButton.ToolTip = ApplyAllNote(_vms.Where(v => InHomeSet(v) && !v.T.OneShot).Take(3).ToList()); ApplyAllButton.IsEnabled = true;
         }
@@ -213,9 +319,8 @@ public partial class MainWindow
         switch (part)
         {
             case "picked":
-                AppsPanel.PickBar.Visibility = Visibility.Visible; AppsPanel.PickText.Text = "3 apps ticked";
-                AppsPanel.PickSub.Text = "EA app, Ubisoft Connect, Rockstar Games Launcher"; AppsPanel.InstallBtn.Content = "Install 3"; break;
-            case "loading": StartupPanel.Loading.Visibility = Visibility.Visible; StartupPanel.Tiles.ItemsSource = null; break;
+                AppsPanel.ExampleTicks(true); break;
+            case "loading": StartupPanel.Loading.Visibility = Visibility.Visible; foreach (var l in new[] { StartupPanel.SlowList, StartupPanel.OnList, StartupPanel.OffList, StartupPanel.RemovedList }) ((Section)l.Parent).Visibility = Visibility.Collapsed; break;
             case "removed": StartupPanel.ShowRemovedExample(); break;
             case "drivers": DriversPanel.ShowExample(); break;
             case "scanning": DriversPanel.ShowScanExample(true); break;

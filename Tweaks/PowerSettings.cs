@@ -125,8 +125,8 @@ public static partial class Catalog
         yield return Mk("opt.power.cpu-cores-awake", Category.Performance, "Processor Power Management",
             "Keep every processor core awake",
             "Windows no longer puts cores to sleep between tasks.",
-            s => s.IsAmdCpu && s.HasDualCcdX3D
-                ? Verdict.Warn("Your dual-CCD Ryzen X3D chip relies on AMD's driver parking the cores without 3D V-Cache while you game. Leave this to Windows and AMD.")
+            s => s.IsAmdCpu && s.X3DPicksCores
+                ? Verdict.Warn("Your Ryzen X3D chip has two kinds of cores and relies on AMD's driver parking the cores without 3D V-Cache while you game. Leave this to Windows and AMD.")
                 : Verdict.Rec("Keeps every core awake while plugged in, so games never wait for one to wake up."),
             L(new PowerCfgAction("CPU Core Parking Minimum Cores", "54533251-82be-4824-96c1-47b60b740d00", "0cc5b647-c1df-4637-891a-dec35c318583", 100, 10, 100, 10)),
             detail: "Windows can put cores to sleep. At 100% none of them do. Windows calls it \"CPU Core Parking Minimum Cores\". Changes the power plan you use now. Undo brings back the values you had. Part of the recommended set.").OnBattery("On battery most of them can rest.");

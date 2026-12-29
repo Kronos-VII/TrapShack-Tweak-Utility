@@ -355,7 +355,7 @@ public static class WinAppCatalog
     {
         foreach (var raw in d.Appx.Split('|'))
             if (Warnings.TryGetValue(raw.Trim('*'), out var w)) return w;
-        if (d.Group == "PC maker apps")
+        if (d.Group == "PC maker apps" && !IsSafePick(d))   // a wallpaper runs no fans
             return "Your PC maker's app. It can handle drivers, firmware, fan or battery settings. Only remove it if you don't use it.";
         if (d.Tier == RemoveTier.Perm)
             return PermWarning;

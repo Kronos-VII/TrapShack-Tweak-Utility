@@ -25,7 +25,7 @@ public static class PcDiagnosis
     public static DiagnosisPart[] Build(Func<string, DateTime> since) => new DiagnosisPart?[]
     {
         new("Drives", _ => Drives(since)),
-        new("Free space", _ => Space(DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => (d.Name.TrimEnd('\\'), d.AvailableFreeSpace, d.TotalSize)).ToList(), Environment.GetEnvironmentVariable("SystemDrive") ?? "C:")),
+        new("Free space", _ => Space(DriveInfo.GetDrives().Where(d => d.DriveType == DriveType.Fixed && d.IsReady).Select(d => (d.Name.TrimEnd('\\'), d.AvailableFreeSpace, d.TotalSize)).ToList(), Environment.GetEnvironmentVariable("SystemDrive") ?? "C:", LeftToClean())),
         new("Crashes", _ => Crashes(since)),
         new("Hardware errors", _ => Hardware(since)),
         new("Devices and drivers", _ => Devices()),
@@ -114,15 +114,21 @@ public static class PcDiagnosis
     static string CheckDrive(string drive) => "Back up anything important, then " + (IsSystem(drive)
         ? "run Check the system drive and restart." : $"right-click {drive} in File Explorer, Properties, Tools, Check.");
 
-    public static List<Found> Space(List<(string Name, long Free, long Size)> drives, string system)
+    /// <summary>What PC Cleaner could still free, as it last measured it. Below 0: it hasn't looked yet.</summary>
+    public static Func<long> LeftToClean { get; set; } = () => -1;
+
+    /// <param name="toClean">What PC Cleaner could still free, or below 0. With little left, cleaning isn't the advice: removing something big is.</param>
+    public static List<Found> Space(List<(string Name, long Free, long Size)> drives, string system, long toClean = -1)
     {
         const long GB = 1L << 30;
+        var cleaned = toClean is >= 0 and < GB;
+        var go = cleaned ? FixAction.Page("apps:uninstall", "Open Uninstall") : FixAction.Page("cleaner", "Open PC Cleaner");
         var found = new List<Found>();
         foreach (var (name, free, size) in drives)
         {
             var isSystem = name.Equals(system, StringComparison.OrdinalIgnoreCase);
-            if (isSystem && free < 10 * GB) found.Add(Found.Problem($"Only {CleanScan.Format(free)} free on {name}", "Windows needs room for updates and the page file. This full, updates fail and the PC slows down.", "Run the PC Cleaner, then move or uninstall something big.") with { Key = "space:" + name, Do = FixAction.Page("cleaner", "Clean up") });
-            else if (isSystem && free < 20 * GB) found.Add(Found.Note($"{CleanScan.Format(free)} free on {name}", "Big Windows updates can need about 20 GB.", "Run the PC Cleaner.") with { Key = "space:" + name, Do = FixAction.Page("cleaner", "Clean up") });
+            if (isSystem && free < 10 * GB) found.Add(Found.Problem($"Only {CleanScan.Format(free)} free on {name}", "Windows needs room for updates and the page file. This full, updates fail and the PC slows down.", cleaned ? "There is little left to clean. Uninstall a program or game you don't use, or move something big to another drive." : "Run the PC Cleaner, then move or uninstall something big.") with { Key = "space:" + name, Do = go });
+            else if (isSystem && free < 20 * GB) found.Add(Found.Note($"{CleanScan.Format(free)} free on {name}", "Big Windows updates can need about 20 GB.", cleaned ? "There is little left to clean. Uninstall a program or game you don't use, or move something big to another drive." : "Run the PC Cleaner.") with { Key = "space:" + name, Do = go });
             else if (!isSystem && size > 32 * GB && free < size / 50) found.Add(Found.Note($"{name} is almost full ({CleanScan.Format(free)} free)") with { Key = "space:" + name });
         }
         if (found.Count == 0) found.Add(Found.Good("Enough free space"));
@@ -181,13 +187,13 @@ public static class PcDiagnosis
             var detail = held == cut.Count ? "The power button was held down each time, so the PC was probably frozen." : "The power went out, the PC froze and was switched off, or the power supply gave way.";
             var fix = "If you didn't do this yourself, check temperatures, the power supply and any overclock.";
             found.Add((cut.Count >= 3 ? Found.Problem($"The PC went off without shutting down {Times(cut.Count)} in the last {Days} days", $"{detail} {Last(cut)}", fix)
-                                     : Found.Note($"The PC went off without shutting down {Times(cut.Count)} in the last {Days} days", $"{detail} {Last(cut)}", cut.Count == 1 ? null : fix)) with { Key = "power", Do = cut.Count >= 3 ? FixAction.Page("temps", "Temperatures") : null, Logged = true });
+                                     : Found.Note($"The PC went off without shutting down {Times(cut.Count)} in the last {Days} days", $"{detail} {Last(cut)}", cut.Count == 1 ? null : fix)) with { Key = "power", Do = cut.Count >= 3 ? FixAction.Page("temps", "Open Temperatures") : null, Logged = true });
         }
         display = display.Where(e => e.At > since("display")).ToList();
         if (display.Count > 0)
-            found.Add(new(display.Count >= 3 ? FoundLevel.Problem : FoundLevel.Note, $"The graphics driver stopped and recovered {Times(display.Count)} in the last {Days} days", Last(display), "Update the graphics driver on the Drivers page and turn off any graphics overclock.") { Key = "display", Do = FixAction.Page("drivers", "Drivers"), Logged = true });
+            found.Add(new(display.Count >= 3 ? FoundLevel.Problem : FoundLevel.Note, $"The graphics driver stopped and recovered {Times(display.Count)} in the last {Days} days", Last(display), "Update the graphics driver on the Drivers page and turn off any graphics overclock.") { Key = "display", Do = FixAction.Page("drivers", "Open Drivers"), Logged = true });
         foreach (var g in apps.Where(a => a.At > since(AppKey(a.Text(0)))).GroupBy(a => a.Text(0), StringComparer.OrdinalIgnoreCase).Where(g => g.Key.Length > 0 && g.Count() >= 5).OrderByDescending(g => g.Count()).Take(3))
-            found.Add(Found.Note($"{g.Key} crashed {Times(g.Count())} in the last 14 days", Last(g), "Update or reinstall that program.") with { Key = AppKey(g.Key), Do = FixAction.Page("apps:updates", "App updates"), Logged = true });
+            found.Add(Found.Note($"{g.Key} crashed {Times(g.Count())} in the last 14 days", Last(g), "Update or reinstall that program.") with { Key = AppKey(g.Key), Do = FixAction.Page("apps:updates", "Open app updates"), Logged = true });
         if (found.Count == 0) found.Add(Found.Good($"No blue screens or sudden shutdowns in the last {Days} days"));
         return found;
     }
@@ -200,7 +206,7 @@ public static class PcDiagnosis
     {
         var (_, fix) = StopCode(code);
         return fix.Contains("Memory test") ? FixAction.Tool("open-memtest") : fix.Contains("Check the system drive") ? FixAction.Tool("chkdsk")
-             : fix.StartsWith("Run Full") ? FixAction.Tool("repair-system") : fix.StartsWith("Turn off") ? FixAction.Page("temps", "Temperatures") : FixAction.Page("drivers", "Drivers");
+             : fix.StartsWith("Run Full") ? FixAction.Tool("repair-system") : fix.StartsWith("Turn off") ? FixAction.Page("temps", "Open Temperatures") : FixAction.Page("drivers", "Open Drivers");
     }
 
     static List<Found> Hardware(Func<string, DateTime> since) => Hardware(
@@ -246,7 +252,7 @@ public static class PcDiagnosis
                 12 => ("It clashes with another device.", "Try another slot or port, and update the BIOS."),
                 _ => ("It couldn't start.", "Reinstall its driver from the Drivers page."),
             };
-            found.Add(Found.Problem($"{name} isn't working (code {code})", why, fix) with { Key = "device:" + name, Do = code == 12 ? null : FixAction.Page("drivers", "Drivers") });
+            found.Add(Found.Problem($"{name} isn't working (code {code})", why, fix) with { Key = "device:" + name, Do = code == 12 ? null : FixAction.Page("drivers", "Open Drivers") });
         }
         if (found.Count == 0) found.Add(Found.Good("Every device is working"));
         return found;
@@ -270,7 +276,7 @@ public static class PcDiagnosis
     {
         since ??= Always;
         var found = new List<Found>();
-        if (turnedOff) found.Add(Found.Note("Windows Update is turned off", "This PC gets no security fixes, and repairs can't download clean files.", "Fine if you chose this. Otherwise turn updates back on in the Tweaks page.") with { Key = "updates-off", Do = FixAction.Page("updates", "Open") });
+        if (turnedOff) found.Add(Found.Note("Windows Update is turned off", "This PC gets no security fixes, and repairs can't download clean files.", "Fine if you chose this. Otherwise turn updates back on in the Tweaks page.") with { Key = "updates-off", Do = FixAction.Page("updates", "Open setting") });
         var worked = log.Where(e => e.Id == 19).GroupBy(e => e.Text(0)).ToDictionary(g => g.Key, g => g.Max(e => e.At));
         // Store apps that were open at the time fail and simply try again later
         var failed = log.Where(e => e.Id == 20 && e.At > since("update:" + e.Text(1)) && !StoreApp.IsMatch(e.Text(1)) && !(worked.TryGetValue(e.Text(1), out var ok) && ok > e.At)).GroupBy(e => e.Text(1)).ToList();

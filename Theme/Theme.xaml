@@ -35,6 +35,7 @@
     <SolidColorBrush x:Key="AccentPanelBorderBrush" Color="#3A1219"/>
     <SolidColorBrush x:Key="AccentHoverBorderBrush" Color="#5A1822"/>
     <SolidColorBrush x:Key="OnAccentBrush" Color="White"/>
+    <SolidColorBrush x:Key="OnFillBrush" Color="White"/>
     <!-- laid over a button while it is held down -->
     <SolidColorBrush x:Key="Ink_33FFFFFF" Color="#33FFFFFF"/>
     <SolidColorBrush x:Key="PressBrush" Color="#2A000000"/>
@@ -288,6 +289,11 @@
 
     <!-- ============================== KEYBOARD FOCUS ============================== -->
     <!-- shown only when moving around with the keyboard: a ring in the accent colour -->
+    <Style x:Key="FocusRingIn">
+        <Setter Property="Control.Template">
+            <Setter.Value><ControlTemplate><Border Margin="2" CornerRadius="11" BorderThickness="2" BorderBrush="{DynamicResource TextBrush}" SnapsToDevicePixels="True"/></ControlTemplate></Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="FocusRing">
         <Setter Property="Control.Template">
             <Setter.Value>
@@ -362,7 +368,7 @@
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Background" Value="{DynamicResource PrimaryFillBrush}"/>
         <Setter Property="Padding" Value="22,10,22,11"/>
-        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnFillBrush}"/>
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Cursor" Value="Hand"/>
@@ -394,6 +400,8 @@
 
     <Style x:Key="GhostButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Background" Value="{DynamicResource CardHoverFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
         <Setter Property="Padding" Value="20,10"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="FontSize" Value="15"/>
@@ -403,7 +411,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root">
-                        <Border x:Name="Bd" Background="{DynamicResource CardHoverFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="10"/>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="10"/>
                         <Border x:Name="Hov" Background="{DynamicResource Ink_0DFFFFFF}" CornerRadius="10" Opacity="0"/>
                         <Border x:Name="Prs" Background="{DynamicResource PressBrush}" CornerRadius="10" Opacity="0"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
@@ -521,17 +529,17 @@
     <Style x:Key="Switch" TargetType="ToggleButton">
         <Setter Property="ui:Fx.Slide" Value="True"/>
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-        <Setter Property="Width" Value="52.6"/>
-        <Setter Property="Height" Value="26.6"/>
+        <Setter Property="Width" Value="52.7"/>
+        <Setter Property="Height" Value="26.4"/>
         <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Grid x:Name="Root" Background="Transparent">
-                        <Border x:Name="Track" CornerRadius="13.3" Background="{DynamicResource SwitchOffBrush}"/>
-                        <Border x:Name="OnTrack" CornerRadius="13.3" Background="{DynamicResource AccentBrush}" Visibility="Hidden"/>
-                        <Ellipse x:Name="Thumb" Width="20" Height="20" Fill="{DynamicResource Ink_FFB8B8C4}" HorizontalAlignment="Left" Margin="3,0,0,0"/>
+                        <Border x:Name="Track" CornerRadius="13.2" Background="{DynamicResource SwitchOffBrush}"/>
+                        <Border x:Name="OnTrack" CornerRadius="13.2" Background="{DynamicResource AccentBrush}" Visibility="Hidden"/>
+                        <Ellipse x:Name="Thumb" Width="20.7" Height="20.7" Fill="{DynamicResource SwitchKnobBrush}" HorizontalAlignment="Left" Margin="3,0,0,0"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
@@ -576,19 +584,25 @@
             <Setter.Value>
                 <ControlTemplate TargetType="CheckBox">
                     <StackPanel Orientation="Horizontal" Background="Transparent">
-                        <Grid Width="20" Height="20" VerticalAlignment="Center">
-                            <Border x:Name="Box" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource Ink_FF4A4A56}" Background="{DynamicResource Ink_0DFFFFFF}"/>
+                        <Grid Width="22.6" Height="22.6" VerticalAlignment="Center">
+                            <Border x:Name="Box" CornerRadius="6.6" BorderThickness="1.4" BorderBrush="{DynamicResource TickEdgeBrush}" Background="{DynamicResource Ink_0DFFFFFF}"/>
                             <ui:SectionIcon x:Name="Tick" Glyph="tick" Width="13" Height="13"
-                                       Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource OnFillBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                        Opacity="0" RenderTransformOrigin="0.5,0.5">
                                 <ui:SectionIcon.RenderTransform><ScaleTransform x:Name="TickScale" ScaleX="0.4" ScaleY="0.4"/></ui:SectionIcon.RenderTransform>
                             </ui:SectionIcon>
+                            <!-- some of what it stands for is ticked -->
+                            <Border x:Name="Some" Width="11" Height="2.4" CornerRadius="1.2" Background="{DynamicResource AccentHotBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                         </Grid>
                         <ContentPresenter x:Name="Label" Margin="9,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="False"/>
                     </StackPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="HasContent" Value="False"><Setter TargetName="Label" Property="Visibility" Value="Collapsed"/></Trigger>
                         <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource Ink_FF8A8A98}"/></Trigger>
+                        <Trigger Property="IsChecked" Value="{x:Null}">
+                            <Setter TargetName="Some" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
+                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Box" Property="Background" Value="{DynamicResource PrimaryFillBrush}"/>
                             <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
@@ -626,13 +640,13 @@
     <Style x:Key="InfoToggle" TargetType="ToggleButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Width" Value="36"/>
-        <Setter Property="Height" Value="40"/>
+        <Setter Property="Width" Value="37.6"/>
+        <Setter Property="Height" Value="41.4"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
                     <Border x:Name="Bd" CornerRadius="9" Background="Transparent">
-                        <ui:SectionIcon x:Name="G" Glyph="info" Width="20" Height="20" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <ui:SectionIcon x:Name="G" Glyph="info" Width="20.7" Height="20.7" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -641,7 +655,7 @@
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="G" Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource IconTileBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource HeadTileOpenBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -670,34 +684,6 @@
     </Style>
 
     <!-- Small outlined button for tight spaces -->
-    <!-- a group you can jump to: quiet words, the one in view underlined -->
-    <Style x:Key="JumpTab" TargetType="Button">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-        <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="FontSize" Value="14.5"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Grid Height="40" Background="Transparent">
-                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <ContentPresenter/>
-                            <TextBlock x:Name="Rows" Text="{Binding Count}" FontSize="12.8" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" Margin="7,0,0,0"/>
-                        </StackPanel>
-                        <Border x:Name="Line" Height="2" CornerRadius="1" VerticalAlignment="Bottom" Background="{DynamicResource AccentBrush}" Visibility="Hidden"/>
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <DataTrigger Binding="{Binding Here}" Value="True"><Setter TargetName="Line" Property="Visibility" Value="Visible"/></DataTrigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding Here}" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></DataTrigger>
-            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
-        </Style.Triggers>
-    </Style>
     <!-- one of a few choices that sit together in one small box -->
     <Style x:Key="SegTab" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
@@ -720,6 +706,8 @@
     </Style>
     <Style x:Key="MiniButton" TargetType="Button">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Background" Value="{DynamicResource PageKeyBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PageKeyEdgeBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
         <Setter Property="FontSize" Value="14"/>
         <Setter Property="MinHeight" Value="30"/>
@@ -729,7 +717,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root">
-                        <Border x:Name="Bd" Background="{DynamicResource CardHoverFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="8"/>
+                        <Border x:Name="Bd" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="8"/>
                         <Border x:Name="Hov" Background="{DynamicResource Ink_0DFFFFFF}" CornerRadius="8" Opacity="0"/>
                         <Border x:Name="Prs" Background="{DynamicResource PressBrush}" CornerRadius="8" Opacity="0"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="12,4"/>
@@ -752,71 +740,73 @@
     <!-- one entry in a page's lists, as a chip in a row above the content: icon, name and count; the chosen one is a raised step -->
     <!-- one area on the Dashboard's status card: a ring of how much of it is on; opens that list -->
     <!-- a quick colour: a slanted bar of it, cut like the logo, with its name under it -->
+    <!-- one quick colour: a dot, with a ring around the one in use -->
     <Style x:Key="SwatchKey" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Margin" Value="5,0"/>
+        <Setter Property="Width" Value="37.6"/>
+        <Setter Property="Height" Value="41.4"/>
+        <Setter Property="ToolTip" Value="{Binding Content, RelativeSource={RelativeSource Self}}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Grid>
-                    <Border x:Name="Key" CornerRadius="8" Background="{DynamicResource KeyFillBrush}" BorderBrush="{DynamicResource KeyEdgeBrush}" BorderThickness="1" Padding="12,11,12,8">
-                        <StackPanel>
-                            <Path Data="M7.4,0 L100,0 L92.6,24 L0,24 Z" Stretch="Fill" Height="22" Fill="{TemplateBinding Background}"/>
-                            <TextBlock x:Name="T" Text="{TemplateBinding Content}" FontSize="14.5" Margin="0,7,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource SoftTextBrush}"/>
-                        </StackPanel>
-                    </Border>
-                    <Border x:Name="Hov" Background="{DynamicResource Ink_0DFFFFFF}" CornerRadius="8" Opacity="0" IsHitTestVisible="False"/>
-                    <Border x:Name="Prs" Background="{DynamicResource PressBrush}" CornerRadius="8" Opacity="0" IsHitTestVisible="False"/>
+                    <Grid Background="Transparent">
+                        <Ellipse x:Name="Ring" Width="33.9" Height="33.9" StrokeThickness="2" Stroke="{DynamicResource MutedBrush}" Opacity="0"/>
+                        <Ellipse x:Name="Dot" Width="24.5" Height="24.5" Fill="{TemplateBinding Background}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hov" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static ui:Hover.In}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hov" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static ui:Hover.Out}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Prs" Property="Opacity" Value="1"/></Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Key" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
-                            <Setter TargetName="Key" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                            <Setter TargetName="T" Property="FontWeight" Value="SemiBold"/>
-                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="0.6"/></Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Dot" Property="Opacity" Value="0.75"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Ring" Property="Opacity" Value="1"/><Setter TargetName="Ring" Property="Stroke" Value="{DynamicResource TextBrush}"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- one background of the dark look: a small drawing of it with its name under it -->
+    <!-- the button of a drop-down: what is chosen, and an arrow -->
+    <Style x:Key="PickButton" TargetType="ToggleButton">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Width" Value="235"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                            <ControlTemplate TargetType="ToggleButton">
+                                <Border x:Name="Bd" Height="41.4" Background="{DynamicResource PageKeyBrush}" BorderBrush="{DynamicResource PageKeyEdgeBrush}" BorderThickness="1" CornerRadius="9.4" Padding="15,0">
+                                    <Grid VerticalAlignment="Center">
+                                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                        <TextBlock Text="{TemplateBinding Content}" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Grid.Column="1" Text="&#xE70D;" FontFamily="{DynamicResource IconFont}" FontSize="10" Foreground="{DynamicResource MutedBrush}"
+                                                   VerticalAlignment="Center" Margin="8,0,0,0"/>
+                                    </Grid>
+                                </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentHoverBorderBrush}"/></Trigger>
+                                    <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentEdgeBrush}"/></Trigger>
+                                    <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Bd" Property="Opacity" Value="0.4"/></Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <!-- one background of the dark look in its drop-down: a small drawing of it and its name -->
     <Style x:Key="GroundKey" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Margin" Value="5,0"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Grid>
-                    <Border x:Name="Key" CornerRadius="8" Background="{DynamicResource KeyFillBrush}" BorderBrush="{DynamicResource KeyEdgeBrush}" BorderThickness="1" Padding="10,10,10,8">
-                        <StackPanel>
-                            <ui:GroundPreview Kind="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Height="66"/>
-                            <TextBlock x:Name="T" Text="{TemplateBinding Content}" FontSize="14.5" Margin="0,7,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource SoftTextBrush}"/>
-                        </StackPanel>
+                    <Border x:Name="Row" Background="Transparent" CornerRadius="10" Padding="10,8">
+                        <Grid>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                            <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{DynamicResource IconFont}" FontSize="11" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" Visibility="Hidden"/>
+                            <ui:GroundPreview Grid.Column="1" Kind="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Width="86" Height="50" Margin="2,0,14,0"/>
+                            <TextBlock Grid.Column="2" Text="{TemplateBinding Content}" FontSize="16" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                        </Grid>
                     </Border>
-                    <Border x:Name="Hov" Background="{DynamicResource Ink_0DFFFFFF}" CornerRadius="8" Opacity="0" IsHitTestVisible="False"/>
-                    <Border x:Name="Prs" Background="{DynamicResource PressBrush}" CornerRadius="8" Opacity="0" IsHitTestVisible="False"/>
-                    </Grid>
                     <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hov" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static ui:Hover.In}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
-                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hov" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static ui:Hover.Out}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Prs" Property="Opacity" Value="1"/></Trigger>
-                        <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Key" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
-                            <Setter TargetName="Key" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="T" Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                            <Setter TargetName="T" Property="FontWeight" Value="SemiBold"/>
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Key" Property="Opacity" Value="0.4"/></Trigger>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Row" Property="Background" Value="{DynamicResource Ink_1CFFFFFF}"/></Trigger>
+                        <Trigger Property="IsChecked" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -925,31 +915,137 @@
     <!-- Consistent page identity, including pages created on demand. -->
     <Style x:Key="PageHeading" TargetType="HeaderedContentControl">
         <Setter Property="Focusable" Value="False"/>
-        <Setter Property="MinHeight" Value="52"/>
-        <Setter Property="Focusable" Value="False"/>
         <Setter Property="HorizontalAlignment" Value="Stretch"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="HeaderedContentControl">
                     <DockPanel>
-                        <Border Style="{StaticResource IconPill}" Width="52" Height="52" CornerRadius="9" Margin="0,0,18,0">
-                            <ui:SectionIcon Glyph="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" Width="29" Height="29"
+                        <Border x:Name="Tile" Width="56.4" Height="56.4" CornerRadius="11.3" BorderThickness="1" Margin="0,0,18.8,0" VerticalAlignment="Center" Background="{DynamicResource PageTileBrush}" BorderBrush="{DynamicResource PageTileEdgeBrush}">
+                            <ui:SectionIcon x:Name="Ico" Glyph="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" Width="32" Height="32"
                                             Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel VerticalAlignment="Center">
-                            <TextBlock Style="{StaticResource PageTitleText}" FontSize="27" FontWeight="Bold" LineHeight="31" LineStackingStrategy="BlockLineHeight"
+                            <TextBlock x:Name="Name" Style="{StaticResource PageTitleText}" FontSize="29.2" FontWeight="Bold" LineHeight="33.9" LineStackingStrategy="BlockLineHeight" TextTrimming="CharacterEllipsis"
                                        Text="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" AutomationProperties.HeadingLevel="Level1"/>
                             <TextBlock x:Name="Subtitle" Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}"
-                                       FontSize="14.5" Foreground="{DynamicResource SoftTextBrush}" Margin="1,1,0,0"
+                                       FontSize="15" LineHeight="20.7" LineStackingStrategy="BlockLineHeight" Foreground="{DynamicResource SoftTextBrush}" Margin="1,0,0,0"
                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                         </StackPanel>
                     </DockPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="Tag" Value="{x:Null}"><Setter TargetName="Subtitle" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="ui:PageFit.Small" Value="True">
+                            <Setter TargetName="Tile" Property="Width" Value="45"/><Setter TargetName="Tile" Property="Height" Value="45"/><Setter TargetName="Tile" Property="Margin" Value="0,0,13.2,0"/>
+                            <Setter TargetName="Ico" Property="Width" Value="24.5"/><Setter TargetName="Ico" Property="Height" Value="24.5"/>
+                            <Setter TargetName="Name" Property="FontSize" Value="22.6"/><Setter TargetName="Name" Property="LineHeight" Value="27.3"/>
+                            <Setter TargetName="Subtitle" Property="FontSize" Value="13.2"/><Setter TargetName="Subtitle" Property="LineHeight" Value="17.9"/>
+                        </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+    <!-- ============ WHERE THE PARTS OF A PAGE GO, the same on every page: its name and buttons, its tabs, the strip above the list, the list ============ -->
+    <Style x:Key="PageTop" TargetType="Grid">
+        <Setter Property="Margin" Value="33.9,10.3,33.9,0"/>
+        <Setter Property="MinHeight" Value="77.1"/>
+        <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Margin" Value="22.6,7.5,22.6,0"/><Setter Property="MinHeight" Value="60.2"/></Trigger></Style.Triggers>
+    </Style>
+    <Style x:Key="PageTabRow" TargetType="FrameworkElement">
+        <Setter Property="Margin" Value="33.9,13.2,33.9,0"/>
+        <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Margin" Value="22.6,9.4,22.6,0"/></Trigger></Style.Triggers>
+    </Style>
+    <Style x:Key="PageBar" TargetType="DockPanel">
+        <Setter Property="Margin" Value="33.9,7.5,33.9,0"/>
+        <Setter Property="Height" Value="50.8"/>
+        <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Margin" Value="22.6,3.8,22.6,0"/><Setter Property="Height" Value="43.3"/></Trigger></Style.Triggers>
+    </Style>
+    <!-- the one line at the left of the strip -->
+    <Style x:Key="PageBarText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14.1"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+    </Style>
+    <Style x:Key="OpenAllButton" TargetType="Button" BasedOn="{StaticResource QuietLink}">
+        <Setter Property="DockPanel.Dock" Value="Right"/>
+        <Setter Property="Height" Value="41.4"/>
+        <Setter Property="Padding" Value="3.8,0"/>
+        <Setter Property="Margin" Value="16.9,0,0,0"/>
+        <Setter Property="FontSize" Value="14.1"/>
+        <Setter Property="Foreground" Value="{DynamicResource TabIconBrush}"/>
+    </Style>
+    <!-- the line under the list -->
+    <Style x:Key="PageFoot" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14.1"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+        <Setter Property="Margin" Value="3.8,1.9,3.8,0"/>
+    </Style>
+    <!-- the list: room is always kept for its scroll bar, so nothing moves when it appears -->
+    <Style x:Key="PageScrollThumb" TargetType="Thumb">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Thumb">
+                    <Border x:Name="Pill" CornerRadius="3.75" Background="{DynamicResource PageScrollBrush}"/>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Pill" Property="Background" Value="{DynamicResource MutedBrush}"/></Trigger>
+                        <Trigger Property="IsDragging" Value="True"><Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentBrush}"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PageScrollBar" TargetType="ScrollBar">
+        <Setter Property="Width" Value="7.5"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollBar">
+                    <Grid Background="Transparent">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollRepeat}"/></Track.DecreaseRepeatButton>
+                            <Track.Thumb><Thumb Style="{StaticResource PageScrollThumb}"/></Track.Thumb>
+                            <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollRepeat}"/></Track.IncreaseRepeatButton>
+                        </Track>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="PageScroll" TargetType="ScrollViewer">
+        <Setter Property="Margin" Value="33.9,3.8,16.9,0"/>
+        <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+        <Setter Property="HorizontalScrollBarVisibility" Value="Disabled"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ScrollViewer">
+                    <Grid Background="{TemplateBinding Background}">
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="7.5"/></Grid.ColumnDefinitions>
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Margin="0,0,9.4,0" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Style="{StaticResource PageScrollBar}" Margin="0,0,0,7.5" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"
+                                   AutomationProperties.AutomationId="VerticalScrollBar"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <!-- it keeps its place while there is nothing to scroll, so nothing moves by a hair when it appears -->
+                        <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Collapsed"><Setter TargetName="PART_VerticalScrollBar" Property="Visibility" Value="Hidden"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Margin" Value="22.6,1.9,7.5,0"/></Trigger></Style.Triggers>
+    </Style>
+    <!-- the buttons beside a page's name; the main one is a RecommendButton -->
+    <Style x:Key="PageButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Background" Value="{DynamicResource PageKeyBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PageKeyEdgeBrush}"/>
+        <Setter Property="Height" Value="41.4"/>
+        <Setter Property="Padding" Value="16.9,0"/>
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="Margin" Value="11.3,0,0,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
     <!-- Two reflected edges sit behind the content, leaving the middle clear. -->
@@ -1001,48 +1097,54 @@
     </Style>
     <!-- ============ A SECTION AND ITS ROWS, the same on every page (sizes are drawn so that a maximised window on a 1920 x 1080 screen shows them about 6 % larger) ============ -->
     <Style x:Key="SectionPanel" TargetType="Border">
-        <Setter Property="CornerRadius" Value="13"/>
+        <Setter Property="CornerRadius" Value="13.2"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="BorderBrush" Value="{DynamicResource PanelEdgeBrush}"/>
         <Setter Property="Background" Value="{DynamicResource PanelFillBrush}"/>
-        <Setter Property="Margin" Value="0,0,0,13"/>
+        <Setter Property="Margin" Value="0,0,0,9.4"/>
         <Setter Property="SnapsToDevicePixels" Value="True"/>
         <Style.Triggers>
-            <Trigger Property="ui:Pane.Joined" Value="True"><Setter Property="CornerRadius" Value="0,0,13,13"/><Setter Property="BorderThickness" Value="1,0,1,1"/></Trigger>
+            <Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Margin" Value="0,0,0,7.5"/></Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="PanelTitle" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="17.9"/>
+        <Setter Property="FontSize" Value="18.35"/>
         <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="LineHeight" Value="24.5"/>
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+    </Style>
+    <Style x:Key="PanelAbout" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="14.1"/>
+        <Setter Property="LineHeight" Value="19.75"/>
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="Foreground" Value="{DynamicResource AboutBrush}"/>
     </Style>
     <Style x:Key="PanelCount" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="14.1"/>
-        <Setter Property="FontWeight" Value="Medium"/>
-        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Margin" Value="11,1,0,0"/>
+        <Setter Property="FontSize" Value="14.6"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="LineHeight" Value="18.8"/>
+        <Setter Property="LineStackingStrategy" Value="BlockLineHeight"/>
+        <Setter Property="TextAlignment" Value="Right"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        <Setter Property="Foreground" Value="{DynamicResource HeadIconBrush}"/>
     </Style>
-    <!-- the strip on top of a section; all of it folds the section -->
-    <Style x:Key="GroupHead" TargetType="ToggleButton">
-        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+    <!-- all of the header is one button; what it says lies on top of it and lets the mouse through -->
+    <Style x:Key="SectionHead" TargetType="ui:SectionHead">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingIn}"/>
         <Setter Property="Cursor" Value="Hand"/>
-        <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Setter Property="KeyboardNavigation.AcceptsReturn" Value="True"/>
         <Setter Property="Template">
             <Setter.Value>
-                <ControlTemplate TargetType="ToggleButton">
+                <ControlTemplate TargetType="ui:SectionHead">
                     <Grid>
-                    <Border x:Name="Bd" Height="51" CornerRadius="12,12,0,0" Padding="20,0" Background="{DynamicResource PanelHeadBrush}">
-                        <DockPanel>
-                            <Path x:Name="Chev" DockPanel.Dock="Right" Data="M0,5 L5,0 L10,5" Stroke="{DynamicResource SoftTextBrush}" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                  VerticalAlignment="Center" Margin="0,0,1,0" SnapsToDevicePixels="False"/>
-                            <Path Style="{StaticResource SlantMark}" Margin="0,0,11,0"/>
-                            <TextBlock Text="{TemplateBinding Content}" Style="{StaticResource PanelTitle}"/>
-                            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PanelCount}"/>
-                        </DockPanel>
-                    </Border>
-                    <Border x:Name="Hov" Background="{DynamicResource Ink_0DFFFFFF}" CornerRadius="12,12,0,0" Opacity="0" IsHitTestVisible="False"/>
-                    <Border x:Name="Prs" Background="{DynamicResource PressBrush}" CornerRadius="12,12,0,0" Opacity="0" IsHitTestVisible="False"/>
+                        <Border x:Name="Bd" CornerRadius="12.2" Background="{DynamicResource PanelHeadBrush}"/>
+                        <Border x:Name="Hov" CornerRadius="12.2" Background="{DynamicResource PanelHeadHoverBrush}" Opacity="0"/>
+                        <Border x:Name="Prs" CornerRadius="12.2" Background="{DynamicResource PressBrush}" Opacity="0"/>
                     </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
@@ -1050,27 +1152,164 @@
                             <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hov" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static ui:Hover.Out}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Prs" Property="Opacity" Value="1"/></Trigger>
-                        <Trigger Property="IsChecked" Value="False">
-                            <Setter TargetName="Chev" Property="Data" Value="M0,0 L5,5 L10,0"/>
-                            <Setter TargetName="Bd" Property="CornerRadius" Value="12"/><Setter TargetName="Hov" Property="CornerRadius" Value="12"/><Setter TargetName="Prs" Property="CornerRadius" Value="12"/>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource PanelHeadOpenBrush}"/>
+                            <Setter TargetName="Bd" Property="CornerRadius" Value="12.2,12.2,0,0"/><Setter TargetName="Hov" Property="CornerRadius" Value="12.2,12.2,0,0"/><Setter TargetName="Prs" Property="CornerRadius" Value="12.2,12.2,0,0"/>
+                        </Trigger>
+                        <DataTrigger Binding="{Binding Stuck, RelativeSource={RelativeSource AncestorType=ui:Section}}" Value="True">
+                            <Setter TargetName="Bd" Property="CornerRadius" Value="0"/><Setter TargetName="Hov" Property="CornerRadius" Value="0"/><Setter TargetName="Prs" Property="CornerRadius" Value="0"/>
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="ActButton" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Height" Value="41.4"/>
+        <Setter Property="Padding" Value="16.9,0"/>
+        <Setter Property="FontSize" Value="14.1"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource ActInkBrush}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="Root">
+                        <Border CornerRadius="9.4" BorderThickness="1" Background="{DynamicResource ActFillBrush}" BorderBrush="{DynamicResource ActEdgeBrush}"/>
+                        <Border x:Name="Hov" CornerRadius="9.4" Background="{DynamicResource AccentPillBrush}" Opacity="0"/>
+                        <Border x:Name="Prs" CornerRadius="9.4" Background="{DynamicResource PressBrush}" Opacity="0"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hov" Storyboard.TargetProperty="Opacity" To="1" Duration="{x:Static ui:Hover.In}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hov" Storyboard.TargetProperty="Opacity" To="0" Duration="{x:Static ui:Hover.Out}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True"><Setter TargetName="Prs" Property="Opacity" Value="1"/></Trigger>
+                        <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Root" Property="Opacity" Value="0.4"/></Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="Section" TargetType="ui:Section">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Margin" Value="0,0,0,9.4"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="ui:Section">
+                    <Border x:Name="Box" CornerRadius="13.2" BorderThickness="1" BorderBrush="{DynamicResource PanelEdgeBrush}" Background="{DynamicResource PanelFillBrush}" SnapsToDevicePixels="True">
+                        <Grid>
+                            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                            <Grid x:Name="PART_Top" Height="73.4" Panel.ZIndex="1">
+                                <ui:SectionHead x:Name="PART_Head" Style="{StaticResource SectionHead}" IsChecked="{Binding Open, RelativeSource={RelativeSource TemplatedParent}}"
+                                                AutomationProperties.Name="{TemplateBinding Says}" AutomationProperties.HelpText="{TemplateBinding About}" AutomationProperties.HeadingLevel="Level2"/>
+                                <Border x:Name="Light" Height="1" VerticalAlignment="Top" Margin="12,0" Background="{DynamicResource PanelLightBrush}" IsHitTestVisible="False"/>
+                                <Grid x:Name="Said" Margin="16.9,0,22.6,0">
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto" MinWidth="176.9"/><ColumnDefinition Width="35.7"/></Grid.ColumnDefinitions>
+                                    <Border x:Name="Tile" Width="45.2" Height="45.2" CornerRadius="11.3" Margin="0,0,16.9,0" Background="{DynamicResource HeadTileBrush}" IsHitTestVisible="False">
+                                        <ui:SectionIcon x:Name="Ico" Glyph="{TemplateBinding Glyph}" Width="25.4" Height="25.4" Foreground="{DynamicResource HeadIconBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center" IsHitTestVisible="False">
+                                        <TextBlock x:Name="TitleLine" Text="{TemplateBinding Title}" Style="{StaticResource PanelTitle}"/>
+                                        <TextBlock x:Name="AboutLine" Text="{TemplateBinding About}" Style="{StaticResource PanelAbout}"/>
+                                    </StackPanel>
+                                    <TextBlock x:Name="TodoWords" Grid.Column="2" Text="{TemplateBinding Todo}" Margin="16.9,0,0,0" FontSize="14.1" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}" IsHitTestVisible="False"/>
+                                    <StackPanel x:Name="DoneWords" Grid.Column="2" Orientation="Horizontal" Margin="16.9,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
+                                        <ui:SectionIcon Glyph="tick" Width="15" Height="15" Margin="0,1,7.5,0" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{TemplateBinding DoneSays}" FontSize="14.1" FontWeight="Medium" Foreground="{DynamicResource MutedBrush}"/>
+                                    </StackPanel>
+                                    <Button x:Name="PART_Act" Grid.Column="2" Style="{StaticResource ActButton}" Margin="16.9,0,0,0" Content="{TemplateBinding Act}" ToolTip="{TemplateBinding ActTip}" Visibility="Collapsed"/>
+                                    <StackPanel Grid.Column="3" Margin="16.9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+                                        <TextBlock x:Name="FigureText" Text="{TemplateBinding Figure}" MaxWidth="330" Style="{StaticResource PanelCount}"/>
+                                        <ui:LevelLine x:Name="Line" Level="{TemplateBinding Level}" Width="113" Height="2.8" Margin="0,7.5,0,0" HorizontalAlignment="Right" SnapsToDevicePixels="False"
+                                                      Track="{DynamicResource PanelTrackBrush}" Fill="{DynamicResource PanelLevelBrush}"/>
+                                    </StackPanel>
+                                    <Path x:Name="Chev" Grid.Column="4" Data="M0,0 L5.2,5.2 L10.4,0" Stroke="{DynamicResource TabIconBrush}" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                          HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4.2,0" SnapsToDevicePixels="False" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
+                                        <Path.RenderTransform><RotateTransform x:Name="Turn"/></Path.RenderTransform>
+                                    </Path>
+                                </Grid>
+                            </Grid>
+                            <Grid x:Name="PART_Body" Grid.Row="1" Visibility="Collapsed"><ContentPresenter/></Grid>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="About" Value=""><Setter TargetName="AboutLine" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Level" Value="-1"><Setter TargetName="Line" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Todo" Value=""><Setter TargetName="TodoWords" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions><Condition Property="Todo" Value=""/><Condition Property="Done" Value="True"/></MultiTrigger.Conditions>
+                            <Setter TargetName="DoneWords" Property="Visibility" Value="Visible"/>
+                        </MultiTrigger>
+                        <Trigger Property="ActMain" Value="True"><Setter TargetName="PART_Act" Property="Style" Value="{DynamicResource RowMainButton}"/></Trigger>
+                        <Trigger Property="Warn" Value="True"><Setter TargetName="TodoWords" Property="Foreground" Value="{DynamicResource AmberBrush}"/></Trigger>
+                        <Trigger Property="Hot" Value="True"><Setter TargetName="FigureText" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/></Trigger>
+                        <!-- closed with nothing in it: there, but behind the ones that have something -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions><Condition Property="Quiet" Value="True"/><Condition Property="Open" Value="False"/></MultiTrigger.Conditions>
+                            <Setter TargetName="TitleLine" Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                            <Setter TargetName="Ico" Property="Foreground" Value="{DynamicResource FaintBrush}"/>
+                            <Setter TargetName="FigureText" Property="Foreground" Value="{DynamicResource MutedBrush}"/>
+                        </MultiTrigger>
+                        <Trigger SourceName="PART_Head" Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PanelEdgeHoverBrush}"/></Trigger>
+                        <Trigger Property="Open" Value="True">
+                            <Setter TargetName="PART_Body" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="Tile" Property="Background" Value="{DynamicResource HeadTileOpenBrush}"/>
+                            <Setter TargetName="Ico" Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+                            <Setter TargetName="Line" Property="Fill" Value="{DynamicResource AccentBrush}"/>
+                            <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="180" Duration="{x:Static ui:Hover.Out}"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+                            <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Turn" Storyboard.TargetProperty="Angle" To="0" Duration="{x:Static ui:Hover.Out}"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions><Condition Property="Open" Value="True"/><Condition SourceName="PART_Head" Property="IsMouseOver" Value="False"/></MultiTrigger.Conditions>
+                            <Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource PanelEdgeOpenBrush}"/>
+                        </MultiTrigger>
+                        <!-- open, its "2 recommended" is a button, if there is something to press -->
+                        <Trigger Property="Open" Value="True"><Setter TargetName="PART_Act" Property="Visibility" Value="Visible"/><Setter TargetName="TodoWords" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Act" Value=""><Setter TargetName="PART_Act" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Solo" Value="True"><Setter TargetName="PART_Top" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Stuck" Value="True"><Setter TargetName="Light" Property="Margin" Value="0"/></Trigger>
+                        <Trigger Property="ui:PageFit.Small" Value="True">
+                            <Setter Property="Margin" Value="0,0,0,7.5"/>
+                            <Setter TargetName="PART_Top" Property="Height" Value="62"/>
+                            <Setter TargetName="Tile" Property="Width" Value="39.5"/><Setter TargetName="Tile" Property="Height" Value="39.5"/><Setter TargetName="Tile" Property="Margin" Value="2.8,0,16.1,0"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
-    <!-- the same strip on a section that doesn't fold -->
+    <!-- a page's sections, made from a list. The rows look the way their page says -->
+    <DataTemplate x:Key="SectionOfRows">
+        <ui:Section Title="{Binding Title, Mode=OneTime}" About="{Binding About, Mode=OneTime}" Glyph="{Binding Glyph, Mode=OneTime}" Figure="{Binding Figure}" Hot="{Binding Hot}" Quiet="{Binding Quiet}" Level="{Binding Level}"
+                    Todo="{Binding Todo}" Warn="{Binding Warn}" Done="{Binding Done}" DoneSays="{Binding DoneSays}" Act="{Binding Act}" ActMain="{Binding ActMain}" ActTip="{Binding ActTip}" Open="{Binding Open}" Solo="{Binding Solo}">
+            <StackPanel>
+                <ContentPresenter Content="{Binding Extra, Mode=OneTime}"/>
+                <ItemsControl ItemsSource="{Binding Items}" ItemTemplateSelector="{DynamicResource SectionRowSelector}" Focusable="False">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                </ItemsControl>
+            </StackPanel>
+        </ui:Section>
+    </DataTemplate>
+    <Style x:Key="SectionList" TargetType="ItemsControl">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="ItemTemplate" Value="{StaticResource SectionOfRows}"/>
+    </Style>
+    <!-- the strip on a panel that is always open, such as a group of search results -->
     <Style x:Key="PanelHead" TargetType="HeaderedContentControl">
         <Setter Property="Focusable" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="HeaderedContentControl">
-                    <Border Height="51" CornerRadius="12,12,0,0" Padding="20,0" Background="{DynamicResource PanelHeadBrush}">
+                    <Border Height="51" CornerRadius="12.2,12.2,0,0" Padding="22.6,0" Background="{DynamicResource PanelHeadOpenBrush}">
                         <DockPanel>
                             <ContentPresenter DockPanel.Dock="Right" VerticalAlignment="Center"/>
-                            <Path Style="{StaticResource SlantMark}" Margin="0,0,11,0"/>
                             <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PanelTitle}" AutomationProperties.HeadingLevel="Level2"/>
-                            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PanelCount}"/>
+                            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PanelCount}" Foreground="{DynamicResource MutedBrush}" TextAlignment="Left" VerticalAlignment="Center" Margin="11,2,0,0"/>
                         </DockPanel>
                     </Border>
                 </ControlTemplate>
@@ -1079,36 +1318,38 @@
     </Style>
     <!-- a row: no box, a fine line above it. Its columns come from RowGrid, so everything lines up from row to row -->
     <Style x:Key="PanelRow" TargetType="Border">
-        <Setter Property="MinHeight" Value="58.5"/>
-        <Setter Property="Padding" Value="20,0"/>
+        <Setter Property="MinHeight" Value="61"/>
+        <Setter Property="Padding" Value="16.9,0,22.6,0"/>
         <Setter Property="BorderThickness" Value="0,1,0,0"/>
         <Setter Property="BorderBrush" Value="{DynamicResource PanelLineBrush}"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="ui:Hover.Fade" Value="True"/>
         <Style.Triggers>
             <!-- the last one follows the panel's round corners -->
-            <Trigger Property="ui:AdaptiveGrid.LastRow" Value="True"><Setter Property="CornerRadius" Value="0,0,12,12"/></Trigger>
+            <Trigger Property="ui:AdaptiveGrid.LastRow" Value="True"><Setter Property="CornerRadius" Value="0,0,12.2,12.2"/></Trigger>
+            <Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="MinHeight" Value="55.5"/></Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="PanelTile" TargetType="Border">
         <Setter Property="Width" Value="37.6"/>
         <Setter Property="Height" Value="37.6"/>
-        <Setter Property="CornerRadius" Value="9"/>
+        <Setter Property="CornerRadius" Value="9.4"/>
+        <Setter Property="Margin" Value="3.8,0,0,0"/>
         <Setter Property="HorizontalAlignment" Value="Left"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Background" Value="{DynamicResource IconTileBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource RowTileBrush}"/>
     </Style>
     <Style x:Key="PanelIcon" TargetType="ui:SectionIcon">
-        <Setter Property="Width" Value="21"/>
-        <Setter Property="Height" Value="21"/>
+        <Setter Property="Width" Value="21.6"/>
+        <Setter Property="Height" Value="21.6"/>
         <Setter Property="HorizontalAlignment" Value="Center"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource RowIconBrush}"/>
     </Style>
     <Style x:Key="PanelRowTitle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="16.5"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="LineHeight" Value="21"/>
+        <Setter Property="LineHeight" Value="21.6"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
     </Style>
@@ -1116,7 +1357,68 @@
         <Setter Property="FontSize" Value="14.1"/>
         <Setter Property="LineHeight" Value="18.8"/>
         <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource AboutBrush}"/>
+    </Style>
+
+    <!-- a slim line on top of a section's rows, for something that is about all of them -->
+    <Style x:Key="SectionTools" TargetType="Border" BasedOn="{StaticResource PanelRow}">
+        <Setter Property="MinHeight" Value="47"/>
+        <Setter Property="ui:Hover.Fade" Value="False"/>
+        <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="MinHeight" Value="43"/></Trigger></Style.Triggers>
+    </Style>
+    <!-- a few words between the rows of a section, over the ones they are about -->
+    <Style x:Key="RowHeadLine" TargetType="Border" BasedOn="{StaticResource PanelRow}">
+        <Setter Property="MinHeight" Value="38"/>
+        <Setter Property="ui:Hover.Fade" Value="False"/>
+        <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="MinHeight" Value="35"/></Trigger></Style.Triggers>
+    </Style>
+    <DataTemplate DataType="{x:Type ui:RowHead}">
+        <Border Style="{StaticResource RowHeadLine}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="{Binding Count}" FontSize="14.1" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" Margin="16.9,0,35.7,0" VerticalAlignment="Center"/>
+                <TextBlock Text="{Binding Text}" FontSize="14.1" FontWeight="SemiBold" Foreground="{DynamicResource SoftTextBrush}" ui:PageFit.Inset="True" Margin="62.1,0,0,0" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level3"/>
+            </DockPanel>
+        </Border>
+    </DataTemplate>
+    <!-- a row that only says something, sometimes with a button -->
+    <DataTemplate DataType="{x:Type ui:RowNote}">
+        <Border Style="{StaticResource PanelRow}">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <Border Style="{DynamicResource RowIcon}"><ui:SectionIcon Glyph="{Binding Glyph}" Style="{DynamicResource PanelIcon}"/></Border>
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
+                    <TextBlock Text="{Binding Title}" Style="{DynamicResource PanelRowTitle}"/>
+                    <TextBlock x:Name="About" Text="{Binding Sub}" Style="{DynamicResource PanelRowSub}" TextWrapping="Wrap"/>
+                </StackPanel>
+                <Button x:Name="Key" Grid.Column="2" Style="{DynamicResource RowButton}" Margin="16.9,0,0,0" Content="{Binding Button}" Command="{Binding Press}" IsEnabled="{Binding Ready}"
+                        AutomationProperties.HelpText="{Binding Title}"/>
+            </Grid>
+        </Border>
+        <DataTemplate.Triggers>
+            <DataTrigger Binding="{Binding HasSub}" Value="False"><Setter TargetName="About" Property="Visibility" Value="Collapsed"/></DataTrigger>
+            <DataTrigger Binding="{Binding HasButton}" Value="False"><Setter TargetName="Key" Property="Visibility" Value="Collapsed"/></DataTrigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+    <!-- a program's logo in the tile of its row: never larger than 26 pixels, in the middle, in its own shape -->
+    <DataTemplate x:Key="AppLogo" DataType="{x:Type ui:TileArt}">
+        <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Image Source="{Binding Photo}" Visibility="{Binding PhotoVisible}" Width="24.5" Height="24.5" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <Border Width="24.5" Height="24.5" CornerRadius="6" Background="{Binding Tile}" Visibility="{Binding IconVisible}">
+                <Viewbox Width="15.5" Height="15.5"><Path Data="{Binding Icon}" Fill="{Binding Glyph}" Width="24" Height="24" Stretch="Uniform"/></Viewbox>
+            </Border>
+            <Image Source="{Binding RealIcon}" Visibility="{Binding RealVisible}" StretchDirection="DownOnly" MaxWidth="24.5" MaxHeight="24.5" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <TextBlock Text="{Binding Mono}" Visibility="{Binding MonoVisible}" Foreground="{DynamicResource RowIconBrush}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+        </Grid>
+    </DataTemplate>
+    <!-- a size, a version or a word before the tick box: it ends where the figures of the headers do -->
+    <Style x:Key="RowFigure" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{DynamicResource SoftTextBrush}"/>
+        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
+        <Setter Property="TextAlignment" Value="Right"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Margin" Value="16.9,0,13.1,0"/>
     </Style>
 
     <!-- a page's tab: icon, name, and a figure under it -->
@@ -1124,29 +1426,51 @@
         <Setter Property="Height" Value="54.5"/>
         <Setter Property="CornerRadius" Value="11"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="Padding" Value="15,0"/>
+        <Setter Property="Padding" Value="16.9,0"/>
         <Setter Property="Background" Value="{DynamicResource PanelFillBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource KeyEdgeBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource TabEdgeBrush}"/>
         <Style.Triggers>
+            <Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Height" Value="47"/><Setter Property="Padding" Value="10.3,0"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="1"><Setter Property="Padding" Value="10.3,0"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="2"><Setter Property="Padding" Value="10.3,0"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="3"><Setter Property="Padding" Value="6.6,0"/></Trigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="PageTabIcon" TargetType="ui:SectionIcon">
         <Setter Property="Width" Value="24"/>
         <Setter Property="Height" Value="24"/>
-        <Setter Property="Margin" Value="0,0,13,0"/>
+        <Setter Property="Margin" Value="0,0,13.2,0"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TabIconBrush}"/>
+        <Style.Triggers>
+            <!-- the open tab is the only one with an icon in the accent -->
+            <DataTrigger Binding="{Binding IsChecked, RelativeSource={RelativeSource AncestorType=RadioButton}, FallbackValue=False}" Value="True"><Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/></DataTrigger>
+            <Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Width" Value="19.8"/><Setter Property="Height" Value="19.8"/><Setter Property="Margin" Value="0,0,8.5,0"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="1"><Setter Property="Width" Value="20.7"/><Setter Property="Height" Value="20.7"/><Setter Property="Margin" Value="0,0,8.5,0"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="2"><Setter Property="Width" Value="19.8"/><Setter Property="Height" Value="19.8"/><Setter Property="Margin" Value="0,0,8.5,0"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="3"><Setter Property="Width" Value="18.8"/><Setter Property="Height" Value="18.8"/><Setter Property="Margin" Value="0,0,6.6,0"/></Trigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="PageTabName" TargetType="TextBlock">
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
         <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+        <Style.Triggers>
+            <Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="FontSize" Value="13.4"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="2"><Setter Property="FontSize" Value="13.4"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="3"><Setter Property="FontSize" Value="13.4"/></Trigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="PageTabFigure" TargetType="TextBlock">
         <Setter Property="FontSize" Value="13.2"/>
         <Setter Property="FontWeight" Value="Medium"/>
         <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
         <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Style.Triggers>
+            <Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="FontSize" Value="11.9"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="2"><Setter Property="FontSize" Value="11.9"/></Trigger>
+            <Trigger Property="ui:PageFit.Tight" Value="3"><Setter Property="FontSize" Value="11.9"/></Trigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="PageTab" TargetType="RadioButton">
         <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
@@ -1175,9 +1499,9 @@
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Prs" Property="Opacity" Value="1"/></Trigger>
                         <DataTrigger Binding="{Binding CountText}" Value=""><Setter TargetName="Val" Property="Visibility" Value="Collapsed"/></DataTrigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Key" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
+                            <Setter TargetName="Key" Property="Background" Value="{DynamicResource TabOnBrush}"/>
                             <Setter TargetName="Key" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Val" Property="Foreground" Value="{DynamicResource SoftAccentBrush}"/>
+                            <Setter TargetName="Val" Property="Foreground" Value="{DynamicResource TabOnInkBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1190,7 +1514,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
-                    <Border x:Name="Bd" CornerRadius="6.5" Padding="14.5,0" MinHeight="29" Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border>
+                    <Border x:Name="Bd" CornerRadius="6.6" Padding="15,0" MinHeight="30" Background="Transparent"><ContentPresenter VerticalAlignment="Center"/></Border>
                     <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource FilterOnBrush}"/></Trigger></ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
@@ -1200,7 +1524,7 @@
     <Style x:Key="RecommendButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="FontWeight" Value="Bold"/>
-        <Setter Property="Height" Value="41.5"/>
+        <Setter Property="Height" Value="41.4"/>
         <Setter Property="MinWidth" Value="199"/>
         <Setter Property="Padding" Value="20,0"/>
         <Style.Triggers>
@@ -1209,7 +1533,7 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="Button">
-                            <Border CornerRadius="10" Background="{DynamicResource CardHoverFillBrush}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/></Border>
+                            <Border CornerRadius="10" Background="{DynamicResource HeadTileBrush}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="{TemplateBinding Padding}"/></Border>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
@@ -1218,15 +1542,13 @@
     </Style>
     <!-- the small icon at the start of a row; the words of every row start at the same place after it -->
     <Style x:Key="RowIcon" TargetType="Border" BasedOn="{StaticResource PanelTile}">
-        <Setter Property="Margin" Value="0,0,16.9,0"/>
-        <Setter Property="TextElement.Foreground" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="Margin" Value="3.8,0,20.7,0"/>
+        <Setter Property="TextElement.Foreground" Value="{DynamicResource RowIconBrush}"/>
+        <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Margin" Value="3.8,0,17,0"/></Trigger></Style.Triggers>
     </Style>
     <!-- a row you tick by clicking anywhere on it -->
     <Style x:Key="AppTile" TargetType="Border" BasedOn="{StaticResource PanelRow}">
         <Setter Property="Cursor" Value="Hand"/>
-        <Style.Triggers>
-            <DataTrigger Binding="{Binding Selected, FallbackValue=False}" Value="True"><Setter Property="Background" Value="{DynamicResource AccentPillBrush}"/></DataTrigger>
-        </Style.Triggers>
     </Style>
     <!-- one word on a row: a small mark and plain text, before the button or switch -->
     <Style x:Key="RowStatus" TargetType="StackPanel">
@@ -1246,27 +1568,21 @@
         <Setter Property="Foreground" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=StackPanel}}"/>
     </Style>
     <!-- a size, a date or a version on a row: digits of one width, so they line up -->
-    <Style x:Key="RowFigure" TargetType="TextBlock">
-        <Setter Property="FontSize" Value="14.5"/>
-        <Setter Property="FontWeight" Value="SemiBold"/>
-        <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
-        <Setter Property="TextAlignment" Value="Right"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
-    </Style>
     <!-- the button at the end of a row; Fix and Update are the only ones in the accent -->
     <Style x:Key="RowButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
-        <Setter Property="FontSize" Value="14.5"/>
+        <Setter Property="Background" Value="{DynamicResource PageKeyBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PageKeyEdgeBrush}"/>
+        <Setter Property="FontSize" Value="14.1"/>
         <Setter Property="Padding" Value="14,0"/>
-        <Setter Property="Height" Value="38"/>
-        <Setter Property="MinWidth" Value="88"/>
+        <Setter Property="Height" Value="41.4"/>
+        <Setter Property="MinWidth" Value="79"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
     <Style x:Key="RowMainButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
-        <Setter Property="FontSize" Value="14.5"/>
+        <Setter Property="FontSize" Value="14.1"/>
         <Setter Property="Padding" Value="14,0"/>
-        <Setter Property="Height" Value="38"/>
-        <Setter Property="MinWidth" Value="88"/>
+        <Setter Property="Height" Value="41.4"/>
+        <Setter Property="MinWidth" Value="79"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
@@ -1274,17 +1590,17 @@
          two are one panel (ui:Pane.Joined) and the strip is its heading -->
     <Style x:Key="ListCard" TargetType="ContentControl">
         <Setter Property="Focusable" Value="False"/>
-        <Setter Property="MinHeight" Value="66"/>
-        <Setter Property="Margin" Value="0,0,0,13"/>
+        <Setter Property="MinHeight" Value="73.4"/>
+        <Setter Property="Margin" Value="0,0,0,9.4"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContentControl">
-                    <Border x:Name="Box" CornerRadius="13" BorderThickness="1" Background="{DynamicResource PanelHeadBrush}" BorderBrush="{DynamicResource PanelEdgeBrush}" SnapsToDevicePixels="True">
-                        <ContentPresenter Margin="20,9" VerticalAlignment="Center"/>
+                    <Border x:Name="Box" CornerRadius="13.2" BorderThickness="1" Background="{DynamicResource PanelHeadBrush}" BorderBrush="{DynamicResource PanelEdgeBrush}" SnapsToDevicePixels="True">
+                        <ContentPresenter Margin="16.9,9,22.6,9" VerticalAlignment="Center"/>
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="ui:Pane.Joined" Value="True">
-                            <Setter TargetName="Box" Property="CornerRadius" Value="13,13,0,0"/>
+                            <Setter TargetName="Box" Property="CornerRadius" Value="13.2,13.2,0,0"/>
                             <Setter TargetName="Box" Property="BorderThickness" Value="1,1,1,0"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
@@ -1292,12 +1608,24 @@
             </Setter.Value>
         </Setter>
         <Style.Triggers>
+            <Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="MinHeight" Value="62"/><Setter Property="Margin" Value="0,0,0,7.5"/></Trigger>
             <Trigger Property="ui:Pane.Joined" Value="True"><Setter Property="Margin" Value="0"/></Trigger>
         </Style.Triggers>
     </Style>
     <!-- its icon: as large as the ones in the rows, so the words under it start at the same place -->
     <Style x:Key="ListCardTile" TargetType="Border" BasedOn="{StaticResource PanelTile}">
         <Setter Property="Margin" Value="0,0,16.9,0"/>
+    </Style>
+    <!-- its tile on a page, as large as the one of a section -->
+    <Style x:Key="StripTile" TargetType="Border">
+        <Setter Property="Width" Value="45.2"/>
+        <Setter Property="Height" Value="45.2"/>
+        <Setter Property="CornerRadius" Value="11.3"/>
+        <Setter Property="Margin" Value="0,0,16.9,0"/>
+        <Setter Property="Background" Value="{DynamicResource HeadTileBrush}"/>
+        <Style.Triggers>
+            <Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Width" Value="39.5"/><Setter Property="Height" Value="39.5"/><Setter Property="Margin" Value="2.8,0,16.1,0"/></Trigger>
+        </Style.Triggers>
     </Style>
     <Style x:Key="ListCardTitle" TargetType="TextBlock">
         <Setter Property="FontSize" Value="17.9"/>
@@ -1309,62 +1637,6 @@
         <Setter Property="FontSize" Value="14.1"/>
         <Setter Property="LineHeight" Value="18.8"/>
         <Setter Property="Foreground" Value="{DynamicResource SoftTextBrush}"/>
-    </Style>
-    <!-- how much of the list is done, at the end of its strip -->
-    <Style x:Key="CountPill" TargetType="ContentControl">
-        <Setter Property="Focusable" Value="False"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ContentControl">
-                    <StackPanel VerticalAlignment="Center">
-                        <ContentPresenter HorizontalAlignment="Right" Typography.NumeralAlignment="Tabular"/>
-                        <ui:LiveMark x:Name="Meter" Kind="slants" Width="166" Height="8" Margin="0,3,0,2" HorizontalAlignment="Right"
-                                     Level="{Binding (ui:Chapter.Level), RelativeSource={RelativeSource TemplatedParent}}"/>
-                    </StackPanel>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="ui:Chapter.Level" Value="-1"><Setter TargetName="Meter" Property="Visibility" Value="Collapsed"/></Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-    <!-- a page's panels, one for each group of rows. The rows look the way their page says -->
-    <Style x:Key="PanelGroups" TargetType="ItemsControl">
-        <Setter Property="Focusable" Value="False"/>
-        <Setter Property="ItemTemplate">
-            <Setter.Value>
-                <DataTemplate>
-                    <Border Style="{StaticResource SectionPanel}">
-                        <StackPanel>
-                            <HeaderedContentControl x:Name="Head" Style="{StaticResource PanelHead}" Header="{Binding Title}" Tag="{Binding Count}"/>
-                            <ItemsControl ItemsSource="{Binding Items}" Focusable="False">
-                                <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
-                    <DataTemplate.Triggers><DataTrigger Binding="{Binding HasTitle}" Value="False"><Setter TargetName="Head" Property="Visibility" Value="Collapsed"/></DataTrigger></DataTemplate.Triggers>
-                </DataTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-    <!-- a heading between the rows of one panel -->
-    <Style x:Key="PanelPart" TargetType="HeaderedContentControl">
-        <Setter Property="Focusable" Value="False"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="HeaderedContentControl">
-                    <Border Height="43" Padding="20,0" Background="{DynamicResource PanelHeadBrush}" BorderBrush="{DynamicResource PanelLineBrush}" BorderThickness="0,1,0,0">
-                        <DockPanel>
-                            <ContentPresenter DockPanel.Dock="Right" VerticalAlignment="Center"/>
-                            <Path Style="{StaticResource SlantMark}" Margin="0,0,11,0"/>
-                            <TextBlock Text="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" FontSize="15.5" FontWeight="Bold" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level3"/>
-                            <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Style="{StaticResource PanelCount}"/>
-                        </DockPanel>
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
     </Style>
 
     <!-- a page's lists: words in a row, the open one underlined. The same as the section links on Tweaks -->
@@ -1413,7 +1685,7 @@
                     <Grid>
                     <Border x:Name="Key" Style="{StaticResource PageTabBox}">
                         <DockPanel>
-                            <ui:SectionIcon x:Name="Mark" Glyph="{TemplateBinding ui:Dest.Glyph}" Style="{StaticResource PageTabIcon}" Width="22" Height="22" Margin="0,0,11,0"/>
+                            <ui:SectionIcon x:Name="Mark" Glyph="{TemplateBinding ui:Dest.Glyph}" Style="{StaticResource PageTabIcon}"/>
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{TemplateBinding Content}" Style="{StaticResource PageTabName}"/>
                                 <TextBlock x:Name="Val" Text="{TemplateBinding ui:Dest.Value}" Style="{StaticResource PageTabFigure}"/>
@@ -1430,14 +1702,10 @@
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Prs" Property="Opacity" Value="1"/></Trigger>
                         <Trigger Property="ui:Dest.Value" Value=""><Setter TargetName="Val" Property="Visibility" Value="Collapsed"/></Trigger>
-                        <Trigger Property="ui:NavBadge.Compact" Value="True">
-                            <Setter TargetName="Key" Property="Padding" Value="11,0,8,0"/>
-                            <Setter TargetName="Mark" Property="Width" Value="19"/><Setter TargetName="Mark" Property="Height" Value="19"/><Setter TargetName="Mark" Property="Margin" Value="0,0,9,0"/>
-                        </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Key" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
+                            <Setter TargetName="Key" Property="Background" Value="{DynamicResource TabOnBrush}"/>
                             <Setter TargetName="Key" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Val" Property="Foreground" Value="{DynamicResource SoftAccentBrush}"/>
+                            <Setter TargetName="Val" Property="Foreground" Value="{DynamicResource TabOnInkBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -1446,13 +1714,13 @@
     </Style>
     <!-- the box round a few choices, such as All, On and Off -->
     <Style x:Key="FilterRow" TargetType="Border">
-        <Setter Property="Height" Value="37"/>
-        <Setter Property="CornerRadius" Value="9"/>
-        <Setter Property="Padding" Value="3"/>
+        <Setter Property="Height" Value="37.8"/>
+        <Setter Property="CornerRadius" Value="9.4"/>
+        <Setter Property="Padding" Value="2.8"/>
         <Setter Property="VerticalAlignment" Value="Center"/>
         <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Background" Value="{DynamicResource PanelFillBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource KeyEdgeBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource TabEdgeBrush}"/>
     </Style>
     <!-- a card in a grid of cards: the edges and corners of the panels -->
     <Style x:Key="PanelCard" TargetType="Border">
@@ -1464,12 +1732,12 @@
     </Style>
     <!-- the search box beside a page's title -->
     <Style x:Key="HeadSearch" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
-        <Setter Property="Height" Value="41.5"/>
+        <Setter Property="Height" Value="41.4"/>
         <Setter Property="Padding" Value="41,0,36,0"/>
         <Setter Property="FontSize" Value="15"/>
         <Setter Property="VerticalContentAlignment" Value="Center"/>
         <Setter Property="Background" Value="{DynamicResource PanelFillBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource CardEdgeBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource TabEdgeBrush}"/>
         <Setter Property="CaretBrush" Value="{DynamicResource AccentHotBrush}"/>
     </Style>
     <Style x:Key="HeadSearchHint" TargetType="TextBlock">

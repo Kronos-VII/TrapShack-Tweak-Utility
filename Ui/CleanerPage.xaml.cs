@@ -9,22 +9,44 @@ namespace TrapShack.Ui;
 /// <summary>One cleaning rule on the page.</summary>
 public sealed class CleanRuleVM : Notify
 {
-    public CleanRuleVM(CleanRule rule) { Rule = rule; _checked = !rule.StartsUnticked; }
+    public CleanRuleVM(CleanRule rule) { Rule = rule; _checked = !rule.StartsUnticked; Name = Short(rule.Name, CleanRules.HeadingOf(rule).Name); }
     public CleanRule Rule { get; }
-    public string Name => Rule.Name;
+    /// <summary>Its name on the page. The section already says which program it belongs to, so that isn't said again on every row.</summary>
+    public string Name { get; }
+    /// <summary>With the program, for the search box, a screen reader and the line above the list.</summary>
+    public string FullName => Rule.Name;
+
+    static readonly HashSet<string> Plain = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "apps", "backups", "browsing", "burning", "cache", "caches", "connections", "data", "detection", "devices", "extensions", "favicons", "files", "handlers", "history", "insights",
+        "libraries", "logs", "permissions", "preferences", "queue", "restore", "saved", "screen", "shader", "statistics", "tabs", "threat", "web",
+    };
+
+    /// <summary>"Windows Temporary Files" under Windows is "Temporary files". Names of their own, such as Recycle Bin, keep their capitals.</summary>
+    internal static string Short(string name, string section)
+    {
+        var from = new[] { section, "Mozilla " + section }.FirstOrDefault(s => name.StartsWith(s + " ", StringComparison.OrdinalIgnoreCase));
+        if (from == null && section != "Windows") return name;
+        var rest = from == null ? name : name[(from.Length + 1)..].TrimStart('-', ' ');
+        if (rest.Length == 0 || !char.IsLetter(rest[0])) return name;
+        var words = rest.Split(' ');
+        // DRM, PDF and DirectX are written like that anywhere
+        bool AsIs(string w) => w == "&" || w.Skip(1).Any(char.IsUpper);
+        return words.Skip(1).All(w => AsIs(w) || Plain.Contains(w)) ? string.Join(" ", words.Select((w, n) => n == 0 || AsIs(w) ? w : w.ToLowerInvariant())) : rest;
+    }
     public Action? Changed;
     /// <summary>What it cleans, at a glance: a log, the web, the graphics card's cache, or plain files.</summary>
     public string Glyph => Rule.ShaderCache ? "\uE7FC" : Has("log", "report", "dump", "history") ? "\uE81C" : Has("internet", "browser", "cookie", "web") ? "\uE774"
                          : Has("temp", "trash", "recycle") ? "\uE74D" : Rule.Registry.Count > 0 && Rule.Targets.Count == 0 ? "\uE945" : "\uE8B7";
-    bool Has(params string[] words) => words.Any(w => Name.Contains(w, StringComparison.OrdinalIgnoreCase));
-    double _share;
-    /// <summary>What it found next to the most in this list, 0 to 1.</summary>
-    public double Share { get => _share; set => Set(ref _share, value); }
+    bool Has(params string[] words) => words.Any(w => FullName.Contains(w, StringComparison.OrdinalIgnoreCase));
 
     bool _checked = true, _busy, _edit = true;
     public bool Checked { get => _checked; set { if (Set(ref _checked, value)) { Raise(nameof(Sub)); Changed?.Invoke(); } } }
     public bool IsBusy { get => _busy; set { if (Set(ref _busy, value)) { Raise(nameof(SizeText)); Raise(nameof(Sub)); } } }
     public bool CanEdit { get => _edit; set => Set(ref _edit, value); }
+
+    /// <summary>You left this one out of your last clean. It starts unticked until you tick it again, so nothing asks you to clean it.</summary>
+    public bool LeftOut { get; set; }
 
     CleanScan? _scan;
     public CleanScan? Scan
@@ -50,6 +72,8 @@ public sealed class CleanRuleVM : Notify
         get
         {
             if (_busy) return "Checking…";
+            if (LeftOut && !_checked && _scan is { Count: > 0 })
+                return (_scan.Files.Count > 0 ? Words.Count(_scan.Files.Count, "file") : Words.Count(_scan.Registry.Count, "registry item")) + ". Not ticked: you left it last time";
             // shader caches and event logs say why they start unticked
             var note = _checked || !Rule.StartsUnticked ? null
                      : Rule.ShaderCache ? "Not ticked by default: games rebuild it and may stutter for a while"
@@ -68,33 +92,93 @@ public sealed class CleanRuleVM : Notify
     public void RaiseSize() { Raise(nameof(SizeText)); Raise(nameof(Sub)); }
 }
 
-/// <summary>One program or area (Windows, Google Chrome ...) and its rules. Shown in the list on the left.</summary>
-public sealed class CleanCategoryVM : Notify
+/// <summary>One program or area (Windows, Google Chrome ...) and its rules: a section of the page.</summary>
+public sealed class CleanCategoryVM : SectionVM
 {
-    public string Name { get; init; } = "";
-    public string Title => Name == "Developer Tools" ? "Developer tools" : Name;   // like every other name in the app
-    public string Glyph { get; init; } = "";
-    public int Order { get; init; }
-    public List<CleanRuleVM> Rules { get; init; } = new();
+    public CleanCategoryVM(string name, int order, List<CleanRuleVM> rules, bool found = false)
+        : base(name == "Developer Tools" ? "Developer tools" : name, new(), Kind(name).Glyph, Kind(name).About)
+    {
+        (Name, Order, Rules, Key) = (name, order, rules, name);
+        _rows = rules.Cast<object>().ToList();
+        if (!found) Extra = new CleanTools(this);
+        Refresh();
+    }
 
-    bool _sel;
-    public bool Selected { get => _sel; set => Set(ref _sel, value); }
+    public string Name { get; }
+    public int Order { get; }
+    public List<CleanRuleVM> Rules { get; }
+
+    static (string Glyph, string About) Kind(string name) => name switch
+    {
+        "Windows" => ("start", "Temporary files, logs and update leftovers"),
+        "Microsoft Store" => ("\uE719", "What the Store keeps from past downloads"),
+        "Games" => ("\uE7FC", "Launcher caches, never your saves"),
+        "Internet" => ("down", "Chat and download programs"),
+        "Communication" or "WhatsApp" or "Discord" => ("\uE8BD", "Caches and logs, never your messages"),
+        "Thunderbird" => ("\uE715", "Caches and logs, never your mail"),
+        "Utilities" => ("gpu", "Graphics, tuning and other tools"),
+        "Developer Tools" => ("\uE943", "Caches and logs from coding tools"),
+        "Spotify" => ("play", "Caches and logs, never your downloaded songs"),
+        "Multimedia" or "iTunes" => ("play", "Caches and logs from music, video and picture programs"),
+        "Applications" or "Other applications" => ("apps", "Caches and logs from your other programs"),
+        "Google Chrome" or "Microsoft Edge" or "Brave" or "Firefox" or "Mozilla Firefox" or "Opera" or "Vivaldi" => ("\uE774", "Caches and stored site data"),
+        "Safari" or "Opera GX" => ("\uE774", "Caches and stored site data"),
+        _ when name.EndsWith("Browser") => ("\uE774", "Caches and stored site data"),
+        _ => ("apps", "Temporary files, caches and logs"),
+    };
+
+    List<object> _rows;
+    public override List<object> Items => _rows ?? new();
+    /// <summary>Which of its rules show, and how many are left out because nothing was found for them.</summary>
+    public void Show(List<CleanRuleVM> rules, int hidden, bool all)
+    {
+        if (!_rows.SequenceEqual(rules)) { _rows = rules.Cast<object>().ToList(); Raise(nameof(Items)); }
+        HiddenText = (all ? "Hide " : "Show ") + $"{hidden} with nothing to clean";
+        HasHidden = hidden > 0;
+        Raise(nameof(HiddenText)); Raise(nameof(HasHidden));
+    }
+    public string HiddenText { get; private set; } = "";
+    public bool HasHidden { get; private set; }
 
     public long Bytes => Rules.Where(r => r.Checked).Sum(r => r.Bytes);
     public bool Scanned => Rules.All(r => r.Scanned);
     public bool HasFound => Rules.Any(r => r.HasFound || r.Left > 0);
-    public int Ticked => Rules.Count(r => r.Checked);
+    public bool AllTicked => Rules.All(r => r.Checked);
+    public bool CanEdit => Rules.All(r => r.CanEdit);
 
-    /// <summary>The figure on the right of the list entry: the size found, or how many rules before a scan.</summary>
-    public string CountText => Figure ?? (!Scanned ? Bytes > 0 ? CleanScan.Format(Bytes) : $"{Rules.Count}" : Rules.All(r => !r.HasFound) && Rules.Any(r => r.Left > 0) ? "In use" : HasFound ? (Bytes > 0 ? CleanScan.Format(Bytes) : Words.Count(Rules.Where(r => r.Checked).Sum(r => r.Scan?.Count ?? 0), "item")) : "Clean");
-    /// <summary>Set for the chip that isn't a program: what it shows instead of a size.</summary>
-    public string? Figure { get; init; }
-    /// <summary>Everything ticked across the page, for this entry's share of it.</summary>
-    public Func<long>? AllBytes { get; set; }
-    /// <summary>This entry's share of the space to clean, for the ring around its icon (-1: nothing found).</summary>
-    public double Share { get { var all = AllBytes?.Invoke() ?? 0; return all > 0 && Bytes > 0 ? Math.Max(0.04, (double)Bytes / all) : -1; } }
-    public void Refresh() { Raise(nameof(CountText)); Raise(nameof(Share)); }
+    public void Refresh()
+    {
+        // the size of what is ticked in it; before a scan there is nothing to say yet
+        Figure = Bytes > 0 ? CleanScan.Format(Bytes) : !Rules.Any(r => r.Scanned) ? ""
+               : Rules.Where(r => r.Checked).Any(r => r.Left > 0) ? "In use"
+               : Rules.All(r => !r.HasFound) || Rules.Any(r => r.Checked && r.Scanned) && Rules.All(r => !r.Checked || !r.HasFound) ? "Clean"   // what you left unticked doesn't count
+               : Rules.Where(r => r.Checked).Sum(r => r.Scan?.Count ?? 0) is > 0 and var items ? Words.Count(items, "item") : "Nothing ticked";
+        Raise(nameof(AllTicked)); Raise(nameof(CanEdit));
+    }
 }
+
+/// <summary>
+/// What you left out of your last clean on purpose, by name. Only ever unticks: the shader caches and event logs start
+/// unticked anyway, and nothing you ticked once is ticked for you the next time.
+/// </summary>
+static class CleanChoices
+{
+    public static void Recall(IEnumerable<CleanRuleVM> rules, ICollection<string> left)
+    {
+        foreach (var r in rules.Where(r => !r.Rule.StartsUnticked && left.Contains(r.Rule.Name))) { r.Checked = false; r.LeftOut = true; }
+    }
+
+    /// <summary>After a clean: what was left unticked. A program that isn't on this PC right now keeps its earlier answer.</summary>
+    public static List<string> After(IReadOnlyCollection<CleanRuleVM> rules, IEnumerable<string> before)
+    {
+        foreach (var r in rules) r.LeftOut = !r.Checked && !r.Rule.StartsUnticked;
+        var here = rules.Select(r => r.Rule.Name).ToHashSet();
+        return before.Where(n => !here.Contains(n)).Concat(rules.Where(r => r.LeftOut).Select(r => r.Rule.Name)).Distinct().ToList();
+    }
+}
+
+/// <summary>The line on top of a program's rules.</summary>
+public sealed record CleanTools(CleanCategoryVM Of);
 
 /// <summary>What each rule found last time (sizes only), so the page opens with figures while it checks again.</summary>
 static class CleanMemory
@@ -116,19 +200,21 @@ static class CleanMemory
 
 /// <summary>
 /// The PC Cleaner page: finds which programs are on this PC, ticks every safe rule for them, scans (read only),
-/// then deletes what the scan found when the user presses Clean. Programs on the left, biggest first; the chosen
-/// program's rules on the right.
+/// then deletes what the scan found when the user presses Clean. Every program is a section, biggest first.
 /// </summary>
-public partial class CleanerPage : UserControl
+public partial class CleanerPage : UserControl, ISectionPage
 {
     IPageHost? _host;
     List<CleanCategoryVM> _all = new();
-    bool _loaded, _working, _scanned, _showEmptyGroups, _showCleanRules;
+    bool _loaded, _working, _scanned, _showEmptyGroups;
     Task? _loadTask;
-    string? _sel;
+    DateTime _scanAt;
+    readonly HashSet<string> _showAllRules = new();
     CancellationTokenSource? _cts;
 
-    public CleanerPage() { InitializeComponent(); }
+    public SectionDeck Deck { get; }
+
+    public CleanerPage() { InitializeComponent(); Deck = new(PageList, OpenAllBtn); DriveSpace.Visibility = Visibility.Collapsed; }
 
     public void Init(IPageHost host) => _host = host;
     public void FocusSearch() => Search.Focus();
@@ -154,42 +240,27 @@ public partial class CleanerPage : UserControl
                     .Select(g => (g.Key.Name, g.Key.Order, Rules: g.OrderBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList()))
                     .ToList();
             });
-            _all = cats.Select(c => new CleanCategoryVM
-            {
-                Name = c.Name, Order = c.Order, Glyph = GlyphFor(c.Name),
-                Rules = c.Rules.Select(r => new CleanRuleVM(r)).ToList(),
-            }).ToList();
-            foreach (var cat in _all) cat.AllBytes = () => _all.Sum(c => c.Bytes);
+            _all = cats.Select(c => new CleanCategoryVM(c.Name, c.Order, c.Rules.Select(r => new CleanRuleVM(r)).ToList())).ToList();
             foreach (var cat in _all)
                 foreach (var r in cat.Rules)
                 {
-                    r.Changed = () => { foreach (var c in _all) c.Refresh(); UpdateHeader(); UpdatePaneHeader(); };
+                    r.Changed = () => { if (_quiet) return; cat.Refresh(); UpdateHeader(); };
                 }
+            if (_host != null) CleanChoices.Recall(_all.SelectMany(c => c.Rules), _host.Cfg.CleanerLeftOut);
             var last = TrapShack.MainWindow.CheckMode ? null : await Task.Run(CleanMemory.Load);
             if (last != null)
                 foreach (var r in _all.SelectMany(c => c.Rules)) if (last.TryGetValue(r.Rule.Name, out var bytes)) r.Last = bytes;
+            foreach (var cat in _all) cat.Refresh();
+            ListDrives();
             _loaded = true;
         }
-        catch (Exception ex) { Log.Error("Cleaner rules failed to load: " + ex.Message); StateLine.Text = "The cleaning rules could not be read: " + ex.Message; }
+        catch (Exception ex) { Log.Error("Cleaner rules failed to load: " + ex); StateLine.Text = "The list of what can be cleaned couldn't be read. " + PlainError.Say(ex) + " Close TrapShack and open it again."; }
         finally { Loading.Visibility = Visibility.Collapsed; }
         Rebuild();
         UpdateHeader();
     }
 
-    static string GlyphFor(string category) => category switch
-    {
-        "Windows" => "",
-        "Microsoft Store" => "",
-        "Multimedia" or "Spotify" or "iTunes" => "",
-        "Utilities" => "",
-        "Applications" or "Other applications" => "",
-        "Thunderbird" => "",
-        "WhatsApp" or "Discord" or "Communication" => "",
-        "Games" => "",
-        _ => "",   // browsers and the internet group
-    };
-
-    // ------------------------------------------------------------------------------------------ the two columns
+    // ------------------------------------------------------------------------------------------ the sections
     void Rebuild()
     {
         var q = Search.Text.Trim();
@@ -197,95 +268,64 @@ public partial class CleanerPage : UserControl
         var ordered = _scanned
             ? _all.OrderByDescending(c => c.HasFound).ThenByDescending(c => c.Bytes).ThenBy(c => c.Order).ToList()
             : _all.OrderByDescending(c => c.Bytes).ThenBy(c => c.Order).ThenBy(c => c.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        var main = _scanned ? ordered.Where(c => c.HasFound).ToList() : ordered;
         var empty = _scanned ? ordered.Where(c => !c.HasFound).ToList() : new List<CleanCategoryVM>();
-        if (_scanned && main.Count == 0) { main = ordered; empty = new(); }   // a clean PC still lists its programs
+        if (empty.Count == _all.Count) empty.Clear();   // a clean PC still lists its programs
 
-        if (_sel == null || _all.All(c => c.Name != _sel)) _sel = main.FirstOrDefault()?.Name;
-        if (_sel != null && empty.Any(c => c.Name == _sel)) _showEmptyGroups = true;
-        foreach (var c in _all) c.Selected = !_onDrive && q.Length == 0 && c.Name == _sel;
-        _driveChip.Selected = _onDrive;
+        foreach (var c in _all)
+        {
+            List<CleanRuleVM> rules = c.Rules;
+            var hidden = 0;
+            if (q.Length > 0) { if (!c.Title.Contains(q, StringComparison.OrdinalIgnoreCase)) rules = rules.Where(r => r.FullName.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList(); }
+            else if (_scanned)
+            {
+                var visible = rules.Where(r => r.HasFound || r.Left > 0 || !r.Scanned || r.IsBusy).ToList();
+                hidden = visible.Count > 0 ? rules.Count - visible.Count : 0;   // a program with nothing found still shows its rules
+                if (hidden > 0 && !_showAllRules.Contains(c.Name)) rules = visible;
+            }
+            if (_scanned) rules = rules.OrderByDescending(r => r.Bytes).ThenByDescending(r => r.Scan?.Count ?? 0).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
+            c.Show(rules, hidden, _showAllRules.Contains(c.Name));
+            c.Refresh();
+        }
 
-        RailList.ItemsSource = main.Prepend(_driveChip).ToList();
-        EmptyList.ItemsSource = empty;
-        EmptyList.Visibility = _showEmptyGroups && empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        EmptyToggle.Visibility = empty.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        var shown = q.Length > 0 ? ordered.Where(c => c.Items.Count > 0).ToList() : _showEmptyGroups ? ordered : ordered.Except(empty).ToList();
+        if (Programs.ItemsSource is not List<CleanCategoryVM> now || !now.SequenceEqual(shown)) Programs.ItemsSource = shown;
+        DriveSpace.Visibility = _loaded && (DriveSpace.Title + "\n" + DriveSpace.About).Contains(q, StringComparison.OrdinalIgnoreCase) ? Visibility.Visible : Visibility.Collapsed;
+        EmptyToggle.Visibility = empty.Count > 0 && q.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         EmptyToggle.Content = (_showEmptyGroups ? "Hide " : "Show ") + $"{empty.Count} with nothing to clean";
-
-        List<CleanRuleVM> rules;
-        if (q.Length > 0)
-        {
-            rules = _all.SelectMany(c => c.Name.Contains(q, StringComparison.OrdinalIgnoreCase) ? c.Rules
-                                         : c.Rules.Where(r => r.Name.Contains(q, StringComparison.OrdinalIgnoreCase))).Distinct().ToList();
-        }
-        else
-        {
-            var cat = _all.FirstOrDefault(c => c.Name == _sel);
-            rules = cat?.Rules ?? new List<CleanRuleVM>();
-        }
-        var hidden = 0;
-        if (_scanned && !_showCleanRules && q.Length == 0)
-        {
-            var visible = rules.Where(r => r.HasFound || r.Left > 0 || !r.Scanned || r.IsBusy).ToList();
-            hidden = rules.Count - visible.Count;
-            if (visible.Count > 0) rules = visible; else hidden = 0;   // a group with nothing found still shows its rules
-        }
-        if (_scanned) rules = rules.OrderByDescending(r => r.Bytes).ThenByDescending(r => r.Scan?.Count ?? 0).ThenBy(r => r.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        var most = rules.Count > 0 ? rules.Max(r => r.Bytes) : 0;
-        foreach (var r in rules) r.Share = most > 0 && r.Bytes > 0 ? Math.Max(0.02, (double)r.Bytes / most) : 0;
-        Rules.ItemsSource = rules;
-        CleanRulesToggle.Visibility = _scanned && q.Length == 0 && (hidden > 0 || _showCleanRules) ? Visibility.Visible : Visibility.Collapsed;
-        CleanRulesToggle.Content = _showCleanRules ? "Hide clean rules" : $"Show {hidden} clean rule{(hidden == 1 ? "" : "s")}";
-        PaneEmpty.Visibility = rules.Count == 0 && _loaded ? Visibility.Visible : Visibility.Collapsed;
-        PaneEmpty.Action = q.Length > 0 ? "Clear search" : ""; PaneEmpty.Text = q.Length > 0 ? "Nothing matches that." : "Nothing here.";
-        UpdatePaneHeader();
-    }
-
-    void UpdatePaneHeader()
-    {
-        var q = Search.Text.Trim();
-        if (q.Length > 0)
-        {
-            PaneTitle.Text = $"Results for “{q}”";
-            PaneSub.Text = "Across every program and area";
-            PaneGlyph.Glyph = "\uE721";
-            TickAll.Visibility = Visibility.Collapsed;
-            Chapter.Hide(ChapterBig);
-            return;
-        }
-        var cat = _all.FirstOrDefault(c => c.Name == _sel);
-        PaneGlyph.Glyph = cat?.Glyph ?? "\uE74D";
-        TickAll.Visibility = cat != null ? Visibility.Visible : Visibility.Collapsed;
-        if (cat == null) { PaneTitle.Text = _loaded ? "Nothing found" : ""; PaneSub.Text = ""; Chapter.Hide(ChapterBig); return; }
-        Chapter.Count(ChapterBig, cat.Ticked, cat.Rules.Count, "ticked");
-        PaneTitle.Text = cat.Name;
-        PaneSub.Text = !cat.Scanned ? "Scan to see what can be cleaned" : cat.Bytes > 0 ? $"{CleanScan.Format(cat.Bytes)} to clean" : "Nothing to clean";
-        TickAll.IsChecked = cat.Rules.All(r => r.Checked);
-        TickAll.IsEnabled = !_working;
-    }
-
-    void OnRailPick(object sender, RoutedEventArgs e)
-    {
-        if (((FrameworkElement)sender).DataContext is not CleanCategoryVM c) return;
-        if (c == _driveChip) { if (!_onDrive) { ShowDrive(); Fx.Appear(DriveScroll); } return; }
-        if (c.Name == _sel && Search.Text.Length == 0 && !_onDrive) return;
-        if (_onDrive) PickDrive(false);
-        _sel = c.Name;
-        if (Search.Text.Length > 0) Search.Text = "";   // re-runs Rebuild
-        else Rebuild();
-        PaneScroll.ScrollToTop();
-        Fx.Appear(PaneScroll);
+        PaneEmpty.Visibility = shown.Count == 0 && q.Length > 0 && DriveSpace.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+        Deck.Use("", shown.Cast<ISection>().Append(DriveSpace), q.Length > 0);
+        UpdateReset();
     }
 
     void OnToggleEmptyGroups(object sender, RoutedEventArgs e) { _showEmptyGroups = !_showEmptyGroups; Rebuild(); }
-    void OnToggleCleanRules(object sender, RoutedEventArgs e) { _showCleanRules = !_showCleanRules; Rebuild(); }
 
-    void OnTickAll(object sender, RoutedEventArgs e)
+    void OnToggleCleanRules(object sender, RoutedEventArgs e)
     {
-        var cat = _all.FirstOrDefault(c => c.Name == _sel);
-        if (cat == null || _working) return;
-        var v = TickAll.IsChecked == true;
-        foreach (var r in cat.Rules) r.Checked = v;
+        if (((FrameworkElement)sender).DataContext is not CleanTools { Of: var c }) return;
+        if (!_showAllRules.Remove(c.Name)) _showAllRules.Add(c.Name);
+        Rebuild();
+    }
+
+    void OnTickAll(object sender, RoutedEventArgs e) => TickAll(((FrameworkElement)sender).DataContext as CleanTools);
+    void OnTickAllText(object sender, MouseButtonEventArgs e) => TickAll(((FrameworkElement)sender).DataContext as CleanTools);
+
+    void TickAll(CleanTools? tools)
+    {
+        if (tools is not { Of: var c }) return;
+        if (!_working) Tick(c.Rules, _ => !c.AllTicked);
+        c.Refresh();
+    }
+
+    bool _quiet;
+    /// <summary>Many ticks at once, counted once.</summary>
+    void Tick(IEnumerable<CleanRuleVM> rules, Func<CleanRuleVM, bool> to)
+    {
+        var want = rules.Select(r => (r, On: to(r))).ToList();
+        _quiet = true;
+        try { foreach (var (r, on) in want) r.Checked = on; }
+        finally { _quiet = false; }
+        foreach (var c in _all) c.Refresh();
+        UpdateHeader();
     }
 
     void OnEmptyAct(object sender, RoutedEventArgs e) => Search.Text = "";
@@ -293,7 +333,6 @@ public partial class CleanerPage : UserControl
     void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        if (_onDrive && Search.Text.Length > 0) { PickDrive(false); return; }   // it searches the cleaning rules
         Rebuild();
     }
 
@@ -317,43 +356,40 @@ public partial class CleanerPage : UserControl
     {
         if (_working) return;
         // every safe rule except the GPU shader caches and the event logs, which stay your choice
-        foreach (var r in _all.SelectMany(c => c.Rules)) r.Checked = !r.Rule.StartsUnticked;
-        UpdatePaneHeader();
+        Tick(_all.SelectMany(c => c.Rules), r => !r.Rule.StartsUnticked);
     }
 
     IEnumerable<CleanRuleVM> Ticked => _all.SelectMany(c => c.Rules).Where(r => r.Checked);
 
-    /// <summary>The result bar: the figure, the line under it and the Clean button.</summary>
+    /// <summary>"Tick the safe ones" is only there when it would change something.</summary>
+    void UpdateReset() => ResetBtn.Visibility = _all.SelectMany(c => c.Rules).Any(r => r.Checked == r.Rule.StartsUnticked) ? Visibility.Visible : Visibility.Collapsed;
+
+    /// <summary>The line above the list and the Clean button. The button counts everything that is ticked, in closed sections too.</summary>
     void UpdateHeader()
     {
+        UpdateReset();
         if (_working) return;
+        // ticked again: it counts from now on
+        if (_all.SelectMany(c => c.Rules).Where(r => r.LeftOut && r.Checked).ToList() is { Count: > 0 } back)
+        {
+            foreach (var r in back) { r.LeftOut = false; _host?.Cfg.CleanerLeftOut.Remove(r.Rule.Name); }
+            _host?.Cfg.Save();
+        }
         var total = Ticked.Sum(r => r.Bytes);
-        var found = Ticked.Where(r => r.HasFound).ToList();
+        var found = Ticked.Any(r => r.HasFound);
+        CleanBtn.IsEnabled = _scanned && found;
         if (!_scanned)
         {
-            var before = Ticked.Sum(r => r.Bytes);
-            ShowSize(before > 0 ? CleanScan.Format(before) : "");
-            StateRest.Text = _loaded ? "Ready to scan" : "Getting ready…";
-            StateLine.Text = _loaded ? $"{_all.Count} programs and areas found on this PC. Press Scan to see how much space can be freed." + LastCleaned : "Finding the programs on this PC…";
-            CleanText.Text = "Clean";
-            CleanBtn.IsEnabled = false;
+            StateLine.Text = _loaded ? $"{Words.Count(_all.Count, "program")} found on this PC. Press Scan to see what can be cleaned." + LastCleaned : "Finding the programs on this PC…";
+            CleanBtn.Content = "Clean";
             return;
         }
-        var programs = _all.Count(c => c.Rules.Any(r => r.Checked && r.HasFound));
-        if (found.Count == 0)
-        {
-            ShowSize("");
-            StateRest.Text = Ticked.Any(r => r.Left > 0) ? "Cleaned, except what's in use" : "This PC is already clean";
-            StateLine.Text = "Nothing to clean right now. Scan again any time." + LastCleaned;
-        }
-        else
-        {
-            ShowSize(total > 0 ? CleanScan.Format(total) : Words.Count(found.Sum(r => r.Scan!.Count), "item"));
-            StateRest.Text = "Ready to clean";
-            StateLine.Text = $"{Words.Count(found.Sum(r => r.Scan!.Count), "item")} across {programs} program{(programs == 1 ? "" : "s")}. Close open programs first for a full clean";
-        }
-        CleanText.Text = total > 0 ? $"Clean {CleanScan.Format(total)}" : "Clean";
-        CleanBtn.IsEnabled = found.Count > 0;
+        var at = $"Scanned {Words.Day(_scanAt)}.";
+        StateLine.Text = found ? at + LastCleaned
+            : !Ticked.Any() ? at + " Nothing is ticked."
+            : Ticked.Any(r => r.Left > 0) ? at + " Only what is in use is left." + LastCleaned
+            : at + " There is nothing to clean right now." + LastCleaned;
+        CleanBtn.Content = total > 0 ? $"Clean {CleanScan.Format(total)}" : found ? $"Clean {Words.Count(Ticked.Sum(r => r.Scan?.Count ?? 0), "item")}" : "Nothing to clean";
     }
 
     // ------------------------------------------------------------------------------------------ scan
@@ -383,9 +419,9 @@ public partial class CleanerPage : UserControl
         if (_working) return;
         await LoadAsync();
         if (!_loaded) return;
-        // shader caches and event logs are measured even when unticked, so you can see how big they are before deciding
-        var queue = _all.SelectMany(c => c.Rules).Where(r => r.Checked || r.Rule.StartsUnticked).ToList();
-        if (!Ticked.Any()) { ShowSize(""); StateRest.Text = "Nothing is ticked"; StateLine.Text = "Tick at least one rule, or press “Tick the safe ones”."; return; }
+        // shader caches, event logs and what you left last time are measured even when unticked, so you can see how big they are before deciding
+        var queue = _all.SelectMany(c => c.Rules).Where(r => r.Checked || r.Rule.StartsUnticked || r.LeftOut).ToList();
+        if (!Ticked.Any()) { StateLine.Text = "Nothing is ticked. Tick something first, or press Tick the safe ones."; return; }
 
         Begin("Scanning");
         _cts = new CancellationTokenSource();
@@ -394,8 +430,6 @@ public partial class CleanerPage : UserControl
         foreach (var r in queue) r.IsBusy = true;
         var done = 0;
         long total = 0;
-        var shown = Ticked.Sum(r => r.Bytes);   // the last figures stay up while they are checked again
-        if (shown > 0) { ShowSize(CleanScan.Format(shown)); StateRest.Text = "Checking again"; }
         try
         {
             var results = new System.Collections.Concurrent.ConcurrentDictionary<CleanRuleVM, CleanScan>();
@@ -403,8 +437,7 @@ public partial class CleanerPage : UserControl
             {
                 p.Rule.IsBusy = false; p.Rule.Scan = p.Res;
                 done++; if (p.Rule.Checked) total += p.Res.Bytes;
-                if (shown <= 0) { ShowSize(CleanScan.Format(total)); StateRest.Text = "Found so far"; }
-                StateLine.Text = $"Checked {done} of {queue.Count}: {p.Rule.Name}";
+                StateLine.Text = $"Checked {done} of {queue.Count}, {CleanScan.Format(total)} found so far. {p.Rule.Name}";
                 WorkBar.Value = (double)done / queue.Count;
                 foreach (var c in _all) c.Refresh();
             });
@@ -413,19 +446,19 @@ public partial class CleanerPage : UserControl
                 new ParallelOptions { CancellationToken = token, MaxDegreeOfParallelism = Math.Clamp(Environment.ProcessorCount / 2, 2, 6) },
                 r => report.Report((r, CleanerEngine.Scan(r.Rule, token)))), token);
             await Dispatcher.InvokeAsync(() => { }, System.Windows.Threading.DispatcherPriority.Background);   // let the last reports land
-            _scanned = true;
+            (_scanned, _scanAt) = (true, DateTime.Now);
             Measured?.Invoke(Ticked.Sum(r => r.Bytes));
             Remember();
         }
         catch (OperationCanceledException)
         {
-            _scanned = done > 0;
+            (_scanned, _scanAt) = (done > 0, DateTime.Now);
             StateLine.Text = $"Stopped after {done} of {queue.Count} rules. What was found so far can still be cleaned.";
         }
         catch (Exception ex)
         {
             Log.Error("Cleaner scan failed: " + ex);
-            StateLine.Text = "The scan stopped because of an error. Nothing was deleted: " + ex.Message;
+            StateLine.Text = "The scan stopped early. " + PlainError.Say(ex) + " Nothing was deleted. Try Scan again.";
         }
         finally
         {
@@ -448,15 +481,22 @@ public partial class CleanerPage : UserControl
         if (_working || _host == null || _host.Busy) return;
         var queue = Ticked.Where(r => r.HasFound).ToList();
         if (queue.Count == 0) return;
-        var files = queue.Sum(r => r.Scan!.Files.Count);
+        if (queue.Count == 1)
+        {
+            var (files, bytes) = (queue[0].Scan!.Files.Count, queue[0].Bytes);
+            var items = queue[0].Scan!.Registry.Count;
+            var what = string.Join(" and ", new[] { files > 0 ? $"{Words.Count(files, "file")} ({CleanScan.Format(bytes)})" : "", items > 0 ? Words.Count(items, "registry item") : "" }.Where(s => s.Length > 0));
+            if (!Dialogs.Confirm(_host.Win, "Clean this PC?", $"{queue[0].FullName}: {what} will be deleted. That can't be brought back.\n\n{CleanPicks.Foot(Running(queue))}", "Clean", "Cancel")) return;
+        }
+        else
+        {
+            var ask = CleanPicks.Window(_all, Running(queue));
+            if (!Dialogs.Choose(_host.Win, ask)) return;
+            var chosen = ask.Chosen<CleanRuleVM>().ToHashSet();
+            Tick(queue.Where(r => !chosen.Contains(r)), _ => false);   // the page shows it, and the next clean leaves it out too
+            queue = queue.Where(chosen.Contains).ToList();
+        }
         var reg = queue.Sum(r => r.Scan!.Registry.Count);
-        var bytes = queue.Sum(r => r.Bytes);
-        if (!Dialogs.Confirm(_host.Win, "Clean this PC?",
-                $"{Words.Count(files, "file")} ({CleanScan.Format(bytes)})" + (reg > 0 ? $" and {Words.Count(reg, "registry item")}" : "") +
-                $" from {Words.Count(queue.Count, "rule")} will be deleted. Deleted files can't be brought back.\n\n" +
-                (Running(queue) is { Length: > 0 } open ? $"Open right now: {open}. Close {(open.Contains(" and ") ? "them" : "it")} first for a full clean. Files in use are skipped."
-                    : "Files that a running program is using are skipped."), "Clean", "Cancel"))
-            return;
 
         Begin("Cleaning");
         TaskbarProgress.Show("clean", -1);
@@ -475,9 +515,7 @@ public partial class CleanerPage : UserControl
             {
                 count += p.Res.Count; freed += p.Res.Bytes; left += p.Res.Left; done++;
                 p.R.IsBusy = false; p.R.Scan = new CleanScan { Rule = p.R.Rule }; p.R.Left = p.Res.Left;
-                ShowSize(CleanScan.Format(freed));
-                StateRest.Text = "Freed so far";
-                StateLine.Text = $"Cleaned {done} of {queue.Count}: {p.R.Name}";
+                StateLine.Text = $"Cleaned {done} of {queue.Count}, {CleanScan.Format(freed)} freed so far. {p.R.FullName}";
                 WorkBar.Value = (double)done / queue.Count;
                 if (_working) TaskbarProgress.Show("clean", WorkBar.Value);
                 foreach (var cat in _all) cat.Refresh();
@@ -507,7 +545,7 @@ public partial class CleanerPage : UserControl
         catch (Exception ex)
         {
             Log.Error("Cleaner clean failed: " + ex);
-            StateLineAfter = "Cleaning stopped because of an error: " + ex.Message;
+            StateLineAfter = $"Cleaning stopped early. {PlainError.Say(ex)} {CleanScan.Format(freed)} was freed before that. Scan again to see what is left.";
         }
         finally
         {
@@ -515,7 +553,12 @@ public partial class CleanerPage : UserControl
             _host.Busy = false;
             TaskbarProgress.End("clean", well);
             if (freed > 100L << 20) Journal.Add(Journal.Change, "PC Cleaner freed " + CleanScan.Format(freed));
-            if (count > 0) { _host.Cfg.CleanedAt = DateTime.Now; _host.Cfg.CleanedBytes = freed; _host.Cfg.Save(); }
+            if (count > 0)
+            {
+                _host.Cfg.CleanedAt = DateTime.Now; _host.Cfg.CleanedBytes = freed;
+                _host.Cfg.CleanerLeftOut = CleanChoices.After(_all.SelectMany(c => c.Rules).ToList(), _host.Cfg.CleanerLeftOut);
+                _host.Cfg.Save();
+            }
             End();
             StateLine.Text = StateLineAfter;
             Remember();
@@ -523,20 +566,26 @@ public partial class CleanerPage : UserControl
         }
     }
 
+    /// <summary>Made-up finds in a few programs, for the pictures and the tests.</summary>
+    internal static List<CleanCategoryVM> CheckExample()
+    {
+        CleanCategoryVM Of(string name, params (string Rule, int Files, double Mb)[] rules) => new(name, 0, rules.Select(x =>
+        {
+            var rule = CleanRules.Bundled().First(r => r.Name == x.Rule);
+            var scan = new CleanScan { Rule = rule };
+            for (var i = 0; i < x.Files; i++) scan.Add("example", (long)(x.Mb * (1 << 20) / x.Files));
+            return new CleanRuleVM(rule) { Checked = true, Scan = scan };
+        }).ToList());
+        var here = CleanRules.Bundled().GroupBy(r => CleanRules.HeadingOf(r).Name).ToDictionary(g => g.Key, g => g.OrderByDescending(r => r.ShaderCache).ToList());
+        var n = 0;
+        return new[] { "Windows", "Google Chrome", "Discord", "Games", "Utilities" }.Where(here.ContainsKey)
+            .Select(k => Of(k, here[k].Take(4).Select(r => (r.Name, 40 + 7 * ++n, 2300.0 / (n * n))).ToArray())).ToList();
+    }
+
     string StateLineAfter = "";
 
     /// <summary>When the cleaner last ran and what it freed, or nothing before the first time.</summary>
     string LastCleaned => _host?.Cfg.CleanedAt is DateTime at ? $" Last cleaned {Words.Day(at)}: {CleanScan.Format(_host.Cfg.CleanedBytes)} freed." : "";
-
-    /// <summary>The big figure with its unit beside it: "4.1 GB". An empty text hides it.</summary>
-    void ShowSize(string size)
-    {
-        var cut = size.LastIndexOf(' ');
-        StateSize.Text = cut < 0 ? size : size[..cut];
-        var bytes = Ticked.Sum(r => r.Bytes);   // the meter beside it: full at 8 GB or more
-        StateMeter.Level = bytes <= 0 ? 0 : Math.Clamp(bytes / (8.0 * (1L << 30)), 0.08, 1);
-        StateUnit.Text = cut < 0 ? "" : size[(cut + 1)..];
-    }
 
     static readonly (string Process, string Name, string Area)[] Known =
     {
@@ -563,9 +612,9 @@ public partial class CleanerPage : UserControl
     {
         _working = true;
         foreach (var c in _all) foreach (var r in c.Rules) r.CanEdit = false;
-        ScanText.Text = "Stop"; ScanIcon.Glyph = "";
-        CleanBtn.IsEnabled = false; ResetBtn.IsEnabled = false; TickAll.IsEnabled = false;
-        ShowSize("0 B"); StateRest.Text = what == "Scanning" ? "Found so far" : "Freed so far";
+        ScanBtn.Content = "Stop";
+        CleanBtn.IsEnabled = false; ResetBtn.IsEnabled = false;
+        foreach (var c in _all) c.Refresh();
         StateLine.Text = what + "…";
         WorkBar.Value = 0; WorkBar.Visibility = Visibility.Visible;
     }
@@ -574,7 +623,7 @@ public partial class CleanerPage : UserControl
     {
         _working = false;
         foreach (var c in _all) { foreach (var r in c.Rules) r.CanEdit = true; c.Refresh(); }
-        ScanText.Text = _scanned ? "Scan again" : "Scan"; ScanIcon.Glyph = "";
+        ScanBtn.Content = _scanned ? "Scan again" : "Scan";
         ResetBtn.IsEnabled = true;
         WorkBar.Visibility = Visibility.Collapsed;
         var line = StateLine.Text;

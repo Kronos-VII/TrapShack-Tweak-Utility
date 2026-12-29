@@ -41,7 +41,7 @@ public static partial class Catalog
             "A fix for flicker, black screens or stutter on some graphics cards.",
             _ => Verdict.Opt("Only worth trying if you see display flicker. It is not a general speed-up."),
             L(LM(@"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode", 5, null)),
-            detail: "Sets OverlayTestMode to 5, the milder way of disabling the overlay planes. Applied immediately.");
+            detail: "Try this when videos, browsers or windowed games flicker or go black for a moment. If they don't, you don't need it. Applied immediately.");
 
         yield return Mk("more.overlay-full", Category.Gaming, "Gaming",
             "Turn off hardware overlays completely",
@@ -49,7 +49,7 @@ public static partial class Catalog
             _ => Verdict.Opt("Use only if the milder overlay fix did not help. It can increase power use slightly."),
             L(LM(@"SOFTWARE\Microsoft\Windows\Dwm", "OverlayTestMode", 5, null),
               LM(@"SYSTEM\CurrentControlSet\Control\GraphicsDrivers", "DisableOverlays", 1, null)),
-            detail: "Sets OverlayTestMode to 5 and DisableOverlays to 1. Restart for it to take full effect.",
+            detail: "Try the milder fix first. With this one Windows never uses overlays, so video and windowed games can use a little more power. Restart for it to take full effect.",
             restart: true, risk: Risk.Advanced);
 
         yield return Mk("more.overlay-minfps", Category.Gaming, "Gaming",
@@ -57,6 +57,6 @@ public static partial class Catalog
             "Lets Windows use overlays even at low frame rates.",
             _ => Verdict.Opt("A niche display setting. Leave it off unless you are troubleshooting."),
             L(LM(@"SOFTWARE\Microsoft\Windows\Dwm", "OverlayMinFPS", 0, null)),
-            detail: "Sets OverlayMinFPS to 0.");
+            detail: "Try this when the picture flickers as a game or video drops to a low frame rate. If it doesn't, you won't notice anything.");
     }
 }

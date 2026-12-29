@@ -36,12 +36,13 @@ public partial class MainWindow
             UpdateInfo? info;
             try { info = await Updater.CheckAsync(UpdateRepo); }
             catch (Exception ex) { Log.Info("Automatic update check: " + ex.Message); return; }   // offline etc.: stay quiet
-            if (info == null) return;
+            if (info == null) { SayUpdates("Up to date"); return; }
 
             _update = info;
             // Settings shows it as well, with its Install button
             UpdStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "AmberBrush");
             UpdStatus.Text = "A new version is ready to install.";
+            SayUpdates("New version ready", true);
             UpdInstall.Visibility = Visibility.Visible;
 
             if (_updateOffered == info.Tag) return;   // already asked about this one while the app has been open
@@ -92,16 +93,16 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            Log.Error("Update failed: " + ex.Message);
+            Log.Error("Update failed: " + ex);
             TaskbarProgress.End("busy", good: false);
             HideBusy();
             UpdStatus.SetResourceReference(System.Windows.Controls.TextBlock.ForegroundProperty, "MutedBrush");
-            UpdStatus.Text = "TrapShack couldn't be updated: " + ex.Message;
+            UpdStatus.Text = "TrapShack couldn't be updated. " + PlainError.Say(ex);
             UpdBar.Visibility = Visibility.Collapsed;
             UpdInstall.IsEnabled = true; UpdCheck.IsEnabled = true;
             _updateInstalling = false;
             Dialogs.Info(this, "Update didn't install",
-                (ex is System.Net.Http.HttpRequestException ? "Couldn't reach GitHub. Check your internet connection." : ex.Message) +
+                (ex is System.Net.Http.HttpRequestException ? "Couldn't reach GitHub. Check your internet connection." : PlainError.Say(ex)) +
                 "\n\nTrapShack wasn't changed. You can try again from Settings → Updates.");
         }
     }

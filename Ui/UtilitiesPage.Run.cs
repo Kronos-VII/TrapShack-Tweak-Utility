@@ -34,6 +34,7 @@ public partial class UtilitiesPage
     {
         _running = on; _host!.Busy = on;
         vm.IsRunning = on;
+        ShowRunning(vm, on ? 0 : -1);
         foreach (var other in _all) other.Blocked = on;
     }
 
@@ -82,11 +83,13 @@ public partial class UtilitiesPage
                 var step = tool.Steps[at];
                 var args = UtilityCatalog.Expand(step.Args);
                 win.Now(at);
+                ShowRunning(vm, (double)at / tool.Steps.Length);
                 Term.Note($"Step {at + 1} of {tool.Steps.Length}: {step.Label}", TermKind.Info);
                 Term.Command(step.File.Equals("powershell.exe", StringComparison.OrdinalIgnoreCase)
                     ? "powershell  (" + step.Label + ")"
                     : System.IO.Path.GetFileNameWithoutExtension(step.File) + (args.Length > 0 ? " " + args : ""));
-                var (code, output, started) = await RunStepAsync(step.File, args, step.Unicode ? Encoding.Unicode : null, token, Measured(step) ? win.Percent : null);
+                var step0 = at;
+                var (code, output, started) = await RunStepAsync(step.File, args, step.Unicode ? Encoding.Unicode : null, token, Measured(step) ? p => { win.Percent(p); ShowRunning(vm, (step0 + p / 100) / tool.Steps.Length); } : null);
                 if (code == -2) { stopped = true; win.End(at, RunState.Skip, "Stopped"); break; }
                 if (step.Judge != null && code != -1) win.Say("Checking the result…");
                 var verdict = step.Judge == null || code == -1 ? null : await Task.Run(() => step.Judge(new(code, output, started)));
@@ -118,10 +121,11 @@ public partial class UtilitiesPage
         }
         catch (Exception ex)
         {
-            bad.Add(("an error in TrapShack", ex.Message));
+            var plain = PlainError.Say(ex);
+            bad.Add(("an error in TrapShack", plain));
             Log.Error($"Utility {tool.Id} failed: {ex}");
-            Term.Note($"{tool.Title} stopped because of an error: {ex.Message}", TermKind.Error);
-            if (at < tool.Steps.Length) win.End(at, RunState.Bad, "TrapShack ran into an error: " + ex.Message);
+            Term.Note($"{tool.Title} stopped early. {plain}", TermKind.Error);
+            if (at < tool.Steps.Length) win.End(at, RunState.Bad, plain);
         }
         var problems = bad.Count;
         SetRunning(vm, false);
@@ -232,7 +236,7 @@ public partial class UtilitiesPage
         if (f.Level != FoundLevel.Good)
         {
             var tool = f.Do is { Kind: FixKind.Tool } d ? UtilityCatalog.Tools.FirstOrDefault(t => t.Id == d.Target) : f.Do == null && f.Fix != null ? Named(f.Fix, from.Tool.Id) : null;
-            if (tool != null) (text, act) = (tool.Steps.Length > 0 || tool.Builtin ? "Fix" : "Open", () => { _checkAgain = () => _ = RunAsync(from); RunHere(tool.Id); });
+            if (tool != null) (text, act) = (UtilityCatalog.ButtonFor(tool), () => { _checkAgain = () => _ = RunAsync(from); RunHere(tool.Id); });
             else if (f.Do is { Kind: FixKind.Page } p) (text, act) = (p.Label, () => { _win?.Hide(); _host!.GoTo(p.Target); });
             else if (f.Do is { Kind: FixKind.Open } o) (text, act) = (o.Label, () => { if (!CommandRunner.Open(o.Target)) Dialogs.Info(_host!.Win, f.Title, "Windows couldn't open this. " + f.Fix); });
         }
@@ -262,8 +266,8 @@ public partial class UtilitiesPage
         catch (Exception ex)
         {
             Log.Error($"{vm.Tool.Id} failed: {ex}");
-            found.Add(new(FoundLevel.Unknown, "The diagnosis stopped early", ex.Message));
-            Say($"{vm.Tool.Title} stopped because of an error: {ex.Message}", TermKind.Error);
+            found.Add(new(FoundLevel.Unknown, "The diagnosis stopped early", PlainError.Say(ex) + " Run it again to check the rest."));
+            Say($"{vm.Tool.Title} stopped early. {PlainError.Say(ex)}", TermKind.Error);
         }
         if (stopped) Say("Stopped. What was found so far still counts.", TermKind.Warning);
         SetRunning(vm, false);
@@ -399,11 +403,17 @@ public partial class UtilitiesPage
                 Say($"     Fix: {f.Fix}", TermKind.Output);
             }
 
-            var list = string.Join("\n", found.Take(12).Select(f => "•  " + f.Title));
-            if (found.Count > 12) list += $"\n…and {found.Count - 12} more (all listed in the window behind)";
-            if (!Dialogs.Confirm(_host!.Win, "Repair harmful tweaks",
-                    $"TrapShack found {(found.Count == 1 ? "this" : $"these {found.Count}")} and will put {(found.Count == 1 ? "it" : "each one")} back to Windows' default:\n\n{list}\n\n" +
-                    "A restore point is made first. Nothing else is changed.", "Repair", "Cancel"))
+            var todo = found;
+            bool yes;
+            if (found.Count == 1)
+                yes = Dialogs.Confirm(_host!.Win, "Repair harmful tweaks", $"{found[0].Title}.\n\n{found[0].Problem}\n\nTrapShack will put it back to Windows' default. A restore point is made first. Nothing else is changed.", "Repair", "Cancel");
+            else
+            {
+                var ask = RepairPicks.Window(found);
+                yes = Dialogs.Choose(_host!.Win, ask);
+                if (yes) todo = ask.Chosen<TweakDoctor.Finding>();
+            }
+            if (!yes)
             {
                 _declined = true;
                 Say("Cancelled. Nothing was changed.", TermKind.Warning);
@@ -431,15 +441,17 @@ public partial class UtilitiesPage
             }
 
             int fixedCount = 0, failed = 0;
+            var kept = found.Count - todo.Count;
             for (var i = 0; i < found.Count; i++)
             {
                 var f = found[i];
+                if (!todo.Contains(f)) { win.End(i + 2, RunState.Skip, "Left as it is, as you chose"); Say("Left as it is: " + f.Title); continue; }
                 win.Now(i + 2, f.Fix);
                 Say("Repairing: " + f.Title);
                 var (ok, error) = await Task.Run(() =>
                 {
                     try { f.Repair(); return (!f.StillBad(), (string?)null); }
-                    catch (Exception ex) { return (false, (string?)ex.Message); }
+                    catch (Exception ex) { Log.Error($"Repair {f.Title}: {ex}"); return (false, (string?)PlainError.Say(ex)); }
                 });
                 if (ok)
                 {
@@ -462,14 +474,14 @@ public partial class UtilitiesPage
             how = failed == 0 ? $"{fixedCount} repaired" : $"{failed} couldn't be fixed";
             Say(failed == 0 ? $"All {fixedCount} repaired." : $"{fixedCount} repaired, {failed} couldn't be fixed.", failed == 0 ? TermKind.Success : TermKind.Warning);
             End(failed == 0 ? $"{Words.Count(fixedCount, "tweak")} repaired" : $"{Words.Count(failed, "tweak")} couldn't be fixed",
-                failed == 0 ? "Each one is back at Windows' default" + (restart ? ". Restart the PC to complete it." : ".") : $"{fixedCount} of {found.Count} are repaired. The reason is under each one that isn't.",
-                failed == 0, stay: failed > 0, failed == 0 ? "Done" : $"{fixedCount} of {found.Count}");
+                failed == 0 ? (kept > 0 ? "What you ticked is back at Windows' default" : "Each one is back at Windows' default") + (restart ? ". Restart the PC to complete it." : ".") + (kept > 0 ? $" {kept} left as {(kept == 1 ? "it is" : "they are")}." : "") : $"{fixedCount} of {todo.Count} are repaired. The reason is under each one that isn't.",
+                failed == 0, stay: failed > 0, failed == 0 ? "Done" : $"{fixedCount} of {todo.Count}");
         }
         catch (Exception ex)
         {
             Log.Error("Repair tool failed: " + ex);
-            Say($"{tool.Title} stopped because of an error: {ex.Message}", TermKind.Error);
-            End(tool.Title + " stopped", "TrapShack ran into an error: " + ex.Message, good: false, stay: true, "Stopped");
+            Say($"{tool.Title} stopped early. {PlainError.Say(ex)}", TermKind.Error);
+            End(tool.Title + " stopped", PlainError.Say(ex) + " What was already repaired stays repaired. Run it again for the rest.", good: false, stay: true, "Stopped");
         }
         finally
         {

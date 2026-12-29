@@ -94,11 +94,9 @@ static class SearchChecks
         var vms = new[] { new TweakVM(safe[0], Verdict.Rec()), new TweakVM(safe[1], Verdict.Opt()), new TweakVM(safe[2], Verdict.Rec()), new TweakVM(safe[3], new Verdict(Fit.Unavailable, "no")), new TweakVM(advanced, Verdict.Opt()), new TweakVM(once, Verdict.Rec()) };
         vms[2].SetOn(true);
         var plan = ProfilePlan.For(new ProfileFile { On = vms.Select(v => v.T.Id).Append("unknown.one").ToList() }, vms);
-        check(plan.Rows.Count == 3 && plan.AlreadyOn == 1 && plan.NotHere.Count == 1 && plan.Unknown == 2, $"plan: {plan.Rows.Count} rows, {plan.LeftOut}");
-        check(plan.Rows[0].Vm.T == advanced && !plan.Rows[0].Picked && plan.Rows.Skip(1).All(r => r.Picked), "an advanced setting has to be on top and not ticked");
-        check(plan.Rows.All(r => !r.Vm.T.OneShot), "a file can start a one-time job");
-        check(all.Where(t => !t.OneShot && t.Risk == Risk.Advanced).All(t => !new ProfileRow(new TweakVM(t, Verdict.Rec())).Picked), "an advanced setting is ticked by itself");
-        var n = 0; plan.Rows[0].Changed = () => n++; plan.Rows[0].Picked = true; plan.Rows[0].Picked = true;
-        check(n == 1, "ticking isn't counted once");
+        check(plan.Ready.Count == 2 && plan.ReadFirst.Count == 1 && plan.On.Count == 1 && plan.NotHere.Count == 1 && plan.Unknown == 2, $"plan: {plan.Ready.Count} and {plan.ReadFirst.Count}, {plan.LeftOut}");
+        check(plan.ReadFirst[0].T == advanced, "an advanced setting has to be read first");
+        check(plan.Ready.Concat(plan.ReadFirst).All(v => !v.T.OneShot), "a file can start a one-time job");
+        check(all.Where(t => !t.OneShot && t.Risk == Risk.Advanced).All(t => ProfilePlan.Careful(new TweakVM(t, Verdict.Rec()))), "an advanced setting is ticked by itself");
     }
 }

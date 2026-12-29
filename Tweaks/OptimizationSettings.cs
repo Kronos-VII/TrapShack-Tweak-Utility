@@ -60,7 +60,7 @@ public static partial class Catalog
             "Sets how long Windows waits for a service to start back to its standard 30 seconds",
             Always,
             L(new RegistryAction(RegistryHive.LocalMachine, "SYSTEM\\CurrentControlSet\\Control", "ServicesPipeTimeout", 30000, RegistryValueKind.DWord, null)),
-            detail: "Writes Windows' own 30-second service timeout into the registry, replacing a longer one another tool may have set. Switching it off puts back what was there.");
+            detail: "A service that hangs while Windows starts is given up on after 30 seconds. This replaces a longer wait another tool may have set. Switching it off puts back what was there.");
 
         yield return Mk("opt.no-prefetch", Category.Performance, "System services",
             "Turn off Prefetch",
@@ -270,7 +270,7 @@ public static partial class Catalog
             "Windows' Get Started app is switched off, so it doesn't open after a new account signs in.",
             s => s.Build >= 22000 ? Verdict.Rec() : Verdict.No("The Get Started app is part of Windows 11."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\CloudContent", "DisableGetStarted", 1, RegistryValueKind.DWord, null)),
-            detail: "Applies the Windows policy that switches the app off. Restore brings it back. Recommended for most PCs.");
+            detail: "The app with tips for a new PC no longer opens by itself. Restore brings it back. Recommended for most PCs.");
 
         yield return Mk("opt.no-subscribed-promotional-content", Category.Privacy, "Ads & promotional content",
             "Turn off subscribed promotional content",
@@ -284,35 +284,35 @@ public static partial class Catalog
             "Stops Windows delivering promotional content and installing suggested apps on its own.",
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "ContentDeliveryAllowed", 0, RegistryValueKind.DWord, 1)),
-            detail: "Sets ContentDeliveryAllowed to 0 for your account. Windows Spotlight lock-screen pictures can stop changing while this is on. Recommended for most PCs.");
+            detail: "No more apps you didn't ask for appearing in Start. Windows Spotlight lock-screen pictures can stop changing while this is on. Recommended for most PCs.");
 
         yield return Mk("opt.no-promotional-feature-management", Category.Privacy, "Ads & promotional content",
             "Turn off promotional feature management",
             "Microsoft can no longer turn on promotions and app installs for your account from afar.",
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "FeatureManagementEnabled", 0, RegistryValueKind.DWord, 0)),
-            detail: "Sets FeatureManagementEnabled to 0 for your account. Recommended for most PCs.");
+            detail: "You keep every feature you have now. Only what Microsoft would switch on for your account later is stopped. Recommended for most PCs.");
 
         yield return Mk("opt.stop-pc-maker-apps-installing-themselves", Category.Privacy, "Ads & promotional content",
             "Stop PC-maker apps installing themselves",
             "Stops your PC's manufacturer from automatically installing its apps.",
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "OemPreInstalledAppsEnabled", 0, RegistryValueKind.DWord, 1)),
-            detail: "Sets OemPreInstalledAppsEnabled to 0 for your account. Apps already installed stay; remove them on the Debloat apps page. Recommended for most PCs.");
+            detail: "Your PC's maker can no longer add its own apps to your account. Apps already installed stay; remove them on the Debloat apps page. Recommended for most PCs.");
 
         yield return Mk("opt.stop-suggested-apps-installing-themselves", Category.Privacy, "Ads & promotional content",
             "Stop suggested apps installing themselves",
             "Stops Microsoft automatically installing suggested apps.",
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "PreInstalledAppsEnabled", 0, RegistryValueKind.DWord, 1)),
-            detail: "Sets PreInstalledAppsEnabled to 0 for your account. Apps already installed stay; remove them on the Debloat apps page. Recommended for most PCs.");
+            detail: "No new games or trial apps appear in Start by themselves. Apps already installed stay; remove them on the Debloat apps page. Recommended for most PCs.");
 
         yield return Mk("opt.stop-tracking-pre-installed-apps", Category.Privacy, "Ads & promotional content",
             "Stop tracking pre-installed apps",
             "Windows forgets whether the apps it came with were ever added to your account.",
             Always,
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\ContentDeliveryManager", "PreInstalledAppsEverEnabled", 0, RegistryValueKind.DWord, null)),
-            detail: "Sets PreInstalledAppsEverEnabled to 0. Switching it off removes the value, which is Windows' default. Recommended for most PCs.");
+            detail: "You won't see a difference by itself: it goes with the two settings that stop apps installing themselves. Switching it off goes back to Windows' default. Recommended for most PCs.");
 
         yield return Mk("opt.stop-pc-being-locked", Category.Customize, "Lock screen",
             "Stop the PC from being locked (Win+L)",
@@ -514,7 +514,7 @@ public static partial class Catalog
             "Edge no longer shows the bar with Copilot and other apps on its right side.",
             Always,
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Edge", "HubsSidebarEnabled", 0, RegistryValueKind.DWord, null)),
-            detail: "Uses Microsoft's own Edge policy for the sidebar. Restart Edge to see it.");
+            detail: "The strip of icons beside the page is gone, so websites get the full width. Restart Edge to see it. It uses Microsoft's own Edge policy.");
 
         yield return Mk("opt.no-edge-copilot-page-reading-cdp", Category.Privacy, "Microsoft Edge AI",
             "Stop Edge Copilot reading pages (CDP)",

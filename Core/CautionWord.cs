@@ -35,6 +35,20 @@ public static class CautionWord
         (new[] { "touch keyboard", "stop you typing" }, "Can stop typing"),
     };
 
+    /// <summary>The setting doesn't suit this PC's parts, as opposed to a trade-off anyone may choose (less protection, no camera).</summary>
+    public static bool AboutThisPc(string? note) => For(note) is "Not for X3D" or "Uses battery" or "Slower on this drive" or "Keep on this PC";
+
+    // what a setting costs, in the notes of settings that are otherwise fine to use
+    static readonly string[] Costs =
+    {
+        "stop working", "stops working", "no longer", "lose", "undocumented", "stops optimizing", "stop popping up", "a moment slower", "encrypt",
+        "more battery", "power use", "more processor time", "keeps using power", "lost or stolen", "can't be on together", "Leave it off", "if the power goes out",
+    };
+
+    /// <summary>The note names a real downside, so it is shown as a warning. A reason to use a setting, or why it can't be used here, is only information.</summary>
+    public static bool IsDownside(Fit fit, string? note) =>
+        note != null && (fit == Fit.Caution || fit != Fit.Unavailable && Costs.Any(c => note.Contains(c, StringComparison.OrdinalIgnoreCase)));
+
     public static string For(string? note) =>
         note == null ? "Caution" : Map.FirstOrDefault(m => m.Words.Any(w => note.Contains(w, StringComparison.OrdinalIgnoreCase))).Label ?? "Caution";
 }

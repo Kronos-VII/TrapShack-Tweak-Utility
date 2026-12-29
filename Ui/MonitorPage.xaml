@@ -14,13 +14,13 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:MonitorDeviceVM}">
-            <Border Style="{StaticResource PanelCard}" Padding="20,16,20,8">
+            <Border Style="{StaticResource PanelCard}" CornerRadius="13.2" Padding="21.6,17,21.6,8">
                 <StackPanel>
                     <!-- device -->
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <!-- the icon inside a ring of the live load (memory: how full), in the card's colour -->
-                        <Border Style="{StaticResource IconPill}" Width="50" Height="50" CornerRadius="9" BorderThickness="0" Margin="0,0,16,0" TextElement.Foreground="{DynamicResource AccentBrush}">
+                        <Border Style="{StaticResource IconPill}" Width="50" Height="50" CornerRadius="11.3" BorderThickness="0" Margin="0,0,16.9,0" TextElement.Foreground="{DynamicResource AccentBrush}">
                             <ui:LiveMark Kind="ring" Glyph="{Binding Glyph}" GlyphSize="23" Thickness="3.5" Width="44" Height="44" Level="{Binding Load}">
                                 <ui:LiveMark.Style>
                                     <Style TargetType="ui:LiveMark">
@@ -112,22 +112,22 @@
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
 
-        <StackPanel Grid.Row="0" Margin="31,17,31,22">
-            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE9CA;" Content="Temperatures" x:Name="MonitorHeading" Margin="0"
+        <Grid Style="{StaticResource PageTop}">
+            <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE9CA;" Content="Temperatures" x:Name="MonitorHeading"
                                      Tag="Starting the sensors…"/>
-        </StackPanel>
+        </Grid>
 
-        <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer x:Name="Scroller" Grid.Row="1" Style="{StaticResource PageScroll}">
             <Grid MinHeight="{Binding ViewportHeight, ElementName=Scroller}">
-                <Grid Margin="31,0,31,16">
+                <Grid Margin="0,9.4,0,16">
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="270" MaxHeight="620"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
                     <!-- in one line: is anything too hot. Beside it, what the graph shows -->
-                    <StackPanel Margin="0,0,0,13">
+                    <StackPanel Margin="0,0,0,9.4">
                     <ContentControl Style="{StaticResource ListCard}" Margin="0">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource ListCardTile}"><ui:SectionIcon Glyph="&#xE9CA;" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                            <Border Style="{StaticResource StripTile}"><ui:SectionIcon Glyph="&#xE9CA;" Width="25.4" Height="25.4" Foreground="{DynamicResource HeadIconBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
                                 <TextBlock x:Name="HeatTitle" Text="Starting the sensors" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
                                 <TextBlock x:Name="HeatLine" Style="{StaticResource ListCardSub}" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
@@ -150,11 +150,11 @@
                         </Grid>
                     </ContentControl>
                     <!-- only when the processor's temperature is missing for want of its driver -->
-                    <Border x:Name="NeedDriver" Style="{StaticResource SectionPanel}" Margin="0,13,0,0" Visibility="Collapsed">
-                    <Border Style="{StaticResource PanelRow}" BorderThickness="0" CornerRadius="12">
+                    <Border x:Name="NeedDriver" Style="{StaticResource SectionPanel}" Margin="0,9.4,0,0" Visibility="Collapsed">
+                    <Border Style="{StaticResource PanelRow}" BorderThickness="0" CornerRadius="12.2">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="chip" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+                            <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="chip" Style="{StaticResource PanelIcon}"/></Border>
                             <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
                                 <TextBlock x:Name="NeedTitle" Text="The processor's temperature needs a driver" Style="{StaticResource PanelRowTitle}"/>
                                 <TextBlock x:Name="NeedLine" Text="PawnIO is free and small, and is installed once. Everything else on this page works without it." Style="{StaticResource PanelRowSub}"/>
@@ -166,7 +166,7 @@
                     </StackPanel>
 
                     <!-- the last minute, ten minutes or hour, moving -->
-                    <Border Grid.Row="1" Style="{StaticResource PanelCard}" Padding="20,14,20,14">
+                    <Border Grid.Row="1" Style="{StaticResource PanelCard}" CornerRadius="13.2" Padding="21.6,14,21.6,15">
                         <DockPanel>
                             <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                                 <ItemsControl x:Name="Legend" HorizontalAlignment="Right" VerticalAlignment="Center" Focusable="False">
@@ -182,21 +182,21 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </DockPanel>
-                            <Border Background="{DynamicResource InsetFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="8" Padding="6,6,6,2">
+                            <Border Background="{DynamicResource InsetFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="9.4" Padding="6,6,6,2">
                                 <ui:LiveChart x:Name="Graph" AutomationProperties.Name="The latest readings as a graph. The cards below give the latest figures."/>
                             </Border>
                         </DockPanel>
                     </Border>
 
-                    <StackPanel Grid.Row="2" Margin="0,13,0,0">
-                        <ui:Shimmer x:Name="Loading" Rows="1" Columns="3" RowHeight="190" MinItemWidth="320" Gap="13" ToolTip="Starting the sensors…"/>
+                    <StackPanel Grid.Row="2" Margin="0,9.4,0,0">
+                        <ui:Shimmer x:Name="Loading" Rows="1" Columns="3" RowHeight="190" MinItemWidth="320" Gap="9.4" ToolTip="Starting the sensors…"/>
                         <ItemsControl x:Name="Cards" Focusable="False">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="4" MinItemWidth="320" Gap="13" NoneAlone="True"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="4" MinItemWidth="320" Gap="9.4" NoneAlone="True"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </StackPanel>
-                    <TextBlock Grid.Row="3" FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,12,0,0" TextWrapping="Wrap"
+                    <TextBlock Grid.Row="3" Style="{StaticResource PageFoot}" Margin="3.8,11.3,3.8,0"
                                Text="Green is cool, amber is warm, red is hot (85 °C and up for a processor, 83 °C for a graphics card; a drive uses its own limit). Hot under a long game or render is normal for a short while; hot at rest means the cooling needs a look."/>
                 </Grid>
             </Grid>

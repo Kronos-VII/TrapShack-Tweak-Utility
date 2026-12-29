@@ -29,7 +29,7 @@ public static partial class Catalog
             "The password or PIN box appears at once, with no picture to click away first.",
             Sometimes,
             L(new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\Personalization", "NoLockScreen", 1, RegistryValueKind.DWord, null)),
-            detail: "Sets the NoLockScreen policy. Restore removes it.");
+            detail: "One key press or click less each time you sign in. The clock and notifications of the lock screen are gone too. Restore brings the lock screen back.");
 
         yield return Mk("clean.start-recommended", Category.Customize, Appearance,
             "Hide the Start menu recommendations",
@@ -70,7 +70,7 @@ public static partial class Catalog
             L(BlockFolder("Logitech block", () => Path.Combine(
                 Environment.GetEnvironmentVariable("ProgramW6432") ?? Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
                 "LogiDownloadAssistant"), "logi_download_assistant")),
-            detail: "Creates the LogiDownloadAssistant folder and denies write access so it cannot reinstall. Restore removes the rule.",
+            detail: "Logitech's pop-up offering to install its software no longer comes back. Its folder is locked, so the assistant can't be put there again. Restore removes the lock.",
             risk: Risk.Advanced);
 
         yield return Mk("clean.adobe-block", Category.Debloat, Deep,
@@ -78,9 +78,9 @@ public static partial class Catalog
             "Adds the community Adobe block list to the hosts file to cut Adobe's background pop-ups and tracking.",
             Sometimes,
             L(AdobeHostsBlock()),
-            detail: "Downloads the Ruddernation-Designs Adobe URL block list when you switch it on and adds it to the hosts file " +
-                    "between TrapShack markers. Only plain block lines are kept. Restore removes exactly that block. " +
-                    "Adobe apps may then show sign-in or update problems: switch it off if they do.",
+            detail: "Adobe apps may show sign-in or update problems: switch it off if they do. When you switch it on, TrapShack downloads the " +
+                    "Ruddernation-Designs Adobe URL block list and adds it to the hosts file between its own markers. Only plain block lines are kept. " +
+                    "Restore removes exactly that block.",
             risk: Risk.Advanced);
 
         yield return Mk("clean.reserved-storage", Category.Debloat, Deep,
@@ -114,7 +114,7 @@ public static partial class Catalog
                 apply: () => StoreDb(true),
                 revert: _ => StoreDb(false)),
               CU(@"Software\Microsoft\Windows\CurrentVersion\SearchSettings", "IsStoreSuggestionsEnabled", 0)),
-            detail: "Turns Store suggestions in search off, and uses icacls on Microsoft.WindowsStore's store.db. Restore puts both back.",
+            detail: "When you search in Start apps you would have to download first are no longer in the list. It turns the suggestions off and stops search reading the Store's own list. Restore puts both back.",
             risk: Risk.Advanced);
 
         yield return Mk("clean.bitlocker", Category.Debloat, Deep,

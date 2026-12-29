@@ -3,33 +3,54 @@ using TrapShack.Core;
 
 namespace TrapShack.Ui;
 
-/// <summary>"All apps": save which apps this PC has to a file, and pick the apps from such a file on another PC.</summary>
+/// <summary>"My list": save which apps this PC has to a file, and pick the apps from such a file on another PC.</summary>
 public partial class AppsPage
 {
-    const string FileKey = "file";
+    const string ListKey = "My list";
     /// <summary>Apps from a loaded list that TrapShack's own catalog doesn't have. Shown by their id.</summary>
     readonly List<AppCardVM> _extra = new();
     /// <summary>Everything in the loaded list, known or not.</summary>
     List<AppCardVM> _fromFile = new();
     bool _listing;
 
-    /// <summary>Opens "All apps", where the two buttons are.</summary>
-    public void ShowEverything()
+    /// <summary>"My list" was pressed, or a list was loaded. Until then the page does without the section.</summary>
+    bool _listShown;
+    RowNote? _save, _load;
+
+    List<object> ListRows()
     {
-        _group = "";
+        _save ??= new("\uE74E", "Save my list", "Writes which apps this PC has to a file, to install them on another PC", "Save", SaveList);
+        _load ??= new("\uE8B7", "Load a list", "Ticks the apps from a list you saved, on this or another PC", "Load", LoadList);
+        var rows = new List<object> { _save, _load };
+        if (_fromFile.Count > 0) rows.Add(_fromList ??= new("From your list"));
+        rows.AddRange(_fromFile);
+        return rows;
+    }
+    RowHead? _fromList;
+
+    void OnMyList(object sender, RoutedEventArgs e)
+    {
+        if (_listShown && _list.Open && Search.Text.Length == 0 && _fromFile.Count == 0) { _listShown = false; Rebuild(); PageList.ScrollToTop(); }
+        else ShowList();
+    }
+
+    /// <summary>Opens "My list", where saving and loading are.</summary>
+    public void ShowList()
+    {
+        _listShown = true;
         if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
-        Scroller.ScrollToTop();
+        Deck.GoTo(ListKey);
     }
 
     /// <summary>Made-up list for the pictures.</summary>
     internal void ExampleList() => UseList(AppList.Create(new[] { "Valve.Steam", "Discord.Discord", "VideoLAN.VLC", "7zip.7zip", "OBSProject.OBSStudio", "Example.PhotoTool", "Example.NotesApp" }), new() { "Example.NotesApp" });
 
-    async void OnSaveList(object sender, RoutedEventArgs e)
+    async void SaveList()
     {
         if (_host == null || _working || _listing || _host.Busy || MainWindow.CheckMode) return;
         var dlg = new Microsoft.Win32.SaveFileDialog { Title = "Save my list of apps", Filter = "TrapShack app list (*.tsapps)|*.tsapps", FileName = "My apps.tsapps" };
         if (dlg.ShowDialog(_host.Win) != true) return;
-        SetListing(true, "Looking at the apps on this PC. This takes about ten seconds");
+        SetListing(_save, true, "Looking at the apps on this PC. This takes about ten seconds");
         string? said;
         try
         {
@@ -46,19 +67,19 @@ public partial class AppsPage
             }
         }
         catch (Exception ex) { Log.Error("Save app list: " + ex); said = "It couldn't be saved there. " + ex.Message; }
-        SetListing(false, said);
+        SetListing(_save, false, said);
     }
 
-    async void OnLoadList(object sender, RoutedEventArgs e)
+    async void LoadList()
     {
         if (_host == null || _working || _listing || _host.Busy || MainWindow.CheckMode) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Load a list of apps", Filter = "TrapShack app list (*.tsapps)|*.tsapps|All files|*.*" };
         if (dlg.ShowDialog(_host.Win) != true) return;
         AppList list;
         try { list = AppList.Load(dlg.FileName); }
-        catch (FormatException ex) { SetListing(false, ex.Message); return; }
-        catch (Exception ex) { Log.Error("Load app list: " + ex); SetListing(false, "That file couldn't be read. " + ex.Message); return; }
-        SetListing(true, "Comparing the list with the apps on this PC");
+        catch (FormatException ex) { SetListing(_load, false, ex.Message); return; }
+        catch (Exception ex) { Log.Error("Load app list: " + ex); SetListing(_load, false, "That file couldn't be read. " + ex.Message); return; }
+        SetListing(_load, true, "Comparing the list with the apps on this PC");
         List<string>? here = null;
         try
         {
@@ -67,13 +88,13 @@ public partial class AppsPage
             if (list.Apps.Any(i => _apps.All(a => !Same(a, i)))) here = await Task.Run(AppList.Installed);
         }
         catch (Exception ex) { Log.Error("Load app list: " + ex); }
-        SetListing(false, null);
+        SetListing(_load, false, "Ticks the apps from a list you saved, on this or another PC");
         UseList(list, here ?? new());
     }
 
     static bool Same(AppCardVM a, string id) => a.Def.Winget.Equals(id, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Shows the list as a group of its own with everything ticked that isn't here yet. Nothing is installed before Install is pressed.</summary>
+    /// <summary>Shows the list in its own section with everything ticked that isn't here yet. Nothing is installed before Install is pressed.</summary>
     internal void UseList(AppList list, List<string> here)
     {
         _building = true;
@@ -94,15 +115,13 @@ public partial class AppsPage
         }
         _building = false;
         SavePicks();
-        _group = FileKey;
-        if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
-        Scroller.ScrollToTop();
+        ShowList();
     }
 
-    void SetListing(bool on, string? said)
+    void SetListing(RowNote? row, bool on, string? said)
     {
         _listing = on;
-        SaveListBtn.IsEnabled = LoadListBtn.IsEnabled = !on;
-        if (said != null) PaneDesc.Text = Words.Line(said);
+        foreach (var r in new[] { _save, _load }) if (r != null) r.Ready = !on;
+        if (row != null && said != null) row.Sub = Words.Line(said);
     }
 }

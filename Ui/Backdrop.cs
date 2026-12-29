@@ -28,7 +28,18 @@ public sealed class Backdrop : FrameworkElement
     /// <summary>The room a page's buttons need at the right: the bands end to the left of them.</summary>
     public static readonly DependencyProperty BesideProperty = DependencyProperty.Register(nameof(Beside), typeof(double), typeof(Backdrop),
         new FrameworkPropertyMetadata(630.0, FrameworkPropertyMetadataOptions.AffectsRender));
+    /// <summary>How much larger the page over it is drawn, so the lights keep clear of its buttons.</summary>
+    public double PageZoom { get => _pageZoom; set { if (_pageZoom == value) return; _pageZoom = value; InvalidateVisual(); } }
+    double _pageZoom = 1;
+    /// <summary>Where the words beside the page's icon end. The lights are left out when one would touch them.</summary>
+    public double WordsEnd { get => _wordsEnd; set { if (Math.Abs(_wordsEnd - value) < 0.5) return; _wordsEnd = value; InvalidateVisual(); } }
+    double _wordsEnd;
     public double Beside { get => (double)GetValue(BesideProperty); set => SetValue(BesideProperty, value); }
+
+    /// <summary>The bands beside a page's name. A small window has no room for them.</summary>
+    public static readonly DependencyProperty BandsProperty = DependencyProperty.Register(nameof(Bands), typeof(bool), typeof(Backdrop),
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsRender));
+    public bool Bands { get => (bool)GetValue(BandsProperty); set => SetValue(BandsProperty, value); }
 
     public Backdrop()
     {
@@ -73,7 +84,7 @@ public sealed class Backdrop : FrameworkElement
             Side(dc);
             dc.Pop();
         }
-        else Slashes(dc, w);
+        else if (Bands) Slashes(dc, w);
         dc.Pop();
     }
 
@@ -110,7 +121,8 @@ public sealed class Backdrop : FrameworkElement
             shape.Freeze();
             dc.DrawGeometry(Along(new Point(r - width - lean, 0), new Point(r, 0), (A(0), 0), (A(0.55 * strength), 1)), null, shape);
         }
-        Band(Beside + 169, 0.55);
-        Band(Beside, 1);
+        if (w - Beside * _pageZoom - 169 - lean - width < _wordsEnd + 16) return;   // both or neither: one alone looks like a mistake
+        Band(Beside * _pageZoom + 169, 0.55);
+        Band(Beside * _pageZoom, 1);
     }
 }

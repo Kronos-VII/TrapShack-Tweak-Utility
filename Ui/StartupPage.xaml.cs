@@ -8,8 +8,11 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>One startup program on the page.</summary>
-public sealed class StartupVM : Notify
+public sealed class StartupVM : Notify, IFindable
 {
+    string IFindable.Words => $"{Name} {Sub} {Note}";
+    /// <summary>The section it is in. A switch doesn't move it, so it stays under the mouse; it moves when you leave the page.</summary>
+    internal string? Place { get; set; }
     public StartupVM(StartupEntry e) { E = e; }
     /// <summary>One that was removed and can be put back.</summary>
     public StartupVM(RemovedStartup r) : this(new StartupEntry { Name = r.Name, Command = r.Command, Where = $"Removed on {r.When:d MMMM yyyy}. Its program was no longer there." }) { Removed = r; }
@@ -31,35 +34,41 @@ public sealed class StartupVM : Notify
     public bool Enabled => E.Enabled;
     bool _busy;
     public bool NotBusy { get => !_busy && !E.Locked; set { _busy = !value; Raise(); } }
-    public void Refresh() { Raise(nameof(Advice)); Raise(nameof(HasAdvice)); Raise(nameof(Enabled)); Raise(nameof(Impact)); Raise(nameof(ImpactLevel)); Raise(nameof(ImpactShort)); Raise(nameof(ImpactFill)); }
+    public void Refresh() { Raise(nameof(Advice)); Raise(nameof(Note)); Raise(nameof(HasNote)); Raise(nameof(Enabled)); Raise(nameof(Impact)); Raise(nameof(HasImpact)); }
 
     /// <summary>"Keep this on" or "Safe to switch off", only where that is certain and only while it is on.</summary>
     public string Advice => !E.Enabled || Removed != null || E.Leftover ? "" : StartupPage.AdviceFor(this);
-    /// <summary>It stands under a heading that already says it, so the row doesn't repeat it.</summary>
-    public bool Grouped { get => _grouped; set { if (Set(ref _grouped, value)) Raise(nameof(HasAdvice)); } }
-    bool _grouped;
-    public bool HasAdvice => Advice.Length > 0 && !_grouped;
-    public string AdviceGlyph => Advice == StartupPage.Keep ? "shield" : "tick";
+    /// <summary>What stands on its row: the advice, or that only the entry was left behind.</summary>
+    public string Note => Removed == null && E.Leftover ? "Its program is gone" : Advice;
+    public bool HasNote => Note.Length > 0;
+    public string AdviceGlyph => Note != Advice ? "info" : Advice == StartupPage.Keep ? "shield" : "tick";
     public string? AdviceTip => Advice == StartupPage.Safe ? "Nothing in Windows needs it. It still works when you open it yourself, but it can't notify you until then." : StartupPage.StartupWarning(this);
     public string TagKind => "optional";
 
     public string Impact => E.DelayMs <= 0 ? (E.Enabled ? "No startup delay recorded" : "Off: doesn't start with Windows")
         : $"Slowed startup by {(E.DelayMs >= 1000 ? $"{E.DelayMs / 1000.0:0.#} s" : $"{E.DelayMs} ms")}";
-    public string ImpactShort => E.DelayMs <= 0 ? "" : $"+{(E.DelayMs >= 1000 ? $"{E.DelayMs / 1000.0:0.#} s" : $"{E.DelayMs} ms")} at startup";
-    /// <summary>The slim bar next to it: full at five seconds or more.</summary>
-    public double ImpactFill => Math.Clamp(E.DelayMs / 5000.0, 0.04, 1);
-    public string ImpactLevel => E.DelayMs >= 1500 ? "high" : E.DelayMs >= 400 ? "medium" : E.DelayMs > 0 ? "low" : "none";
+    public bool HasImpact => E.DelayMs > 0;
 }
 
 /// <summary>The Startup apps page.</summary>
-public partial class StartupPage : UserControl
+public partial class StartupPage : UserControl, ISectionPage
 {
     List<StartupVM> _all = new(), _removed = new();
     readonly Dictionary<string, ImageSource?> _icons = new(StringComparer.OrdinalIgnoreCase);
     bool _loading, _again;
     string _bootText = "";
 
-    public StartupPage() { InitializeComponent(); }
+    public SectionDeck Deck { get; }
+
+    public StartupPage()
+    {
+        InitializeComponent();
+        Deck = new(PageList, OpenAllBtn);
+        foreach (var s in new[] { SecSlow, SecOn, SecOff, SecRemoved }) s.Has = false;
+        Deck.Keep(Search, SearchHint, NoneFound, SecSlow, SecOn, SecOff, SecRemoved);
+        // what you switched moves to its new section once you have left the page
+        IsVisibleChanged += (_, _) => { if (!IsVisible) { foreach (var v in _all) v.Place = null; Refresh(); } };
+    }
 
     public void FocusSearch() => Search.Focus();
 
@@ -76,7 +85,7 @@ public partial class StartupPage : UserControl
             var before = _all;
             _all = items.Select(e => before.FirstOrDefault(v => v.E.SameAs(e)) ?? new StartupVM(e)).ToList();   // a program that hasn't changed keeps its row
             foreach (var vm in _all) if (vm.E.FilePath is { } fp && _icons.TryGetValue(fp, out var known)) vm.Icon = known;
-            _bootText = boot is TimeSpan t ? $"{t.TotalSeconds:0.#} s" : "";
+            _bootText = boot is TimeSpan t ? $"Last startup took {t.TotalSeconds:0} seconds. " : "";
             Refresh();
             // icons come in the background
             foreach (var vm in _all.ToList())
@@ -87,7 +96,7 @@ public partial class StartupPage : UserControl
                 if (path != null) _icons[path] = vm.Icon;
             }
         }
-        catch (Exception ex) { Log.Error("Startup apps: " + ex.Message); Empty.Text = "Couldn't read the startup programs: " + ex.Message; Empty.Action = "Try again"; Empty.Visibility = Visibility.Visible; }
+        catch (Exception ex) { Log.Error("Startup apps: " + ex); Empty.Text = "The startup programs couldn't be read. " + PlainError.Say(ex); Empty.Action = "Try again"; Empty.Visibility = Visibility.Visible; }
         finally { _loading = false; Loading.Visibility = Visibility.Collapsed; }
         if (_again) { _again = false; await LoadAsync(); }
     }
@@ -110,117 +119,55 @@ public partial class StartupPage : UserControl
         catch { return null; }
     }
 
-    // ------------------------------------------------------------------ what to show (the list on the left)
-    static readonly (string Key, string Glyph, string Desc)[] Views =
-    {
-        ("All programs", "\uE7E8", "Everything that opens when Windows starts, slowest first"),
-        ("Slow to start", "\uEC4A", "Programs Windows measured slowing your startup down"),
-        ("Switched on", "\uE73E", "Programs that open with Windows right now"),
-        ("Switched off", "\uE711", "Programs you've stopped from opening with Windows"),
-        ("Removed", "\uE81C", "Leftover entries you removed. Put one back any time"),
-    };
-    string _view = "All programs";
-    readonly List<RailVM> _rail = new();
-    bool _building;
+    // ------------------------------------------------------------------ the sections
+    internal const string Slow = "Slow to start", On = "Switched on", Off = "Switched off", Gone = "Removed";
 
-    static bool In(string view, StartupVM v) => v.Removed != null ? view == "Removed" : view switch
-    {
-        "Removed" => false,
-        "Slow to start" => v.E.DelayMs >= 400,
-        "Switched on" => v.E.Enabled,
-        "Switched off" => !v.E.Enabled,
-        _ => true,
-    };
+    /// <summary>The one section a program belongs in.</summary>
+    internal static string PlaceOf(StartupVM v) => v.Removed != null ? Gone : !v.E.Enabled ? Off : v.E.DelayMs >= 400 && !v.E.Leftover ? Slow : On;
 
-    void OnRailChecked(object sender, RoutedEventArgs e)
-    {
-        if (_building || ((FrameworkElement)sender).DataContext is not RailVM r) return;
-        if (r.Key == _view && Search.Text.Length == 0) return;
-        _view = r.Key;
-        if (Search.Text.Length > 0) { Search.Text = ""; return; }
-        Refresh();
-        Scroller.ScrollToTop();
-        Fx.Appear(Scroller);
-    }
+    /// <summary>In a section: the slowest first, then what you can do without, and what to keep on last.</summary>
+    internal static List<StartupVM> Under(string place, IEnumerable<StartupVM> all) => all.Where(v => (v.Place ??= PlaceOf(v)) == place)
+        .OrderByDescending(v => v.E.DelayMs).ThenByDescending(v => v.E.Leftover).ThenBy(v => AdviceFor(v) switch { Safe => 0, "" => 1, _ => 2 })
+        .ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase).ToList();
 
     void Refresh()
     {
-        var q = Search.Text.Trim();
-        if (_view == "Removed" && _removed.Count == 0) _view = "All programs";
-        _rail.Clear();
-        foreach (var v in Views.Where(v => v.Key == Views[0].Key || v.Key == _view || CountOf(v.Key) != "0"))   // only where there is something in it
-            _rail.Add(new RailVM { Key = v.Key, Title = v.Key, Glyph = v.Glyph, Count = CountOf(v.Key), Selected = q.Length == 0 && v.Key == _view });
-        _building = true; Rail.ItemsSource = null; Rail.ItemsSource = _rail; _building = false;
-        RailRow.Visibility = _rail.Count > 1 ? Visibility.Visible : Visibility.Collapsed;   // one button alone is nothing to choose from
-
-        var shown = _all.Concat(_removed).Where(v => q.Length > 0
-                ? v.Name.Contains(q, StringComparison.OrdinalIgnoreCase) || v.Sub.Contains(q, StringComparison.OrdinalIgnoreCase)
-                : In(_view, v))
-            .OrderByDescending(v => v.E.DelayMs).ThenByDescending(v => v.E.Enabled).ThenBy(v => v.Name, StringComparer.OrdinalIgnoreCase).ToList();
-        var grouped = q.Length == 0 && _view is "All programs" or "Switched on";
-        foreach (var v in shown) v.Grouped = grouped;
-        var want = grouped ? InGroups(shown) : shown.Cast<object>().ToList();
-        if (Tiles.ItemsSource is not List<object> rows || !rows.SequenceEqual(want)) Tiles.ItemsSource = want;
-        var view = Views.First(x => x.Key == _view);
-        PaneGlyph.Glyph = q.Length > 0 ? "\uE721" : view.Glyph;
-        PaneTitle.Text = q.Length > 0 ? $"Results for \u201c{q}\u201d" : view.Key;
-        PaneDesc.Text = Words.Line(q.Length > 0 ? $"{shown.Count} program{(shown.Count == 1 ? "" : "s")} found" : view.Desc);
-        Chapter.Total(ChapterBig, shown.Count, "program", "programs");
-        Empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Empty.Text = q.Length > 0 ? "Nothing matches that." : _all.Count == 0 ? "Nothing starts with Windows on this PC." : "Nothing here.";
-        Empty.Action = q.Length > 0 ? "Clear search" : "";
-        UpdateChips();
-    }
-
-    /// <summary>What to do with each, as headings over the rows: the ones you can switch off without missing anything come first.</summary>
-    internal static List<object> InGroups(List<StartupVM> shown)
-    {
-        var rows = new List<object>();
-        void Part(string title, string about, Func<StartupVM, bool> which)
+        foreach (var (place, section, list) in new[] { (Slow, SecSlow, SlowList), (On, SecOn, OnList), (Off, SecOff, OffList), (Gone, SecRemoved, RemovedList) })
         {
-            var part = shown.Where(which).ToList();
-            if (part.Count == 0) return;
-            rows.Add(new GroupHead(title, part.Count.ToString(), about));
-            rows.AddRange(part);
+            var rows = Under(place, _all.Concat(_removed));
+            if (list.ItemsSource is not List<StartupVM> now || !now.SequenceEqual(rows)) list.ItemsSource = rows;
+            section.Has = rows.Count > 0;
         }
-        bool Live(StartupVM v) => v.E.Enabled && !v.E.Leftover;
-        Part(Safe, "Opens just as well when you start it yourself", v => Live(v) && AdviceFor(v) == Safe);
-        Part("Your choice", "Switch off what you don't need right away", v => Live(v) && AdviceFor(v) == "");
-        Part("Keep on", "Protection, sound, updates and the like", v => Live(v) && AdviceFor(v) == Keep);
-        Part("Program is gone", "Only the entry was left behind", v => v.E.Leftover);
-        Part("Switched off", "Doesn't open with Windows", v => !v.E.Enabled && !v.E.Leftover);
-        return rows;
+        var none = _all.Count + _removed.Count == 0;
+        Empty.Visibility = none ? Visibility.Visible : Visibility.Collapsed;
+        if (none) { Empty.Text = "Nothing starts with Windows on this PC."; Empty.Action = ""; }
+        UpdateFigures();
+        Deck.Fit();
     }
-
-    string CountOf(string view) => (view == "Removed" ? _removed.Count : _all.Count(x => In(view, x))).ToString();
 
     /// <summary>For Home: the delay the enabled programs added to the last start, how many of them are slow, and how many are on.</summary>
     public (int Ms, int Slow, int On)? Added { get; private set; }
     public event Action? Counted;
 
-    void UpdateChips()
+    void UpdateFigures()
     {
         var on = _all.Count(v => v.E.Enabled);
         Added = ((int)_all.Where(v => v.E.Enabled).Sum(v => (long)Math.Max(0, v.E.DelayMs)), _all.Count(v => v.E.Enabled && v.E.DelayMs >= 400), on);
         Counted?.Invoke();
-        StatBoot.Text = _bootText;
-        StatBoot.Visibility = StatBootLabel.Visibility = _bootText.Length > 0 ? Visibility.Visible : Visibility.Collapsed;   // many PCs don't record it
-        StatOn.Text = $"{on} of {_all.Count}";
-        foreach (var r in _rail) r.Count = CountOf(r.Key);
+        StatLine.Text = _bootText + (_all.Count > 0 ? $"{on} of {Words.Count(_all.Count, "program")} start with Windows." : "");   // many PCs don't record how long it took
+        // what is true now, also right after a switch
+        var slow = SlowList.Items.SourceCollection.OfType<StartupVM>().Count(v => v.E.Enabled);
+        (SecSlow.Figure, SecSlow.Hot) = slow > 0 ? ($"{slow} slow", true) : ("All switched off", false);
+        SecOn.Figure = Words.Count(OnList.Items.SourceCollection.OfType<StartupVM>().Count(v => v.E.Enabled), "program");
+        SecOff.Figure = Words.Count(OffList.Items.SourceCollection.OfType<StartupVM>().Count(v => !v.E.Enabled), "program");
+        SecRemoved.Figure = Words.Count(_removed.Count, "entry", "entries");
     }
 
-    /// <summary>The button of an empty list: an end to the search, or another try at reading it.</summary>
+    /// <summary>Another try at reading the list.</summary>
     async void OnEmptyAct(object sender, RoutedEventArgs e)
     {
-        if (Search.Text.Length > 0) { Search.Text = ""; return; }
         Empty.Visibility = Visibility.Collapsed;
         await LoadAsync();
-    }
-
-    void OnSearchChanged(object sender, TextChangedEventArgs e)
-    {
-        SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-        Refresh();
     }
 
     /// <summary>What a startup item does that people would miss, matched on its name, publisher and command.</summary>
@@ -306,7 +253,7 @@ public partial class StartupPage : UserControl
         }
         vm.Refresh();
         tb.SetCurrentValue(ToggleButton.IsCheckedProperty, vm.Enabled);   // the switch shows the real state (keeps its binding)
-        UpdateChips();
+        UpdateFigures();
     }
 
     /// <summary>Removes a leftover entry, or puts a removed one back.</summary>
@@ -328,6 +275,6 @@ public partial class StartupPage : UserControl
     internal void ShowRemovedExample()
     {
         _removed = new() { new(new RemovedStartup { Name = "Old program", When = new DateTime(2026, 1, 3, 14, 5, 0) }) };
-        _view = "Removed"; Refresh();
+        Refresh(); Deck.GoTo(nameof(SecRemoved));
     }
 }

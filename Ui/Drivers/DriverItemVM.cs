@@ -17,8 +17,9 @@ public abstract class Notify : INotifyPropertyChanged
 }
 
 /// <summary>One "update ready" row.</summary>
-public sealed class OfferVM : Notify
+public sealed class OfferVM : Notify, IFindable
 {
+    string IFindable.Words => $"{Name} {Sub} {To}";
     public DriverOffer Offer { get; }
     public OfferVM(DriverOffer offer) { Offer = offer; _selected = true; }
 
@@ -54,8 +55,9 @@ public sealed class OfferVM : Notify
 }
 
 /// <summary>One "managed by maker app" row.</summary>
-public sealed class ToolVM
+public sealed class ToolVM : IFindable
 {
+    string IFindable.Words => $"{Title} {Detail} {AppName} {Kind}";
     public MakerTool Tool { get; }
     public ToolVM(MakerTool t) => Tool = t;
 
@@ -80,8 +82,9 @@ public sealed class ToolVM
 }
 
 /// <summary>One driver from the last install, checked against what Windows uses now.</summary>
-public sealed class LastVM
+public sealed class LastVM : IFindable
 {
+    string IFindable.Words => $"{Name} {Status}";
     public InstallHistory.Check Check { get; }
     public LastVM(InstallHistory.Check c) => Check = c;
     public string Name => Check.Entry.Device;
@@ -92,8 +95,9 @@ public sealed class LastVM
 }
 
 /// <summary>A saved driver that can be put back.</summary>
-public sealed class SavedVM
+public sealed class SavedVM : IFindable
 {
+    string IFindable.Words => $"{Name} {Sub} {State}";
     public SavedDriver Saved { get; }
     /// <param name="device">The device it is for, or null when it isn't connected.</param>
     public SavedVM(SavedDriver s, DeviceInfo? device)
@@ -114,8 +118,9 @@ public sealed class SavedVM
 }
 
 /// <summary>One "up to date" row.</summary>
-public sealed class DeviceVM
+public sealed class DeviceVM : IFindable
 {
+    string IFindable.Words => $"{Name} {Sub} {Version}";
     public DeviceInfo Device { get; }
     public DeviceVM(DeviceInfo d) => Device = d;
     public string Name => Device.Name;

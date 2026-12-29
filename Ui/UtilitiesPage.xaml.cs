@@ -21,8 +21,9 @@ public sealed partial class UtilVM : Notify
     public string FactGlyph => Fact.EndsWith("min") ? "\uE81C" : Fact == "Restart after" ? "again" : "tick";
     public bool HasFact => Fact != "" && !Tested;
     public bool OpensWindow => Tool.Steps.Length == 0 && !Tool.Builtin;
-    public string ButtonText => OpensWindow ? "Open" : !Tested ? "Run" : InUse ? "In use" : "Use this one";
-    public string ButtonGlyph => Tested && InUse ? "\uE73E" : OpensWindow ? "" : "";
+    /// <summary>One of several to choose from, rather than a job to run.</summary>
+    bool Picks => Tool.Section == "DNS" && Tool.Id != "dns-speed";
+    public string ButtonText => OpensWindow ? "Open" : !Tested ? Picks ? "Use" : "Run" : InUse ? "In use" : "Use this one";
 
     ToolRun? _last;
     /// <summary>When it last ran and how it went; null when it never did.</summary>
@@ -31,9 +32,6 @@ public sealed partial class UtilVM : Notify
     public bool HasLast => _last != null && !Tested;
 
     bool _running, _blocked;
-    bool _pointed;
-    /// <summary>The search brought you to this row.</summary>
-    public bool PointedAt { get => _pointed; set => Set(ref _pointed, value); }
     public bool IsRunning { get => _running; set { if (Set(ref _running, value)) Raise(nameof(CanRun)); } }
     /// <summary>True while another utility is running (only one runs at a time).</summary>
     public bool Blocked { get => _blocked; set { if (Set(ref _blocked, value)) Raise(nameof(CanRun)); } }
@@ -51,16 +49,8 @@ public sealed class WinToolVM
     public string Sub => Words.Line(Tool.Target.StartsWith("ms-settings:") || Tool.Target.EndsWith(":") ? "Opens in Settings" : "Opens " + Tool.Target);
 }
 
-public sealed class UtilSectionVM
-{
-    public string Name { get; init; } = "";
-    public string Glyph { get; init; } = "";
-    public string Blurb { get; init; } = "";
-    public List<UtilVM> Tools { get; init; } = new();
-}
-
 /// <summary>The Utilities page: Windows repair and maintenance tools, run one at a time in their own window (see UtilitiesPage.Run.cs).</summary>
-public partial class UtilitiesPage : UserControl
+public partial class UtilitiesPage : UserControl, ISectionPage
 {
     IPageHost? _host;
     readonly List<UtilVM> _all = new();
@@ -68,23 +58,30 @@ public partial class UtilitiesPage : UserControl
     public UtilitiesPage()
     {
         InitializeComponent();
+        Deck = new(PageList, OpenAllBtn);
     }
+
+    public SectionDeck Deck { get; }
 
     public void Init(IPageHost host, bool isLaptop)
     {
         _host = host;
-        var sections = new List<UtilSectionVM>();
+        _trouble = null;
+        _sections.Add(new(TroubleKey, new(), "help", "Pick what is wrong and see which of your settings can cause it") { Figure = Words.Count(Troubles.All.Length, "topic") });
+        _sections.Add(new(HuntKey, new(), "\uE721", "Switches your settings off and on until only the one behind it is left"));
         foreach (var (name, glyph, blurb) in UtilityCatalog.Sections)
         {
             var tools = UtilityCatalog.Tools.Where(t => t.Section == name && (!t.LaptopOnly || isLaptop)).Select(t => new UtilVM(t) { Last = MainWindow.CheckMode ? ExampleRun(t.Id) : host.Cfg.ToolRuns.GetValueOrDefault(t.Id) }).ToList();
+            if (tools.Count == 0) continue;
             _all.AddRange(tools);
-            if (tools.Count > 0) sections.Add(new UtilSectionVM { Name = name, Glyph = glyph, Blurb = blurb, Tools = tools });
+            _sections.Add(new(name, new(), glyph, blurb) { Figure = FigureOf(name, tools.Count) });
         }
-        _sections = sections;
         _winTools = UtilityCatalog.WindowsTools.Select(t => new WinToolVM(t)).ToList();
-        _key = sections.FirstOrDefault()?.Name ?? WinToolsKey;
+        _sections.Add(new(WinToolsKey, new(), "\uE7F4", "The tools Windows comes with, in one place") { Figure = Words.Count(_winTools.Count, "tool") });
         Rebuild();
     }
+
+    static string FigureOf(string section, int tools) => section == "DNS" ? Words.Count(tools, "choice") : Words.Count(tools, "tool");
 
     static ToolRun? ExampleRun(string id) => id switch
     {
@@ -92,78 +89,42 @@ public partial class UtilitiesPage : UserControl
         "wu-reset" => new(DateTime.Today.AddDays(-12).AddHours(14), "Needs attention"), _ => null,
     };
 
-    // ------------------------------------------------------------------ categories on the left, tools on the right
+    // ------------------------------------------------------------------ the sections
     const string WinToolsKey = "Windows tools";
-    List<UtilSectionVM> _sections = new();
+    readonly List<SectionVM> _sections = new();
     List<WinToolVM> _winTools = new();
-    readonly List<RailVM> _rail = new();
-    string _key = "";
-    bool _building;
+    SectionVM? SectionOf(string name) => _sections.FirstOrDefault(s => s.Title == name);
 
-    /// <summary>The tools of a section, under a heading for each kind where the section has kinds.</summary>
-    internal static List<object> InParts(List<UtilVM> tools)
+    /// <summary>The rows of a section, or the ones of it a search is about.</summary>
+    List<object> RowsOf(SectionVM s, string q)
     {
-        if (tools.Any(t => UtilityCatalog.PartOf(t.Tool.Id) == "")) return tools.ToList<object>();
-        var rows = new List<object>();
-        foreach (var part in UtilityCatalog.Parts)
-        {
-            var some = tools.Where(t => UtilityCatalog.PartOf(t.Tool.Id) == part).ToList();
-            if (some.Count == 0) continue;
-            rows.Add(new RowHead(part, some.Count.ToString()));
-            rows.AddRange(some);
-        }
-        return rows;
+        bool Hit(string text) => text.Contains(q, StringComparison.OrdinalIgnoreCase);
+        if (q.Length == 0 || Hit(s.Title)) return s.Title == TroubleKey ? TroubleRows() : s.Title == HuntKey ? HuntRows() : s.Title == WinToolsKey ? _winTools.ToList<object>() : _all.Where(t => t.Tool.Section == s.Title).ToList<object>();
+        return s.Title == TroubleKey ? Troubles.All.Where(t => Matches(t, q)).Select(Row).ToList<object>()
+             : s.Title == HuntKey ? new()
+             : s.Title == WinToolsKey ? _winTools.Where(t => Hit(t.Name)).ToList<object>()
+             : _all.Where(t => t.Tool.Section == s.Title && (Hit(t.Title) || Hit(t.Desc))).ToList<object>();
     }
 
     void Rebuild()
     {
+        HuntHeader();
         var q = Search.Text.Trim();
-        _rail.Clear();
-        foreach (var sct in _sections)
-            _rail.Add(new RailVM { Key = sct.Name, Title = sct.Name, Glyph = sct.Glyph, Count = sct.Tools.Count.ToString(), Selected = q.Length == 0 && sct.Name == _key });
-        _rail.Add(new RailVM { Key = WinToolsKey, Title = WinToolsKey, Glyph = "\uE71D", Count = _winTools.Count.ToString(), Selected = q.Length == 0 && _key == WinToolsKey });
-        _rail.Add(new RailVM { Key = TroubleKey, Title = TroubleKey, Glyph = "\uE897", Selected = q.Length == 0 && _key == TroubleKey });
-        _building = true; Rail.ItemsSource = null; Rail.ItemsSource = _rail; _building = false;
-
-        var rows = new List<object>();
-        BackBtn.Visibility = q.Length == 0 && _key == TroubleKey && _trouble != null ? Visibility.Visible : Visibility.Collapsed;
-        if (q.Length > 0)
-        {
-            rows.AddRange(_all.Where(t => t.Title.Contains(q, StringComparison.OrdinalIgnoreCase) || t.Desc.Contains(q, StringComparison.OrdinalIgnoreCase)));
-            rows.AddRange(_winTools.Where(t => t.Name.Contains(q, StringComparison.OrdinalIgnoreCase)));
-            rows.AddRange(Troubles.All.Where(t => Matches(t, q)).Select(Row));
-            PaneGlyph.Glyph = "\uE721";
-            PaneTitle.Text = $"Results for \u201c{q}\u201d";
-            PaneDesc.Text = Words.Line(rows.Count == 0 ? "Nothing matches." : $"{rows.Count} found");
-        }
-        else if (_key == TroubleKey) FillTroubles(rows);
-        else if (_key == WinToolsKey)
-        {
-            rows.AddRange(_winTools);
-            PaneGlyph.Glyph = "\uE71D";
-            PaneTitle.Text = WinToolsKey;
-            PaneDesc.Text = Words.Line("Jump straight to the Windows tool you need");
-        }
-        else
-        {
-            var sct = _sections.FirstOrDefault(x => x.Name == _key);
-            if (sct != null) { rows.AddRange(InParts(sct.Tools)); PaneGlyph.Glyph = sct.Glyph; PaneTitle.Text = sct.Name; PaneDesc.Text = Words.Line(sct.Blurb); }
-        }
-        Pane.Show(Rows, ListPart, PanelGroup.Of(rows));
-        if (q.Length > 0 || _key != TroubleKey) Chapter.Total(ChapterBig, rows.Count(r => r is not RowHead), q.Length > 0 ? "result" : "tool", q.Length > 0 ? "results" : "tools");
-        NoMatch.Visibility = rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var s in _sections) if (RowsOf(s, q) is var rows && !rows.SequenceEqual(s.Items)) s.Items = rows;
+        var shown = _sections.Where(s => s.Items.Count > 0).ToList();
+        if (Rows.ItemsSource is not List<SectionVM> now || !now.SequenceEqual(shown)) Rows.ItemsSource = shown;
+        NoMatch.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Deck.Use("", shown, q.Length > 0);
     }
 
-    void OnRailChecked(object sender, RoutedEventArgs e)
+    /// <summary>While a tool runs its section stays open, and its header says how far it is. Below 0: it has finished.</summary>
+    void ShowRunning(UtilVM vm, double done)
     {
-        if (_building || ((FrameworkElement)sender).DataContext is not RailVM r) return;
-        if (r.Key == _key && Search.Text.Length == 0) return;
-        _key = r.Key;
-        _trouble = null;
-        if (Search.Text.Length > 0) { Search.Text = ""; return; }
-        Rebuild();
-        Scroller.ScrollToTop();
-        Fx.Appear(Scroller);
+        if (SectionOf(vm.Tool.Section) is not { } s) return;
+        if (done >= 0 && !s.Pinned) { s.Pinned = true; if (!s.Open) Deck.GoTo(s.Title); }
+        if (done < 0) s.Pinned = false;
+        (s.Level, s.Hot) = (done, done >= 0);
+        s.Figure = done >= 0 ? "Running" : FigureOf(s.Title, _all.Count(t => t.Tool.Section == s.Title));
     }
 
     void OnEmptyAct(object sender, RoutedEventArgs e) => Search.Text = "";
@@ -172,22 +133,17 @@ public partial class UtilitiesPage : UserControl
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
         Rebuild();
+        PageList.ScrollToTop();
     }
 
     public void FocusSearch() => Search.Focus();
 
     /// <summary>Opens the tool's list with its row in view and lit for a moment. It isn't run.</summary>
-    public async void PointAt(string id)
+    public void PointAt(string id)
     {
         if (_all.FirstOrDefault(v => v.Tool.Id == id) is not { } vm) return;
-        _trouble = null;
-        _key = vm.Tool.Section;
-        if (Search.Text.Length > 0) Search.Text = ""; else Rebuild();
-        foreach (var other in _all) other.PointedAt = false;
-        vm.PointedAt = true;
-        _ = Dispatcher.BeginInvoke(() => Pane.RowOf(Rows, vm)?.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
-        await Task.Delay(2500);
-        vm.PointedAt = false;
+        if (Search.Text.Length > 0) Search.Text = "";
+        SectionDeck.Mark(Deck.GoTo(vm.Tool.Section, vm));
     }
 
     public void OpenWinTool(string name)

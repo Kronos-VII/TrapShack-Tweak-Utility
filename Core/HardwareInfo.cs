@@ -23,6 +23,8 @@ public sealed class InfoGauge : System.ComponentModel.INotifyPropertyChanged
     double _level = -1; string _text = "";
     public double Level { get => _level; set { if (Math.Abs(_level - value) < 0.0005) return; _level = value; Changed(nameof(Level)); } }
     public string Text { get => _text; set { if (_text == value) return; _text = value; Changed(nameof(Text)); } }
+    /// <summary>For the drives: "1.2 TB free".</summary>
+    public string Left { get; init; } = "";
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
     void Changed(string n) => PropertyChanged?.Invoke(this, new System.ComponentModel.PropertyChangedEventArgs(n));
 
@@ -34,6 +36,9 @@ public sealed class InfoGauge : System.ComponentModel.INotifyPropertyChanged
         Text = $"{ram.Pct:0}% in use";
     }
 
+    /// <summary>A size in terabytes or gigabytes, counted the way File Explorer does.</summary>
+    internal static string Size(double bytes) => bytes >= 1L << 40 ? $"{bytes / (1L << 40):0.##} TB" : $"{bytes / (1 << 30):0} GB";
+
     /// <summary>How full the PC's drives are, all fixed drives together.</summary>
     public static InfoGauge? Drives()
     {
@@ -43,7 +48,7 @@ public sealed class InfoGauge : System.ComponentModel.INotifyPropertyChanged
             if (fixedDrives.Count == 0) return null;
             double total = fixedDrives.Sum(d => (double)d.TotalSize), free = fixedDrives.Sum(d => (double)d.TotalFreeSpace);
             var used = (total - free) / total;
-            return new InfoGauge { Level = Math.Clamp(used, 0, 1), Text = $"{used * 100:0}% full" };
+            return new InfoGauge { Level = Math.Clamp(used, 0, 1), Text = $"{used * 100:0}% full", Left = Size(free) + " free" };
         }
         catch { return null; }
     }
@@ -99,7 +104,7 @@ try {
   biosVer = ""$($bios.SMBIOSBIOSVersion)"".Trim()
   biosDate = $(try { $bios.ReleaseDate.ToUniversalTime().ToString('yyyy-MM-dd', $inv) } catch { '' })
   firmware = ""$env:firmware_type""
-  ram = @($m | ForEach-Object { [pscustomobject]@{ cap=$_.Capacity; mhz=$_.ConfiguredClockSpeed; maker=""$($_.Manufacturer)"".Trim(); part=""$($_.PartNumber)"".Trim() } })
+  ram = @($m | ForEach-Object { [pscustomobject]@{ cap=$_.Capacity; mhz=$_.ConfiguredClockSpeed; maker=""$($_.Manufacturer)"".Trim(); part=""$($_.PartNumber)"".Trim(); type=[int]$_.SMBIOSMemoryType } })
   slots = $slots
   disks = @($d | ForEach-Object { [pscustomobject]@{ id=""$($_.DeviceId)""; name=$_.FriendlyName; type=""$($_.MediaType)""; bus=""$($_.BusType)""; size=$_.Size; health=""$($_.HealthStatus)"" } })
   os = [pscustomobject]@{ caption=$os.Caption; installed=$os.InstallDate.ToString('yyyy-MM-dd', $inv); boot=$os.LastBootUpTime.ToString('yyyy-MM-dd HH:mm', $inv) }
@@ -128,8 +133,7 @@ try {
     /// <summary>"C:, D:  412 GB free of 931 GB", counted the way File Explorer does.</summary>
     internal static string SpaceText(List<string> letters, double free, double total)
     {
-        static string Size(double b) => b >= 1L << 40 ? $"{b / (1L << 40):0.##} TB" : $"{b / (1 << 30):0} GB";
-        return $"{string.Join(", ", letters)}  {Size(free)} free of {Size(total)}";
+        return $"{string.Join(", ", letters)}  {InfoGauge.Size(free)} free of {InfoGauge.Size(total)}";
     }
 
     /// <summary>Space on each physical drive, by its number: all its letters together. A drive without a letter, or a pool over several, isn't in it.</summary>
@@ -151,6 +155,9 @@ try {
     internal static InfoSection ScreenCard(List<ScreenNow> screens) => new("Screens", "\uE7F4",
         screens.Select((s, i) => new InfoRow(screens.Count == 1 ? "Screen" : $"Screen {i + 1}", (s.Name.Length > 0 ? s.Name + "\n" : "") + s.Text + (s.Main && screens.Count > 1 ? ", main screen" : ""))).ToList(),
         screens.Count == 1 ? "1 screen is on" : $"{screens.Count} screens are on");
+
+    /// <summary>The kind of memory, by its number in the SMBIOS standard. One that isn't in the list says nothing.</summary>
+    internal static string MemoryType(int code) => code switch { 24 => "DDR3", 26 => "DDR4", 27 => "LPDDR", 28 => "LPDDR2", 29 => "LPDDR3", 30 => "LPDDR4", 34 => "DDR5", 35 => "LPDDR5", _ => "" };
 
     /// <summary>True when a new reading says the same, so the cards on screen can stay as they are.</summary>
     internal static bool Same(List<InfoSection> a, List<InfoSection> b) =>
@@ -261,6 +268,7 @@ try {
             Add(ramRows, "Slots", slots >= mods.Count && slots > 0 ? $"{mods.Count} of {slots:0} used" : "");
             var mhz = mods.Max(x => N(x, "mhz"));
             Add(ramRows, "Speed", mhz > 0 ? $"{mhz:0} MT/s" : "");
+            Add(ramRows, "Type", MemoryType((int)mods.Max(x => N(x, "type"))));
             Add(ramRows, "Maker", string.Join(", ", mods.Select(x => S(x, "maker")).Where(m => m.Length > 0 && !m.StartsWith("0000") && !m.Equals("Unknown", StringComparison.OrdinalIgnoreCase)).Distinct(StringComparer.OrdinalIgnoreCase)));
             Add(ramRows, "Part number", string.Join("\n", mods.Select(x => S(x, "part")).Where(p => p.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase)));
         }

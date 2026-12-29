@@ -24,15 +24,18 @@ public sealed record WinTool(string Name, string Glyph, string Target, string? A
 /// </summary>
 public static class UtilityCatalog
 {
+    /// <summary>What the button for a tool says beside a problem: "Fix" only where the tool repairs something itself.</summary>
+    public static string ButtonFor(UtilTool tool) => !tool.Builtin && tool.Steps.Length == 0 ? "Open" : tool.Id == "chkdsk" ? "Check drive" : "Fix";
+
     const string PS = "powershell.exe";
     static string Ps(string script) => "-NoProfile -NonInteractive -ExecutionPolicy RemoteSigned -Command \"" + script.Replace("\"", "\\\"") + "\"";
 
     public static readonly (string Name, string Glyph, string Blurb)[] Sections =
     {
-        ("Repair Windows", "", "Fix damaged system files and Windows Update"),
+        ("Repair Windows", "wrench", "Fix damaged system files and Windows Update"),
         ("Network", "", "Fix slow, dropped or broken connections"),
         ("DNS", "\uE774", "Pick a faster or more private DNS server"),
-        ("Drives & storage", "", "Keep drives fast and healthy"),
+        ("Drives & storage", "drive", "Keep drives fast and healthy"),
         ("Gaming & audio", "", "Xbox, Game Pass and sound fixes"),
         ("Checks & reports", "", "See what your PC is doing"),
     };
@@ -56,17 +59,6 @@ public static class UtilityCatalog
             Judge: RepairVerdict.DnsNow(servers.Split('\'')[1])),
         new UtilStep("Clear the DNS cache", "ipconfig.exe", "/flushdns"),
     }, Confirm: "This sets " + title + " as the DNS server on every network adapter that goes to the internet. A VPN keeps its own. \"Automatic\" puts Windows' default back.");
-
-    /// <summary>What a tool does to the PC, for the longer sections: look, repair, or start over. "" in a section short enough to read at a glance.</summary>
-    public static string PartOf(string id) => id switch
-    {
-        "diagnose-pc" or "diagnose-network" or "wifi-check" or "net-test" or "net-info" => "Check",
-        "repair-system" or "sfc" or "repair-tweaks" or "net-quick" or "dns-flush" => "Repair",
-        "wu-reset" or "store-reset" or "restart-explorer" or "component-cleanup" => "Reset and clean up",
-        "net-reset" => "Reset",
-        _ => "",
-    };
-    public static readonly string[] Parts = { "Check", "Repair", "Reset and clean up", "Reset" };
 
     public static readonly UtilTool[] Tools =
     {
@@ -200,13 +192,13 @@ public static class UtilityCatalog
             "\uEC4A", Array.Empty<UtilStep>(), Builtin: true),
 
         // ------------------------------------------------------------------ Drives
-        new("optimize-all", "Drives & storage", "Optimise all drives",
-            "Does what Windows' Optimise Drives does: TRIM for SSDs and defragmenting for hard drives.",
-            "", new[] { new UtilStep("Optimise every drive", "defrag.exe", "/C /O /U") }),
+        new("optimize-all", "Drives & storage", "Optimize all drives",
+            "Does what Windows' Optimize Drives does: TRIM for SSDs and defragmenting for hard drives.",
+            "", new[] { new UtilStep("Optimize every drive", "defrag.exe", "/C /O /U") }),
         new("chkdsk", "Drives & storage", "Check the system drive",
             "Scans the Windows drive for file system errors while you keep working. Nothing is changed.",
             "", new[] { new UtilStep("Scan for errors", "chkdsk.exe", "{sys} /scan", AnyExitIsFine: true, Judge: RepairVerdict.DriveScan) }),
-        new("open-defrag", "Drives & storage", "Optimise Drives window", "Windows' own Optimise Drives tool, with the schedule.",
+        new("open-defrag", "Drives & storage", "Optimize Drives window", "Windows' own Optimize Drives tool, with the schedule.",
             "", Array.Empty<UtilStep>(), Open: "dfrgui.exe"),
         new("open-cleanmgr", "Drives & storage", "Disk Cleanup", "Windows' classic Disk Cleanup, including system files.",
             "", Array.Empty<UtilStep>(), Open: "cleanmgr.exe"),

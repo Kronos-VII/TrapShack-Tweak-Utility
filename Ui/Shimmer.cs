@@ -16,6 +16,8 @@ public sealed class Shimmer : FrameworkElement
     public double RowHeight { get; set; } = 58.5;
     public double Gap { get; set; } = 12;
     public double MinItemWidth { get; set; } = 380;
+    /// <summary>Closed sections, one under the other, instead of the rows of a panel.</summary>
+    public bool Closed { get; set; }
     /// <summary>Only the lines, without a card around each row.</summary>
     public bool Bare { get; set; }
 
@@ -35,7 +37,7 @@ public sealed class Shimmer : FrameworkElement
     protected override Size MeasureOverride(Size available) =>
         new(double.IsInfinity(available.Width) ? 400 : available.Width, InPanel ? Rows * RowHeight + 1 : Rows * RowHeight + (Rows - 1) * Gap + 10);
 
-    bool InPanel => !Bare && Columns == 1;
+    bool InPanel => !Bare && !Closed && Columns == 1;
 
     /// <summary>The rows of one panel. Its tiles, words and switches are where the real ones will be.</summary>
     void DrawPanel(DrawingContext dc, double w, Brush light)
@@ -57,6 +59,22 @@ public sealed class Shimmer : FrameworkElement
         dc.Pop();
     }
 
+    /// <summary>The headers of sections, with everything where it will be.</summary>
+    void DrawClosed(DrawingContext dc, double w, Brush light)
+    {
+        var fill = (Brush)FindResource("PanelFillBrush");
+        var edge = new Pen((Brush)FindResource("PanelEdgeBrush"), 1);
+        for (var r = 0; r < Rows; r++)
+        {
+            double y = r * (RowHeight + Gap), mid = y + RowHeight / 2;
+            dc.DrawRoundedRectangle(fill, edge, new Rect(0.5, y + 0.5, w - 1, RowHeight - 1), 13, 13);
+            dc.DrawRoundedRectangle(light, null, new Rect(17.9, mid - 22.6, 45.2, 45.2), 11, 11);
+            dc.DrawRoundedRectangle(light, null, new Rect(80, mid - 15, 130 + r % 3 * 34, 12), 6, 6);
+            dc.DrawRoundedRectangle(light, null, new Rect(80, mid + 5, 240 + r % 2 * 60, 9), 4.5, 4.5);
+            if (w > 640) dc.DrawRoundedRectangle(light, null, new Rect(w - 60 - 92, mid - 5, 92, 10), 5, 5);
+        }
+    }
+
     protected override void OnRender(DrawingContext dc)
     {
         var w = ActualWidth;
@@ -70,6 +88,7 @@ public sealed class Shimmer : FrameworkElement
         light.GradientStops.Add(new GradientStop(soft, 1));
         light.Freeze();
         if (InPanel) { DrawPanel(dc, w, light); return; }
+        if (Closed) { DrawClosed(dc, w, light); return; }
         var card = (Brush)FindResource("PanelFillBrush");
         var edge = new Pen((Brush)FindResource("PanelEdgeBrush"), 1);
 

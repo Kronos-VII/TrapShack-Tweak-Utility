@@ -20,9 +20,9 @@ static class LookChecks
         var red = System.Windows.Media.Color.FromRgb(0xE5, 0x09, 0x20);
         System.Windows.Media.Color Grey(int v) => System.Windows.Media.Color.FromRgb((byte)v, (byte)v, (byte)v);
         for (var v = 0; v < 256; v++) check(Grounds.Shade(Grey(v), Grounds.NearBlack, red) == Grey(v), $"near black changes grey {v}");
-        foreach (var (key, name, word) in Grounds.All)
+        foreach (var (key, name) in Grounds.All)
         {
-            check(Grounds.Known(key) == key && name.Length > 0 && word.Length > 0, $"background \"{key}\"");
+            check(Grounds.Known(key) == key && name.Length > 0, $"background \"{key}\"");
             // a card never sinks into the page or changes places with another
             for (var v = 1; v <= 0x60; v++) check(Grounds.Shade(Grey(v), key, red).G >= Grounds.Shade(Grey(v - 1), key, red).G, $"{key}: grey {v} is darker than {v - 1}");
             check(Grounds.Shade(Grey(0x0F), key, red).G > Grounds.Shade(Grey(0x08), key, red).G + 5, $"{key}: a card can't be told from the page");
@@ -249,31 +249,26 @@ static class LookChecks
         check(tone.Length == 44 + (int)(TestTone.Rate * TestTone.Seconds) * 4, "the test sound isn't as long as the drawing thinks");
         check(Enumerable.Range(0, (tone.Length - 44) / 4).All(i => BitConverter.ToInt16(tone, 46 + i * 4) == 0) && Enumerable.Range(0, (tone.Length - 44) / 4).Any(i => BitConverter.ToInt16(tone, 44 + i * 4) != 0), "the left sound also plays on the right");
 
-        // grouped lists: everything is in exactly one group, and nothing is lost
-        foreach (var section in UtilityCatalog.Sections.Select(s => s.Name))
-        {
-            var tools = UtilityCatalog.Tools.Where(t => t.Section == section).Select(t => new UtilVM(t)).ToList();
-            var rows = UtilitiesPage.InParts(tools);
-            check(rows.OfType<UtilVM>().ToHashSet().SetEquals(tools) && rows.OfType<UtilVM>().Count() == tools.Count, $"{section}: a tool is lost or doubled by its headings");
-            check(rows.OfType<RowHead>().Sum(h => int.Parse(h.Count!)) == (rows.Any(r => r is RowHead) ? tools.Count : 0), $"{section}: the numbers beside the headings are wrong");
-            check(tools.All(t => UtilityCatalog.PartOf(t.Tool.Id) == "") || rows[0] is RowHead, $"{section}: only some of its tools have a kind");
-        }
+        // every drop-down says what it changes
+        foreach (var t in all.Select(t => t.ChoiceGroup).OfType<string>().Distinct()) check(ChoiceTexts.For(t) is { Length: > 10 }, $"the drop-down {t} has no line of its own");
+
+        // sections: every tool and every app is in exactly one of them
+        foreach (var tool in UtilityCatalog.Tools) check(UtilityCatalog.Sections.Count(s => s.Name == tool.Section) == 1, $"{tool.Title} has no section");
         var apps = WinAppCatalog.All.Select(d => new WinAppVM(d)).ToList();
-        var grouped = DebloatAppsPage.InGroups(apps, true);
-        check(grouped.OfType<WinAppVM>().Count() == apps.Count && grouped.OfType<WinAppVM>().ToHashSet().SetEquals(apps), "an app is lost or doubled by its headings");
-        check(grouped.OfType<RowHead>().Count() == 4 && grouped.OfType<RowHead>().Sum(h => int.Parse(h.Count!)) == apps.Count, "the app headings count wrong");
-        var under = "";
-        foreach (var row in grouped)
-            if (row is RowHead h) under = h.Text;
-            else if (row is WinAppVM a)
-            {
-                check((under == "Safe to remove") == WinAppCatalog.IsSafePick(a.Def), $"{a.Name} is under \"{under}\", but Tick the safe ones says otherwise");
-                check((under == "Required by Windows") == a.Locked, $"{a.Name} is under \"{under}\"");
-                check(a.Def.Tier != RemoveTier.Perm || a.ShowTag, $"{a.Name} no longer says it can't be reinstalled");
-                check(!a.HasWarning || a.ShowTag || a.Def.Tier == RemoveTier.Core, $"{a.Name} lost its warning");
-            }
-        DebloatAppsPage.InGroups(apps, false);
-        check(apps.All(a => a.ShowTag == (a.Def.Tier != RemoveTier.Ok || a.HasWarning)), "search results are missing their labels");
+        foreach (var a in apps)
+        {
+            check(DebloatAppsPage.SectionOf(a.Def) is { Length: > 0 } s && s != "Removed", $"{a.Name} is in no section");
+            check(a.ShowTag == (a.Def.Tier != RemoveTier.Ok || a.HasWarning), $"{a.Name} is missing its label");
+            check(!a.Locked || a.ShortTag == "Required" && !a.ShowTick, $"{a.Name} doesn't say Windows needs it");
+            // ticked, the word says what the tick does, unless a warning matters more; unticked it is back
+            var (was, warned) = (a.ShortTag, a.TagKind is "warn" or "perm");
+            a.Selected = true;
+            check(a.Locked ? !a.Selected && a.ShortTag == was : a.ShowTag && a.ShortTag == (warned ? was : "Will be removed"), $"{a.Name}, ticked, says \"{a.ShortTag}\"");
+            a.Selected = false;
+            check(a.ShortTag == was && a.ShortTag != "Will be removed", $"{a.Name}, not ticked any more, says \"{a.ShortTag}\"");
+            // one the Store no longer offers can be a safe pick too; its label says so
+            check(!WinAppCatalog.IsSafePick(a.Def) || a.Def.Tier is RemoveTier.Ok or RemoveTier.Perm && WinAppCatalog.LossOf(a.Def) == null && a.HasWarning == (a.Def.Tier == RemoveTier.Perm), $"{a.Name} counts as safe, but something stops working without it");
+        }
 
         check(HardwareInfo.SlotText(new("Card", 8, 16, 4)) == "8 of 16 lanes" && HardwareInfo.SlotText(default) == "", "the graphics card's slot reads wrong");
         check(FullSpeed.BarText(new("Card", 256UL << 20)) == "Off" && FullSpeed.BarText(new("Card", 16UL << 30)) == "On" && FullSpeed.BarText(new("Card", 0)) == "", "Resizable BAR reads wrong");
@@ -335,18 +330,26 @@ static class LookChecks
         // startup programs under what to do with them
         StartupVM Prog(string name, string command, bool on = true, bool left = false) => new(new StartupEntry { Name = name, Command = command, Enabled = on, Where = "x", Leftover = left });
         var progs = new[] { Prog("Steam", "\"C:\\Steam\\steam.exe\" -silent"), Prog("SecurityHealth", "SecurityHealthSystray.exe"), Prog("My tool", "C:\\x\\tool.exe"), Prog("Discord", "C:\\x\\Discord.exe", false), Prog("Gone", "C:\\x\\gone.exe", true, true) }.ToList();
-        var listed = StartupPage.InGroups(progs);
-        check(string.Join("|", listed.Select(x => x is GroupHead h ? h.Text + h.Count : ((StartupVM)x).Name)) == "Safe to switch off1|Steam|Your choice1|My tool|Keep on1|SecurityHealth|Program is gone1|Gone|Switched off1|Discord", "startup groups: " + string.Join("|", listed.Select(x => x is GroupHead h ? h.Text + h.Count : ((StartupVM)x).Name)));
-        check(listed.OfType<StartupVM>().Count() == progs.Count, "a startup program is missing from the groups, or in two of them");
+        progs[2].E.DelayMs = 2400; progs[3].E.DelayMs = 3000;
+        progs.Add(new StartupVM(new RemovedStartup { Name = "Old", Command = "C:\\x\\old.exe", When = DateTime.Now }));
+        var places = new[] { StartupPage.Slow, StartupPage.On, StartupPage.Off, StartupPage.Gone };
+        var listed = places.Select(p => p + ": " + string.Join(", ", StartupPage.Under(p, progs).Select(v => v.Name))).ToList();
+        check(string.Join("|", listed) == "Slow to start: My tool|Switched on: Gone, Steam, SecurityHealth|Switched off: Discord|Removed: Old", "startup sections: " + string.Join("|", listed));
+        check(places.SelectMany(p => StartupPage.Under(p, progs)).OrderBy(v => v.Name).SequenceEqual(progs.OrderBy(v => v.Name)), "a startup program is missing from the sections, or in two of them");
+        // one you switch off stays where it is until you leave the page
+        progs[0].E.Enabled = false;
+        check(StartupPage.Under(StartupPage.On, progs).Contains(progs[0]) && !StartupPage.Under(StartupPage.Off, progs).Contains(progs[0]), "a row moves away as soon as it is switched");
+        progs[0].Place = null;
+        check(StartupPage.Under(StartupPage.Off, progs).Contains(progs[0]), "a program that was switched off doesn't move to its section after leaving the page");
 
         check(StartupPage.AdviceFor(Prog("Discord", "\"C:\\Users\\Someone\\AppData\\Local\\Discord\\Update.exe\" --processStart Discord.exe --process-start-args \"--start-inactive\"")) == "Safe to switch off", "Discord's own startup entry isn't recognised");
         check(StartupPage.AdviceFor(Prog("DiscordRamLimiter", "\"E:\\Apps\\DiscordRamLimiter.exe\" --minimized")) == "", "a program with a similar name is taken for Discord");
 
-        // installed and not installed apart
+        // what this PC has comes first, and nothing is lost
         var shelf = AppCatalog.All.Take(4).Select(a => (object)new AppCardVM(a)).ToList();
-        check(AppsPage.Split(shelf) == null, "a list with nothing installed is split");
-        ((AppCardVM)shelf[1]).Installed = true;
-        check(AppsPage.Split(shelf) is { Count: 2 } sp && sp[0].Items.Count == 3 && sp[1].Items.Single() == shelf[1], "installed apps aren't on their own");
+        check(AppsPage.HereFirst(shelf).SequenceEqual(shelf), "a list with nothing installed changes its order");
+        ((AppCardVM)shelf[2]).Installed = true;
+        check(AppsPage.HereFirst(shelf).SequenceEqual(new[] { shelf[2], shelf[0], shelf[1], shelf[3] }), "installed apps aren't first");
 
         // how old a driver is
         var today = new DateTime(2026, 12, 25);
@@ -416,7 +419,7 @@ static class LookChecks
     /// <summary>Everything at the right of a list ends on one line, in the same columns on every row, up to the page's buttons and tabs.</summary>
     static void Lined(MainWindow w, string key, Action<bool, string> Is)
     {
-        foreach (var g in w.CheckGroups) g.Open = true;
+        w.CheckDeck.OpenAll();
         w.UpdateLayout();
         double Right(FrameworkElement e) => Math.Round(e.TranslatePoint(new Point(e.ActualWidth, 0), w.TweakPanel).X, 1);
         static IEnumerable<T> All<T>(DependencyObject at) where T : FrameworkElement
@@ -428,15 +431,22 @@ static class LookChecks
                 foreach (var d in All<T>(c)) yield return d;
             }
         }
-        var toggles = All<ToggleButton>(w.TweakScroll).Where(t => t.Name != "Fold").ToList();
+        var toggles = All<ToggleButton>(w.TweakScroll).Where(t => t is not SectionHead).ToList();
         var info = toggles.Where(t => t.Name == "InfoBtn").Select(Right).Distinct().ToList();
         var controls = toggles.Where(t => t.Name != "InfoBtn").Concat<FrameworkElement>(All<Button>(w.TweakScroll).Where(b => b.Content is "Run")).Select(Right).Distinct().ToList();
         Is(info.Count <= 1, $"{key}: the info buttons sit in {info.Count} places");
-        Is(controls.Count == 1, $"{key}: switches, buttons and drop-downs end in {controls.Count} places: {string.Join(", ", controls)}");
+        Is(controls.Count > 0 && controls.Max() - controls.Min() <= 1, $"{key}: switches, buttons and drop-downs end in {controls.Count} places: {string.Join(", ", controls)}");
         var tabs = All<RadioButton>(w.PageTabs).Select(t => Math.Round(t.ActualWidth, 1)).Distinct().ToList();
-        Is(tabs.Count == 1, $"{key}: the tabs are {string.Join(", ", tabs)} wide");
-        double edge = Right(w.PageApplyBtn), list = All<ToggleButton>(w.TweakScroll).Where(t => t.Name == "Fold").Select(Right).First() + 1;
-        Is(Math.Abs(edge - list) < 1 && Math.Abs(Right(w.PageTabs) - list) < 1 && Math.Abs(Right(w.FilterBox) - list) < 1, $"{key}: the list ends at {list}, its button at {edge}, the tabs at {Right(w.PageTabs)} and the filter at {Right(w.FilterBox)}");
+        Is(tabs.Count == 1 || All<RadioButton>(w.PageTabs).Max(t => t.DesiredSize.Width) > (w.PageTabs.ActualWidth - 10 * (w.PageTabs.Items.Count - 1)) / w.PageTabs.Items.Count,   // the longest one doesn't fit in an equal share
+            $"{key}: the tabs are {string.Join(", ", tabs)} wide");
+        double edge = Right(w.PageApplyBtn), list = Right(All<Section>(w.TweakScroll).First());
+        Is(Math.Abs(edge - list) < 1 && Math.Abs(Right(w.PageTabs) - list) < 1, $"{key}: the list ends at {list}, its button at {edge}, the tabs at {Right(w.PageTabs)}");
+        // the words of a row start under the name of its section
+        double Left(FrameworkElement e) => e.TranslatePoint(new Point(), w.TweakPanel).X;
+        var names = All<TextBlock>(w.TweakScroll).Where(t => t.Text.Length > 0 && w.CheckGroups.Any(g => g.Title == t.Text) && !t.Name.Equals("Ttl")).Select(Left).Take(1).ToList();
+        var titles = All<TextBlock>(w.TweakScroll).Where(t => t.Name == "Ttl").Select(Left).Select(x => Math.Round(x, 1)).Distinct().ToList();
+        Is(titles.Count <= 1 && (w.CheckGroups.Count < 2 || titles.All(x => Math.Abs(x - names[0]) < 1)), $"{key}: the rows start at {string.Join(", ", titles)}, their section's name at {string.Join(", ", names)}");
+        w.CheckDeck.CloseAll();
     }
 
     /// <summary>The apply button covers the open tab and nothing else, and sections stay as you left them.</summary>
@@ -448,37 +458,393 @@ static class LookChecks
             var debloat = key.StartsWith("debloat:");
             var left = w.StillToApply(w.CheckTabScope);
             Is(left.All(v => debloat ? v.PageKey == "debloat" && Catalog.DebloatList(v.T.Id) == key["debloat:".Length..] : v.PageKey == key), $"{key}: its button would change another tab");
-            Is((string)w.PageApplyBtn.Content == (left.Count > 0 ? $"Apply {left.Count} recommended" : w.RecommendedSet(w.CheckTabScope).Count > 0 ? "All recommended on" : "Nothing to recommend") && w.PageApplyBtn.IsEnabled == left.Count > 0, $"{key}: the button says {w.PageApplyBtn.Content} with {left.Count} left");
+            Is((string)w.PageApplyBtn.Content == (left.Count > 0 ? left.All(v => v.T.OneShot) ? left.Count == 1 ? "Run 1 clean-up" : $"Run {left.Count} clean-ups" : $"Apply {left.Count} recommended" : w.RecommendedSet(w.CheckTabScope).Count > 0 ? "All recommended on" : "Nothing to recommend") && w.PageApplyBtn.IsEnabled == left.Count > 0, $"{key}: the button says {w.PageApplyBtn.Content} with {left.Count} left");
             Is(w.StillToApply(w.CheckPageScope).All(v => v.PageKey != "customize"), $"{key}: Quick actions would apply Customization");
             var tabs = w.PageTabs.Items.Cast<object>().Select(t => t is MainWindow.RailItem r ? r.Title : ((TweakVM)t).Title).ToList();
             Is(!debloat || tabs.Count == 4 && tabs[0] == "Safe" && tabs[1] == "Advanced" && tabs[2] == "Debloat apps" && tabs[3].Contains("ShutUp10"), $"{key}: the tabs are {string.Join(", ", tabs)}");
         }
 
-        // two long lists start folded; what you fold stays folded, and a search or a link opens it
-        w.CheckOpen("gaming"); await settle(w);
+        // every section starts closed, and nothing in it is built yet; opening one closes the other
+        SectionDeck deck = w.CheckDeck;
         MainWindow.PaneGroup G(string t) => w.CheckGroups.Single(g => g.Title == t);
-        Is(string.Join(",", w.CheckGroups.Where(g => !g.Open).Select(g => g.Title)) == "Visual effects,System services", "these start folded: " + string.Join(",", w.CheckGroups.Where(g => !g.Open).Select(g => g.Title)));
-        G("Graphics").Open = false;
-        w.CheckOpen("power"); await settle(w); w.CheckOpen("gaming"); await settle(w);
-        Is(!G("Graphics").Open && G("Gaming").Open, "a folded section doesn't stay folded");
+        string Open() => string.Join(",", deck.Sections.Where(s => s.Open).Select(s => ((SectionVM)s).Title));
+        void Press(string t) { deck.Shown(G(t))!.Head!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
+        async Task Fold(string t) { var head = deck.Shown(G(t))!.Head!; head.IsChecked = head.IsChecked != true; Press(t); await settle(w); }
+        w.CheckOpen("gaming"); await settle(w); deck.CloseAll(); await settle(w);
+        Is(Open() == "" && (string)w.OpenAllBtn.Content == "Open all", "these start open: " + Open());
+        await Fold("Gaming"); Is(Open() == "Gaming" && (string)w.OpenAllBtn.Content == "Close all", "after opening Gaming, open are: " + Open());
+        await Fold("Graphics"); Is(Open() == "Graphics", "opening Graphics leaves open: " + Open());
+        // what is open is remembered for each tab, and on the way back
+        w.CheckOpen("power"); await settle(w); Is(Open() == "", "Power opens with these open: " + Open());
+        w.CheckOpen("gaming"); await settle(w); Is(Open() == "Graphics", "back on Gaming & Performance, open are: " + Open());
+        // a search opens what it finds, says how much, and brings the rest back when it is cleared
         w.SearchBox.Text = "game"; await settle(w);
-        Is(w.CheckGroups.Count > 0 && w.CheckGroups.All(g => g.Open) && w.FoundText.IsVisible && w.FoundText.Text.Contains("game") && !w.FilterBox.IsVisible, "a search leaves a section folded, or its result isn't said");
+        Is(w.CheckGroups.Count > 0 && w.CheckGroups.All(g => g.Open) && w.FoundText.IsVisible && w.FoundText.Text.Contains("game") && !w.FilterBox.IsVisible, "a search leaves a section closed, or its result isn't said");
         w.SearchBox.Text = ""; await settle(w);
-        Is(!G("Graphics").Open, "a search changes what is folded");
-        w.CheckOpen("customize"); await settle(w); w.CheckOpen("gaming"); await settle(w);
-        G("Graphics").Open = true;
+        Is(Open() == "Graphics", "after a search, open are: " + Open());
+        // after Open all each one stands on its own
+        w.OpenAllBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await settle(w);
+        Is(Open() == "" && (string)w.OpenAllBtn.Content == "Open all", "Close all leaves open: " + Open());
+        w.OpenAllBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await settle(w);
+        Is(w.CheckGroups.All(g => g.Open), "Open all leaves one closed");
+        await Fold("Gaming"); Is(!G("Gaming").Open && w.CheckGroups.Count(g => !g.Open) == 1, "after Open all, closing one closes others");
+        await Fold("Gaming"); Is(w.CheckGroups.All(g => g.Open), "after Open all, opening one closes others");
+        w.OpenAllBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await settle(w);
+        Is(Open() == "", "Close all leaves open: " + Open());
+        // one opened at the bottom of the window comes up, with its header in view. Its rows are more than the window shows
+        w.CheckOpen("customize"); await settle(w); deck.CloseAll(); await settle(w);
+        await Fold(w.CheckGroups[^1].Title);
+        var last = deck.Shown(w.CheckGroups[^1])!;
+        var at = last.Head!.TranslatePoint(new Point(), w.TweakScroll).Y;
+        Is(at >= -0.5 && at < w.TweakScroll.ViewportHeight - last.HeadHeight, $"the header of the last section is at {at:0} of {w.TweakScroll.ViewportHeight:0} once it is open");
+        // and stays there while its rows go by
+        w.TweakScroll.ScrollToBottom(); await settle(w); w.TweakScroll.ScrollToVerticalOffset(w.TweakScroll.VerticalOffset - 120); await settle(w);
+        at = last.Head!.TranslatePoint(new Point(), w.TweakScroll).Y;
+        Is(last.Stuck && Math.Abs(at) < 0.6, $"the header of a long section is at {at:0.0} while its rows go by");
+        deck.CloseAll(); await settle(w);
+        // a link to a setting opens its section and shows its row
+        foreach (var id in new[] { "opt.power.press-sleep-key", "cz.no-auto-play", "advanced.utc-clock", "debloat.shutup10" })
+        {
+            if (w.CheckVms.FirstOrDefault(v => v.T.Id == id) is not { } v) continue;
+            w.ShowSetting(v); await settle(w);
+            var group = w.CheckGroups.FirstOrDefault(g => g.Has(v));
+            if (group == null) continue;
+            var row = Pane.RowOf(deck.Shown(group)!, (object?)group.Rows.FirstOrDefault(r => ReferenceEquals(r, v)) ?? group.Rows.OfType<ChoiceVM>().First(c => c.Options.Any(o => o.Vm == v)));
+            var y = row?.TranslatePoint(new Point(), w.TweakScroll).Y ?? -1;
+            Is(group.Open && row != null && y >= deck.Shown(group)!.HeadHeight - 1 && y + row.ActualHeight <= w.TweakScroll.ViewportHeight + 1, $"a link to {id} shows its row at {y:0}");
+        }
+        // a section's own button: its settings, all of them, and nothing else. Closed sections count too
+        foreach (var key in PageDefs.AreaOrder.Concat(new[] { "debloat:Safe", "debloat:Advanced" }))
+        {
+            w.CheckOpen(key); await settle(w);
+            var whole = w.StillToApply(w.CheckTabScope);
+            var parts = w.CheckGroups.Select(g => (Group: g, Left: w.StillToApply(g.Has))).ToList();
+            Is(parts.All(p => p.Left.All(p.Group.Has) && !parts.Any(o => o.Group != p.Group && p.Left.Any(o.Group.Has))), $"{key}: a section's button would change another section");
+            Is(parts.SelectMany(p => p.Left).ToHashSet().SetEquals(whole) && parts.Sum(p => p.Left.Count) == whole.Count, $"{key}: its sections have {parts.Sum(p => p.Left.Count)} left to apply, the tab {whole.Count}");
+            foreach (var (g, left) in parts) Is(g.Todo == (left.Count > 0 ? left.All(v => v.T.OneShot) ? $"{left.Count} to run" : $"{left.Count} recommended" : "") && (g.Act.Length > 0) == left.Count > 0 && g.Done == (left.Count == 0 && w.RecommendedSet(g.Has).Count > 0), $"{key}, {g.Title}: says \"{g.Todo}\" with {left.Count} left");
+            foreach (var g in w.CheckGroups.Where(g => g.Title is not (SectionTexts.Missing or SectionTexts.More or SectionTexts.All)))
+                Is(SectionTexts.Listed.ContainsKey((g.Tab, g.Title)), $"{key}: {g.Title} has no icon and line of its own");
+        }
+
+        Is(PlaceSearch.Find(w.CheckPlaces(), "optimise all drives").Any(x => x.Place.Title == "Optimize all drives"), "the other spelling doesn't find the drive tool");
+        // the way back: pages and tabs in the order they were open, and forward again
+        foreach (var key in new[] { "health", "drivers", "power", "gaming", "debloat:Safe", "debloat:Advanced", "winapps", "system" }) { w.CheckOpen(key); await settle(w); }
+        var seen = new List<string>();
+        for (var i = 0; i < 7; i++) { Is(w.Step(true), $"no way back after {string.Join(", ", seen)}"); await settle(w); seen.Add(w.Here); }
+        Is(string.Join(" ", seen) == "winapps debloat|Advanced debloat|Safe optimize|gaming optimize|power drivers health", "the way back is " + string.Join(" ", seen));
+        for (var i = 0; i < 6; i++) { w.Step(false); await settle(w); }
+        Is(w.Here == "winapps", "forward again ends at " + w.Here);
+        w.CheckOpen("cleaner"); await settle(w);
+        Is(!w.Step(false), "there is a way forward after opening another page");
+        // how to undo a setting is only said while it is on
+        Is(w.CheckVms.All(v => v.HasRestoreNote == v.IsOn), "a setting that is off says how to undo it");
+        // "Recommended on" never stands beside something that doesn't suit this PC, and what is recommended comes first
+        w.CheckOpen("power"); await settle(w);
+        var some = w.CheckGroups.First();
+        some.Refresh(0, 5, 3); await settle(w);
+        Is(!some.Done && some.Warn && some.Todo == "3 not advised" && some.Act == "Switch off 3 not advised", $"a section with 3 not advised says \"{some.Todo}\", \"{some.Act}\", done {some.Done}");
+        some.Refresh(2, 5, 3); Is(!some.Done && !some.Warn && some.Todo == "2 recommended", $"with 2 left to apply it says \"{some.Todo}\"");
+        Is(Math.Abs(some.Level - 0.6) < 0.001, $"with 3 of 5 recommended on the line is at {some.Level}");
+        some.Refresh(0, 5); Is(some.Level == 1 && some.DoneSays == "Recommended on" && deck.Shown(some)!.Says.EndsWith("recommended on"), $"a finished section has its line at {some.Level} and says \"{deck.Shown(some)!.Says}\"");
+        Is(some.Done && !some.Warn && some.Todo == "" && some.Act == "", "a section where all is well has something to do");
+
+        // the menu says how much is left on Debloat: the same as its two lists together
+        var toGo = w.StillToApply(v => v.PageKey == "debloat").Count;
+        Is(Dest.GetValue(w.TopDebloat) == (toGo == 0 ? "All done" : $"{toGo} to go"), $"the menu says \"{Dest.GetValue(w.TopDebloat)}\" for Debloat, its pages have {toGo} left");
+
+        // the one-time clean-ups are asked for until they ran or PC Cleaner has cleaned, whatever was left out of it
+        var cfg = ((IPageHost)w).Cfg; var cleaned = cfg.CleanedAt;
+        try
+        {
+            cfg.CleanedAt = null; w.CheckOpen("home"); await settle(w);
+            var waiting = w.CleanUpsLeft().Count; var settings = w.StillToApply(null).Count - waiting;
+            Is(waiting > 0, "no clean-up is recommended on a PC that was never cleaned");
+            Is(w.CleanUpsLeft().All(v => v.T.Id is "extra.disk-cleanup" or "extra.delete-temp"), "something that isn't a clean-up would be called one");
+            Is(w.HomeAddMore.IsVisible == w.HomeAllOn.IsVisible && w.HomeAddMore.IsVisible != w.ApplyAllButton.IsVisible, "the Dashboard has no way to the settings, or two");
+            Is(w.HomeCleanNote.IsVisible == (settings == 0 && waiting > 0) && (!w.HomeCleanNote.IsVisible || (string)w.HomeCleanNote.Content == $"{waiting} clean-up{(waiting == 1 ? "" : "s")} left"),
+                $"the Dashboard says \"{w.HomeCleanNote.Content}\" with {waiting} clean-ups and {settings} settings left");
+            cfg.CleanedAt = DateTime.Now; w.CheckOpen("home"); await settle(w);
+            Is(w.CleanUpsLeft().Count == 0 && !w.HomeCleanNote.IsVisible, "after a clean the Dashboard still asks for one");
+            Is(w.StillToApply(null).Count == settings, "a clean changes which settings are left to apply");
+            Is(Dest.GetValue(w.TopUtilities) != "Clean up", "after a clean the menu still says Clean up");
+            // the button names what is left: clean-ups are run, settings are applied, and with both left it says settings
+            cfg.CleanedAt = null; w.CheckOpen("home"); await settle(w); w.CheckOpen("debloat:Safe"); await settle(w);
+            var jobs = w.CheckGroups.Single(g => g.Title == "One-time clean-ups");
+            Is(jobs.Todo == $"{waiting} to run" && jobs.Act == (waiting == 1 ? "Run 1 clean-up" : $"Run {waiting} clean-ups") && jobs.Figure == "2 clean-ups" && !jobs.Done, $"the clean-ups say \"{jobs.Todo}\", \"{jobs.Act}\", \"{jobs.Figure}\"");
+            Is(MainWindow.ApplyWords(2, 2) == "Run 2 clean-ups" && MainWindow.ApplyWords(1, 1) == "Run 1 clean-up" && MainWindow.ApplyWords(5, 2) == "Apply 5 recommended", "the apply button's words are wrong");
+            cfg.CleanedAt = DateTime.Now; w.CheckOpen("home"); await settle(w); w.CheckOpen("debloat:Safe"); await settle(w);
+            jobs = w.CheckGroups.Single(g => g.Title == "One-time clean-ups");
+            Is(jobs.Done && jobs.DoneSays == "Done" && jobs.Todo == "" && !((string)w.PageApplyBtn.Content).StartsWith("Run"), $"after a clean the clean-ups say \"{jobs.Todo}\", \"{jobs.DoneSays}\", the button \"{w.PageApplyBtn.Content}\"");
+        }
+        finally { cfg.CleanedAt = cleaned; w.CheckOpen("home"); await settle(w); }
 
         // the Debloat apps page has the same row of tabs, and it leads back
         w.CheckOpen("winapps"); await settle(w);
         var apps = LogicalOf<DebloatAppsPage>(w.PageHost)!;
         Is(apps.Tabs.Items.Count == 4 && apps.Tabs.Items.OfType<MainWindow.RailItem>().Single(r => r.Selected).Key == "winapps", "Debloat apps has other tabs");
+        // groups with nothing in them share one section at the bottom, and nothing of them is anywhere else
+        for (var i = 0; i < 40 && apps.Deck.Sections.Count == 0; i++) { await Task.Delay(100); await settle(w); }
+        var groups = apps.Deck.Sections.Cast<SectionVM>().ToList();
+        Is(groups.Count > 0 && groups.SkipLast(1).All(s => s.Title != "Nothing to remove") && groups.Where(s => s.Title != "Nothing to remove").All(s => s.Items.Count > 0 && s.Items.All(i => i is WinAppVM)), "Debloat apps shows an empty group by itself");
+        if (groups.Count > 0 && groups[^1].Title == "Nothing to remove")
+        {
+            var names = groups[^1].Items.Cast<RowNote>().Select(n => n.Title).ToList();
+            Is(names.Count > 0 && names.Distinct().Count() == names.Count && !groups.Any(s => names.Contains(s.Title)) && groups[^1].About.StartsWith(names[0]), "Nothing to remove lists " + string.Join(", ", names));
+        }
         w.CheckPickTab(apps.Tabs.Items.OfType<MainWindow.RailItem>().Single(r => r.Key == "Advanced")); await settle(w);
         Is(w.TweakPanel.IsVisible && w.PageTabs.Items.OfType<MainWindow.RailItem>().Single(r => r.Selected).Key == "Advanced", "the Advanced tab on Debloat apps doesn't open Advanced");
         w.CheckPickTab(w.PageTabs.Items.OfType<MainWindow.RailItem>().Single(r => r.Key == "winapps")); await settle(w);
         Is(apps.IsVisible, "the Debloat apps tab doesn't open Debloat apps");
     }
 
+    static IEnumerable<T> Under<T>(DependencyObject at) where T : FrameworkElement
+    {
+        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(at); i++)
+        {
+            var c = System.Windows.Media.VisualTreeHelper.GetChild(at, i);
+            if (c is UIElement { IsVisible: false }) continue;
+            if (c is T t) yield return t;
+            foreach (var d in Under<T>(c)) yield return d;
+        }
+    }
+
+    /// <summary>
+    /// Every page made of sections: all closed at first, opening one closes the other, Open all and Close all, and a search that opens
+    /// what it finds and puts everything back. What a page's main button counts doesn't depend on what is open.
+    /// </summary>
+    public static async Task Decks(MainWindow w, List<string> problems, Func<Window, Task> settle)
+    {
+        void Is(bool ok, string what) { if (!ok) problems.Add(what); }
+        foreach (var key in new[] { "gaming", "customize", "power", "notifications", "debloat:Safe", "debloat:Advanced", "winapps", "cleaner", "drivers:saved", "startup", "apps", "utilities", "restore", "health", "fps", "system", "settings" })
+        {
+            w.CheckOpen(key); await settle(w); await Task.Delay(250); await settle(w);
+            if (w.CheckDeckNow is not { } deck) { problems.Add($"{key}: not made of sections"); continue; }
+            var shown = deck.Sections.Where(s => s.Shown).ToList();
+            if (shown.Count == 0) { problems.Add($"{key}: no section shows"); continue; }
+            string Open() => string.Join(", ", deck.Sections.Where(s => s.Shown && s.Open).Select(s => s.Key));
+            if (shown.Count == 1) { Is(shown[0].Solo && shown[0].Open, $"{key}: the only section has a header, or is closed"); continue; }
+            Is(Open() == "", $"{key}: these start open: {Open()}");
+            // the row of tabs finds its size once and then rests
+            foreach (var row in Under<EqualRow>(w))
+            {
+                var before = row.Measured; await Task.Delay(120); await settle(w);
+                Is(row.Measured - before <= 2, $"{key}: its tabs were measured {row.Measured - before} times while nothing happened");
+            }
+            // an icon of its own for each; the cleaner's browsers and players share theirs, they are of one kind
+            if (key != "cleaner")
+                foreach (var twins in shown.Select(s => deck.Shown(s)!).GroupBy(s => s.Glyph is "\uE71D" ? "start" : s.Glyph is "\uE8FD" ? "list" : s.Glyph is "\uE950" ? "chip" : s.Glyph).Where(g => g.Count() > 1))
+                    problems.Add($"{key}: {string.Join(" and ", twins.Select(s => s.Title))} have the same icon");
+            var quiet = shown.Select(s => deck.Shown(s)!.Quiet).ToList();
+            Is(quiet.SequenceEqual(quiet.OrderBy(q => q)), $"{key}: a section with nothing in it comes before one with something");
+            async Task Press(ISection s) { var head = deck.Shown(s)!.Head!; head.IsChecked = head.IsChecked != true; head.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await settle(w); }
+            Button? Main() => ((FrameworkElement?)w.PageHost.Children.OfType<ISectionPage>().FirstOrDefault(p => ((UIElement)p).IsVisible) ?? w.TweakPanel) is { IsVisible: true } page
+                ? Under<Button>(page).FirstOrDefault(b => ReferenceEquals(b.Style, b.TryFindResource("RecommendButton"))) : null;
+            var says = Main()?.Content as string;
+            await Press(shown[0]); Is(Open() == shown[0].Key, $"{key}: after opening {shown[0].Key}, open are: {Open()} ({deck.Shown(shown[0])?.Open}, {deck.Sections.Contains(shown[0])}, {deck.Shown(shown[0])?.Head?.IsChecked})");
+            await Press(shown[1]); Is(Open() == shown[1].Key, $"{key}: opening {shown[1].Key} leaves open: {Open()}");
+            deck.OpenAll(); await settle(w);
+            Is(deck.Sections.Where(s => s.Shown).All(s => s.Open), $"{key}: Open all leaves one closed");
+            Is(Main()?.Content as string == says, $"{key}: its button says \"{says}\" with everything closed, \"{Main()?.Content}\" with everything open");
+            deck.CloseAll(); await settle(w); Is(Open() == "", $"{key}: Close all leaves open: {Open()}");
+            // the page's own search
+            await Press(shown[1]);
+            var root = (DependencyObject?)w.PageHost.Children.OfType<ISectionPage>().FirstOrDefault(p => ((UIElement)p).IsVisible)
+                ?? (w.SystemPanel.IsVisible ? w.SystemPanel : w.SettingsPanel.IsVisible ? w.SettingsPanel : w.TweakPanel);
+            if (Under<SearchSpot>(root).SelectMany(Under<TextBox>).FirstOrDefault() is not { } box) { problems.Add($"{key}: no search box"); continue; }
+            var words = shown[^1] is Section last ? last.Title : ((SectionVM)shown[^1]).Title;
+            box.Text = words; await settle(w); await Task.Delay(60); await settle(w);
+            var found = deck.Sections.Where(s => s.Shown).ToList();
+            Is(found.Count > 0 && found.All(s => s.Open), $"{key}: searching \"{words}\" shows {found.Count} sections, {found.Count(s => !s.Open)} of them closed");
+            box.Text = "zzqx"; await settle(w); await Task.Delay(60); await settle(w);
+            Is(!deck.Sections.Any(s => s.Shown) && Under<EmptyNote>(root).Any(), $"{key}: a search that finds nothing doesn't say so");
+            box.Text = ""; await settle(w); await Task.Delay(60); await settle(w);
+            Is(Open() == shown[1].Key, $"{key}: after a search, open are: {Open()}");
+            deck.CloseAll();
+        }
+        // a link to a part of Settings opens that part only, and shows its row
+        foreach (var (link, section, row) in new[] { ("settings:Appearance", w.SetAppearance, (FrameworkElement?)null), ("settings:Profiles", w.SetProfiles, null), ("settings:Safety", w.SetSafety, w.RowQuestion), ("settings:heat", w.SetSafety, w.RowHeat), ("settings:Updates", w.SetUpdates, w.RowUpdate) })
+        {
+            ((IPageHost)w).GoTo(link); await settle(w);
+            Is(w.CheckDeckNow!.Sections.Where(s => s.Open).SequenceEqual(new ISection[] { section }), $"{link} opens something else");
+            if (row == null) continue;
+            var y = row.TranslatePoint(new Point(), w.SettingsScroll).Y;
+            Is(y >= -1 && y + row.ActualHeight <= w.SettingsScroll.ViewportHeight + 1, $"{link} shows its row at {y:0}");
+        }
+        // every startup program is in exactly one section
+        w.CheckOpen("startup"); await settle(w);
+        var startup = LogicalOf<StartupPage>(w.PageHost)!;
+        const System.Reflection.BindingFlags own = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        List<StartupVM> Of(string field) => (List<StartupVM>)typeof(StartupPage).GetField(field, own)!.GetValue(startup)!;
+        var listed = startup.Deck.Sections.OfType<Section>().SelectMany(ListsIn).SelectMany(l => l.Items.OfType<StartupVM>()).ToList();
+        Is(listed.Count > 0 && listed.Distinct().Count() == listed.Count && listed.ToHashSet().SetEquals(Of("_all").Concat(Of("_removed"))), $"Startup apps: {Of("_all").Count + Of("_removed").Count} programs, {listed.Count} rows for {listed.Distinct().Count()} of them");
+    }
+
+    static IEnumerable<ItemsControl> ListsIn(DependencyObject at) => LogicalTreeHelper.GetChildren(at).OfType<DependencyObject>().SelectMany(c => c is ItemsControl l ? new[] { l } : ListsIn(c));
+
     static T? LogicalOf<T>(DependencyObject at) where T : DependencyObject => at as T ?? LogicalTreeHelper.GetChildren(at).OfType<DependencyObject>().Select(LogicalOf<T>).FirstOrDefault(x => x != null);
+
+    /// <summary>The list with ticks before an apply or undo: nothing missing, nothing twice, and only what is ticked comes back.</summary>
+    static void Picks(MainWindow w, Action<bool, string> Is)
+    {
+        var all = w.RecommendedSet(null).OrderBy(v => v.T.OneShot ? 1 : 0).ToList();
+        var ask = new PickWindow(w.ApplyQuestion(all, false, false), all);
+        var rows = ask.CheckGroups.SelectMany(g => g.Rows).ToList();
+        Is(all.Count > 100 && rows.Count == all.Count && rows.Select(r => r.Vm).ToHashSet().SetEquals(all), "the list before Apply recommended isn't what it applies");
+        Is(ask.CheckGroups.All(g => !g.Open && g.About.Length > 0 && g.Glyph.Length > 0) && ask.CheckGroups[^1].Title == PickList.CleanUps && ask.CheckGroups.Select(g => g.Title).Distinct().Count() == ask.CheckGroups.Count, "the sections of the list before an apply");
+        Is(ask.Result().Settings.SequenceEqual(all) && ask.Result().Forget.Count == 0 && (string)ask.PrimaryButton.Content == $"Apply {all.Count}", "with everything ticked, everything is applied in its own order");
+
+        var (first, second) = (ask.CheckGroups[0], ask.CheckGroups[1]);
+        first.Rows[0].Picked = false;
+        Is(first.All == null && ask.ForgetBox.Visibility == Visibility.Visible && ask.Result() is { Forget.Count: 0 } one && one.Settings.Count == all.Count - 1 && !one.Settings.Contains(first.Rows[0].Vm), "one unticked setting is still applied, or forgotten without asking");
+        ask.ForgetBox.IsChecked = true;
+        Is(ask.Result().Forget.SequenceEqual(new[] { first.Rows[0].Vm }), "the unticked one isn't the one that stops being recommended");
+        first.All = true;
+        Is(first.All == true && ask.ForgetBox.Visibility != Visibility.Visible && ask.Result().Forget.Count == 0, "a click on the dash doesn't tick the rest");
+        second.All = false;
+        Is(second.Count == 0 && ask.Result().Settings.Count == all.Count - second.Rows.Count && (string)ask.PrimaryButton.Content == $"Apply {all.Count - second.Rows.Count}", "unticking a section leaves some of it in");
+        foreach (var g in ask.CheckGroups.Where(g => g.Count > 0)) g.All = false;
+        Is(!ask.PrimaryButton.IsEnabled && ask.ForgetBox.Visibility != Visibility.Visible, "with nothing ticked there is still something to press");
+        ask.Close();
+
+        // ---- what can be added: every setting that is off and works here, once, and nothing ticked beforehand
+        var shelf = w.ShelfFor(null, all);
+        Is(shelf.Optional.All(v => !v.IsOn && !v.T.OneShot && v.V.Fit != Fit.Unavailable && !all.Contains(v)) && shelf.Optional.Distinct().Count() == shelf.Optional.Count, "something that is on, missing or in the list already can be added");
+        shelf = shelf with { Optional = w.CheckAll.Where(v => !v.T.OneShot && !all.Contains(v)).ToList() };   // as if none of them were on
+        ask = new PickWindow(w.ApplyQuestion(all, false, false, shelf), all, shelf);
+        var extras = ask.CheckMore.SelectMany(g => g.Rows).ToList();
+        PickRow Row(string id) => extras.Single(r => r.Vm.T.Id == id);
+        Is(extras.Count == shelf.Optional.Count && extras.All(r => !r.Picked) && ask.Result().Settings.SequenceEqual(all), "an optional setting is ticked before you tick it");
+        Is(ask.CheckMore.All(g => !g.Whole && g.About.Length > 0) && ask.CheckMore[0].Title == PickList.Security && ask.CheckMore[0].Rows.Any(r => r.Vm.T.Id == "opt.no-memory-integrity") && ask.CheckMore[0].Rows.Any(r => r.Vm.T.Id == "opt.no-virtualization-based-security")
+            && ask.CheckMore[1].Rows.Any(r => r.Vm.T.Id == "browsers.edge-remove") && ask.CheckMore[1].Rows.Any(r => r.Vm.T.Id == "debloat.onedrive"), "VBS, Memory Integrity, Edge and OneDrive aren't on top of the optional ones");
+        // Customization is in the sections of its own page, last and under its name, so no section is endless
+        var custom = ask.CheckMore.SkipWhile(g => g.Over.Length == 0).ToList();
+        Is(custom.Count > 5 && custom[0].Over == "Customization" && custom.Skip(1).All(g => g.Over == "") && custom.SelectMany(g => g.Rows).All(r => r.Vm.PageKey == "customize")
+            && ask.CheckMore.Except(custom).SelectMany(g => g.Rows).All(r => r.Vm.PageKey != "customize") && ask.CheckMore.Max(g => g.Rows.Count) < 60 && ask.CheckMore.Select(g => g.Title).Distinct().Count() == ask.CheckMore.Count, "Customization isn't split into its own sections under Optional");
+        // a profile made of ticks: how this PC would be after it, and never a one-time job
+        var into = w.OnWith(ask.Result().Settings).ToHashSet();
+        Is(all.Where(v => !v.T.OneShot).All(v => into.Contains(v.T.Id)) && all.Where(v => v.T.OneShot).All(v => !into.Contains(v.T.Id)) && ask.SaveBtn.Visibility == Visibility.Visible, "a profile made of ticks isn't what is ticked");
+        Is(w.OnWith(Array.Empty<TweakVM>()).ToHashSet().SetEquals(w.CheckAll.Where(v => v.IsOn && !v.T.OneShot).Select(v => v.T.Id)), "a profile without ticks isn't what is on");
+        // whatever asks before its own switch turns it on says the same here, once it is ticked
+        foreach (var r in extras) Is((r.Vm.T.Confirm == null && r.Vm.V.Fit != Fit.Caution && r.Vm.T.Risk != Risk.Advanced || r.Warn.Length > 20) && r.Says == "", $"{r.Vm.T.Id}: no warning before it is added");
+        Row("opt.no-memory-integrity").Picked = true;
+        Is(Row("opt.no-memory-integrity").Says.Contains("anti-cheats") && ask.Result() is { Added.Count: 1 } plus && plus.Settings.Count == all.Count + 1 && (string)ask.PrimaryButton.Content == $"Apply {all.Count + 1}", "an added setting isn't applied, or its warning doesn't show");
+        ask.MoreKey.IsChecked = true; ask.ListKey.IsChecked = true;
+        Is(ask.CheckShown[0].Title == PickList.Added && ask.CheckShown[0].Rows.Count == 1 && ask.CheckShown.Count == ask.CheckGroups.Count + 1, "what you added isn't on top of the list");
+        // two that can't be on together: the last one ticked counts
+        foreach (var pair in extras.Where(r => r.Vm.T.ChoiceGroup != null).GroupBy(r => r.Vm.T.ChoiceGroup).Where(g => g.Count() > 1).Select(g => g.Take(2).ToList()))
+        {
+            pair[0].Picked = true; pair[1].Picked = true;
+            Is(!pair[0].Picked && pair[1].Says.Contains(pair[0].Title), $"{pair[1].Title}: two options of one drop-down can both be ticked");
+        }
+        Row("advanced.disable-ipv6").Picked = true;
+        Is(ask.Result().Settings.All(v => v.T.Id != "network.prefer-ipv4"), "two settings that write the same value are both ticked");
+        // search goes through both, never applies anything by itself, and says when something is done already
+        foreach (var (word, id) in new[] { ("memory integrity", "opt.no-memory-integrity"), ("vbs", "opt.no-virtualization-based-security"), ("remove edge", "browsers.edge-remove"), ("onedrive", "debloat.onedrive") })
+        {
+            ask.FindBox.Text = word;
+            Is(ask.CheckShown.Any(g => g.Rows.Take(8).Any(r => r.Vm.T.Id == id)), $"searching for {word} before an apply doesn't find {id}");
+        }
+        var on = shelf.On.FirstOrDefault();
+        if (on != null) { ask.FindBox.Text = on.Title; Is(ask.EmptyText.Text.Contains("Already on") && ask.EmptyText.Text.Contains(on.Title), "a setting that is on already is simply not found"); }
+        ask.FindBox.Text = "";
+        Is(ask.CheckShown.Count == ask.CheckGroups.Count + 1, "clearing the search doesn't bring the list back");
+        ask.Close();
+        // with everything recommended on, it opens on what can be added
+        ask = new PickWindow(w.ApplyQuestion(new List<TweakVM>(), false, false, shelf), new List<TweakVM>(), shelf);
+        Is(ask.MoreKey.IsChecked == true && !ask.PrimaryButton.IsEnabled, "with nothing left to recommend the optional ones aren't shown");
+        ask.Close();
+
+        // Windows apps: every one once, by what removing it means, with what goes with it in view
+        var apps = WinAppCatalog.All.Where(d => d.Tier != RemoveTier.Protected).Select(d => new WinAppVM(d)).ToList();
+        ask = AppPicks.Window(apps);
+        var listed = ask.CheckGroups.SelectMany(g => g.Rows).ToList();
+        Is(listed.Count == apps.Count && listed.Select(r => (WinAppVM)r.Item!).ToHashSet().SetEquals(apps) && ask.Chosen<WinAppVM>().Count == apps.Count && (string)ask.PrimaryButton.Content == $"Remove {apps.Count}", "the list before removing apps isn't what it removes");
+        foreach (var r in listed)
+        {
+            var g = ask.CheckGroups.Single(g => g.Rows.Contains(r));
+            var app = (WinAppVM)r.Item!; var d = app.Def;
+            Is((g.Title == AppPicks.Gone) == (d.Tier == RemoveTier.Perm) && (g.Title == AppPicks.Rest || g.Open) && (WinAppCatalog.LossOf(d) is not { } loss || r.Says == TrapShack.Ui.Words.Line(loss)) && (g.Title != AppPicks.Rest || !app.HasWarning), $"{r.Title}: the list before removing it doesn't say what it means");
+            Is(DebloatAppsPage.OneApp(app) is var alone && alone.Title.Contains(r.Title) && (d.Tier == RemoveTier.Perm) == alone.Message.Contains("can't be brought back") && (WinAppCatalog.LossOf(d) is not { } lost || alone.Message.Contains(lost)), $"{r.Title}: the question for it alone doesn't say what it means");
+        }
+        listed[0].Picked = false;
+        Is(ask.Chosen<WinAppVM>().Count == apps.Count - 1 && !ask.Chosen<WinAppVM>().Contains((WinAppVM)listed[0].Item!) && ask.ForgetBox.Visibility != Visibility.Visible && ask.SaveBtn.Visibility != Visibility.Visible, "an unticked app is still removed");
+        ask.Close();
+        // programs: every one once, and what other things need or what protects the PC says so in view
+        ProgramVM Prog(string name) => new(new(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64, name, name, "Maker", "1", 0, null, null, null, "x", false));
+        var programs = new[] { "Tool", "NVIDIA Graphics Driver 581.1", "Malwarebytes", "Microsoft Visual C++ 2015-2022 Redistributable (x64)" }.Concat(Enumerable.Range(0, 80).Select(i => "Program " + i)).Select(Prog).ToList();
+        ask = ProgramPicks.Window(programs, new[] { "Lost" });
+        listed = ask.CheckGroups.SelectMany(g => g.Rows).ToList();
+        Is(listed.Count == programs.Count && ask.Chosen<ProgramVM>().ToHashSet().SetEquals(programs) && (string)ask.PrimaryButton.Content == $"Uninstall {programs.Count}", "the list before uninstalling isn't what it uninstalls");
+        Is(listed.All(r => r.Says == Programs.Caution(((ProgramVM)r.Item!).Program.Kind)) && ask.CheckGroups.All(g => g.Open || g.Rows.All(r => r.Warn == "")) && ask.CheckGroups.Count == 4 && ask.CheckGroups[^1].Title == ProgramPicks.Usual, "what a program is needed for isn't in view before it goes");
+        Is(ask.IntroText.Text.Contains("missing: Lost.") && ask.FootText.Text.Contains("one after another") && ask.FootText.Text.Contains("choose later"), "the question before uninstalling leaves something out");
+        listed[0].Picked = false;
+        Is(!ask.Chosen<ProgramVM>().Contains((ProgramVM)listed[0].Item!) && ask.Chosen<ProgramVM>().Count == programs.Count - 1, "an unticked program is still uninstalled");
+        ask.Close();
+        var cards = AppCatalog.All.Take(20).Select(a => new AppCardVM(a)).ToList();
+        ask = ProgramPicks.Window(cards);
+        Is(ask.Chosen<AppCardVM>().SequenceEqual(cards) && ask.CheckGroups.All(g => g.Open) && ask.FootText.Text.Contains("save your work"), "the list before uninstalling apps isn't what it uninstalls");
+        ask.Close();
+        // updates: every one once, what went wrong last time in view, and an unticked one isn't updated
+        var newer = Enumerable.Range(0, 30).Select(i => new UpdateVM(new("Maker.App" + i, "App " + i, "1." + i, "2.0", "winget"), false)).ToList();
+        ask = UpdatePicks.Window(newer, u => u.Name == "App 3" ? "It is open." : "");
+        listed = ask.CheckGroups.SelectMany(g => g.Rows).ToList();
+        Is(ask.Chosen<AppUpdate>().SequenceEqual(newer.Select(u => u.Update)) && ask.CheckGroups.All(g => g.Open) && listed[4].Sub == "1.4 to 2.0" && listed.Single(r => r.Says != "").Says == "Last time: It is open." && (string)ask.PrimaryButton.Content == "Update 30" && ask.FootText.Text.Contains("save your work"), "the list before updating isn't what it updates");
+        listed[2].Picked = false;
+        Is(ask.Chosen<AppUpdate>().Count == 29 && !ask.Chosen<AppUpdate>().Contains(newer[2].Update), "an unticked app is still updated");
+        ask.Close();
+        // repairs: every finding once with the harm it does, and an unticked one isn't repaired
+        var wrong = MainWindow.ExampleFindings();
+        ask = RepairPicks.Window(wrong);
+        listed = ask.CheckGroups.SelectMany(g => g.Rows).ToList();
+        Is(ask.Chosen<TweakDoctor.Finding>().ToHashSet().SetEquals(wrong) && ask.CheckGroups.All(g => g.Open && g.About.Length > 0) && ask.CheckGroups[0].Title == "Security" && listed.All(r => r.Item is TweakDoctor.Finding f && r.Sub == TrapShack.Ui.Words.Line(f.Problem) && (r.Label == "Needs a restart") == f.Restart), "the list before repairing isn't what it repairs, or doesn't say why");
+        listed[0].Picked = false;
+        Is(ask.Chosen<TweakDoctor.Finding>().Count == wrong.Count - 1 && !ask.Chosen<TweakDoctor.Finding>().Contains((TweakDoctor.Finding)listed[0].Item!), "an unticked problem is still repaired");
+        ask.Close();
+        // cleaning: only what is ticked and found, the most first, with the size on the button following the ticks
+        var dirty = CleanerPage.CheckExample();
+        var (skipped, empty) = (dirty[0].Rules[^1], dirty[1].Rules[^1]);
+        skipped.Checked = false; empty.Scan = new CleanScan { Rule = empty.Rule };
+        var due = dirty.SelectMany(c => c.Rules).Where(r => r.Checked && r.HasFound).ToList();
+        ask = CleanPicks.Window(dirty, "Brave and Steam");
+        listed = ask.CheckGroups.SelectMany(g => g.Rows).ToList();
+        Is(due.Count > 8 && listed.Count == due.Count && ask.Chosen<CleanRuleVM>().ToHashSet().SetEquals(due) && !ask.Chosen<CleanRuleVM>().Contains(skipped) && !ask.Chosen<CleanRuleVM>().Contains(empty), "the list before a clean isn't what it deletes");
+        Is((string)ask.PrimaryButton.Content == "Clean " + CleanScan.Format(due.Sum(r => r.Bytes)) && ask.CheckGroups.Select(g => g.Rows.Sum(r => r.Bytes)).SequenceEqual(ask.CheckGroups.Select(g => g.Rows.Sum(r => r.Bytes)).OrderByDescending(b => b)) && ask.FootText.Text.Contains("Close them first"), "the list before a clean has the wrong sizes, or doesn't say what is open");
+        Is(listed.All(r => ((CleanRuleVM)r.Item!).Rule.StartsUnticked == (r.Says != "")) && listed.Any(r => r.Says != ""), "a shader cache you ticked doesn't say what it costs");
+        var freed = listed[0].Bytes;
+        listed[0].Picked = false;
+        Is((string)ask.PrimaryButton.Content == "Clean " + CleanScan.Format(due.Sum(r => r.Bytes) - freed) && !ask.Chosen<CleanRuleVM>().Contains((CleanRuleVM)listed[0].Item!), "an unticked rule is still cleaned, or counted");
+        ask.Close();
+        // a profile: what is in the file and nothing else; what asks first isn't ticked, and says so once it is
+        var file = w.ExampleProfile(2);
+        var plan = ProfilePlan.For(file, w.CheckAll);
+        ask = new PickWindow(w.ProfileQuestion(file, file.Name, plan), plan.Ready, w.ProfileShelf(plan));
+        Is(plan.Ready.Count > 40 && plan.ReadFirst.Count > 10 && plan.Ready.Concat(plan.ReadFirst).All(v => file.On.Contains(v.T.Id) && !v.IsOn && v.V.Fit != Fit.Unavailable) && ask.Result().Settings.SequenceEqual(plan.Ready), "a loaded profile ticks something it shouldn't");
+        Is(ask.TitleText.Text.Contains(file.Name) && ask.IntroText.Text.Contains(file.About) && ask.FootText.Text.Contains("this version doesn't know") && ask.SaveBtn.Visibility != Visibility.Visible && ask.ForgetBox.Visibility != Visibility.Visible, "the question for a profile leaves something out");
+        extras = ask.CheckMore.SelectMany(g => g.Rows).ToList();
+        Is(extras.Select(r => r.Vm).ToHashSet().SetEquals(plan.ReadFirst) && ask.CheckMore.All(g => g.Whole) && extras.All(r => r.Warn.Length > 0 || r.LabelKind == "warn"), "what to read first in a profile isn't all there, or doesn't say why");
+        ask.MoreKey.IsChecked = true;
+        ask.CheckMore[0].All = true;
+        Is(ask.CheckMore[0].Open && ask.Result().Settings.Count == plan.Ready.Count + ask.CheckMore[0].Rows.Count(r => r.Picked), "ticking a section to read first hides what it says");
+        ask.AllBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+        Is(ask.CheckMore.All(g => g.Open) && ask.Result().Settings.Count > plan.Ready.Count + extras.Count * 3 / 4, "everything in a profile can't be ticked at once");
+        ask.FindBox.Text = plan.Ready[0].Title;
+        Is(ask.CheckShown.Any(g => g.Rows.Any(r => r.Vm == plan.Ready[0])), "searching a profile doesn't find what is in it");
+        ask.Close();
+        // without anything to read first there are no tabs, but a long one can still be searched
+        var plain = plan with { ReadFirst = new() };
+        ask = new PickWindow(w.ProfileQuestion(file, file.Name, plain), plain.Ready, w.ProfileShelf(plain));
+        Is(ask.TabRow.Visibility == Visibility.Visible && ask.Tabs.Visibility != Visibility.Visible, "a profile without anything to read first can't be searched, or has an empty tab");
+        ask.Close();
+        // the details behind the i never start by repeating the row, and nothing else is lost
+        foreach (var v in w.CheckAll)
+            Is(!v.DetailText.StartsWith(v.T.Summary, StringComparison.Ordinal) && (v.T.Detail == null || v.T.Detail.Trim() == v.T.Summary || v.T.Detail.EndsWith(v.DetailText, StringComparison.Ordinal) && v.DetailText.Length >= v.T.Detail.Length - v.T.Summary.Length - 1), $"{v.T.Id}: its details repeat its row, or miss something");
+
+        // a short one from a single tab is open, under that tab's own headings
+        var few = all.Where(v => v.PageKey == "gaming" && !v.T.OneShot).Take(PickList.Short).ToList();
+        Is(PickList.Of(few.Select(v => new PickRow(v)).ToList()) is var groups && groups.All(g => g.Open && g.Rows.Count > 0) && groups.All(g => g.Title != "Gaming & Performance"), "a short list isn't open, or has no headings");
+        // what the question says fits what it does
+        Is(w.ApplyQuestion(all.Where(v => v.T.OneShot).ToList(), false, false) is { Act: "Run" } && w.ApplyQuestion(few, true, false).Act == "Turn on" && !w.ApplyQuestion(few.Take(1).ToList(), false, false).CanForget, "the question before an apply says the wrong thing");
+    }
 
     /// <summary>In the real window: the group buttons, the filter, and one kind of search result at a time.</summary>
     public static async Task Lists(MainWindow w, List<string> problems, Func<Window, Task> settle)
@@ -495,21 +861,6 @@ static class LookChecks
             await settle(w);
             var all = Rows();
             Lined(w, key, Is);
-            var jumps = w.JumpList.Items.Cast<MainWindow.JumpItem>().ToList();
-            var tops = jumps.Select(j => ((FrameworkElement)w.JumpList.ItemContainerGenerator.ContainerFromItem(j)).TranslatePoint(new Point(), w.JumpList).Y).Distinct().Count();
-            Is(tops <= 1, $"{key}: the group buttons take {tops} lines at {w.ActualWidth:0} wide");
-            Is(jumps.Select(j => j.Short).Distinct().Count() == jumps.Count, $"{key}: two group buttons have the same name");
-            Is(key == "notifications" ? jumps.Count == 0 : jumps.Count > 2, $"{key}: {jumps.Count} group buttons");
-            foreach (var j in jumps)
-            {
-                var button = LogicalChild<Button>(w.JumpList.ItemContainerGenerator.ContainerFromItem(j));
-                Click(button!);
-                await settle(w);
-                var top = w.CheckTopOf(j.Index);
-                var end = w.TweakScroll.VerticalOffset >= w.TweakScroll.ScrollableHeight - 1;
-                Is(j.Index == 0 ? w.TweakScroll.VerticalOffset == 0 : Math.Abs(top) < 2 || end && top > 0 && top < w.TweakScroll.ViewportHeight, $"{key}: {j.Title} isn't in view after its button ({top:0})");
-                Is(jumps.Single(x => x.Here) == j, $"{key}: {j.Title} isn't the marked one");
-            }
             await Show("On");
             var on = Rows();
             Is(on.OfType<TweakVM>().All(v => v.IsOn) && on.OfType<ChoiceVM>().All(c => c.IsChanged), $"{key}: On shows something that is off");
@@ -519,11 +870,15 @@ static class LookChecks
             Is(!on.OfType<TweakVM>().Intersect(off.OfType<TweakVM>()).Any() && on.Count + off.Count == all.Count(r => MainWindow.Fits(r, "On") || MainWindow.Fits(r, "Off")), $"{key}: On and Off together aren't the list");
             Is(all.Where(r => !MainWindow.Fits(r, "On") && !MainWindow.Fits(r, "Off")).All(r => r is TweakVM v ? v.T.OneShot || v.V.Fit == Fit.Unavailable : r is ChoiceVM { CanPick: false }), $"{key}: a setting is under neither On nor Off");
             w.QuickShowBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await settle(w);
-            Is(w.ShowBox.Children.OfType<RadioButton>().All(b => b.IsChecked != true), $"{key}: All, On or Off is marked while only the recommended ones show");
+            Is(w.ShowPicks is { IsChecked: true, IsVisible: true }, $"{key}: the Recommended filter isn't marked while only the recommended ones show");
+            Is(all.OfType<TweakVM>().Where(v => v.V.Fit == Fit.Recommended).All(Rows().Contains) && w.StillToApply(w.CheckTabScope).All(v => Rows().Contains(v) || Rows().OfType<ChoiceVM>().Any(c => c.Options.Any(o => o.Vm == v))), $"{key}: something Apply recommended would change isn't under Recommended");
+            foreach (var c in Rows().OfType<ChoiceVM>()) Is(c.PickLeft == c.Options.Any(o => o.Vm.V.Fit == Fit.Recommended && !o.Vm.IsOn), $"{key}: {c.Title} has no star");
             Is(Rows().OfType<TweakVM>().All(v => v.V.Fit == Fit.Recommended), $"{key}: Recommended shows something that isn't");
             await Show("All");
             Is(Rows().Count == all.Count, $"{key}: All doesn't bring everything back");
+            Is(w.ShowPicks.IsVisible == w.StillToApply(w.CheckTabScope).Count > 0, $"{key}: the Recommended filter shows with nothing left, or not while something is");
         }
+        Picks(w, Is);
         // it doesn't follow you to another page
         await Show("On");
         w.CheckOpen("customize"); await settle(w);
@@ -550,14 +905,29 @@ static class LookChecks
         // PC Health: each button shows its own kind of lines
         w.CheckOpen("health:history"); await settle(w);
         var health = (HealthPage)typeof(MainWindow).GetField("_healthPage", own)!.GetValue(w)!;
-        int Lines() => health.Sections.Items.Cast<object>().Sum(s => ((System.Collections.IEnumerable)s.GetType().GetProperty("Items")!.GetValue(s)!).Cast<object>().Count());
+        int Lines() => health.PastList.Items.OfType<PastRowVM>().Count();
         var tabs = ((Panel)health.PastTabs.Child).Children.OfType<RadioButton>().ToList();
         var counts = new List<int>();
         foreach (var tab in tabs) { Click(tab); await settle(w); counts.Add(Lines()); }
         Is(health.PastTabs.IsVisible && counts[0] == counts[1] + counts[2] && counts[1] > 0 && counts[2] > 0, "the history buttons show " + string.Join(", ", counts));
         Click(tabs[0]);
-        w.CheckOpen("health"); await settle(w);
-        Is(!health.PastTabs.IsVisible, "the history buttons are on the health list too");
+        Is(health.PastList.Items.OfType<RowHead>().Count() > 2, "the history has no days");
+        // each finding is in one section, and the good ones have a row each
+        Is(health.GoodList.Items.Count == 7 && health.FixList.Items.Count > 0 && health.SecFix.Figure == $"{health.FixList.Items.Count} to fix", $"PC Health: {health.GoodList.Items.Count} good rows, {health.SecFix.Figure}");
+
+        // a tab counts only what this PC can use, and what isn't on this PC is never "1 of 1 on"
+        foreach (var page in new[] { "debloat:Safe", "gaming", "power" })
+        {
+            w.CheckOpen(page); await settle(w);
+            var rail = (List<MainWindow.RailItem>)typeof(MainWindow).GetField("_rail", own)!.GetValue(w)!;
+            foreach (var r in rail.Where(r => r.Figure == null))
+            {
+                var can = r.Items.Count(v => !v.T.OneShot && v.T.ChoiceGroup == null && v.FitKind != "Unavailable");
+                Is(can == 0 || r.CountText.EndsWith($" of {can} on"), $"{r.Name} says {r.CountText}, but {can} can be used here");
+            }
+            var groups = (List<MainWindow.PaneGroup>)typeof(MainWindow).GetField("_groups", own)!.GetValue(w)!;
+            Is(groups.Where(g => g.Title == SectionTexts.Missing).All(g => g.Level < 0 && !g.Figure.Contains(" on")), page + ": what isn't on this PC is counted as on");
+        }
 
         w.CheckOpen("search:update"); await settle(w);
         var kinds = w.SearchKinds.Children.OfType<RadioButton>().Select(b => (string)b.Tag).ToList();

@@ -28,7 +28,7 @@ public sealed class SystemInfo
 
     public bool IsIntelCpu => CpuVendor.Contains("Intel", StringComparison.OrdinalIgnoreCase);
     public bool IsAmdCpu => CpuVendor.Contains("AMD", StringComparison.OrdinalIgnoreCase);
-    /// <summary>Ryzen X3D chips rely on AMD's 3D V-Cache driver and Xbox Game Bar to place games on the right cores.</summary>
+    /// <summary>Any Ryzen with 3D V-Cache.</summary>
     public bool HasX3D => Cpu.Contains("X3D", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -36,6 +36,15 @@ public sealed class SystemInfo
     /// AMD's driver parks the other one while a game runs.
     /// </summary>
     public bool HasDualCcdX3D => HasX3D && Regex.IsMatch(Cpu, @"\b[79]9[05]0X3D2?\b|\b[79]9[45]5HX3D\b", RegexOptions.IgnoreCase);
+
+    /// <summary>The X3D chips with one core die (5500X3D to 5800X3D, 7600X3D, 7800X3D, 9800X3D and their like): every core has the 3D V-Cache, so there is nothing to choose between.</summary>
+    public bool HasOneCcdX3D => HasX3D && Regex.IsMatch(Cpu, @"\b[579][5-8]\d0X3D\b", RegexOptions.IgnoreCase);
+
+    /// <summary>
+    /// AMD's driver and Xbox Game Bar place games on the right cores, which goes by a Balanced power plan. An X3D chip this
+    /// app doesn't know counts as one of these, so it is never tuned by mistake.
+    /// </summary>
+    public bool X3DPicksCores => HasX3D && !HasOneCcdX3D;
     public string CpuBrand => IsIntelCpu ? "Intel" : IsAmdCpu ? "AMD" : "Other";
 
     /// <summary>A card of its own, not the graphics inside the processor.</summary>

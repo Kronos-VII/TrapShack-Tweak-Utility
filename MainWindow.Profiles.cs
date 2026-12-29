@@ -1,26 +1,24 @@
 using System.Windows;
-using System.Windows.Data;
-using System.Windows.Input;
 using TrapShack.Core;
 using TrapShack.Ui;
 
 namespace TrapShack;
 
-/// <summary>Settings, Profiles: save which settings are on to a file, and look through a file before turning its settings on.</summary>
+/// <summary>Settings, Profiles: save which settings are on to a file, and look through a file before turning on what is in it.</summary>
 public partial class MainWindow
 {
-    List<ProfileRow> _profileRows = new();
-    string _profileName = "";
-
     List<string> SettingsOn => _vms.Where(v => v.IsOn && !v.T.OneShot).Select(v => v.T.Id).ToList();
 
     /// <summary>One profile file you saved or loaded before.</summary>
     public sealed record RecentProfile(string Path, DateTime Saved, int Settings = 0)
     {
-        public string Name => System.IO.Path.GetFileNameWithoutExtension(Path) is var n && n.EndsWith(" - TrapShack profile", StringComparison.OrdinalIgnoreCase) ? n[..^" - TrapShack profile".Length] : n;
+        public string Name => NameIn(Path);
         public string Holds => Settings > 0 ? Words.Count(Settings, "setting") : "";
         public string Where => $"Saved {Words.Day(Saved)}, in {System.IO.Path.GetFileName(System.IO.Path.GetDirectoryName(Path)) switch { null or "" => System.IO.Path.GetPathRoot(Path), var d => d }}";
     }
+
+    /// <summary>A profile's name, out of the name of its file.</summary>
+    static string NameIn(string path) => System.IO.Path.GetFileNameWithoutExtension(path) is var n && n.EndsWith(" - TrapShack profile", StringComparison.OrdinalIgnoreCase) ? n[..^" - TrapShack profile".Length] : n;
 
     const int MostProfiles = 5;
 
@@ -53,11 +51,11 @@ public partial class MainWindow
     static int Held(string path) { try { return ProfileFile.Load(path).On.Count; } catch { return 0; } }
 
     /// <summary>An open profile has the page to itself.</summary>
-    void ShowRecentPart() => RecentPart.Visibility = RecentList.Items.Count > 0 && ProfileReview.Visibility != Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
+    void ShowRecentPart() => RecentPart.Visibility = RecentList.Items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
     void OnRecentProfile(object sender, RoutedEventArgs e)
     {
-        if (!_busy && !CheckMode && ((FrameworkElement)sender).DataContext is RecentProfile r) LoadProfile(r.Path);
+        if (!_busy && !CheckMode && ((FrameworkElement)sender).DataContext is RecentProfile r) _ = LoadProfileAsync(r.Path);
     }
 
     void OnForgetProfile(object sender, RoutedEventArgs e)
@@ -68,13 +66,43 @@ public partial class MainWindow
         _ = ShowRecentAsync();
     }
 
-    void LoadProfile(string path)
+    /// <summary>Lists what the file would turn on. Nothing changes until the button there is pressed.</summary>
+    async Task LoadProfileAsync(string path)
     {
-        CloseProfile();
-        try { ShowProfile(ProfileFile.Load(path), System.IO.Path.GetFileNameWithoutExtension(path)); RememberProfile(path); }
+        if (DriversInstalling()) return;
+        ProfileStatus.Text = ProfileHint;
+        try
+        {
+            var p = ProfileFile.Load(path);
+            RememberProfile(path);
+            var name = p.Name.Length > 0 ? p.Name : ProfileFile.Clean(NameIn(path), ProfileFile.NameLength);
+            var plan = ProfilePlan.For(p, _vms);
+            if (plan.Ready.Count + plan.ReadFirst.Count == 0)
+            {
+                ProfileStatus.Text = $"\u201c{name}\u201d has nothing to turn on here{(plan.LeftOut.Length > 0 ? ": " + plan.LeftOut : "")}.";
+                return;
+            }
+            if (Dialogs.Choose(this, ProfileQuestion(p, name, plan), plan.Ready, ProfileShelf(plan)) is not { Settings: { Count: > 0 } picked }) return;
+            await ApplyRecommendedAsync(null, picked, profileName: name);
+            var on = picked.Count(v => v.IsOn);
+            ShowProfiles();
+            if (on > 0) ProfileStatus.Text = $"\u201c{name}\u201d: {on} of {Words.Count(picked.Count, "setting")} turned on.";
+        }
         catch (FormatException ex) { ProfileStatus.Text = ex.Message; }
-        catch (Exception ex) { Log.Error("Load profile: " + ex); ProfileStatus.Text = "That file couldn't be read. " + ex.Message; }
+        catch (Exception ex) { Log.Error("Load profile: " + ex); ProfileStatus.Text = "That file couldn't be opened. " + PlainError.Say(ex); }
     }
+
+    internal PickText ProfileQuestion(ProfileFile p, string name, ProfilePlan plan)
+    {
+        var (one, first) = (plan.Ready.Count + plan.ReadFirst.Count == 1, plan.ReadFirst.Count);
+        var intro = (p.About.Length > 0 ? p.About + "\n\n" : "") + (p.Day is { } d ? $"Saved {d:d MMM yyyy}. " : "") +
+                    (plan.Ready.Count == 0 ? "What is in it is worth reading first, so nothing is ticked for you."
+                     : (one ? "" : "Untick anything you don't want.") + (first > 0 ? $" {(first == 1 ? "One is" : $"{first} are")} under Read first, and not ticked for you." : ""));
+        return new($"Load \u201c{name}\u201d?", intro.Trim(),
+            (plan.LeftOut.Length > 0 ? $"Left out: {plan.LeftOut}. " : "") + "A profile only turns settings on, never off. A registry backup is made first.", "Turn on", Note: TakesPlace);
+    }
+
+    internal PickShelf ProfileShelf(ProfilePlan plan) => new(plan.ReadFirst, AskFirst, Shares, plan.On, plan.NotHere, FromFile: true);
 
     void ShowProfiles() { SayHolds(); _ = ShowRecentAsync(); }
 
@@ -85,19 +113,33 @@ public partial class MainWindow
     {
         var p = ProfileFile.Create(ProfileNameBox.Text, ProfileAboutBox.Text, SettingsOn);
         if (p.On.Count == 0) { SaySaved("No settings are on yet, so there is nothing to save."); return; }
+        if (SaveProfile(this, p) is { } says) SaySaved(says);
+    }
+
+    /// <summary>Asks where to, and says how it went. Null when you changed your mind.</summary>
+    string? SaveProfile(Window owner, ProfileFile p)
+    {
         var dlg = new Microsoft.Win32.SaveFileDialog
         {
             Title = "Save profile", Filter = "TrapShack profile (*.tsprofile)|*.tsprofile", FileName = ProfileFile.FileName(p.Name),
         };
-        if (dlg.ShowDialog(this) != true) return;
+        if (dlg.ShowDialog(owner) != true) return null;
+        if (p.Name.Length == 0) p.Name = ProfileFile.Clean(NameIn(dlg.FileName), ProfileFile.NameLength);
         try
         {
             SafeFile.Write(dlg.FileName, p.ToJson());
-            SaySaved($"Saved {Words.Count(p.On.Count, "setting")} to {System.IO.Path.GetFileName(dlg.FileName)}.");
             RememberProfile(dlg.FileName);
+            return $"Saved {Words.Count(p.On.Count, "setting")} to {System.IO.Path.GetFileName(dlg.FileName)}.";
         }
-        catch (Exception ex) { Log.Error("Save profile: " + ex); SaySaved("It couldn't be saved there. " + ex.Message); }
+        catch (Exception ex) { Log.Error("Save profile: " + ex); return "It couldn't be saved there. " + PlainError.Say(ex) + " Try another folder."; }
     }
+
+    /// <summary>From the list before an apply: how this PC would be after it, without applying anything.</summary>
+    string? SaveTicks(Window owner, IReadOnlyList<TweakVM> ticked) => SaveProfile(owner, ProfileFile.Create("", "", OnWith(ticked)));
+
+    /// <summary>What is on now and what is ticked, without what a ticked one takes the place of. One-time jobs are never in a profile.</summary>
+    internal List<string> OnWith(IReadOnlyList<TweakVM> ticked) =>
+        _vms.Where(v => !v.T.OneShot && (ticked.Contains(v) || v.IsOn && !ticked.Any(t => Shares(t, v)))).Select(v => v.T.Id).ToList();
 
     void SaySaved(string text) { ProfileSaved.Text = text; ProfileSaved.Visibility = Visibility.Visible; }
 
@@ -106,91 +148,18 @@ public partial class MainWindow
         if (_busy) return;
         var dlg = new Microsoft.Win32.OpenFileDialog { Title = "Load profile", Filter = "TrapShack profile (*.tsprofile)|*.tsprofile|All files|*.*" };
         if (dlg.ShowDialog(this) != true) return;
-        LoadProfile(dlg.FileName);
-    }
-
-    /// <summary>Lists what the profile would turn on. Nothing changes until the button is pressed.</summary>
-    internal void ShowProfile(ProfileFile p, string fileName)
-    {
-        var plan = ProfilePlan.For(p, _vms);
-        _profileName = p.Name.Length > 0 ? p.Name : ProfileFile.Clean(fileName, ProfileFile.NameLength);
-        var left = plan.LeftOut;
-        if (plan.Rows.Count == 0)
-        {
-            ProfileStatus.Text = $"\u201c{_profileName}\u201d has nothing to turn on here{(left.Length > 0 ? ": " + left : "")}.";
-            return;
-        }
-        ProfileStatus.Text = ProfileHint;
-        _profileRows = plan.Rows;
-        foreach (var r in _profileRows) r.Changed = CountPicked;
-        LoadedTitle.Text = _profileName;
-        LoadedAbout.Text = p.About; LoadedAbout.Visibility = p.About.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
-        LoadedNote.Text = (p.Day is { } d ? $"Saved {d:d MMM yyyy}. " : "") + (left.Length > 0 ? $"Left out: {left}. " : "") + "It only turns settings on, never off.";
-        LoadedNote.ToolTip = plan.NotHere.Count > 0 ? "Not for this PC:\n" + string.Join("\n", plan.NotHere.Select(v => v.Title)) : null;
-        var view = new ListCollectionView(_profileRows);
-        view.GroupDescriptions.Add(new ResultGroups());
-        ProfileList.ItemsSource = view;
-        ProfileReview.Visibility = Visibility.Visible;
-        ShowRecentPart();
-        CountPicked();
-        // its heading and button at the top of the page, whatever the size of the window
-        _ = Dispatcher.BeginInvoke(() =>
-        {
-            if (!CheckMode && ProfileReview.IsVisible) SettingsScroll.ScrollToVerticalOffset(SettingsScroll.VerticalOffset + ProfileReview.TranslatePoint(new Point(), SettingsScroll).Y - 8);
-        }, System.Windows.Threading.DispatcherPriority.Loaded);
+        _ = LoadProfileAsync(dlg.FileName);
     }
 
     const string ProfileHint = "You see everything in the file first, and choose what to turn on.";
 
-    void CountPicked()
-    {
-        var n = _profileRows.Count(r => r.Picked);
-        ProfileApplyBtn.Content = $"Turn on {Words.Count(n, "setting")}";
-        ProfileApplyBtn.IsEnabled = n > 0;
-        ProfileAllBtn.Content = n == _profileRows.Count ? "Untick all" : "Tick all";
-    }
-
-    void OnProfileAll(object sender, RoutedEventArgs e)
-    {
-        var on = _profileRows.Any(r => !r.Picked);
-        foreach (var r in _profileRows) r.Picked = on;
-    }
-
-    void OnProfileRow(object sender, MouseButtonEventArgs e)
-    {
-        if (((FrameworkElement)sender).DataContext is ProfileRow r) { r.Picked = !r.Picked; e.Handled = true; }
-    }
-
-    void OnProfileClose(object sender, RoutedEventArgs e) => CloseProfile();
-
-    void CloseProfile()
-    {
-        _profileRows = new();
-        ProfileList.ItemsSource = null;
-        ProfileReview.Visibility = Visibility.Collapsed;
-        ShowRecentPart();
-        ProfileStatus.Text = ProfileHint;
-    }
-
-    async void OnProfileApply(object sender, RoutedEventArgs e)
-    {
-        var picked = _profileRows.Where(r => r.Picked).Select(r => r.Vm).ToList();
-        if (_busy || picked.Count == 0) return;
-        await ApplyRecommendedAsync(null, picked, profileName: _profileName);
-        var on = picked.Count(v => v.IsOn);
-        if (on == 0) return;   // stopped before anything changed: the list stays
-        var name = _profileName;
-        CloseProfile();
-        ShowProfiles();
-        ProfileStatus.Text = $"\u201c{name}\u201d: {on} of {Words.Count(picked.Count, "setting")} turned on.";
-    }
-
     /// <summary>A made-up profile for the pictures.</summary>
     internal void ShowProfileExample()
     {
-        ProfileNameBox.Text = "My gaming setup";
-        ProfileAboutBox.Text = "What I use on my own PC. Safe for any desktop.";
-        ShowProfile(ProfileFile.Create("My gaming setup", "What I use on my own PC. Safe for any desktop.",
-            _vms.Where(v => !v.T.OneShot).Where((_, i) => i % 9 == 0).Select(v => v.T.Id).Append("from.a-newer-version")), "example");
+        var p = ExampleProfile(9);
+        (ProfileNameBox.Text, ProfileAboutBox.Text) = (p.Name, p.About);
     }
+
+    internal ProfileFile ExampleProfile(int each) => ProfileFile.Create("My gaming setup", "What I use on my own PC. Safe for any desktop.",
+        _vms.Where(v => !v.T.OneShot).Where((_, i) => i % each == 0).Select(v => v.T.Id).Append("from.a-newer-version"));
 }

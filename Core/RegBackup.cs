@@ -44,12 +44,15 @@ public static partial class RegBackup
     }
 
     const string CleanerLabel = "PC Cleaner", BeforeLabel = "before going back";
+    public const string UndoLabel = "before undoing", HuntLabel = "before looking for a cause";
     internal const string GamesLabel = "before changing graphics cards";
 
     /// <summary>What a backup was made for, in plain words.</summary>
     public static string Title(string name) => name.EndsWith(CleanerLabel) ? "Before the PC Cleaner ran"
         : name.EndsWith(BeforeLabel) ? "Before a backup was put back"
         : name.EndsWith(GamesLabel) ? "Before games got the stronger graphics card"
+        : name.EndsWith(UndoLabel) ? "Before settings were undone"
+        : name.EndsWith(HuntLabel) ? "Before looking for the setting behind a problem"
         : name.EndsWith("before turning back on") ? "Before settings were turned back on"
         : name.EndsWith("before applying") ? "Before settings were applied" : "Registry backup";
 
@@ -183,8 +186,8 @@ public static partial class RegBackup
 
     static void Prune()
     {
-        // counted apart, so cleaning or going back often never pushes out the backups made before tweaks
-        foreach (var old in List().GroupBy(f => f.Name.EndsWith(CleanerLabel) ? 1 : f.Name.EndsWith(BeforeLabel) ? 2 : 0).SelectMany(g => g.Skip(Keep)))
+        // counted apart, so cleaning, undoing or going back often never pushes out the backups made before tweaks
+        foreach (var old in List().GroupBy(f => f.Name.EndsWith(CleanerLabel) ? 1 : f.Name.EndsWith(BeforeLabel) ? 2 : f.Name.EndsWith(UndoLabel) ? 3 : 0).SelectMany(g => g.Skip(Keep)))
             try { File.Delete(old.Path); } catch { /* it goes next time */ }
     }
 

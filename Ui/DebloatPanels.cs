@@ -105,6 +105,10 @@ public sealed class ChoiceOptionVM : Notify
     public string Label => Vm.T.ChoiceLabel ?? Vm.Title;
     bool _current;
     public bool IsCurrent { get => _current; set => Set(ref _current, value); }
+    /// <summary>The one Apply recommended would pick on this PC.</summary>
+    public bool IsPick => Vm.V.Fit == TrapShack.Core.Fit.Recommended;
+    public string Says => IsPick ? Label + ", recommended" : Label;
+    internal void Refresh() { Raise(nameof(IsPick)); Raise(nameof(Says)); }
     public bool IsDefault => Label.Contains("default", StringComparison.OrdinalIgnoreCase);
 }
 
@@ -123,10 +127,11 @@ public sealed class ChoiceVM : Notify
     /// <summary>There are small drawings of what its options look like.</summary>
     public bool HasPicture => ChoicePicture.Has(Title);
     public bool CanPick => Options.Any(o => o.Vm.CanToggle);
-    public string Tip => Options.FirstOrDefault()?.Vm.T.Detail ?? "";
+    /// <summary>More about it, without what is only true for its first option, and whether it is as Windows ships it.</summary>
+    public string Tip => string.Join("\n\n", new[] { Options.FirstOrDefault()?.Vm.DetailText ?? "", Words.Line(Now) }.Where(t => t.Length > 0));
     public string Glyph => Options.Count > 0 ? TweakGlyph.For(Options[0].Vm.T) : "\uE713";
-    /// <summary>The line under the name: whether it is as Windows ships it, and what else there is to pick.</summary>
-    public string Sub => Words.Line(Now);
+    /// <summary>The line under the name: what it changes.</summary>
+    public string Sub => Words.Line(ChoiceTexts.For(Title) ?? Now);
     string Now
     {
         get
@@ -142,6 +147,12 @@ public sealed class ChoiceVM : Notify
     /// <summary>Something else than Windows' own choice is in effect.</summary>
     public bool IsChanged => Options.FirstOrDefault(o => o.IsCurrent) is { IsDefault: false };
 
+    /// <summary>Apply recommended would pick another option than the one in effect: the row has the same star as a switch.</summary>
+    public bool PickLeft => Options.Any(o => o.IsPick && !o.Vm.IsOn);
+    public string PickTip => "Recommended for this PC: " + Words.Names(Options.Where(o => o.IsPick && !o.Vm.IsOn).Select(o => o.Label));
+    /// <summary>What a screen reader adds to the drop-down's name.</summary>
+    public string PickSays => PickLeft ? PickTip : "";
+
     string _selected = "";
     public string SelectedLabel { get => _selected; private set => Set(ref _selected, value); }
 
@@ -150,8 +161,9 @@ public sealed class ChoiceVM : Notify
     {
         var on = Options.FirstOrDefault(o => o.Vm.IsOn && !o.IsDefault) ?? Options.FirstOrDefault(o => o.Vm.IsOn)
                  ?? Options.FirstOrDefault(o => o.IsDefault);
-        foreach (var o in Options) o.IsCurrent = ReferenceEquals(o, on);
+        foreach (var o in Options) { o.IsCurrent = ReferenceEquals(o, on); o.Refresh(); }
         SelectedLabel = on?.Label ?? "No change";
-        Raise(nameof(CanPick)); Raise(nameof(Sub)); Raise(nameof(IsChanged));
+        Raise(nameof(CanPick)); Raise(nameof(Sub)); Raise(nameof(Tip)); Raise(nameof(IsChanged));
+        Raise(nameof(PickLeft)); Raise(nameof(PickTip)); Raise(nameof(PickSays));
     }
 }

@@ -262,10 +262,10 @@ static class DeepChecks
         check(on == false, "one setting that can't be read for a moment stops the whole run");
     }
 
-    static Tweak Setting(string id, Func<bool> isOn, Action? apply = null)
+    static Tweak Setting(string id, Func<bool> isOn, Action? apply = null, Action? undo = null)
     {
         var t = new Tweak { Id = id, Category = default, Title = "Example " + id, Summary = "Example." };
-        t.Actions.Add(new CustomAction("example", isOn, apply ?? (() => { })));
+        t.Actions.Add(new CustomAction("example", isOn, apply ?? (() => { }), undo == null ? null : _ => undo()));
         return t;
     }
 
@@ -371,6 +371,8 @@ static class DeepChecks
         check(vm.CanToggle && !host.Busy, "a switch stays grey after something went wrong");
         busy.SetValue(w, false);
 
+        await HuntWindow.Run(w, check);
+
         // looking for a program that isn't there is no error in the console
         var said = new List<string>(); void Hear(string line) => said.Add(line);
         Log.Console += Hear;
@@ -387,17 +389,47 @@ static class DeepChecks
         var late = new TweakVM(Setting("deep.late", () => ready), Verdict.Rec()); var helper = new TweakVM(Setting("deep.helper", () => ready, () => ready = true), Verdict.Rec());
         var clash = (Dictionary<string, List<TweakVM>>)Field(typeof(MainWindow), "_clash").GetValue(w)!;
         clash["deep.first"] = new() { secondOne }; clash["deep.second"] = new() { firstOne };
-        var run = (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne, secondOne }, false, "Example")!;
+        var run = (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne, secondOne }, false, "Example", false)!;
         await run; await Settle();
         var told = ((TextBlock)host.Dock.FindName("SubText")).Text;
         check(!firstOne.IsOn && secondOne.IsOn && told.StartsWith("1 changed, 1 couldn't be applied") && !told.Contains("Every change was read back"), "a setting another one switched off again is counted as applied: " + told);
         check(told.Contains(secondOne.T.Title), "it doesn't say which setting got in the way: " + told);
         check(firstOne.V.Fit == Fit.Recommended && !told.Contains("work on this PC"), "a setting another one switched off is taken for one this PC can't use");
         host.Dock.Dismiss();
-        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { late, helper }, false, "Example")!; await Settle();
+        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { late, helper }, false, "Example", false)!; await Settle();
         told = ((TextBlock)host.Dock.FindName("SubText")).Text;
         check(late.IsOn && told.StartsWith("2 changed.") && told.Contains("Every change was read back"), "a setting that Windows reports a moment later is counted as failed: " + told);
+        // a profile turns on what another setting, on now and not in the profile, has set differently: that switch may not stay on
+        host.Dock.Dismiss(); busy.SetValue(w, false);
+        check(secondOne.IsOn && !firstOne.IsOn, "the start of the profile check");
+        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne }, false, "Example", false)!; await Settle();
+        check(firstOne.IsOn && last == "deep.first", "a profile's setting isn't on");
+        check(!secondOne.IsOn, "after a profile, a switch still shows on although another setting replaced it");
         clash.Remove("deep.first"); clash.Remove("deep.second"); host.Dock.Dismiss(); busy.SetValue(w, false);
+
+        // a drop-down: another option that asks something first, or fails, may not cost you the one you have
+        var chosen = "";
+        TweakVM Option(string id, Action act) { var o = new TweakVM(Setting(id, () => chosen == id, act, () => { if (chosen == id) chosen = ""; }), Verdict.Opt()); (o.T.ChoiceGroup, o.T.ChoiceLabel) = ("deep.group", id); return o; }
+        var mineNow = Option("deep.mine", () => chosen = "deep.mine");
+        var asks = Option("deep.asks", () => chosen = "deep.asks"); asks.SetVerdict(new Verdict(Fit.Caution, "Example question."));
+        var fails = Option("deep.fails", () => throw new IOException("in use"));
+        var works = Option("deep.works", () => chosen = "deep.works");
+        var vms = (List<TweakVM>)Field(typeof(MainWindow), "_vms").GetValue(w)!;
+        var fake = new[] { mineNow, asks, fails, works };
+        vms.AddRange(fake);
+        await (Task)Call(typeof(MainWindow), w, "ToggleAsync", mineNow, true)!;
+        var drop = new ChoiceVM("Example", fake);
+        async Task Pick(TweakVM v) { Call(typeof(MainWindow), w, "OnChoicePick", new Border { DataContext = drop.Options.Single(o => o.Vm == v) }, new RoutedEventArgs()); await Settle(); }
+        check(mineNow.IsOn, "the start of the drop-down check");
+        await Pick(asks);
+        check(chosen == "deep.mine" && mineNow.IsOn && !asks.IsOn, "saying no to another option of a drop-down switches off the one you had");
+        if (chosen == "") await (Task)Call(typeof(MainWindow), w, "ToggleAsync", mineNow, true)!;
+        await Pick(fails);
+        check(chosen == "deep.mine" && mineNow.IsOn && !fails.IsOn, "an option of a drop-down that can't be set costs you the one you had");
+        if (chosen == "") await (Task)Call(typeof(MainWindow), w, "ToggleAsync", mineNow, true)!;
+        await Pick(works);
+        check(chosen == "deep.works" && works.IsOn && !mineNow.IsOn, "another option of a drop-down doesn't take the place of the first");
+        vms.RemoveAll(fake.Contains); busy.SetValue(w, false);
 
         // signing out: Windows asks every window of the app, the hidden one WPF makes too
         var mine = new List<IntPtr>();

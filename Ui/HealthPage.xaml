@@ -5,32 +5,30 @@
     <UserControl.Resources>
         <BooleanToVisibilityConverter x:Key="B2V"/>
 
-        <!-- one finding: the same row as every list page, with its fix where a switch would be -->
+        <!-- one finding: what it is, with its fix where a switch would be -->
         <DataTemplate DataType="{x:Type ui:HealthRowVM}">
             <Border Style="{StaticResource PanelRow}">
                 <StackPanel>
-                <Grid MouseLeftButtonUp="OnRowClick" Background="Transparent" MinHeight="57.5">
+                <Grid MouseLeftButtonUp="OnRowClick" Background="Transparent" MinHeight="60">
                     <Grid.Style><Style TargetType="Grid"><Style.Triggers><DataTrigger Binding="{Binding CanOpen}" Value="True"><Setter Property="Cursor" Value="Hand"/></DataTrigger></Style.Triggers></Style></Grid.Style>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="34"/>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="35.7"/>
                     </Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}">
-                        <ui:SectionIcon Glyph="{Binding Glyph}" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Line}" Style="{StaticResource PanelRowSub}" Visibility="{Binding HasLine, Converter={StaticResource B2V}}"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding CostText}" ToolTip="What this takes off your score" Style="{StaticResource RowFigure}" FontSize="13.6" Margin="0,0,20,0" Visibility="{Binding HasCost, Converter={StaticResource B2V}}"/>
-                    <Button Grid.Column="3" Style="{StaticResource RowMainButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="114" Margin="0,0,6,0" Click="OnFix" Visibility="{Binding HasFix, Converter={StaticResource B2V}}"/>
-                    <Button Grid.Column="3" Style="{StaticResource RowButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="114" Margin="0,0,6,0" Click="OnFix" Visibility="{Binding HasStep, Converter={StaticResource B2V}}"/>
-                    <ToggleButton Grid.Column="4" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" IsChecked="{Binding Open}" ToolTip="What it means and what to do"
+                    <TextBlock Grid.Column="2" Text="{Binding CostText}" ToolTip="What this takes off your score" Style="{StaticResource RowFigure}" Margin="16.9,0,0,0" Visibility="{Binding HasCost, Converter={StaticResource B2V}}"/>
+                    <Button Grid.Column="3" Style="{StaticResource RowMainButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="168" Margin="16.9,0,0,0" Click="OnFix" Visibility="{Binding HasFix, Converter={StaticResource B2V}}"/>
+                    <Button Grid.Column="3" Style="{StaticResource RowButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="168" Margin="16.9,0,0,0" Click="OnFix" Visibility="{Binding HasStep, Converter={StaticResource B2V}}"/>
+                    <!-- right under the arrow of the section's header -->
+                    <ToggleButton Grid.Column="4" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" IsChecked="{Binding Open}" ToolTip="What it means and what to do" Margin="0,0,-4.7,0"
                                   AutomationProperties.Name="{Binding Title, StringFormat='More about {0}'}" Visibility="{Binding CanOpen, Converter={StaticResource B2V}}"/>
                 </Grid>
-                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" Margin="54.5,4,0,10">
+                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="62.1,4,0,12">
                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource FindingMore}"/>
-                    <Button Style="{StaticResource MiniButton}" Content="{Binding SecondText}" ToolTip="{Binding SecondTip}" HorizontalAlignment="Left" Margin="130,2,0,6" Click="OnSecond"
+                    <Button Style="{StaticResource RowButton}" Height="36" Content="{Binding SecondText}" ToolTip="{Binding SecondTip}" HorizontalAlignment="Left" Margin="130,2,0,4" Click="OnSecond"
                             Visibility="{Binding HasSecond, Converter={StaticResource B2V}}"/>
                 </StackPanel>
                 </StackPanel>
@@ -41,39 +39,34 @@
         <DataTemplate DataType="{x:Type ui:PastRowVM}">
             <Border Style="{StaticResource PanelRow}">
                 <StackPanel>
-                <Grid MouseLeftButtonUp="OnPastClick" Background="Transparent" MinHeight="57.5">
+                <Grid MouseLeftButtonUp="OnPastClick" Background="Transparent" MinHeight="60">
                     <Grid.Style><Style TargetType="Grid"><Style.Triggers><DataTrigger Binding="{Binding CanOpen}" Value="True"><Setter Property="Cursor" Value="Hand"/></DataTrigger></Style.Triggers></Style></Grid.Style>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
-                    <Border Style="{StaticResource RowIcon}">
-                        <ui:SectionIcon Glyph="{Binding Glyph}" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}"
-                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                    </Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="35.7"/></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
-                        <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"
-                                   Visibility="{Binding HasSub, Converter={StaticResource B2V}}"/>
-                        <TextBlock Text="{Binding Before}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource TextBrush}" Margin="0,4,0,0"
-                                   Visibility="{Binding HasBefore, Converter={StaticResource B2V}}"/>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}" Visibility="{Binding HasSub, Converter={StaticResource B2V}}"/>
+                        <TextBlock Text="{Binding Before}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource TextBrush}" Margin="0,3,0,0" Visibility="{Binding HasBefore, Converter={StaticResource B2V}}"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding Time}" Style="{StaticResource RowFigure}" Margin="0,0,6,0"/>
+                    <TextBlock Grid.Column="2" Text="{Binding Time}" Style="{StaticResource RowFigure}" Margin="16.9,0,0,0"/>
                     <!-- settings switched on together: open the line to see them -->
-                    <ToggleButton Grid.Column="3" Style="{StaticResource OpenToggle}" IsChecked="{Binding Open}" Visibility="{Binding CanOpen, Converter={StaticResource B2V}}"
+                    <ToggleButton Grid.Column="3" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" Margin="0,0,-4.7,0" IsChecked="{Binding Open}" Visibility="{Binding CanOpen, Converter={StaticResource B2V}}"
                                   AutomationProperties.Name="Show the settings" ToolTip="Show the settings"/>
                 </Grid>
-                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" Margin="54.5,0,0,8">
+                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="62.1,0,35.7,10">
                     <Grid Margin="0,0,0,8">
                         <TextBlock Text="{Binding Still}" Style="{StaticResource PanelRowSub}" VerticalAlignment="Center"/>
-                        <Button Style="{StaticResource MiniButton}" Content="{Binding UndoText}" HorizontalAlignment="Right" Click="OnUndoPast"
+                        <Button Style="{StaticResource RowButton}" Height="36" Content="{Binding UndoText}" HorizontalAlignment="Right" Click="OnUndoPast"
                                 Visibility="{Binding CanUndo, Converter={StaticResource B2V}}" ToolTip="Puts these settings back as they were. You're asked first"/>
                     </Grid>
-                    <ItemsControl ItemsSource="{Binding Settings}" Margin="0,0,0,8" Focusable="False">
+                    <ItemsControl ItemsSource="{Binding Settings}" Margin="0,0,0,4" Focusable="False">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
                                 <Grid MinHeight="26">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                    <TextBlock Text="{Binding Title}" FontSize="15" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                                    <TextBlock Grid.Column="1" Text="{Binding State}" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Title}" FontSize="14.5" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                                    <TextBlock Grid.Column="1" Text="{Binding State}" FontSize="14.1" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
                                 </Grid>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -86,71 +79,81 @@
 
     <Grid>
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-
-        <Grid Grid.Row="0" Margin="31,17,31,12">
-            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-            <StackPanel VerticalAlignment="Bottom" Margin="0,0,20,0">
-                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xEA18;" Content="PC Health"
-                                     Tag="What is wrong with this PC, and a fix for each problem."/>
-            </StackPanel>
-            <ui:TabSlot Grid.Row="1" Grid.ColumnSpan="2" Margin="0,22,0,0"/>
-            <Button AutomationProperties.Name="Check again" x:Name="CheckBtn" Grid.Column="1" Style="{StaticResource PrimaryButton}" Height="41.5" Padding="17,0" FontSize="15"
-                    VerticalAlignment="Center" Margin="0" Click="OnCheck">
-                <StackPanel Orientation="Horizontal">
-                    <ui:SectionIcon Glyph="again" Width="19" Height="19" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="Check again"/>
+        <StackPanel>
+            <Grid Style="{StaticResource PageTop}">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xEA18;" Content="PC Health" Tag="What is wrong with this PC, and a fix for each problem."/>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="16.9,0,0,0">
+                    <ui:SearchSpot>
+                        <TextBox AutomationProperties.Name="Search checks" x:Name="Search" ui:SearchField.On="True" Style="{StaticResource HeadSearch}"/>
+                        <ui:SectionIcon Glyph="&#xE721;" Width="19" Height="19" Foreground="{DynamicResource TabIconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="SearchHint" Text="Search checks" ToolTip="Ctrl+F" Style="{StaticResource HeadSearchHint}"/>
+                    </ui:SearchSpot>
+                    <Button x:Name="CheckBtn" Style="{StaticResource PageButton}" MinWidth="113" Content="Check again" Click="OnCheck"/>
                 </StackPanel>
-            </Button>
-        </Grid>
-
-        <Grid Grid.Row="1" Margin="31,0,8,0">
-            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-
-            <DockPanel Margin="0,0,23,12">
-                <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource ListLink}" GroupName="healthrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
+            </Grid>
+            <ui:TabSlot/>
+            <DockPanel Style="{StaticResource PageBar}">
+                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" TextTrimming="CharacterEllipsis"/>
             </DockPanel>
+        </StackPanel>
 
-            <ScrollViewer x:Name="Scroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,23,24">
-                    <!-- the score, or what the history shows -->
-                    <ContentControl Style="{StaticResource ListCard}">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                            <ui:LiveMark x:Name="Mark" Kind="ring" Glyph="&#xEA18;" GlyphSize="19" Thickness="3.5" Outline="True" Width="42" Height="42" Margin="0,0,12.5,0"
-                                         Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,16,0">
-                                <TextBlock x:Name="PaneTitle" Style="{StaticResource ListCardTitle}" TextTrimming="CharacterEllipsis"/>
-                                <TextBlock x:Name="PaneDesc" Style="{StaticResource ListCardSub}" TextTrimming="CharacterEllipsis"
-                                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
-                            </StackPanel>
-                            <Border x:Name="PastTabs" Grid.Column="2" Style="{StaticResource FilterRow}" Visibility="Collapsed">
-                                <StackPanel Orientation="Horizontal">
-                                    <RadioButton Style="{StaticResource FilterKey}" Content="Everything" GroupName="past" Tag="all" IsChecked="True" Checked="OnPastTab"/>
-                                    <RadioButton x:Name="PastProblems" Style="{StaticResource FilterKey}" Content="Problems" GroupName="past" Tag="problems" Checked="OnPastTab"/>
-                                    <RadioButton x:Name="PastChanges" Style="{StaticResource FilterKey}" Content="Changes" GroupName="past" Tag="changes" Checked="OnPastTab"/>
-                                </StackPanel>
-                            </Border>
-                            <ContentControl x:Name="ScorePill" Grid.Column="2" Style="{StaticResource CountPill}"><TextBlock x:Name="ScoreText" FontSize="14" FontWeight="SemiBold"/></ContentControl>
-                        </Grid>
-                    </ContentControl>
-
-                    <ui:Shimmer x:Name="Loading" Rows="6" Visibility="Collapsed"/>
-                    <ui:EmptyNote x:Name="Empty" Glyph="&#xE81C;" Visibility="Collapsed"/>
-                    <ItemsControl x:Name="Sections" Style="{StaticResource PanelGroups}"/>
-                    <StackPanel x:Name="HiddenLine" Orientation="Horizontal" Margin="2,0,0,12" Visibility="Collapsed">
-                        <TextBlock x:Name="HiddenText" FontSize="14.5" Foreground="{DynamicResource FaintBrush}" VerticalAlignment="Center" Margin="0,0,12,0"/>
-                        <Button Style="{StaticResource MiniButton}" Content="Show again" Click="OnShowHidden"/>
+        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
+            <StackPanel Margin="0,0,0,26">
+                <ui:Shimmer x:Name="Loading" Rows="3" RowHeight="73.4" Gap="9.4" Closed="True" Visibility="Collapsed"/>
+                <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
+                <ui:Section x:Name="SecFix" Title="Needs fixing" About="Problems on this PC, each with a fix" Glyph="warn">
+                    <ItemsControl x:Name="FixList" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ui:Section>
+                <ui:Section x:Name="SecNotes" Title="Worth knowing" About="Not broken, but you may want to look" Glyph="bulb">
+                    <StackPanel>
+                        <Border x:Name="HiddenLine" Style="{StaticResource SectionTools}" Visibility="Collapsed">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource QuietLink}" Content="Show again" Click="OnShowHidden" VerticalAlignment="Center"/>
+                                <Border Style="{StaticResource RowIcon}" Height="1" Background="Transparent"/>
+                                <TextBlock x:Name="HiddenText" Tag="aside" Style="{StaticResource PanelRowSub}" VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                    <ItemsControl x:Name="NoteList" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
                     </StackPanel>
-                    <TextBlock x:Name="Foot" FontSize="14.5" Foreground="{DynamicResource FaintBrush}" Margin="2,0,0,0" TextWrapping="Wrap"/>
-                </StackPanel>
-            </ScrollViewer>
-        </Grid>
+                </ui:Section>
+                <ui:Section x:Name="SecUnsure" Title="Couldn't be checked" About="Windows gave no answer about these" Glyph="help">
+                    <ItemsControl x:Name="UnsureList" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ui:Section>
+                <ui:Section x:Name="SecGood" Title="In good shape" About="Everything that was checked and is fine" Glyph="&#xE930;">
+                    <ItemsControl x:Name="GoodList" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </ui:Section>
+                <ui:Section x:Name="SecHistory" Title="History" About="What changed on this PC before a problem" Glyph="&#xE81C;">
+                    <StackPanel>
+                        <Border Style="{StaticResource SectionTools}">
+                            <DockPanel>
+                                <Border x:Name="PastTabs" DockPanel.Dock="Right" Style="{StaticResource FilterRow}" Margin="16.9,5,0,5">
+                                    <StackPanel Orientation="Horizontal">
+                                        <RadioButton Style="{StaticResource FilterKey}" Content="Everything" GroupName="past" Tag="all" IsChecked="True" Checked="OnPastTab"/>
+                                        <RadioButton x:Name="PastProblems" Style="{StaticResource FilterKey}" Content="Problems" GroupName="past" Tag="problems" Checked="OnPastTab"/>
+                                        <RadioButton x:Name="PastChanges" Style="{StaticResource FilterKey}" Content="Changes" GroupName="past" Tag="changes" Checked="OnPastTab"/>
+                                    </StackPanel>
+                                </Border>
+                                <Border Style="{StaticResource RowIcon}" Height="1" Background="Transparent"/>
+                                <TextBlock x:Name="PastLine" Tag="aside" Style="{StaticResource PanelRowSub}" VerticalAlignment="Center" Margin="0,6"/>
+                            </DockPanel>
+                        </Border>
+                    <ItemsControl x:Name="PastList" Focusable="False">
+                        <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                    </StackPanel>
+                </ui:Section>
+                <TextBlock Style="{StaticResource PageFoot}" Text="The check only reads. Nothing changes until you press a button."/>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </UserControl>

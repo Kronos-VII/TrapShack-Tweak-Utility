@@ -29,6 +29,7 @@ public partial class MainWindow
     AppsPage AppsPanel => _appsPage ?? AddPage(_appsPage = new AppsPage(), p =>
     {
         p.Init(this);
+        p.RemoveBtn.IsVisibleChanged += (_, _) => { if (p.IsVisible) PageBackdrop.Beside = p.RemoveBtn.IsVisible ? 758 : 638; };
         p.ScanFinished += () => { if (HomePanel.Visibility == Visibility.Visible) RefreshHome(); };
         p.Counted += (installed, all) => Tab("apps", $"{installed} installed", all > 0 ? (double)installed / all : -1);
     });
@@ -106,10 +107,16 @@ public partial class MainWindow
         finally { InputManager.Current.PreProcessInput -= Noted; }
     }
 
+    int _cleanUpsShown = -1;
+
     /// <summary>PC Cleaner has finished looking: the Dashboard's "Temporary files" line and the top bar follow.</summary>
     void ShowCleanSize(long total)
     {
         ShowCleanFigure(total);
+        // a clean settles the clean-ups on Debloat and the Dashboard too
+        var (left, before) = (CleanUpsLeft().Count, _cleanUpsShown);
+        _cleanUpsShown = left;
+        if (before >= 0 && left != before) RefreshViews();
         _settings.LastCleanBytes = total; _settings.LastCleanAt = DateTime.Now; _settings.Save();
         ShowTopValues();
     }

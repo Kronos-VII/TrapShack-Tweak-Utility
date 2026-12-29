@@ -89,7 +89,7 @@ Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search all of it. Everyday words work to
 
 > [!IMPORTANT]
 > **BitLocker:** on desktop PCs, *Apply All* on the Dashboard and *Apply recommended* on Debloat also turn BitLocker drive
-> encryption off. Laptops always keep it. To keep it on a desktop, apply settings one by one instead.
+> encryption off. Laptops always keep it. To keep it on a desktop, untick it in the list you see first.
 >
 > **What can't be undone:** deleted files, and removing some Windows apps. The app labels those apps before you remove them.
 
@@ -99,6 +99,7 @@ Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search all of it. Everyday words work to
 
 * On the **Dashboard**: everything recommended for this PC from Debloat and Tweaks, except the Customization page.
 * On **any other page**: only that page's recommended settings.
+* You see the whole list first, by section. Untick what you don't want, or search and add optional settings, such as removing Edge or turning off Memory Integrity. Nothing optional is ticked for you, and the riskier ones say what they cost.
 * A setting that Windows switches back by itself twice, or that you chose *Keep as is* for, is no longer part of it.
 * Game Mode is left alone when Process Lasso or CPUCores is installed, so two programs never manage the same thing.
 * Disk Cleanup and temporary files run last, quietly in the background, and only the first time. Your Downloads folder is kept.
@@ -111,8 +112,8 @@ Big Windows updates sometimes do that. The Dashboard shows a small card listing 
 
 <details><summary><b>Can I use the same settings on another PC?</b></summary><br>
 
-Yes. *Settings > Profiles* saves the settings you use to a file. It holds nothing about you or your PC. When you load one, you
-see every setting in it first and choose what to turn on. Settings that don't suit that PC are left out.
+Yes. *Settings > Profiles* saves the settings you use to a file, and *Save as profile* in the apply list saves what you ticked without applying it. It holds nothing about you or your PC. When you load one, you
+see every setting in it first, by section and with a search, and choose what to turn on. Settings that don't suit that PC are left out.
 </details>
 
 <details><summary><b>Why aren't shader caches and event logs ticked in PC Cleaner?</b></summary><br>

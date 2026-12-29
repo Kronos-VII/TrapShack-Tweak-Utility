@@ -15,7 +15,17 @@ static class CleanerChecks
         var rules = CleanRules.Bundled();
         foreach (var name in CleanNotes.All.Keys) check(rules.Any(r => r.Name == name), $"PC Cleaner explains \"{name}\", which isn't in its list");
         check(rules.Any(r => r.EventLogs), "no rule is marked as event logs");
+        // PC Cleaner says it never deletes downloaded songs
+        check(rules.Any(r => r.Name == "Spotify") && !rules.SelectMany(r => r.Targets).Any(t => t.Folder.Contains(@"\Spotify\Storage", StringComparison.OrdinalIgnoreCase)
+            || t.Folder.EndsWith(@"AppData%\Spotify", StringComparison.OrdinalIgnoreCase) && t.Pattern is "*" or "*.*"), "PC Cleaner would delete Spotify's downloaded songs");
+        // a row doesn't repeat its section, and two rows of one section never end up with the same name
+        foreach (var (full, section, want) in new[] { ("Windows Temporary Files", "Windows", "Temporary files"), ("Windows Recycle Bin", "Windows", "Recycle Bin"), ("Windows 7 Manager", "Windows", "Windows 7 Manager"), ("Spotify", "Spotify", "Spotify"),
+                                                      ("Microsoft DirectX Shader Cache", "Windows", "Microsoft DirectX shader cache"), ("Mozilla Firefox Caches", "Firefox", "Caches"), ("Brave DRM Data", "Brave", "DRM data"), ("Steam Games", "Games", "Steam Games") })
+            check(TrapShack.Ui.CleanRuleVM.Short(full, section) == want, $"\"{full}\" is called \"{TrapShack.Ui.CleanRuleVM.Short(full, section)}\"");
+        foreach (var twins in rules.Select(r => new TrapShack.Ui.CleanRuleVM(r)).GroupBy(v => (CleanRules.HeadingOf(v.Rule).Name, v.Name)).Where(g => g.Select(v => v.FullName).Distinct().Count() > 1))
+            check(false, $"two rows are called \"{twins.Key.Item2}\": {string.Join(", ", twins.Select(v => v.FullName))}");
         foreach (var r in rules.Where(r => r.StartsUnticked)) check(!new TrapShack.Ui.CleanRuleVM(r).Checked, $"{r.Name} starts ticked");
+        Choices(rules, check);
         check(rules.Count(r => r.EventLogs) < 5, "too many rules are marked as event logs");
         check(!DiskCleanup.Script.Contains("ResetBase", StringComparison.OrdinalIgnoreCase), "Disk Cleanup would make installed updates permanent");
         foreach (var kept in new[] { "DownloadsFolder", "Previous Installations", "Temporary Setup Files", "Windows ESD installation files" })
@@ -89,6 +99,32 @@ static class CleanerChecks
     }
 
     /// <summary>Nothing that matters, or that a repair, reinstall or undo needs, may ever be cleaned, whatever the rules say.</summary>
+    /// <summary>What you leave out of a clean stays out, and nothing says it is left to clean. Only made-up scans: no file is read.</summary>
+    static void Choices(List<CleanRule> rules, Action<bool, string> check)
+    {
+        static CleanScan Found(CleanRule r, int files) { var s = new CleanScan { Rule = r }; for (var i = 0; i < files; i++) s.Add("example" + i, 1L << 30); return s; }
+        CleanRule dx = rules.Single(r => r.Name == "Microsoft DirectX Shader Cache"), temp = rules.Single(r => r.Name == "Windows Temporary Files"), bin = rules.Single(r => r.Name == "Windows Recycle Bin");
+        List<TrapShack.Ui.CleanRuleVM> Fresh() => new[] { dx, temp, bin }.Select(r => new TrapShack.Ui.CleanRuleVM(r)).ToList();
+
+        var vms = Fresh();
+        foreach (var v in vms) v.Scan = Found(v.Rule, 2);
+        var windows = new TrapShack.Ui.CleanCategoryVM("Windows", 0, vms);
+        check(windows.Bytes == 4L << 30, "before a clean, Windows doesn't count what is ticked");
+        // cleaned, with the shader cache left as it was and the Recycle Bin unticked
+        vms[2].Checked = false; vms[1].Scan = Found(temp, 0); windows.Refresh();
+        check(windows.Bytes == 0 && windows.Figure == "Clean", $"after a clean that left the shader cache, Windows says \"{windows.Figure}\"");
+        var left = TrapShack.Ui.CleanChoices.After(vms, new[] { "A program that is gone" });
+        check(left.SequenceEqual(new[] { "A program that is gone", bin.Name }), "remembered after a clean: " + string.Join(", ", left));
+        // the next start: the bin stays unticked, the rest is as always, and nothing extra is ever ticked
+        var next = Fresh(); TrapShack.Ui.CleanChoices.Recall(next, left);
+        check(!next[0].Checked && next[1].Checked && !next[2].Checked && next[2].LeftOut && !next[0].LeftOut, "the next start doesn't keep what was left out");
+        next[2].Scan = Found(bin, 3);
+        check(next[2].Sub.Contains("you left it last time"), $"what was left out says \"{next[2].Sub}\"");
+        next[0].Checked = true;   // the shader cache ticked once isn't ticked for you the next time
+        var again = Fresh(); TrapShack.Ui.CleanChoices.Recall(again, TrapShack.Ui.CleanChoices.After(next, left));
+        check(!again[0].Checked, "the shader cache starts ticked after one clean with it");
+    }
+
     public static void Safety(Action<bool, string> check)
     {
         foreach (var r in CleanRules.Bundled())

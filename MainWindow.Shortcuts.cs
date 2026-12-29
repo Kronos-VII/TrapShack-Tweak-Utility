@@ -125,8 +125,8 @@ public partial class MainWindow
     FrameworkElement NeedRow(bool? ok, string title, string note)
     {
         var icon = new SectionIcon { Glyph = ok == true ? "tick" : ok == false ? "warn" : "info", Style = (Style)FindResource("PanelIcon") };
-        icon.SetResourceReference(SectionIcon.ForegroundProperty, ok == null ? "MutedBrush" : ok == true ? "AccentBrush" : "AmberBrush");
-        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 8, 0, 9) };
+        if (ok != true) icon.SetResourceReference(SectionIcon.ForegroundProperty, ok == null ? "OffIconBrush" : "AmberBrush");
+        var text = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 7, 0, 8) };
         text.Children.Add(new TextBlock { Text = title, Style = (Style)FindResource("PanelRowTitle") });
         if (note.Length > 0) text.Children.Add(new TextBlock { Text = note, Style = (Style)FindResource("PanelRowSub") });
         var row = new DockPanel();
