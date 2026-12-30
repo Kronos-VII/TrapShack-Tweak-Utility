@@ -221,7 +221,7 @@ public partial class CleanerPage : UserControl, ISectionPage
 
     public SectionDeck Deck { get; }
 
-    public CleanerPage() { InitializeComponent(); Deck = new(PageList, OpenAllBtn) { StartsClosed = true }; Work.Follow(Deck); DriveSpace.Visibility = Visibility.Collapsed; }
+    public CleanerPage() { InitializeComponent(); Deck = new(PageList, OpenAllBtn); Work.Follow(Deck); DriveSpace.Visibility = Visibility.Collapsed; }
 
     public void Init(IPageHost host) => _host = host;
     public void FocusSearch() => Search.Focus();

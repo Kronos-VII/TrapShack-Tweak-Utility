@@ -8,17 +8,18 @@ namespace TrapShack.Ui;
 /// <summary>One thing that can be ticked on Custom setup: a setting that is off, or a Windows app that is still installed.</summary>
 public sealed class CustomRowVM : DetailRow
 {
-    public enum Why { Recommended, Extra, Own }
+    /// <summary>The first two are what a button may tick. An app, and what has a real downside, is only ever ticked by hand.</summary>
+    public enum Why { Recommended, Extra, Own, Careful }
 
-    public CustomRowVM(TweakVM setting, string warn, ChoiceVM? choice = null)
+    public CustomRowVM(TweakVM setting, string warn, ChoiceVM? choice = null, bool careful = false)
     {
         Choice = choice;
         (Setting, Warn, Title, Sub, Glyph) = (setting, warn, setting.Title, setting.Summary, setting.RowGlyph);
         // one that has something to read first is never among the ones ticked in one go
-        Kind = setting.V.Fit == Fit.Recommended ? Why.Recommended : warn.Length == 0 && Recommended.BestExtras.Contains(setting.T.Id) ? Why.Extra : Why.Own;
+        Kind = setting.V.Fit == Fit.Recommended ? Why.Recommended : careful ? Why.Careful : warn.Length == 0 && Recommended.BestExtras.Contains(setting.T.Id) ? Why.Extra : Why.Own;
     }
 
-    public CustomRowVM(WinAppVM app) => (App, Kind, Warn, Title, Sub, Glyph) = (app, Why.Extra, "", app.Name, app.Desc, app.Glyph);
+    public CustomRowVM(WinAppVM app) => (App, Kind, Warn, Title, Sub, Glyph) = (app, Why.Own, "", app.Name, app.Desc, app.Glyph);
 
     public TweakVM? Setting { get; }
     /// <summary>The drop-down it is one option of.</summary>
@@ -27,6 +28,9 @@ public sealed class CustomRowVM : DetailRow
 
     public bool IsApp => App != null;
     public Why Kind { get; }
+    public bool IsBest => Kind is Why.Recommended or Why.Extra;
+    /// <summary>One of the big ones people come here for.</summary>
+    public bool IsPopular => Setting != null && Recommended.Popular.Contains(Setting.T.Id);
     public string Title { get; }
     public string Sub { get; }
     public string Glyph { get; }
@@ -34,7 +38,7 @@ public sealed class CustomRowVM : DetailRow
     public string Warn { get; }
 
     /// <summary>Its part of the section says what kind it is, so only what is different about it is on the row.</summary>
-    public string Tag => Setting?.T.OneShot == true ? "Runs once" : Kind == Why.Own && Warn.Length > 0 ? "Read first" : "";
+    public string Tag => Setting?.T.OneShot == true ? "Runs once" : !IsBest && Warn.Length > 0 ? "Read first" : "";
     public string TagGlyph => Setting?.T.OneShot == true ? "again" : "info";
     public bool HasTag => Tag.Length > 0;
     public bool IsRecommended => Kind == Why.Recommended;
@@ -48,7 +52,7 @@ public sealed class CustomRowVM : DetailRow
     public string Instead { set { if (Set(ref _instead, value)) Raise(nameof(Says)); } }
     public string Says => Ticked ? string.Join(" ", new[] { _instead, Warn }.Where(s => s.Length > 0)) : "";
     /// <summary>What a screen reader adds to its name.</summary>
-    public string Reads => string.Join(" ", new[] { Kind switch { Why.Recommended => "Recommended.", Why.Extra => App != null ? "Safe to remove." : "Best extra.", _ => "" }, HasTag ? Tag + "." : "", Sub, Warn }.Where(s => s.Length > 0));
+    public string Reads => string.Join(" ", new[] { Kind switch { Why.Recommended => "Recommended.", Why.Extra => "Best extra.", _ => App != null ? "Safe to remove." : "" }, HasTag ? Tag + "." : "", Sub, Warn }.Where(s => s.Length > 0));
 
     public override Details Details => Setting?.Details ?? App!.Details;
 
@@ -128,8 +132,9 @@ public sealed class TickMark : CheckBox
 public sealed record CustomHost(Func<TweakVM, TweakVM, bool> Shares, Func<List<TweakVM>, List<WinAppVM>, Task> Apply, Func<IReadOnlyList<TweakVM>, string?> Save);
 
 /// <summary>
-/// Everything that is still off and safe to turn on, in one list: debloat, Windows apps, tweaks and customization. Two cards tick
-/// what is recommended for this PC and the best of the rest in one go; anything else is ticked by hand, and one button applies it.
+/// Everything that is still off, in one list, the options Apply recommended leaves out first of all: debloat, Windows apps, tweaks and
+/// customization. Two cards tick what is recommended for this PC and the best of the rest in one go; an app, or a setting with a
+/// real downside, is only ever ticked by hand, and one button applies it.
 /// </summary>
 public partial class CustomPage : UserControl, ISectionPage
 {
@@ -139,6 +144,8 @@ public partial class CustomPage : UserControl, ISectionPage
         (Everything, "Everything", "\uE9D5"), (Debloat, "Debloat", "\uE74D"), (Apps, "Windows apps", "\uE71D"), (Tweaks, "Tweaks", "\uE945"), (Look, "Customization", "\uE771"),
     };
 
+    public const string MostWanted = "Most wanted";
+
     CustomHost? _host;
     List<CustomRowVM> _rows = new();
     readonly List<MainWindow.RailItem> _tabs;
@@ -146,7 +153,7 @@ public partial class CustomPage : UserControl, ISectionPage
     /// <summary>For an option of a drop-down: the row it is in.</summary>
     readonly Dictionary<CustomRowVM, CustomChoiceVM> _choices = new();
     string _area = Everything, _show = "all";
-    bool _many, _working, _met;
+    bool _many, _working;
 
     public CustomPage()
     {
@@ -216,9 +223,8 @@ public partial class CustomPage : UserControl, ISectionPage
         Empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Empty.Text = q.Length > 0 ? $"Nothing matches \u201c{q}\u201d here." : _show == "ticked" ? "Nothing is ticked here yet." : _rows.Count == 0 || _show == "all" ? "Everything here is done already." : "Nothing like that is left here.";
         Empty.Action = q.Length > 0 ? "Clear search" : _show != "all" ? "Show all" : "";
+        Cards.Visibility = _area == Apps ? Visibility.Collapsed : Visibility.Visible;   // which apps go is up to the person
         Deck.Use(_area, shown, narrowed);
-        // all of it starts as a short list of what there is, with the two cards above it; one part starts with its first section open
-        if (!_met && _area == Everything && !narrowed && shown.Count > 1) { _met = true; Deck.CloseAll(); }
         Count();
     }
 
@@ -226,17 +232,17 @@ public partial class CustomPage : UserControl, ISectionPage
     List<SectionVM> Sections(List<CustomRowVM> rows, string area)
     {
         var list = new List<SectionVM>();
-        void Add(string title, string glyph, string about, List<CustomRowVM> own)
+        void Add(string title, string glyph, string about, List<CustomRowVM> own, bool mixed = false)
         {
             if (own.Count == 0) return;
             var lines = own.Select(LineOf).Distinct().ToList();
             var items = new List<object>();
             // what is worth ticking comes first, under a few words that say so; a section with nothing like that needs no words
-            var parts = lines.GroupBy(KindOf).OrderBy(g => g.Key).ToList();
+            var parts = lines.GroupBy(l => mixed ? CustomRowVM.Why.Own : KindOf(l)).OrderBy(g => g.Key).ToList();
             foreach (var g in parts)
             {
-                if (own[0].App == null && own[0].Setting?.T.OneShot != true && (parts.Count > 1 || g.Key != CustomRowVM.Why.Own))
-                    items.Add(new PartHead(g.Key switch { CustomRowVM.Why.Recommended => "Recommended for this PC", CustomRowVM.Why.Extra => "Best extras", _ => "Optional, up to you" }, g.ToList()));
+                if (!mixed && own[0].App == null && own[0].Setting?.T.OneShot != true && (parts.Count > 1 || g.Key != CustomRowVM.Why.Own))
+                    items.Add(new PartHead(g.Key switch { CustomRowVM.Why.Recommended => "Recommended for this PC", CustomRowVM.Why.Extra => "Best extras", CustomRowVM.Why.Careful => "Bigger changes, read these first", _ => "Optional, up to you" }, g.ToList()));
                 items.AddRange(g);
             }
             list.Add(new(title, items, glyph, about));
@@ -254,6 +260,13 @@ public partial class CustomPage : UserControl, ISectionPage
         if (area is Debloat or Look) BySection(settings);
         else
         {
+            if (area == Everything)
+            {
+                // the big ones have a place of their own on top; in their own part of the page they are where they belong
+                var big = settings.Where(r => r.IsPopular).OrderBy(r => Recommended.Popular.IndexOf(r.Setting!.T.Id)).ToList();
+                Add(MostWanted, "\uE734", "The big ones Apply recommended leaves up to you", big, true);
+                settings = settings.Except(big).ToList();
+            }
             ByTab(settings.Where(r => AreaOf(r) == Debloat));
             Add("Windows apps", "\uE71D", "Safe to remove. The Microsoft Store can put them back", rows.Where(r => r.App != null).ToList());
             ByTab(settings.Where(r => AreaOf(r) != Debloat));
@@ -268,7 +281,6 @@ public partial class CustomPage : UserControl, ISectionPage
     /// <summary>The rows on the screen: a drop-down is one, whatever it has to choose from.</summary>
     int Lines(IEnumerable<CustomRowVM> rows) => rows.Select(LineOf).Distinct().Count();
     static IEnumerable<CustomRowVM> Of(SectionVM s) => s.Items.SelectMany(i => i is CustomChoiceVM c ? c.Rows : i is CustomRowVM r ? new List<CustomRowVM> { r } : new());
-    static bool IsBest(CustomRowVM r) => r.Kind != CustomRowVM.Why.Own;
     /// <summary>For the tests: every row on the page, those inside a drop-down too.</summary>
     internal List<CustomRowVM> CheckLaid => Deck.Sections.Cast<SectionVM>().SelectMany(Of).ToList();
 
@@ -300,7 +312,7 @@ public partial class CustomPage : UserControl, ISectionPage
     }
 
     /// <summary>Everything recommended and every best extra, wherever it is.</summary>
-    void OnBest(object sender, RoutedEventArgs e) { if (!_working) TickAll(_rows.Where(IsBest), true); }
+    void OnBest(object sender, RoutedEventArgs e) { if (!_working) TickAll(_rows.Where(r => r.IsBest), true); }
 
     /// <summary>The button in a section's header: its best ones, or none of it.</summary>
     void OnSectionButton(object sender, RoutedEventArgs e)
@@ -311,7 +323,7 @@ public partial class CustomPage : UserControl, ISectionPage
     internal void CheckSection(SectionVM s) => TickSection(s);
     void TickSection(SectionVM s)
     {
-        var best = Of(s).Where(IsBest).ToList();
+        var best = Of(s).Where(r => r.IsBest).ToList();
         if (best.Any(r => !r.Ticked)) TickAll(best, true); else TickAll(Of(s), false);
     }
 
@@ -353,14 +365,14 @@ public partial class CustomPage : UserControl, ISectionPage
             var (own, lines) = (Of(s).ToList(), s.Items.Where(i => i is not PartHead).ToList());
             var (n, all) = (own.Count(r => r.Ticked), lines.Count);
             (s.Figure, s.Hot) = (n > 0 ? $"{n} of {all} ticked" : Words.Count(all, own.Any(r => r.App != null) ? "app" : own.Any(r => r.Setting?.T.OneShot == true) ? "clean-up" : "setting"), n > 0);
-            var best = own.Where(IsBest).ToList();
+            var best = own.Where(r => r.IsBest).ToList();
             s.Act = best.Any(r => !r.Ticked) ? best.Count == all ? "Tick all" : "Tick the best" : n > 0 ? "Untick all" : "";
             s.ActTip = best.Any(r => !r.Ticked) ? $"Ticks {(best.Count == all ? "all of these" : "what is recommended here and the best extras")}. Nothing changes until you press Apply." : "";
             foreach (var h in s.Items.OfType<PartHead>()) h.Count = h.Rows.Count(TickedOn) is > 0 and var on ? $"{on} of {h.Rows.Count} ticked" : h.Rows.Count.ToString();
             foreach (var c in s.Items.OfType<CustomChoiceVM>()) c.Refresh();
         }
-        Card(RecCard, CustomRowVM.Why.Recommended, _area == Apps ? "Which apps go is up to you" : "All of these are on already");
-        Card(ExtraCard, CustomRowVM.Why.Extra, _area == Debloat ? "Look under Windows apps, Tweaks and Customization" : "You have all of these already");
+        Card(RecCard, CustomRowVM.Why.Recommended, "All of these are on already");
+        Card(ExtraCard, CustomRowVM.Why.Extra, _area == Debloat ? "Look under Tweaks and Customization" : "You have all of these already");
 
         var (apps, settings) = (ticked.Count(r => r.App != null), ticked.Count(r => r.App == null));
         Chosen.Figure = ticked.Count.ToString();
@@ -370,8 +382,8 @@ public partial class CustomPage : UserControl, ISectionPage
         Chosen.Lines = ticked.Count == 0 ? null : Areas.Skip(1).Select(a => (a.Title, N: ticked.Count(r => AreaOf(r) == a.Key))).Where(x => x.N > 0)
             .Select(x => new ShareLine(x.Title, x.N.ToString(), (double)x.N / ticked.Count)).ToList();
         ClearBtn.Visibility = ticked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        BestBtn.Visibility = _rows.Any(IsBest) ? Visibility.Visible : Visibility.Collapsed;
-        BestBtn.IsEnabled = !_working && _rows.Any(r => IsBest(r) && !r.Ticked);
+        BestBtn.Visibility = _rows.Any(r => r.IsBest) ? Visibility.Visible : Visibility.Collapsed;
+        BestBtn.IsEnabled = !_working && _rows.Any(r => r.IsBest && !r.Ticked);
         SaveBtn.IsEnabled = !_working && settings > 0;
         ApplyBtn.Content = ticked.Count == 0 ? "Apply" : $"Apply {ticked.Count}";
         ApplyBtn.IsEnabled = !_working && ticked.Count > 0;
@@ -385,10 +397,7 @@ public partial class CustomPage : UserControl, ISectionPage
         var n = own.Count(r => r.Ticked);
         card.IsChecked = own.Count == 0 || n == 0 ? false : n == own.Count ? true : null;
         card.IsEnabled = own.Count > 0 && !_working;
-        var apps = own.Count(r => r.App != null);
-        // an app that goes is never a surprise: the card says how many
-        var what = apps == own.Count ? $"{Words.Count(apps, "app")} you can safely remove" : apps > 0 ? $"{Words.Count(own.Count - apps, "safe setting")}, {Words.Count(apps, "app")} to remove"
-            : kind == CustomRowVM.Why.Recommended ? $"{own.Count} picked for this PC" : $"{Words.Count(own.Count, "safe setting")} most people like";
+        var what = kind == CustomRowVM.Why.Recommended ? $"{own.Count} picked for this PC" : $"{Words.Count(own.Count, "safe setting")} most people like";
         var says = own.Count == 0 ? none : n > 0 ? $"{n} of {own.Count} ticked" : what;
         card.Tag = says;
         System.Windows.Automation.AutomationProperties.SetHelpText(card, says);
@@ -440,7 +449,8 @@ public partial class CustomPage : UserControl, ISectionPage
     internal void ShowExample(string which)
     {
         TickAll(_rows, false);
-        if (which is "ticked" or "fresh") TickAll(_rows.Where(r => r.Kind != CustomRowVM.Why.Own), true);
+        if (which == "wanted") { Deck.CloseAll(); if (Deck.Sections[0] is SectionVM top) { ((ISection)top).Open = true; foreach (var r in Of(top).Take(2)) r.Ticked = true; } }
+        else if (which is "ticked" or "fresh") TickAll(_rows.Where(r => r.IsBest), true);
         else if (which == "all") Deck.OpenAll();
         else { Open(which); TickAll(InArea.Take(3).Concat(InArea.Where(r => r.Warn.Length > 0).Take(1)), true); }
     }

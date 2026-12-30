@@ -42,6 +42,7 @@ public partial class MainWindow
         foreach (var list in new[] { "Start menu", "Taskbar & clock" }) yield return ("customize:" + list, "Customization - " + list);
         yield return ("custom", "Custom setup");
         yield return ("custom:fresh", "Custom setup - Fresh PC");
+        yield return ("custom:wanted", "Custom setup - Most wanted");
         yield return ("custom:all", "Custom setup - All open");
         yield return ("custom:apps", "Custom setup - Windows apps");
         yield return ("custom:ticked", "Custom setup - Ticked");
@@ -171,7 +172,7 @@ public partial class MainWindow
         if (key == "power:unfit") { CheckOpen("power"); foreach (var g in _groups.Take(1)) g.Refresh(0, 5, 3); return; }
         if (key == "health:history") { SelectNav("health"); HealthPanel.OpenHistory(); return; }
         if (key == "drivers:saved") { SelectNav("drivers"); DriversPanel.ShowExample(); return; }
-        if (key.StartsWith("custom:")) { SelectNav("custom"); if (key is "custom:fresh" or "custom:apps") CustomPanel.Fill(CustomRows(true)); CustomPanel.ShowExample(key["custom:".Length..]); return; }
+        if (key.StartsWith("custom:")) { SelectNav("custom"); if (key is "custom:fresh" or "custom:apps" or "custom:wanted") CustomPanel.Fill(CustomRows(true)); CustomPanel.ShowExample(key["custom:".Length..]); return; }
         if (key == "winapps:ticked") { SelectNav("winapps"); DebloatAppsPanel.ShowTickedExample(); return; }
         if (key == "winapps:removed") { SelectNav("winapps"); DebloatAppsPanel.ShowRemovedExample(); return; }
         if (key == "restore:backups") { SelectNav("restore"); RestorePanel.ShowBackupsExample(); return; }

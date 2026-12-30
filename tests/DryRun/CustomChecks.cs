@@ -59,11 +59,14 @@ public static class CustomChecks
         {
             var v = r.Setting!;
             Is(!v.IsOn && v.CanToggle, $"lists {v.Title}, which is on or can't be used");
-            Is(v.V.Fit is Fit.Recommended or Fit.Optional, $"lists {v.Title}, which is {v.V.Fit} here");
+            Is(v.V.Fit is Fit.Recommended or Fit.Optional or Fit.Caution, $"lists {v.Title}, which is {v.V.Fit} here");
             if (v.V.Fit == Fit.Recommended) continue;
-            Is(v.T.Confirm == null && !v.NoteWarns && !v.T.OneShot, $"lists {v.Title}, which asks or warns first");
-            Is(PickList.Shelf(v) is not (PickList.Security or PickList.Removes), $"lists {v.Title}, which lowers protection or removes a program");
+            var big = v.V.Fit == Fit.Caution || v.T.Confirm != null || PickList.Shelf(v) is PickList.Security or PickList.Removes;
+            Is(!v.T.OneShot, $"lists {v.Title}, which is a tool");
+            Is(big == (r.Kind == CustomRowVM.Why.Careful) && (!big || r.Warn.Length > 20 && r.Tag == "Read first"), $"{v.Title}: its downside isn't said");
+            Is(!(big || v.NoteWarns) || !r.IsBest && r.Warn.Length > 0, $"a button ticks {v.Title}, which has a downside");
         }
+        Is(rows.All(r => r.App == null || !r.IsBest), "a button ticks an app");
         foreach (var r in rows.Where(r => r.App != null)) Is(WinAppCatalog.IsSafePick(r.App!.Def) && r.App.Def.Tier == RemoveTier.Ok && !r.App.HasWarning, $"lists the app {r.Title}, which isn't safe to remove");
         Is(rows.Where(r => r.Setting != null).Select(r => r.Setting).Distinct().Count() == rows.Count(r => r.Setting != null), "lists something twice");
         // everything recommended that the pages still ask for is here, Customization too
@@ -109,20 +112,20 @@ public static class CustomChecks
         // the same per section, and all of it with one button
         foreach (var s in page.Deck.Sections.Cast<SectionVM>())
         {
-            var own = s.Items.SelectMany(i => i is CustomChoiceVM c ? c.Rows : i is CustomRowVM r ? new List<CustomRowVM> { r } : new()).Where(r => r.Kind != CustomRowVM.Why.Own).ToHashSet();
+            var own = s.Items.SelectMany(i => i is CustomChoiceVM c ? c.Rows : i is CustomRowVM r ? new List<CustomRowVM> { r } : new()).Where(r => r.IsBest).ToHashSet();
             if (own.Count == 0) { Is(s.Act == "", $"{s.Title} offers to tick nothing"); continue; }
             page.CheckSection(s); Is(Ticked().SetEquals(own) && s.Act == "Untick all", $"{s.Title}: its button ticks {Ticked().Count} instead of {own.Count}");
             page.CheckSection(s); Is(Ticked().Count == 0, $"{s.Title}: its button doesn't untick");
         }
         Press(page.BestBtn); await Settle(w);
-        Is(Ticked().SetEquals(rows.Where(r => r.Kind != CustomRowVM.Why.Own)) && !page.BestBtn.IsEnabled, "Tick the best ticks something else");
+        Is(Ticked().SetEquals(rows.Where(r => r.IsBest)) && !page.BestBtn.IsEnabled, "Tick the best ticks something else");
         Press(page.ClearBtn); await Settle(w);
         // both together, and the button gets exactly those
         if (page.RecCard.IsEnabled) Press(page.RecCard);
         if (page.ExtraCard.IsEnabled) Press(page.ExtraCard);
         await Settle(w);
         var both = Ticked();
-        Is(both.SetEquals(rows.Where(r => r.Kind != CustomRowVM.Why.Own)), "the two cards take each other's ticks away");
+        Is(both.SetEquals(rows.Where(r => r.IsBest)), "the two cards take each other's ticks away");
         Is((string)page.ApplyBtn.Content == $"Apply {both.Count}" && page.Chosen.Figure == both.Count.ToString(), $"the button says {page.ApplyBtn.Content} for {both.Count}");
         // ticks stay when the page is left and opened again
         w.CheckOpen("cleaner"); await Settle(w); w.CheckOpen("custom"); await Settle(w);
@@ -142,7 +145,7 @@ public static class CustomChecks
             Is(!pair.a.Ticked && pair.b.Ticked && pair.b.Says.Contains(pair.a.Title), $"{pair.a.Title} and {pair.b.Title} are both ticked");
             pair.b.Ticked = false;
         }
-        var clash = mine.Where(r => r.Kind != CustomRowVM.Why.Own).ToList();
+        var clash = mine.Where(r => r.IsBest).ToList();
         Is(!clash.Any(a => clash.Any(b => a != b && w.CheckShares(a.Setting!, b.Setting!))), "the cards tick two settings for the same thing");
 
         // each part shows only its own, and searching finds a row
@@ -151,6 +154,7 @@ public static class CustomChecks
             page.Open(area); await Settle(w);
             var here = page.CheckLaid;
             Is(here.Count == rows.Count(r => CustomPage.AreaOf(r) == area) && here.All(r => CustomPage.AreaOf(r) == area), $"{area} shows {here.Count} rows");
+            Is(page.Deck.Sections.Count(s => s.Shown) < 2 || page.Deck.Sections.All(s => !s.Open), $"{area} starts with a section open");
             Is((here.Count == 0) == page.Empty.IsVisible, $"{area}: the empty note is wrong");
         }
         page.Open(CustomPage.Everything);
@@ -171,14 +175,20 @@ public static class CustomChecks
         var offered = rows.Where(r => r.Setting != null).Select(r => r.Setting!).ToHashSet();
         var lost = Recommended.BestExtras.Where(id => !offered.Any(v => v.T.Id == id) && w.CheckSetting(id) is { V.Fit: Fit.Optional }).ToList();
         Is(lost.Count == 0, "best extras that are never offered: " + string.Join(", ", lost));
-        var wanted = rows.Where(r => r.Kind != CustomRowVM.Why.Own).ToList();
+        // the big ones are on top, all of them that this PC can use
+        var top = (SectionVM)page.Deck.Sections[0];
+        var missing = Recommended.Popular.Where(id => w.CheckSetting(id) is not { } v || v.V.Fit is Fit.Optional or Fit.Caution && !offered.Contains(v)).ToList();
+        Is(missing.Count == 0, "most wanted, but not there: " + string.Join(", ", missing));
+        Is(top.Title == CustomPage.MostWanted && top.Items.OfType<CustomRowVM>().Select(r => r.Setting!.T.Id).SequenceEqual(Recommended.Popular.Where(id => offered.Any(v => v.T.Id == id))), "Most wanted has something else in it");
+        foreach (var id in new[] { "browsers.edge-remove", "opt.no-virtualization-based-security", "opt.no-memory-integrity" }) Is(rows.Any(r => r.Setting?.T.Id == id && r.Kind == CustomRowVM.Why.Careful), $"{id} isn't offered with its warning");
+        var wanted = rows.Where(r => r.IsBest).ToList();
         Press(page.RecCard); Press(page.ExtraCard); await Settle(w);
         var dropped = wanted.Where(r => !r.Ticked).Select(r => r.Title).ToList();
         Is(dropped.Count == 0, "on a fresh PC the cards untick " + string.Join(", ", dropped));
         sent = null; Press(page.ApplyBtn); await Settle(w);
-        Is(sent is { } s2 && s2.Apps.Count == free.Count && s2.Settings.Count + s2.Apps.Count == wanted.Count, "on a fresh PC the button applies something else than what is ticked");
-        Is(page.Tabs.Items.OfType<MainWindow.RailItem>().Single(r => r.Key == CustomPage.Apps).Figure == $"{free.Count} of {free.Count} ticked", "the Windows apps tab counts wrong");
-        Console.WriteLine($"  fresh PC: {rows.Count} listed, {rows.Count(r => r.IsRecommended)} recommended, {wanted.Count - rows.Count(r => r.IsRecommended)} extras with {free.Count} apps");
+        Is(sent is { } s2 && s2.Apps.Count == 0 && s2.Settings.Count == wanted.Count, "on a fresh PC the button applies something else than what is ticked");
+        Is(page.Tabs.Items.OfType<MainWindow.RailItem>().Single(r => r.Key == CustomPage.Apps).Figure == $"{free.Count} to pick from", "the Windows apps tab counts wrong");
+        Console.WriteLine($"  fresh PC: {rows.Count} listed, {rows.Count(r => r.IsRecommended)} recommended, {wanted.Count - rows.Count(r => r.IsRecommended)} extras, {rows.Count(r => r.Kind == CustomRowVM.Why.Careful)} bigger changes, {free.Count} apps");
         w.CheckClose();
     }
 }

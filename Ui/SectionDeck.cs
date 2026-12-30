@@ -23,7 +23,7 @@ public interface ISectionPage
 }
 
 /// <summary>
-/// How the sections of a page behave, the same everywhere: the first one with something in it starts open, opening one closes the one that was open, "Expand all"
+/// How the sections of a page behave, the same everywhere: all of them start closed, opening one closes the one that was open, "Expand all"
 /// opens every one and from then on each stands on its own. What is open is remembered for each page and tab while the app is open.
 /// A search opens everything it found, and clearing it brings back what was open before.
 /// </summary>
@@ -53,9 +53,6 @@ public sealed class SectionDeck
     /// <summary>The page is still looking: nothing opens by itself until it knows what it has.</summary>
     public bool Waits { get => _waits; set { if (_waits == value) return; _waits = value; if (!value) Again(); } }
     bool _waits;
-    /// <summary>A page whose figures on top say it all starts with its sections closed.</summary>
-    public bool StartsClosed { get; init; }
-
     /// <summary>What there is to pick in the sections that are open, in order.</summary>
     public IEnumerable<object> OpenRows() => _sections.Where(s => s.Shown && s.Open).SelectMany(s => s switch
     {
@@ -63,16 +60,6 @@ public sealed class SectionDeck
         Section own => Lists(own).Where(l => l.Visibility == Visibility.Visible).SelectMany(l => l.Items.Cast<object>()),
         _ => Enumerable.Empty<object>(),
     });
-
-    /// <summary>The first visit: the first section with something in it is open, so the page never starts as a list of closed boxes.</summary>
-    void Meet()
-    {
-        if (StartsClosed || _found || _waits || _now.Met || _now.Open.Count > 0) return;
-        var shown = _sections.Where(s => s.Shown).ToList();
-        if (shown.Count == 0) return;
-        _now.Met = true;
-        if (shown.FirstOrDefault(s => s is not (SectionVM { Quiet: true } or Section { Quiet: true })) is { } first) _now.Open.Add(first.Key);
-    }
 
     /// <summary>The sections that show now, in order.</summary>
     public IReadOnlyList<ISection> Sections => _sections;
@@ -91,7 +78,6 @@ public sealed class SectionDeck
     /// <summary>A section came or went: the only one left needs no header.</summary>
     public void Again()
     {
-        Meet();
         var one = !_found && _sections.Count(s => s.Shown) == 1;
         foreach (var s in _sections)
         {

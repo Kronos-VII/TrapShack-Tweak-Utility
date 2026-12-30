@@ -128,6 +128,16 @@ public static class Recommended
         "opt.no-retail-demo-service", "opt.no-wallet-service", "opt.no-payments-nfc-se-manager",
     };
 
+    /// <summary>
+    /// "Most wanted" on Custom setup, in this order: what people ask for most and Apply recommended leaves out, because it is a
+    /// choice with a downside. Only ever ticked by hand.
+    /// </summary>
+    public static readonly List<string> Popular = new()
+    {
+        "browsers.edge-remove", "debloat.onedrive", "opt.no-virtualization-based-security", "opt.no-memory-integrity",
+        "advanced.notification-center", "opt.printing-on-demand", "more.overlay-compat", "clean.reserved-storage",
+    };
+
     /// <summary>How well a setting suits this PC, and whether Apply recommended includes it.</summary>
     public static Verdict Judge(Tweak t, SystemInfo pc)
     {

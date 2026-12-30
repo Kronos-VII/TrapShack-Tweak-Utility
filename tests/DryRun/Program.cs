@@ -36,8 +36,8 @@ static class Program
         {
             Console.OutputEncoding = Encoding.UTF8;
             foreach (var t in Catalog.Build())
-                if (TrapShack.Ui.Recommended.Judge(t, SystemInfo.Current) is { Fit: Fit.Optional } v)
-                    Console.WriteLine($"{TrapShack.Ui.PageDefs.KeyOf(t)}\t{t.Id}\t{(t.OneShot ? "once" : t.ChoiceGroup != null ? "choice" : "")}\t{t.Risk}\t{t.Title}\t{t.Summary}\t{v.Note}\t{t.Confirm}");
+                if (TrapShack.Ui.Recommended.Judge(t, SystemInfo.Current) is { Fit: Fit.Optional or Fit.Caution } v)
+                    Console.WriteLine($"{TrapShack.Ui.PageDefs.KeyOf(t)}\t{t.Id}\t{(t.OneShot ? "once" : t.ChoiceGroup != null ? "choice" : "")}\t{t.Risk}\t{t.Title}\t{t.Summary}\t{v.Note}\t{t.Confirm}\t{v.Fit}");
             return 0;
         }
         if (args.Contains("--ids")) { foreach (var t in Catalog.Build()) Console.WriteLine(t.Id); return 0; }   // makes tweak-ids.txt

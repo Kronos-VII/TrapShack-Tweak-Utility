@@ -117,7 +117,7 @@
                     <ui:SectionIcon Glyph="&#xE721;" Width="19" Height="19" Foreground="{DynamicResource TabIconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                     <TextBlock x:Name="SearchHint" Text="Search this page" ToolTip="Ctrl+F" Style="{StaticResource HeadSearchHint}"/>
                 </ui:SearchSpot>
-                <Button x:Name="BestBtn" Style="{StaticResource PageButton}" Content="Tick the best" ToolTip="Ticks everything recommended and every best extra. You can still untick any of it, and nothing changes until you press Apply." Click="OnBest"/>
+                <Button x:Name="BestBtn" Style="{StaticResource PageButton}" Content="Tick the best" ToolTip="Ticks everything recommended and every best extra, never an app or a bigger change. You can still untick any of it, and nothing changes until you press Apply." Click="OnBest"/>
                 <Button x:Name="ApplyBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Apply" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Click="OnApply"/>
             </StackPanel>
         </Grid>
@@ -142,7 +142,7 @@
                 <StackPanel>
                     <ui:FigureCard x:Name="Chosen" Glyph="pick" Head="Ticked" Figure="0"/>
                     <ui:DetailCard Glyph="info" Head="Details" Hint="Pick a row to read what it does."/>
-                    <ui:NoteCard Glyph="undo" Header="Before it applies" Text="A registry backup is made first, and settings can be switched off again. Apps come back from the Microsoft Store. Riskier settings are on their own pages only.">
+                    <ui:NoteCard Glyph="undo" Header="Before it applies" Text="A registry backup is made first, and settings can be switched off again. Apps come back from the Microsoft Store. Apps and bigger changes are never ticked for you.">
                         <StackPanel>
                             <Button x:Name="SaveBtn" Style="{StaticResource RowButton}" Content="Save as a profile" Margin="0,12,0,0" ToolTip="Saves what is on now and what you ticked, to use again or share" Click="OnSave"/>
                             <TextBlock x:Name="SavedText" Style="{StaticResource ContextText}" Margin="0,8,0,0" Visibility="Collapsed"/>
@@ -152,7 +152,7 @@
             </ui:Workspace.Context>
             <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
                 <StackPanel Margin="0,0,0,16">
-                    <ui:StatRow>
+                    <ui:StatRow x:Name="Cards">
                         <CheckBox x:Name="RecCard" Style="{StaticResource PickCard}" Content="All recommended" ui:Dest.Glyph="pick" AutomationProperties.Name="Tick everything recommended" Click="OnCard"/>
                         <CheckBox x:Name="ExtraCard" Style="{StaticResource PickCard}" Content="Best extras" ui:Dest.Glyph="&#xE710;" AutomationProperties.Name="Tick the best extras" Click="OnCard"/>
                     </ui:StatRow>

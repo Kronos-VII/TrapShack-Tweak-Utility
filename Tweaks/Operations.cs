@@ -67,15 +67,54 @@ public static class EdgeOps
             .FirstOrDefault(File.Exists)
             ?? throw new FileNotFoundException("Edge's installer was not found, so it cannot be removed automatically.");
 
+        // WebView2 is a program of its own in its own folder: the apps that use it stay open, and it has to be there afterwards
+        var webView = HasWebView2();
         Shell.KillProcess("msedge.exe");
-        Shell.KillProcess("msedgewebview2.exe");   // WebView2 apps restart it themselves; the runtime stays installed.
-
-        var r = Shell.Run(setup, "--uninstall --system-level --verbose-logging --force-uninstall", 300_000);
-        Log.Info($"Edge uninstall exit code {r.ExitCode}");
+        Uninstall(setup);
+        // newer builds only let Edge go while this is set
+        if (IsInstalled()) Allowed(() => Uninstall(setup));
 
         if (IsInstalled())
             throw new InvalidOperationException(
                 "Windows blocked the removal on this build, so Edge was left in place. Nothing was broken.");
+        if (!webView || HasWebView2()) return;
+        Log.Info("WebView2 went with Edge, so it is put back");
+        if (WingetService.Exe is { } winget) Shell.Run(winget, ReinstallArgs.Replace("Microsoft.Edge ", "Microsoft.EdgeWebView2Runtime "), 1_800_000);
+        if (!HasWebView2()) Log.Error("WebView2 is missing. Get \"WebView2 Runtime\" on the Utilities page.");
+    }
+
+    static void Uninstall(string setup)
+    {
+        // without the word msedgewebview in it, this is about the browser only
+        var r = Shell.Run(setup, "--uninstall --system-level --verbose-logging --force-uninstall", 300_000);
+        Log.Info($"Edge uninstall exit code {r.ExitCode}");
+    }
+
+    /// <summary>WebView2, which Teams, launchers and Windows' own apps draw their windows with.</summary>
+    internal static bool HasWebView2()
+    {
+        var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), "Microsoft", "EdgeWebView", "Application");
+        return Directory.Exists(root) && Directory.GetDirectories(root).Any(d => ParseVersion(d) != null && File.Exists(Path.Combine(d, "msedgewebview2.exe")));
+    }
+
+    const string AllowKey = @"SOFTWARE\Microsoft\EdgeUpdateDev", AllowValue = "AllowUninstall";
+
+    /// <summary>Runs something while Edge's installer is told that it may go, and puts that back as it was.</summary>
+    static void Allowed(Action run)
+    {
+        using var machine = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry32);
+        bool hadKey; object? was;
+        using (var before = machine.OpenSubKey(AllowKey)) (hadKey, was) = (before != null, before?.GetValue(AllowValue));
+        try
+        {
+            using (var key = machine.CreateSubKey(AllowKey)) if (was == null) key.SetValue(AllowValue, "");
+            run();
+        }
+        finally
+        {
+            if (!hadKey) machine.DeleteSubKeyTree(AllowKey, false);
+            else if (was == null) { using var key = machine.OpenSubKey(AllowKey, true); key?.DeleteValue(AllowValue, false); }
+        }
     }
 
     /// <summary>Always says where to look: otherwise winget installs nothing at all while the Microsoft Store can't be reached.</summary>

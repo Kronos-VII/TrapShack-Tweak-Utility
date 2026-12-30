@@ -637,12 +637,12 @@ static class LookChecks
     /// </summary>
     public static async Task Decks(MainWindow w, List<string> problems, Func<Window, Task> settle)
     {
-        // the first visit to a page opens its first section with something in it
+        // on the first visit every section of a page is closed
         foreach (var key in new[] { "gaming", "customize", "power", "debloat:Safe", "debloat:Advanced" })
         {
             w.CheckOpen(key); await settle(w);
             var open = w.CheckGroups.Where(g => g.Open).Select(g => g.Title).ToList();
-            if (w.CheckGroups.FirstOrDefault(g => !g.Quiet)?.Title is { } first && !open.SequenceEqual(new[] { first })) problems.Add($"{key}: the first visit opens \"{string.Join(", ", open)}\", not {first}");
+            if (w.CheckGroups.Count > 1 && open.Count > 0) problems.Add($"{key}: the first visit opens \"{string.Join(", ", open)}\"");
         }
         void Is(bool ok, string what) { if (!ok) problems.Add(what); }
         // a section of settings: what is recommended comes first, nothing is lost, and its header lines up with its rows
@@ -724,7 +724,7 @@ static class LookChecks
             if (shown.Count == 0) { problems.Add($"{key}: no section shows"); continue; }
             string Open() => string.Join(", ", deck.Sections.Where(s => s.Shown && s.Open).Select(s => s.Key));
             if (shown.Count == 1) { Is(shown[0].Solo && shown[0].Open, $"{key}: the only section has a header, or is closed"); continue; }
-            Is(deck.Sections.Count(s => s.Shown && s.Open) <= 1, $"{key}: these start open: {Open()}");
+            Is(Open() == "", $"{key}: these start open: {Open()}");
             // the list at the left finds its size once and then rests
             foreach (var row in Under<SideColumn>(w))
             {

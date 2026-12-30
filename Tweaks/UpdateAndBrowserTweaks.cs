@@ -141,7 +141,7 @@ public static partial class Catalog
                   isApplied: () => !EdgeOps.IsInstalled(),
                   apply: EdgeOps.Remove,
                   revert: _ => EdgeOps.Reinstall())),
-            detail: "Runs Edge's own uninstaller. Some Windows builds block the removal; if that happens TrapShack tells you and nothing is changed. " +
+            detail: "Runs Edge's own uninstaller. WebView2 is left alone, and TrapShack checks it is still there afterwards. Some Windows builds block the removal; if that happens TrapShack tells you and Edge stays. A big Windows update can bring Edge back. " +
                     "Restoring reinstalls Edge from Microsoft.",
             risk: Risk.Advanced,
             confirm: "Edge will be uninstalled. Make sure you have another browser installed first. Some Windows builds refuse this, in which case nothing changes.");
