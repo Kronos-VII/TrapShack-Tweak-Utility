@@ -45,7 +45,7 @@
                                   AutomationProperties.Name="{Binding When, StringFormat='What is in the backup of {0}'}" Visibility="{Binding CanRestore, Converter={StaticResource B2V}}"/>
                 </Grid>
                 <!-- what is in it, and what putting it back would change -->
-                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="62.1,0,35.7,10">
+                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="51,0,35.7,10">
                     <TextBlock Text="{Binding About}" Style="{StaticResource PanelRowSub}" Margin="0,0,0,8"/>
                     <ItemsControl ItemsSource="{Binding Items}" Margin="0,0,0,8" Focusable="False">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="2"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
@@ -88,16 +88,31 @@
                     <Button x:Name="CreateBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Create restore point" Click="OnCreate"/>
                 </StackPanel>
             </Grid>
-            <ui:TabSlot/>
-            <DockPanel Style="{StaticResource PageBar}">
-                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" TextTrimming="CharacterEllipsis" Text="Checking System Restore…"/>
-            </DockPanel>
         </StackPanel>
 
-        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
-            <StackPanel Margin="0,0,0,26">
-                <ui:Shimmer x:Name="Loading" Rows="4" RowHeight="73.4" Gap="9.4" Closed="True" ToolTip="Looking for restore points…"/>
+        <ui:Workspace x:Name="Work" Grid.Row="1" SideTitle="Utilities" Title="Ways back">
+            <ui:Workspace.Side><ui:TabSlot/></ui:Workspace.Side>
+            <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                        <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" TextTrimming="CharacterEllipsis" Text="Checking System Restore…"/>
+                    </DockPanel>
+            </ui:Workspace.Bar>
+            <ui:Workspace.Context>
+                <StackPanel>
+                    <ui:DetailCard Glyph="info" Head="Backup details" Hint="Pick a restore point or a backup to read what it holds and what going back does."/>
+                    <ui:NoteCard Glyph="help" Header="Which one to use" Text="Undo a setting first: it changes the least. A registry backup puts back one group of settings. A restore point takes all of Windows back and needs a restart."/>
+                </StackPanel>
+            </ui:Workspace.Context>
+        <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
+            <StackPanel Margin="0,0,0,16">
+                <ui:StatRow x:Name="Stats">
+                    <ui:StatCard x:Name="StatPoints" Glyph="&#xE81C;" Head="Restore points" Figure="&#x2013;" Says=""/>
+                    <ui:StatCard x:Name="StatBackups" Glyph="&#xE8B7;" Head="Registry backups" Figure="&#x2013;" Says=""/>
+                    <ui:StatCard x:Name="StatUndo" Glyph="again" Head="Settings to undo" Figure="&#x2013;" Says=""/>
+                    <ui:StatCard x:Name="StatSystem" Glyph="shield" Head="System Restore" Figure="&#x2013;" Says=""/>
+                </ui:StatRow>
+                <ui:Shimmer x:Name="Loading" Rows="4" RowHeight="61" Gap="8.5" Closed="True" ToolTip="Looking for restore points…"/>
                 <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                 <ui:Section x:Name="SecPoints" Title="Restore points" About="Take Windows back to an earlier day" Glyph="&#xE81C;">
                     <StackPanel>
@@ -173,5 +188,6 @@
                 <TextBlock Style="{StaticResource PageFoot}" Text="Windows keeps restore points in a share of your drive and removes the oldest when it fills up. Deleting one can't be undone."/>
             </StackPanel>
         </ScrollViewer>
+        </ui:Workspace>
     </Grid>
 </UserControl>

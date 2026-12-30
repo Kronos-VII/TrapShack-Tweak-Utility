@@ -26,7 +26,7 @@
                     <ToggleButton Grid.Column="4" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" IsChecked="{Binding Open}" ToolTip="What it means and what to do" Margin="0,0,-4.7,0"
                                   AutomationProperties.Name="{Binding Title, StringFormat='More about {0}'}" Visibility="{Binding CanOpen, Converter={StaticResource B2V}}"/>
                 </Grid>
-                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="62.1,4,0,12">
+                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="51,4,0,12">
                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource FindingMore}"/>
                     <Button Style="{StaticResource RowButton}" Height="36" Content="{Binding SecondText}" ToolTip="{Binding SecondTip}" HorizontalAlignment="Left" Margin="130,2,0,4" Click="OnSecond"
                             Visibility="{Binding HasSecond, Converter={StaticResource B2V}}"/>
@@ -53,7 +53,7 @@
                     <ToggleButton Grid.Column="3" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" Margin="0,0,-4.7,0" IsChecked="{Binding Open}" Visibility="{Binding CanOpen, Converter={StaticResource B2V}}"
                                   AutomationProperties.Name="Show the settings" ToolTip="Show the settings"/>
                 </Grid>
-                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="62.1,0,35.7,10">
+                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="51,0,35.7,10">
                     <Grid Margin="0,0,0,8">
                         <TextBlock Text="{Binding Still}" Style="{StaticResource PanelRowSub}" VerticalAlignment="Center"/>
                         <Button Style="{StaticResource RowButton}" Height="36" Content="{Binding UndoText}" HorizontalAlignment="Right" Click="OnUndoPast"
@@ -92,16 +92,31 @@
                     <Button x:Name="CheckBtn" Style="{StaticResource PageButton}" MinWidth="113" Content="Check again" Click="OnCheck"/>
                 </StackPanel>
             </Grid>
-            <ui:TabSlot/>
-            <DockPanel Style="{StaticResource PageBar}">
-                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" TextTrimming="CharacterEllipsis"/>
-            </DockPanel>
         </StackPanel>
 
-        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
-            <StackPanel Margin="0,0,0,26">
-                <ui:Shimmer x:Name="Loading" Rows="3" RowHeight="73.4" Gap="9.4" Closed="True" Visibility="Collapsed"/>
+        <ui:Workspace x:Name="Work" Grid.Row="1" SideTitle="Utilities" Title="Findings">
+            <ui:Workspace.Side><ui:TabSlot/></ui:Workspace.Side>
+            <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                        <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" TextTrimming="CharacterEllipsis"/>
+                    </DockPanel>
+            </ui:Workspace.Bar>
+            <ui:Workspace.Context>
+                <StackPanel>
+                    <ui:DetailCard Glyph="info" Head="Finding details" Hint="Pick a finding to read what it means and what to do about it."/>
+                    <ui:NoteCard x:Name="ScoreNote" Glyph="help" Header="How the score works" Text=""/>
+                </StackPanel>
+            </ui:Workspace.Context>
+        <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
+            <StackPanel Margin="0,0,0,16">
+                <ui:StatRow x:Name="Stats">
+                    <ui:StatCard x:Name="StatScore" Glyph="&#xEA18;" Head="Health score" Figure="&#x2013;" Says="Not checked yet"/>
+                    <ui:StatCard x:Name="StatFix" Glyph="warn" Head="To fix" Figure="&#x2013;" Says=""/>
+                    <ui:StatCard x:Name="StatNotes" Glyph="bulb" Head="Worth knowing" Figure="&#x2013;" Says=""/>
+                    <ui:StatCard x:Name="StatGood" Glyph="&#xE930;" Head="Passed" Figure="&#x2013;" Says=""/>
+                </ui:StatRow>
+                <ui:Shimmer x:Name="Loading" Rows="3" RowHeight="61" Gap="8.5" Closed="True" Visibility="Collapsed"/>
                 <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                 <ui:Section x:Name="SecFix" Title="Needs fixing" About="Problems on this PC, each with a fix" Glyph="warn">
                     <ItemsControl x:Name="FixList" Focusable="False">
@@ -155,5 +170,6 @@
                 <TextBlock Style="{StaticResource PageFoot}" Text="The check only reads. Nothing changes until you press a button."/>
             </StackPanel>
         </ScrollViewer>
+        </ui:Workspace>
     </Grid>
 </UserControl>

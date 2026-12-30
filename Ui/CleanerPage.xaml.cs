@@ -7,8 +7,15 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>One cleaning rule on the page.</summary>
-public sealed class CleanRuleVM : Notify
+public sealed class CleanRuleVM : DetailRow
 {
+    /// <summary>What the panel at the right says about it.</summary>
+    public override Details Details => new(Name, CleanNotes.For(Rule.Name) is { } what ? char.ToUpper(what[0]) + what[1..].TrimEnd('.') + "." : "",
+        new("Found", _scan == null ? "Not scanned yet" : _scan.Count == 0 ? "Nothing to clean" : string.Join(", ", new[] { _scan.Files.Count > 0 ? Words.Count(_scan.Files.Count, "file") : "", _scan.Registry.Count > 0 ? Words.Count(_scan.Registry.Count, "registry item") : "", _scan.Bytes > 0 ? CleanScan.Format(_scan.Bytes) : "" }.Where(s => s.Length > 0))),
+        new("In use", _left > 0 ? "A program has some of it open. Close the program and scan again to clean the rest." : ""),
+        new("Good to know", Rule.ShaderCache ? "Games build this again after it is cleaned, and may stutter for a while." : Rule.StartsUnticked ? "These logs show why a PC crashed, so they are only cleaned when you tick them." : LeftOut && !_checked ? "You left this out last time, so it isn't ticked." : "", Rule.StartsUnticked),
+        new("Will it be cleaned?", _checked ? "Yes, it is ticked." : "No, it isn't ticked."));
+
     public CleanRuleVM(CleanRule rule) { Rule = rule; _checked = !rule.StartsUnticked; Name = Short(rule.Name, CleanRules.HeadingOf(rule).Name); }
     public CleanRule Rule { get; }
     /// <summary>Its name on the page. The section already says which program it belongs to, so that isn't said again on every row.</summary>
@@ -52,7 +59,7 @@ public sealed class CleanRuleVM : Notify
     public CleanScan? Scan
     {
         get => _scan;
-        set { _scan = value; if (value != null) _last = -1; _left = 0; Raise(nameof(SizeText)); Raise(nameof(HasFound)); Raise(nameof(Sub)); }
+        set { _scan = value; if (value != null) _last = -1; _left = 0; Raise(nameof(SizeText)); Raise(nameof(HasFound)); Raise(nameof(Sub)); Raise(nameof(Details)); }
     }
     long _last = -1;
     /// <summary>What this rule found the last time the app ran, shown until this run's scan gets to it. -1 = nothing to show.</summary>
@@ -89,7 +96,7 @@ public sealed class CleanRuleVM : Notify
             return string.Join(", ", parts) + (CleanNotes.For(Rule.Name) is { } what ? ". " + what : "");   // what it is, where the name doesn't say
         }
     }
-    public void RaiseSize() { Raise(nameof(SizeText)); Raise(nameof(Sub)); }
+    public void RaiseSize() { Raise(nameof(SizeText)); Raise(nameof(Sub)); Raise(nameof(Details)); }
 }
 
 /// <summary>One program or area (Windows, Google Chrome ...) and its rules: a section of the page.</summary>
@@ -214,7 +221,7 @@ public partial class CleanerPage : UserControl, ISectionPage
 
     public SectionDeck Deck { get; }
 
-    public CleanerPage() { InitializeComponent(); Deck = new(PageList, OpenAllBtn); DriveSpace.Visibility = Visibility.Collapsed; }
+    public CleanerPage() { InitializeComponent(); Deck = new(PageList, OpenAllBtn) { StartsClosed = true }; Work.Follow(Deck); DriveSpace.Visibility = Visibility.Collapsed; }
 
     public void Init(IPageHost host) => _host = host;
     public void FocusSearch() => Search.Focus();
@@ -364,10 +371,41 @@ public partial class CleanerPage : UserControl, ISectionPage
     /// <summary>"Tick the safe ones" is only there when it would change something.</summary>
     void UpdateReset() => ResetBtn.Visibility = _all.SelectMany(c => c.Rules).Any(r => r.Checked == r.Rule.StartsUnticked) ? Visibility.Visible : Visibility.Collapsed;
 
+    /// <summary>The figures on top and the breakdown beside the list: what is ticked, by category, the biggest first.</summary>
+    void ShowFigures()
+    {
+        var total = Ticked.Sum(r => r.Bytes);
+        StatFound.Figure = total > 0 ? CleanScan.Format(total) : _scanned ? "Nothing" : "\u2013";
+        StatFound.Says = _working ? "Working\u2026" : _scanned ? $"Last scan: {_scanAt:t}" : total > 0 ? "From last time. Checking again" : "Not scanned yet";
+        StatLast.Figure = _host?.Cfg.CleanedAt is DateTime at ? CleanScan.Format(_host.Cfg.CleanedBytes) : "Not yet";
+        StatLast.Says = _host?.Cfg.CleanedAt is DateTime day ? $"Freed {Words.Day(day)}" : "What a clean freed shows here";
+        var kinds = _all.Where(c => !_scanned || c.HasFound).ToList();
+        StatKinds.Figure = _loaded ? kinds.Count.ToString() : "\u2013";
+        StatKinds.Says = _scanned ? "With something to clean" : "Programs on this PC";
+
+        var by = _all.Select(c => (c.Title, c.Bytes)).Where(c => c.Bytes > 0).OrderByDescending(c => c.Bytes).ToList();
+        var lines = by.Take(by.Count > 5 ? 4 : 5).ToList();
+        if (by.Count > 5) lines.Add(("Other", by.Skip(4).Sum(c => c.Bytes)));
+        Breakdown.Figure = total > 0 ? CleanScan.Format(total) : "";
+        Breakdown.Says = total > 0 ? "" : _scanned ? "Nothing that is ticked takes up space right now." : "Scan to see what takes up space.";
+        Breakdown.Mark = total > 0 || !_scanned ? "" : "tick";
+        Breakdown.Lines = total > 0 ? lines.Select(c => new ShareLine(c.Title, CleanScan.Format(c.Bytes), (double)c.Bytes / total)).ToList() : null;
+    }
+
+    /// <summary>Opens every category, so all that is ticked can be read through before cleaning.</summary>
+    void OnReview(object sender, RoutedEventArgs e)
+    {
+        if (Search.Text.Length > 0) Search.Text = "";
+        Work.Drawer = false;
+        Deck.OpenAll();
+        PageList.ScrollToTop();
+    }
+
     /// <summary>The line above the list and the Clean button. The button counts everything that is ticked, in closed sections too.</summary>
     void UpdateHeader()
     {
         UpdateReset();
+        ShowFigures();
         if (_working) return;
         // ticked again: it counts from now on
         if (_all.SelectMany(c => c.Rules).Where(r => r.LeftOut && r.Checked).ToList() is { Count: > 0 } back)

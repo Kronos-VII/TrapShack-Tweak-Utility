@@ -27,6 +27,7 @@ public static class PlaceSearch
         P("Dashboard", "How this PC is doing, and Apply recommended", "\uE80F", "home", "home start overview score"),
         P("Tweaks", "Settings for performance, privacy and power", "\uE945", "optimize", "optimize optimise settings"),
         P("Debloat", "Turn off what you don't use in Windows", "\uE74D", "debloat", "bloatware ads clean windows settings"),
+        P("Custom setup", "Tick your own debloat, tweaks and customization, and apply them in one go", "pick", "custom", "advanced debloat pick choose own manual extras best safe auto apply everything"),
         P("Debloat apps", "Remove the apps Windows came with", "\uE71D", "winapps", "uninstall bloatware preinstalled"),
         P("Removed Windows apps", "Get an app back that was removed", "\uE81C", "winapps:removed", "reinstall restore bring back missing calculator photos store"),
         P("PC Cleaner", "Free up space from temporary files and caches", "\uEA99", "cleaner", "clean junk disk space storage cache delete"),

@@ -33,46 +33,20 @@
 
         <!-- what-it-does pop-up, shared by every setting row -->
         <DataTemplate x:Key="InfoPopupBody">
-            <Border Background="{DynamicResource PopupFillBrush}" BorderBrush="{DynamicResource PopupEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="20,18" Width="420">
-                <ScrollViewer MaxHeight="380" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                <StackPanel Margin="0,0,8,0">
-                    <TextBlock Text="{Binding Title}" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding DetailText}" FontSize="16" TextWrapping="Wrap" LineHeight="18" Foreground="{DynamicResource Ink_FFC7C7D1}" Margin="0,6,0,0"
-                               Visibility="{Binding HasDetail, Converter={StaticResource B2V}}"/>
-                    <TextBlock Text="{Binding Note}" FontSize="16" TextWrapping="Wrap" LineHeight="18" Margin="0,8,0,0"
-                               Visibility="{Binding HasNote, Converter={StaticResource B2V}}">
-                        <TextBlock.Style>
-                            <Style TargetType="TextBlock">
-                                <Setter Property="Foreground" Value="{DynamicResource Ink_FFC7C7D1}"/>
-                                <Style.Triggers><DataTrigger Binding="{Binding NoteWarns}" Value="True"><Setter Property="Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger></Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <TextBlock Text="{Binding Tags}" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,8,0,0" TextWrapping="Wrap"
-                               Visibility="{Binding HasTags, Converter={StaticResource B2V}}"/>
-                    <TextBlock Text="What it changes" Style="{StaticResource Eyebrow}" Margin="0,14,0,5"/>
-                    <ItemsControl ItemsSource="{Binding ChangeLines}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock Text="{Binding}" FontFamily="Consolas" FontSize="14.5" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Margin="0,1"/>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                    <TextBlock Text="{Binding StatusNote, Mode=OneWay}" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" TextWrapping="Wrap"/>
-                    <TextBlock Text="{Binding RestoreNote, Mode=OneWay}" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,10,0,0" TextWrapping="Wrap"
-                               Visibility="{Binding HasRestoreNote, Converter={StaticResource B2V}}"/>
-                </StackPanel>
+            <Border Background="{DynamicResource PopupFillBrush}" BorderBrush="{DynamicResource PopupEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="18,7,12,16" Width="380">
+                <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <ContentPresenter Content="{Binding Details}" ContentTemplate="{StaticResource DetailsBody}" Margin="0,0,8,0"/>
                 </ScrollViewer>
             </Border>
         </DataTemplate>
 
         <!-- a setting: icon | what it is | status | details | switch or Run. The last three columns are as wide on every row -->
         <DataTemplate x:Key="SettingRow" DataType="{x:Type ui:TweakVM}">
-            <Border x:Name="Key" Style="{StaticResource PanelRow}" MouseLeftButtonUp="OnKeyClick">
+            <Border x:Name="Key" Style="{StaticResource PanelRow}">
                 <ui:RowGrid>
                     <!-- what the setting is about, at a glance; grey while its switch is off -->
                     <Border x:Name="Tile" Style="{StaticResource PanelTile}"><ui:SectionIcon x:Name="Ico" Glyph="{Binding RowGlyph}" Style="{StaticResource PanelIcon}"/></Border>
-                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,0,9">
+                    <StackPanel x:Name="Says" Grid.Column="1" VerticalAlignment="Center" Margin="0,8,0,9">
                         <TextBlock x:Name="Ttl" Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock x:Name="Sum" Text="{Binding Summary}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
@@ -81,7 +55,7 @@
                         <ui:SectionIcon Glyph="{Binding LabelGlyph}" Width="15" Height="15" Margin="0,1,7,0" VerticalAlignment="Center" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=DockPanel}}"/>
                         <TextBlock Text="{Binding Label}" FontSize="13.6" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
                     </DockPanel>
-                    <ToggleButton x:Name="InfoBtn" Grid.Column="3" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="{Binding Title, StringFormat='Details for {0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <ui:InfoButton x:Name="InfoBtn" Grid.Column="3" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="{Binding Title, StringFormat='Details for {0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     <Popup Grid.Column="3" IsOpen="{Binding IsChecked, ElementName=InfoBtn, Mode=TwoWay}" PlacementTarget="{Binding ElementName=InfoBtn}"
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4">
                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource InfoPopupBody}"/>
@@ -89,20 +63,21 @@
                     <Grid Grid.Column="4" VerticalAlignment="Center">
                         <ToggleButton Style="{StaticResource Switch}" HorizontalAlignment="Right" IsChecked="{Binding IsOn, Mode=OneWay}" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title}"
                                       ToolTip="{Binding StateTip, Mode=OneWay}" ToolTipService.ShowOnDisabled="True" Visibility="{Binding IsSwitch, Converter={StaticResource B2V}}" Click="OnSwitchClick"/>
-                        <Button Style="{StaticResource MiniButton}" HorizontalAlignment="Right" Content="Run" Width="79" MinHeight="41.4" FontSize="14.1" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title, StringFormat='Run {0}'}"
+                        <Button Style="{StaticResource MiniButton}" HorizontalAlignment="Right" Content="Run" Width="70" MinHeight="35" FontSize="13.4" IsEnabled="{Binding CanToggle}" AutomationProperties.Name="{Binding Title, StringFormat='Run {0}'}"
                                 Visibility="{Binding IsOneShot, Converter={StaticResource B2V}}" Click="OnRunNowClick"/>
                     </Grid>
                 </ui:RowGrid>
             </Border>
             <DataTemplate.Triggers>
+                <!-- nothing stands in the status column: the words may use it -->
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions><Condition Binding="{Binding LabelKind}" Value=""/><Condition Binding="{Binding AlsoRestart}" Value="False"/></MultiDataTrigger.Conditions>
+                    <Setter TargetName="Says" Property="Grid.ColumnSpan" Value="2"/>
+                </MultiDataTrigger>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions><Condition Binding="{Binding IsOn}" Value="False"/><Condition Binding="{Binding IsSwitch}" Value="True"/></MultiDataTrigger.Conditions>
                     <Setter TargetName="Ico" Property="Foreground" Value="{DynamicResource OffIconBrush}"/>
                     <Setter TargetName="Tile" Property="Background" Value="{DynamicResource OffTileBrush}"/>
-                </MultiDataTrigger>
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions><Condition Binding="{Binding IsSwitch}" Value="True"/><Condition Binding="{Binding CanToggle}" Value="True"/></MultiDataTrigger.Conditions>
-                    <Setter TargetName="Key" Property="Cursor" Value="Hand"/>
                 </MultiDataTrigger>
                 <DataTrigger Binding="{Binding FitKind}" Value="Unavailable">
                     <Setter TargetName="Ttl" Property="Opacity" Value="0.55"/>
@@ -118,7 +93,7 @@
                 <Style TargetType="GroupItem">
                     <Setter Property="Template">
                         <Setter.Value>
-                            <ControlTemplate TargetType="GroupItem"><Border Style="{StaticResource SectionPanel}"><StackPanel><ContentPresenter/><ItemsPresenter/></StackPanel></Border></ControlTemplate>
+                            <ControlTemplate TargetType="GroupItem"><Border Style="{StaticResource ListPanel}"><StackPanel><ContentPresenter/><ItemsPresenter/></StackPanel></Border></ControlTemplate>
                         </Setter.Value>
                     </Setter>
                 </Style>
@@ -139,7 +114,7 @@
                         <TextBlock Text="{Binding Label}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
                     <!-- how full it is; the bars of a section stand under each other -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16.9,0,35.7,0" Visibility="{Binding HasFull, Converter={StaticResource B2V}}">
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0,33,0" Visibility="{Binding HasFull, Converter={StaticResource B2V}}">
                         <TextBlock Text="{Binding FullText}" Style="{StaticResource RowFigure}" Margin="0,0,16.9,0"/>
                         <ProgressBar Style="{StaticResource ThinBar}" Width="150" Height="5" Maximum="1" Value="{Binding Full, Mode=OneWay}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Label}"/>
                     </StackPanel>
@@ -190,30 +165,7 @@
                             <ItemsControl ItemsSource="{Binding Options}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
-                                        <Button AutomationProperties.Name="{Binding Says, Mode=OneWay}" Click="OnChoicePick" Cursor="Hand">
-                                            <Button.Template>
-                                                <ControlTemplate TargetType="Button">
-                                                    <Border x:Name="Ob" Background="Transparent" CornerRadius="10" Padding="10,8">
-                                                        <Grid>
-                                                            <Grid.ColumnDefinitions><ColumnDefinition Width="20"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                                            <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11"
-                                                                       Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center" Visibility="Hidden"/>
-                                                            <ui:ChoicePicture Grid.Column="1" Width="64" Height="40" Margin="2,0,14,0" Group="{Binding Parent.Title}" Option="{Binding Label}"
-                                                                              Visibility="{Binding Parent.HasPicture, Converter={StaticResource B2V}}"/>
-                                                            <TextBlock Grid.Column="2" Text="{Binding Label}" FontSize="16" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                                                            <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="16,0,4,0" VerticalAlignment="Center" Visibility="{Binding IsPick, Mode=OneWay, Converter={StaticResource B2V}}">
-                                                                <ui:SectionIcon Glyph="pick" Width="14" Height="14" Margin="0,1,6,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
-                                                                <TextBlock Text="Recommended" FontSize="13.6" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
-                                                            </StackPanel>
-                                                        </Grid>
-                                                    </Border>
-                                                    <ControlTemplate.Triggers>
-                                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Ob" Property="Background" Value="{DynamicResource Ink_1CFFFFFF}"/></Trigger>
-                                                        <DataTrigger Binding="{Binding IsCurrent}" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></DataTrigger>
-                                                    </ControlTemplate.Triggers>
-                                                </ControlTemplate>
-                                            </Button.Template>
-                                        </Button>
+                                        <Button Style="{StaticResource ChoiceOption}" AutomationProperties.Name="{Binding Says, Mode=OneWay}" Click="OnChoicePick"/>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
@@ -243,8 +195,9 @@
             <ui:Backdrop x:Name="PageBackdrop" Grid.Row="1" Height="160" VerticalAlignment="Top" ClipToBounds="True"/>
 
             <!-- =========================== TOP BAR =========================== -->
+            <Border Grid.Row="0" VerticalAlignment="Bottom" Height="1" Background="{DynamicResource PanelEdgeBrush}" IsHitTestVisible="False"/>
             <!-- Live navigation, global search, settings and window actions -->
-            <Grid Grid.Row="0" Margin="0,2,13,2">
+            <Grid Grid.Row="0" Margin="0,1,13,2">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                 <ui:AccentLogo Word="True" Width="96" Height="29" VerticalAlignment="Center" Margin="31,0,24,0" ToolTip="TrapShack Tweak Utility"/>
                 <ui:FillRow x:Name="TopNav" Grid.Column="1" WindowChrome.IsHitTestVisibleInChrome="True" Margin="0,0,10,0">
@@ -288,12 +241,16 @@
                             </ui:SearchSpot>
                         </StackPanel>
                     </Grid>
-                    <DockPanel Style="{StaticResource PageBar}">
-                        <Button x:Name="SetOpenAll" Style="{StaticResource OpenAllButton}"/>
-                        <TextBlock Style="{StaticResource PageBarText}" Text="Changes are saved as you make them."/>
-                    </DockPanel>
                 </StackPanel>
-                <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" Style="{StaticResource PageScroll}">
+                <ui:Workspace x:Name="SettingsWork" Grid.Row="1" SideTitle="Settings" Title="Preferences">
+                    <ui:Workspace.Side><ui:PageTabs x:Name="SetRail"/></ui:Workspace.Side>
+                    <ui:Workspace.Bar>
+                        <DockPanel>
+                            <Button x:Name="SetOpenAll" Style="{StaticResource OpenAllButton}"/>
+                            <TextBlock Style="{StaticResource PageBarText}" Text="Changes are saved as you make them."/>
+                        </DockPanel>
+                    </ui:Workspace.Bar>
+                <ScrollViewer x:Name="SettingsScroll" Style="{StaticResource WorkScroll}">
                     <StackPanel Margin="0,0,0,26">
                     <ui:EmptyNote x:Name="SetNone" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                     <ui:Section x:Name="SetAppearance" Title="Appearance" About="Accent colour, background, light or dark, scrolling and the opening animation" Glyph="&#xE790;">
@@ -444,7 +401,7 @@
                                 </StackPanel>
                                 
                             </Grid>
-                            <Grid ui:PageFit.Inset="True" Margin="62.1,0,0,16">
+                            <Grid ui:PageFit.Inset="True" Margin="51,0,0,16">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="2*"/><ColumnDefinition Width="3*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,11.3,0">
                                     <TextBlock Text="Name" FontSize="14.1" Foreground="{DynamicResource AboutBrush}" Margin="0,0,0,5"/>
@@ -456,7 +413,7 @@
                                 </StackPanel>
                                 <Button Grid.Column="2" Style="{StaticResource RowButton}" Content="Save profile" MinWidth="122" VerticalAlignment="Bottom" Click="OnExportProfile"/>
                             </Grid>
-                            <TextBlock x:Name="ProfileSaved" FontSize="14.1" Foreground="{DynamicResource TextBrush}" ui:PageFit.Inset="True" Margin="62.1,-4,0,14" TextWrapping="Wrap" Visibility="Collapsed"/>
+                            <TextBlock x:Name="ProfileSaved" FontSize="14.1" Foreground="{DynamicResource TextBrush}" ui:PageFit.Inset="True" Margin="51,-4,0,14" TextWrapping="Wrap" Visibility="Collapsed"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource PanelRow}">
@@ -573,7 +530,7 @@
                                     <Button x:Name="UpdInstall" Style="{StaticResource RowMainButton}" Content="Update now" Margin="9.4,0,0,0" Visibility="Collapsed" Click="OnInstallUpdate"/>
                                 </StackPanel>
                             </Grid>
-                            <ProgressBar x:Name="UpdBar" Style="{StaticResource ThinBar}" Height="3" ui:PageFit.Inset="True" Margin="62.1,0,0,12" Visibility="Collapsed"/>
+                            <ProgressBar x:Name="UpdBar" Style="{StaticResource ThinBar}" Height="3" ui:PageFit.Inset="True" Margin="51,0,0,12" Visibility="Collapsed"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource PanelRow}">
@@ -590,7 +547,7 @@
                         <Border Style="{StaticResource SectionTools}">
                             <DockPanel>
                                 <Button DockPanel.Dock="Right" Style="{StaticResource QuietLink}" Content="Check again" AutomationProperties.HelpText="What TrapShack needs" VerticalAlignment="Center" Margin="16.9,0,0,0" Click="OnCheckNeeds"/>
-                                <TextBlock ui:PageFit.Inset="True" Margin="62.1,8,0,8" FontSize="14.1" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource AboutBrush}"><Run Text="What TrapShack needs" FontWeight="SemiBold" Foreground="{DynamicResource SoftTextBrush}"/><Run Text="  Its own parts are built in. A few pages use parts of Windows, checked here."/></TextBlock>
+                                <TextBlock ui:PageFit.Inset="True" Margin="51,8,0,8" FontSize="14.1" TextWrapping="Wrap" VerticalAlignment="Center" Foreground="{DynamicResource AboutBrush}"><Run Text="What TrapShack needs" FontWeight="SemiBold" Foreground="{DynamicResource SoftTextBrush}"/><Run Text="  Its own parts are built in. A few pages use parts of Windows, checked here."/></TextBlock>
                             </DockPanel>
                         </Border>
                         <ui:AdaptiveGrid x:Name="NeedsList" Columns="1" Gap="0"/>
@@ -598,6 +555,7 @@
                     </ui:Section>
                     </StackPanel>
                 </ScrollViewer>
+                </ui:Workspace>
             </Grid>
 
             <!-- ============ DASHBOARD: the mark, what this PC is, then what would help and what is worth a look ============ -->
@@ -613,40 +571,51 @@
                                            AutomationProperties.Name="T.T.U, TrapShack Tweak Utility"/>
                         </Grid>
                         <!-- this PC's hardware, one box each; memory and the drive show how full they are -->
-                        <UniformGrid Rows="1" Margin="-10,0">
+                        <UniformGrid Rows="1" Margin="-8,0">
                             <ContentControl x:Name="HomeOsTile" Style="{StaticResource HwTile}">
                                 <DockPanel>
-                                    <ui:SectionIcon Glyph="windows" Width="44" Height="44" Margin="0,0,31,0" Foreground="{DynamicResource IconBrush}"/>
-                                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="HomeOsVal" Text="—" Style="{StaticResource HwName}"/></Viewbox>
+                                    <Grid Width="52" Margin="0,0,17,0"><ui:SectionIcon Glyph="windows" Width="38" Height="38" HorizontalAlignment="Center" Foreground="{DynamicResource IconBrush}"/></Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Windows" Style="{StaticResource HwLabel}"/>
+                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="25"><TextBlock x:Name="HomeOsVal" Text="—" Style="{StaticResource HwName}"/></Viewbox>
+                                    </StackPanel>
                                 </DockPanel>
                             </ContentControl>
                             <ContentControl x:Name="HomeCpuTile" Style="{StaticResource HwTile}">
                                 <DockPanel>
-                                    <ui:SectionIcon Glyph="chip" Width="46" Height="46" Margin="-7,0,28,0" Foreground="{DynamicResource AccentBrush}"/>
-                                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="HomeCpuName" Text="Processor" Style="{StaticResource HwName}"/></Viewbox>
+                                    <Grid Width="52" Margin="0,0,17,0"><ui:SectionIcon Glyph="chip" Width="46" Height="46" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/></Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Processor" Style="{StaticResource HwLabel}"/>
+                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="25"><TextBlock x:Name="HomeCpuName" Text="—" Style="{StaticResource HwName}"/></Viewbox>
+                                    </StackPanel>
                                 </DockPanel>
                             </ContentControl>
                             <ContentControl x:Name="HomeGpuTile" Style="{StaticResource HwTile}">
                                 <DockPanel>
-                                    <ui:SectionIcon Glyph="gpu" Width="48" Height="48" Margin="-8,0,27,0" Foreground="{DynamicResource AccentBrush}"/>
-                                    <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="HomeGpuName" Text="Graphics" Style="{StaticResource HwName}"/></Viewbox>
+                                    <Grid Width="52" Margin="0,0,17,0"><ui:SectionIcon Glyph="gpu" Width="47" Height="47" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/></Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Graphics" Style="{StaticResource HwLabel}"/>
+                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="25"><TextBlock x:Name="HomeGpuName" Text="—" Style="{StaticResource HwName}"/></Viewbox>
+                                    </StackPanel>
                                 </DockPanel>
                             </ContentControl>
                             <ContentControl x:Name="HomeRamTile" Style="{StaticResource HwTile}">
                                 <DockPanel>
-                                    <ui:SectionIcon Glyph="ram" Width="52" Height="52" Margin="-7,0,31,0" Foreground="{DynamicResource AccentBrush}"/>
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,7,2">
-                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="HomeRamVal" Text="—" Style="{StaticResource HwFigure}"/></Viewbox>
-                                        <ProgressBar x:Name="HomeRamBar" Style="{StaticResource ThinBar}" Height="12" Margin="0,7,0,0" AutomationProperties.Name="Memory in use"/>
+                                    <Grid Width="52" Margin="0,0,17,0"><ui:SectionIcon Glyph="ram" Width="50" Height="50" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/></Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Memory" Style="{StaticResource HwLabel}"/>
+                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="25"><TextBlock x:Name="HomeRamVal" Text="—" Style="{StaticResource HwName}"/></Viewbox>
+                                        <ProgressBar x:Name="HomeRamBar" Style="{StaticResource ThinBar}" Height="6" Margin="0,5,0,1" AutomationProperties.Name="Memory in use"/>
                                     </StackPanel>
                                 </DockPanel>
                             </ContentControl>
                             <ContentControl x:Name="HomeDiskTile" Style="{StaticResource HwTile}">
                                 <DockPanel>
-                                    <ui:SectionIcon Glyph="drive" Width="50" Height="50" Margin="-9,0,26,0" Foreground="{DynamicResource AccentBrush}"/>
-                                    <StackPanel VerticalAlignment="Center" Margin="0,0,7,2">
-                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="HomeDiskVal" Text="—" Style="{StaticResource HwFigure}"/></Viewbox>
-                                        <ProgressBar x:Name="HomeDiskBar" Style="{StaticResource ThinBar}" Height="12" Margin="0,7,0,0" AutomationProperties.Name="Drive space in use"/>
+                                    <Grid Width="52" Margin="0,0,17,0"><ui:SectionIcon Glyph="drive" Width="48" Height="48" HorizontalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/></Grid>
+                                    <StackPanel VerticalAlignment="Center">
+                                        <TextBlock Text="Storage" Style="{StaticResource HwLabel}"/>
+                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left" MaxHeight="25"><TextBlock x:Name="HomeDiskVal" Text="—" Style="{StaticResource HwName}"/></Viewbox>
+                                        <ProgressBar x:Name="HomeDiskBar" Style="{StaticResource ThinBar}" Height="6" Margin="0,5,0,1" AutomationProperties.Name="Drive space in use"/>
                                     </StackPanel>
                                 </DockPanel>
                             </ContentControl>
@@ -673,7 +642,7 @@
                     </StackPanel>
 
                     <!-- left: how far this PC is, above the everyday jobs, all in boxes of one size. Right: how hard it works, above what is worth a look, with the same rows -->
-                    <Grid x:Name="HomeCards" Grid.Row="2" MaxHeight="760" VerticalAlignment="Stretch">
+                    <Grid x:Name="HomeCards" SizeChanged="OnHomeCardsSized" Grid.Row="2" MaxHeight="760" VerticalAlignment="Stretch">
                         <Grid.RowDefinitions><RowDefinition Height="*" MinHeight="274"/><RowDefinition Height="20"/><RowDefinition Height="*" MinHeight="274"/></Grid.RowDefinitions>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
@@ -684,27 +653,30 @@
                                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                                         <ToggleButton x:Name="ReviewChoices" Style="{StaticResource ReviewToggle}" Width="112" Height="40" Margin="0,0,10,0"
                                                       AutomationProperties.Name="Review recommended changes" Visibility="Collapsed"/>
-                                        <Button x:Name="ApplyAllButton" Style="{StaticResource PrimaryButton}" Content="Apply All" FontSize="17" Padding="24,0,24,1" Height="40" Click="OnApplyAll"/>
-                                        <!-- everything on: a calm pill instead of Apply All, and the way to the optional settings in the place of Review -->
-                                        <Button x:Name="HomeAddMore" Style="{StaticResource GhostButton}" Content="Add more" FontSize="16" Padding="0" Width="112" Height="40" Margin="0,0,10,0" Visibility="Collapsed"
-                                                AutomationProperties.Name="Add more settings" ToolTip="Search or browse the optional settings, tick what you want, and apply it in one go" Click="OnChooseSettings"/>
-                                        <Border x:Name="HomeAllOn" Visibility="Collapsed" Height="40" CornerRadius="20" BorderThickness="1" BorderBrush="{DynamicResource OptimizedEdgeBrush}"
-                                                Background="{DynamicResource IconTileBrush}" Padding="17,0,17,1">
-                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <ui:SectionIcon Glyph="tick" Width="22" Height="22" Foreground="{DynamicResource AccentBrush}" Margin="0,0,13,0"/>
-                                                <TextBlock Text="Optimized" FontSize="17.5" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}" VerticalAlignment="Center"/>
+                                        <!-- everything on: said in words instead of Apply All, beside the way to everything else -->
+                                        <StackPanel x:Name="HomeAllOn" Visibility="Collapsed" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0" Background="Transparent">
+                                            <ui:SectionIcon Glyph="tick" Width="20" Height="20" Foreground="{DynamicResource AccentBrush}" Margin="0,0,9,0"/>
+                                            <TextBlock Text="Optimized" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                        <!-- your own choice of all of it: always here, beside the button that applies everything -->
+                                        <Button x:Name="HomeCustomBtn" Style="{StaticResource GhostButton}" FontSize="16" Padding="16,0" MinWidth="40" Height="40" AutomationProperties.Name="Custom setup"
+                                                ToolTip="Custom setup: tick your own debloat, tweaks and customization, and apply them in one go" Click="OnHomeCustom">
+                                            <StackPanel Orientation="Horizontal">
+                                                <ui:SectionIcon Glyph="pick" Width="18" Height="18" Foreground="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="HomeCustomWord" Margin="9,0,0,0" Text="Custom setup" VerticalAlignment="Center"/>
                                             </StackPanel>
-                                        </Border>
+                                        </Button>
+                                        <Button x:Name="ApplyAllButton" Margin="10,0,0,0" Style="{StaticResource PrimaryButton}" Content="Apply All" FontSize="17" Padding="24,0,24,1" Height="40" Click="OnApplyAll"/>
                                     </StackPanel>
                                     <Grid Width="54" Height="54" Margin="15,0,25,0" VerticalAlignment="Center">
                                         <!-- the ring's glow, on a layer of its own -->
-                                        <Ellipse Stroke="{DynamicResource AccentBrush}" StrokeThickness="4" Margin="2" Opacity="{DynamicResource BackdropStrength}">
-                                            <Ellipse.Effect><BlurEffect Radius="14"/></Ellipse.Effect>
+                                        <Ellipse Stroke="{DynamicResource AccentBrush}" StrokeThickness="2" Margin="2" Opacity="{DynamicResource BackdropStrength}">
+                                            <Ellipse.Effect><BlurEffect Radius="12"/></Ellipse.Effect>
                                         </Ellipse>
                                         <ui:LiveMark x:Name="HomeTodoMark" Kind="ring" Outline="True" Thickness="6" Glyph="tick" GlyphSize="31" Foreground="{DynamicResource AccentBrush}"/>
                                     </Grid>
                                     <StackPanel VerticalAlignment="Center" Margin="0,0,10,3">
-                                        <TextBlock x:Name="HomeTodoTitle" Text="Checking this PC" FontSize="28.5" TextTrimming="CharacterEllipsis" FontWeight="Bold"/>
+                                        <Viewbox StretchDirection="DownOnly" HorizontalAlignment="Left"><TextBlock x:Name="HomeTodoTitle" Text="Checking this PC" FontSize="28.5" FontWeight="Bold"/></Viewbox>
                                         <Button x:Name="HomeCleanNote" Style="{StaticResource QuietLink}" FontSize="16" HorizontalAlignment="Left" Margin="1,-3,0,0" Visibility="Collapsed"
                                                 Click="OnHomeCleanUps" ToolTip="One-time clean-ups on Debloat. Cleaning with PC Cleaner takes care of them too."/>
                                     </StackPanel>
@@ -748,9 +720,12 @@
                                     </UniformGrid.Style>
                                     <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="gaming" x:Name="HomeArea0" AutomationProperties.Name="Gaming">
                                         <StackPanel>
-                                            <ui:SectionIcon Glyph="&#xE7FC;" Solid="True" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Width="44" Height="44" Margin="0,0,0,5"/>
+                                            <Viewbox StretchDirection="DownOnly" Height="30" Margin="4,0,8,9"><StackPanel Orientation="Horizontal">
+                                                <ui:SectionIcon Glyph="&#xE7FC;" Solid="True" Foreground="{DynamicResource AccentBrush}" Width="30" Height="30" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Gaming" Style="{StaticResource TileName}" VerticalAlignment="Center"/>
+                                            </StackPanel></Viewbox>
                                             <Grid HorizontalAlignment="Center">
-                                                <ui:LiveMark x:Name="HomeArea0Mark" Kind="ring" Outline="True" Thickness="8.5" Width="80" Height="80"/>
+                                                <ui:LiveMark x:Name="HomeArea0Mark" Kind="ring" Outline="True" Thickness="8" Width="88" Height="88"/>
                                                 <TextBlock x:Name="HomeArea0Percent" Text="—" Style="{StaticResource RingFigure}"/>
                                             </Grid>
                                             <TextBlock x:Name="HomeArea0Val" Style="{StaticResource RingCount}"/>
@@ -758,19 +733,25 @@
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="privacy" x:Name="HomeArea1" AutomationProperties.Name="Privacy">
                                         <StackPanel>
-                                            <ui:SectionIcon Glyph="&#xE72E;" Solid="True" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Width="38" Height="38" Margin="0,4,0,7"/>
+                                            <Viewbox StretchDirection="DownOnly" Height="30" Margin="4,0,8,9"><StackPanel Orientation="Horizontal">
+                                                <ui:SectionIcon Glyph="&#xE72E;" Solid="True" Foreground="{DynamicResource AccentBrush}" Width="25" Height="25" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Privacy" Style="{StaticResource TileName}" VerticalAlignment="Center"/>
+                                            </StackPanel></Viewbox>
                                             <Grid HorizontalAlignment="Center">
-                                                <ui:LiveMark x:Name="HomeArea1Mark" Kind="ring" Outline="True" Thickness="8.5" Width="80" Height="80"/>
+                                                <ui:LiveMark x:Name="HomeArea1Mark" Kind="ring" Outline="True" Thickness="8" Width="88" Height="88"/>
                                                 <TextBlock x:Name="HomeArea1Percent" Text="—" Style="{StaticResource RingFigure}"/>
                                             </Grid>
                                             <TextBlock x:Name="HomeArea1Val" Style="{StaticResource RingCount}"/>
                                         </StackPanel>
                                     </Button>
-                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="power" x:Name="HomeArea2" AutomationProperties.Name="Power, notifications, sound and updates">
+                                    <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="power" x:Name="HomeArea2" AutomationProperties.Name="Performance: power, notifications, sound and updates">
                                         <StackPanel>
-                                            <ui:SectionIcon Glyph="&#xE945;" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Width="38" Height="38" Margin="0,4,0,7"/>
+                                            <Viewbox StretchDirection="DownOnly" Height="30" Margin="4,0,8,9"><StackPanel Orientation="Horizontal">
+                                                <ui:SectionIcon Glyph="&#xE945;" Foreground="{DynamicResource AccentBrush}" Width="25" Height="25" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Performance" Style="{StaticResource TileName}" VerticalAlignment="Center"/>
+                                            </StackPanel></Viewbox>
                                             <Grid HorizontalAlignment="Center">
-                                                <ui:LiveMark x:Name="HomeArea2Mark" Kind="ring" Outline="True" Thickness="8.5" Width="80" Height="80"/>
+                                                <ui:LiveMark x:Name="HomeArea2Mark" Kind="ring" Outline="True" Thickness="8" Width="88" Height="88"/>
                                                 <TextBlock x:Name="HomeArea2Percent" Text="—" Style="{StaticResource RingFigure}"/>
                                             </Grid>
                                             <TextBlock x:Name="HomeArea2Val" Style="{StaticResource RingCount}"/>
@@ -778,9 +759,12 @@
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" Click="OnHomeJump" Tag="debloat" x:Name="HomeArea3" AutomationProperties.Name="Debloat">
                                         <StackPanel>
-                                            <ui:SectionIcon Glyph="&#xE74D;" Solid="True" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" Width="38" Height="38" Margin="0,4,0,7"/>
+                                            <Viewbox StretchDirection="DownOnly" Height="30" Margin="4,0,8,9"><StackPanel Orientation="Horizontal">
+                                                <ui:SectionIcon Glyph="&#xE74D;" Solid="True" Foreground="{DynamicResource AccentBrush}" Width="25" Height="25" Margin="0,0,7,0"/>
+                                                <TextBlock Text="Debloat" Style="{StaticResource TileName}" VerticalAlignment="Center"/>
+                                            </StackPanel></Viewbox>
                                             <Grid HorizontalAlignment="Center">
-                                                <ui:LiveMark x:Name="HomeArea3Mark" Kind="ring" Outline="True" Thickness="8.5" Width="80" Height="80"/>
+                                                <ui:LiveMark x:Name="HomeArea3Mark" Kind="ring" Outline="True" Thickness="8" Width="88" Height="88"/>
                                                 <TextBlock x:Name="HomeArea3Percent" Text="—" Style="{StaticResource RingFigure}"/>
                                             </Grid>
                                             <TextBlock x:Name="HomeArea3Val" Style="{StaticResource RingCount}"/>
@@ -793,29 +777,29 @@
                         <Border Grid.Row="2" Style="{StaticResource DashCard}">
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <ui:SectionIcon Glyph="&#xE945;" Style="{StaticResource DashboardGlyph}"/>
-                                <UniformGrid Grid.Row="1" Rows="1" Margin="-6,0">
+                                <StackPanel Orientation="Horizontal"><ui:SectionIcon Glyph="&#xE945;" Style="{StaticResource DashboardGlyph}"/><TextBlock Text="Quick actions" Style="{StaticResource DashTitle}"/></StackPanel>
+                                <UniformGrid x:Name="HomeQuickTiles" Grid.Row="1" Rows="1" Margin="-6,0">
                                     <Button Style="{StaticResource AreaTile}" Tag="cleaner" Click="OnHomeJump" AutomationProperties.Name="Clean up" ToolTip="Open PC Cleaner">
                                         <StackPanel>
-                                            <Grid Height="66" Margin="0,0,0,12"><ui:SectionIcon Glyph="broom" Width="63" Height="63" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+                                            <Border Style="{StaticResource ActionTile}"><ui:SectionIcon Glyph="broom" Width="44" Height="44" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                                             <TextBlock Text="Clean up" Style="{StaticResource TileName}"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" ToolTip="Review the Windows restart confirmation" Click="OnHomeRestart" AutomationProperties.Name="Restart">
                                         <StackPanel>
-                                            <Grid Height="66" Margin="0,0,0,12"><ui:SectionIcon Glyph="restart" Width="58" Height="58" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+                                            <Border Style="{StaticResource ActionTile}"><ui:SectionIcon Glyph="restart" Width="40" Height="40" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                                             <TextBlock Text="Restart" Style="{StaticResource TileName}"/>
                                         </StackPanel>
                                     </Button>
                                     <Button Style="{StaticResource AreaTile}" Tag="system" Click="OnHomeJump" AutomationProperties.Name="System info" ToolTip="Open System info">
                                         <StackPanel>
-                                            <Grid Height="66" Margin="0,0,0,12"><ui:SectionIcon Glyph="monitor" Width="62" Height="62" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+                                            <Border Style="{StaticResource ActionTile}"><ui:SectionIcon Glyph="monitor" Width="43" Height="43" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                                             <TextBlock Text="System info" Style="{StaticResource TileName}"/>
                                         </StackPanel>
                                     </Button>
                                     <Button x:Name="HomeRestoreBtn" Style="{StaticResource AreaTile}" Click="OnHomeRestoreMenu" AutomationProperties.Name="Restore" ToolTip="Create a restore point, undo everything, or open the list">
                                         <StackPanel>
-                                            <Grid Height="66" Margin="0,0,0,12"><ui:SectionIcon Glyph="history" Width="58" Height="58" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Grid>
+                                            <Border Style="{StaticResource ActionTile}"><ui:SectionIcon Glyph="history" Width="40" Height="40" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
                                             <TextBlock Text="Restore" Style="{StaticResource TileName}"/>
                                         </StackPanel>
                                     </Button>
@@ -842,7 +826,7 @@
                         <Border x:Name="HomeLiveCard" Grid.Column="2" Style="{StaticResource DashCard}">
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <ui:SectionIcon Glyph="bars" Style="{StaticResource DashboardGlyph}"/>
+                                <StackPanel Orientation="Horizontal"><ui:SectionIcon Glyph="bars" Style="{StaticResource DashboardGlyph}"/><TextBlock Text="Live performance" Style="{StaticResource DashTitle}"/></StackPanel>
                                 <Border Grid.Row="1" Style="{StaticResource DashboardInset}">
                                     <UniformGrid Rows="4" Columns="1" Margin="24,2,22,2">
                                         <Border Style="{StaticResource LiveRow}" AutomationProperties.Name="Processor">
@@ -869,7 +853,7 @@
                                                 <ui:SectionIcon Glyph="ram" Width="36" Height="36" HorizontalAlignment="Left" Margin="-1,0,0,0"/>
                                                 <TextBlock Grid.Column="1" Text="RAM" Style="{StaticResource LiveName}"/>
                                                 <TextBlock Grid.Column="2" x:Name="RamUsed" Text="—" Style="{StaticResource LiveValue}"/>
-                                                <ProgressBar Grid.Column="3" Value="{Binding Value, ElementName=HomeRamBar, Mode=OneWay}" Height="12" VerticalAlignment="Center" Style="{StaticResource ThinBar}" AutomationProperties.Name="Memory in use"/>
+                                                <ProgressBar Grid.Column="3" Value="{Binding Value, ElementName=HomeRamBar, Mode=OneWay}" Height="8" VerticalAlignment="Center" Style="{StaticResource ThinBar}" AutomationProperties.Name="Memory in use"/>
                                                 <TextBlock Grid.Column="4" x:Name="RamReading" Text="—" Style="{StaticResource LiveValue}" Margin="0" HorizontalAlignment="Right"/>
                                             </Grid>
                                         </Border>
@@ -879,7 +863,7 @@
                                                 <ui:SectionIcon Glyph="drive" Width="36" Height="36" HorizontalAlignment="Left" Margin="-1,0,0,0"/>
                                                 <TextBlock Grid.Column="1" x:Name="DiskName" Text="C:" Style="{StaticResource LiveName}"/>
                                                 <TextBlock Grid.Column="2" x:Name="DiskUsed" Text="—" Style="{StaticResource LiveValue}"/>
-                                                <ProgressBar Grid.Column="3" Value="{Binding Value, ElementName=HomeDiskBar, Mode=OneWay}" Height="12" VerticalAlignment="Center" Style="{StaticResource ThinBar}" AutomationProperties.Name="Drive space in use"/>
+                                                <ProgressBar Grid.Column="3" Value="{Binding Value, ElementName=HomeDiskBar, Mode=OneWay}" Height="8" VerticalAlignment="Center" Style="{StaticResource ThinBar}" AutomationProperties.Name="Drive space in use"/>
                                                 <TextBlock Grid.Column="4" x:Name="DiskReading" Text="—" Style="{StaticResource LiveValue}" Margin="0" HorizontalAlignment="Right"/>
                                             </Grid>
                                         </Border>
@@ -891,7 +875,7 @@
                         <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource DashCard}">
                             <Grid>
                                 <Grid.RowDefinitions><RowDefinition Height="66"/><RowDefinition Height="*"/></Grid.RowDefinitions>
-                                <ui:SectionIcon Glyph="list" Style="{StaticResource DashboardGlyph}" Width="38" Height="38" Margin="23,0,0,0"/>
+                                <StackPanel Orientation="Horizontal"><ui:SectionIcon Glyph="list" Style="{StaticResource DashboardGlyph}"/><TextBlock Text="Utilities overview" Style="{StaticResource DashTitle}"/></StackPanel>
                                 <TextBlock x:Name="HomeLookNote" Text="" Visibility="Collapsed" FontSize="16" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,4,8,0"/>
                                 <Border Grid.Row="1" Style="{StaticResource DashboardInset}"><UniformGrid Rows="6" Columns="1" Margin="0,2">
                                     <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="health" AutomationProperties.Name="PC Health" ToolTip="{Binding Text, ElementName=HomeHealthText}" AutomationProperties.HelpText="{Binding Text, ElementName=HomeHealthText}">
@@ -917,7 +901,7 @@
                                     <Button Style="{StaticResource DashRow}" Click="OnHomeClean" AutomationProperties.Name="PC Cleaner" ToolTip="{Binding Text, ElementName=HomeCleanText}" AutomationProperties.HelpText="{Binding Text, ElementName=HomeCleanText}">
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                            <Border x:Name="HomeCleanTile" Style="{StaticResource DashTile}" Height="26" Margin="0,0,36,0"><ui:SectionIcon Glyph="bars" Width="24" Height="24"/></Border>
+                                            <Border x:Name="HomeCleanTile" Style="{StaticResource DashTile}" Height="26" Margin="0,0,36,0"><ui:SectionIcon Glyph="broom" Width="24" Height="24"/></Border>
                                             <TextBlock Grid.Column="1" Text="Temporary files" Style="{StaticResource LiveName}" Margin="0,0,0,2"/>
                                             <TextBlock x:Name="HomeCleanText" Grid.Column="1" Text="Checking now" Visibility="Collapsed"/>
                                             <TextBlock x:Name="HomeCleanValue" Grid.Column="2" Style="{StaticResource LiveName}" Margin="0,0,0,2"/>
@@ -927,7 +911,7 @@
                                     <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="drivers" AutomationProperties.Name="Drivers" ToolTip="{Binding Text, ElementName=HomeDrvText}" AutomationProperties.HelpText="{Binding Text, ElementName=HomeDrvText}">
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                            <Border x:Name="HomeDrvTile" Style="{StaticResource DashTile}" Height="26" Margin="0,0,36,0"><ui:SectionIcon Glyph="gear" Solid="True" Width="24" Height="24"/></Border>
+                                            <Border x:Name="HomeDrvTile" Style="{StaticResource DashTile}" Height="26" Margin="0,0,36,0"><ui:SectionIcon Glyph="chip" Solid="True" Width="24" Height="24"/></Border>
                                             <TextBlock Grid.Column="1" Text="Drivers" Style="{StaticResource LiveName}" Margin="0,0,0,2"/>
                                             <TextBlock x:Name="HomeDrvText" Grid.Column="1" Text="Checking now" Visibility="Collapsed"/>
                                             <TextBlock x:Name="HomeDrvValue" Grid.Column="2" Style="{StaticResource LiveName}" Margin="0,0,0,2"/>
@@ -937,7 +921,7 @@
                                     <Button Style="{StaticResource DashRow}" Click="OnHomeJump" Tag="startup" AutomationProperties.Name="Startup apps" ToolTip="{Binding Text, ElementName=HomeBootText}" AutomationProperties.HelpText="{Binding Text, ElementName=HomeBootText}">
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                            <Border x:Name="HomeBootTile" Style="{StaticResource DashTile}" Height="26" Margin="0,0,36,0"><ui:SectionIcon Glyph="rocket" Width="24" Height="24"/></Border>
+                                            <Border x:Name="HomeBootTile" Style="{StaticResource DashTile}" Height="26" Margin="0,0,36,0"><ui:SectionIcon Glyph="&#xE7E8;" Width="24" Height="24"/></Border>
                                             <TextBlock Grid.Column="1" Text="Startup apps" Style="{StaticResource LiveName}" Margin="0,0,0,2"/>
                                             <TextBlock x:Name="HomeBootText" Grid.Column="1" Text="Checking now" Visibility="Collapsed"/>
                                             <TextBlock x:Name="HomeBootValue" Grid.Column="2" Style="{StaticResource LiveName}" Margin="0,0,0,2"/>
@@ -972,26 +956,27 @@
                     <Grid Style="{StaticResource PageTop}">
                         <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE721;" Content="Search" Tag="Pages, repair tools, apps and settings, all in one place."/>
                     </Grid>
-                    <Border Style="{StaticResource PageTabRow}">
-                    <Grid>
-                        <TextBox AutomationProperties.Name="Search everything" x:Name="SearchAllBox" TextChanged="OnSearchAllChanged" ui:SearchField.On="True" PreviewKeyDown="OnSearchAllKey" Height="44" Padding="48,0,42,0" VerticalContentAlignment="Center" FontSize="16.5"/>
+                </StackPanel>
+                <ui:Workspace Grid.Row="1">
+                    <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Grid DockPanel.Dock="Top" Margin="0,4,0,8">
+                        <TextBox AutomationProperties.Name="Search everything" x:Name="SearchAllBox" TextChanged="OnSearchAllChanged" ui:SearchField.On="True" PreviewKeyDown="OnSearchAllKey" Height="42" Padding="48,0,42,0" VerticalContentAlignment="Center" FontSize="15.5"/>
                         <ui:SectionIcon Glyph="&#xE721;" Width="22" Height="22" Foreground="{DynamicResource AccentBrush}" Margin="15,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                         <TextBlock x:Name="SearchAllHint" Text="Try: drivers, DNS, Steam, taskbar, game mode…" IsHitTestVisible="False"
-                                   FontSize="16.5" Foreground="{DynamicResource SoftTextBrush}" Margin="50,0,0,0" VerticalAlignment="Center"/>
-                    </Grid>
-                    </Border>
-                    <DockPanel Style="{StaticResource PageBar}">
+                                   FontSize="15.5" Foreground="{DynamicResource SoftTextBrush}" Margin="50,0,0,0" VerticalAlignment="Center"/>
+                        </Grid>
                         <!-- one kind of result at a time; a kind without results isn't offered -->
                         <Border x:Name="SearchKindBar" DockPanel.Dock="Right" Style="{StaticResource FilterRow}" Visibility="Collapsed">
                             <StackPanel x:Name="SearchKinds" Orientation="Horizontal"/>
                         </Border>
                         <TextBlock x:Name="SearchAllCount" Style="{StaticResource PageBarText}"/>
                     </DockPanel>
-                </StackPanel>
-                <ScrollViewer Grid.Row="1" Style="{StaticResource PageScroll}">
+                    </ui:Workspace.Bar>
+                <ScrollViewer Style="{StaticResource WorkScroll}">
                     <StackPanel Margin="0,0,0,26">
                     <!-- while the box is empty: what you searched for before -->
-                    <Border x:Name="SearchPastPart" Style="{StaticResource SectionPanel}" Visibility="Collapsed"><StackPanel>
+                    <Border x:Name="SearchPastPart" Style="{StaticResource ListPanel}" Visibility="Collapsed"><StackPanel>
                         <HeaderedContentControl Style="{StaticResource PanelHead}" Header="Recent searches">
                             <Button Style="{StaticResource QuietLink}" Content="Clear" ToolTip="Forgets these searches" AutomationProperties.Name="Clear recent searches" Click="OnForgetSearches"/>
                         </HeaderedContentControl>
@@ -1022,6 +1007,7 @@
                     </ItemsControl>
                     </StackPanel>
                 </ScrollViewer>
+                </ui:Workspace>
             </Grid>
 
             <!-- ============ SYSTEM INFO: a section for each part ============ -->
@@ -1063,18 +1049,30 @@
                             </Button>
                         </StackPanel>
                     </Grid>
-                    <DockPanel Style="{StaticResource PageBar}">
-                        <Button x:Name="SysOpenAll" Style="{StaticResource OpenAllButton}"/>
-                        <TextBlock Style="{StaticResource PageBarText}" Text="Copy specs leaves out your PC name and addresses."/>
-                    </DockPanel>
                 </StackPanel>
-                <ScrollViewer x:Name="SysScroll" Grid.Row="1" Style="{StaticResource PageScroll}">
+                <ui:Workspace x:Name="SysWork" Grid.Row="1" SideTitle="This PC" Title="Hardware and Windows">
+                    <ui:Workspace.Side><ui:PageTabs x:Name="SysRail"/></ui:Workspace.Side>
+                    <ui:Workspace.Bar>
+                        <DockPanel>
+                            <Button x:Name="SysOpenAll" Style="{StaticResource OpenAllButton}"/>
+                            <TextBlock Style="{StaticResource PageBarText}" Text="Copy specs leaves out your PC name and addresses."/>
+                        </DockPanel>
+                    </ui:Workspace.Bar>
+                <ScrollViewer x:Name="SysScroll" Style="{StaticResource WorkScroll}">
                     <StackPanel Margin="0,0,0,26">
-                    <ui:Shimmer x:Name="SysLoading" Rows="8" RowHeight="73.4" Gap="9.4" Closed="True" ToolTip="Reading the hardware…"/>
+                    <ui:StatRow x:Name="SysStats" Visibility="Collapsed">
+                        <ui:StatCard x:Name="StatCpu" Glyph="chip" Head="Processor"/>
+                        <ui:StatCard x:Name="StatGpu" Glyph="gpu" Head="Graphics"/>
+                        <ui:StatCard x:Name="StatRam" Glyph="ram" Head="Memory"/>
+                        <ui:StatCard x:Name="StatDisk" Glyph="drive" Head="Storage"/>
+                        <ui:StatCard x:Name="StatOs" Glyph="start" Head="Windows"/>
+                    </ui:StatRow>
+                    <ui:Shimmer x:Name="SysLoading" Rows="8" RowHeight="61" Gap="8.5" Closed="True" ToolTip="Reading the hardware…"/>
                     <ui:EmptyNote x:Name="SysNone" Acted="OnSysSearchClear" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                     <ItemsControl x:Name="SpecList" Style="{StaticResource SectionList}"/>
                     </StackPanel>
                 </ScrollViewer>
+                </ui:Workspace>
             </Grid>
 
             <!-- ============ SETTINGS PAGES (Debloat and every Optimizations page) ============ -->
@@ -1103,9 +1101,14 @@
                             <Button x:Name="PageApplyBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Apply recommended" Click="OnCatRecommended" ToolTipService.ShowOnDisabled="True"/>
                         </StackPanel>
                     </Grid>
-                    <ui:PageTabs x:Name="PageTabs"/>
+                </StackPanel>
+
+                <!-- the page's lists at the left, the open one in the middle, and what is on and what a setting does at the right -->
+                <ui:Workspace x:Name="TweakWork" Grid.Row="1" Title="Settings">
+                    <ui:Workspace.Side><ui:PageTabs x:Name="PageTabs"/></ui:Workspace.Side>
                     <!-- which of its settings to show, and opening every section; stays in place while the list scrolls -->
-                    <DockPanel Style="{StaticResource PageBar}">
+                    <ui:Workspace.Bar>
+                    <DockPanel>
                         <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
                         <Grid HorizontalAlignment="Left">
                             <Border x:Name="FilterBox" Style="{StaticResource FilterRow}" HorizontalAlignment="Left">
@@ -1120,19 +1123,28 @@
                             <TextBlock x:Name="FoundText" Style="{StaticResource PageBarText}" AutomationProperties.LiveSetting="Polite"/>
                         </Grid>
                     </DockPanel>
-                </StackPanel>
-
-                <!-- the open list: one section under the other -->
-                <ScrollViewer x:Name="TweakScroll" Grid.Row="1" Style="{StaticResource PageScroll}">
+                    </ui:Workspace.Bar>
+                    <ui:Workspace.Context>
+                        <StackPanel>
+                            <ui:FigureCard x:Name="TweakStatus" Glyph="bars" Head="Settings enabled"/>
+                            <ui:DetailCard Glyph="info" Head="Setting details" Hint="Pick a setting to read what it does, what it costs and how to put it back."/>
+                            <!-- Debloat only: the way back, before anything is removed -->
+                            <ui:NoteCard Glyph="shield" x:Name="TweakSafety" Header="Before you start" Visibility="Collapsed" Text="Make a restore point first. It puts Windows back as it was if you change your mind.">
+                                <Button Style="{StaticResource RowButton}" Content="Restore points" Margin="0,12,0,0" HorizontalAlignment="Left" Tag="restore" Click="OnHomeJump"/>
+                            </ui:NoteCard>
+                        </StackPanel>
+                    </ui:Workspace.Context>
+                <ScrollViewer x:Name="TweakScroll" Style="{StaticResource WorkScroll}">
                     <ScrollViewer.Resources>
                         <ui:DebloatRowSelector x:Key="SectionRowSelector" TweakTemplate="{StaticResource SettingRow}" ChoiceTemplate="{StaticResource ChoiceRow}"/>
                     </ScrollViewer.Resources>
-                    <StackPanel Margin="0,0,0,26">
+                    <StackPanel Margin="0,0,0,16">
                         <ui:EmptyNote x:Name="PanelEmpty" Acted="OnPanelEmptyAct" Glyph="&#xE721;" Text="Nothing matches that. Try another word." Visibility="Collapsed"/>
                         <ItemsControl x:Name="TweakList" Style="{StaticResource SectionList}"/>
-                        <TextBlock Style="{StaticResource PageFoot}" Text="Every switch can be turned back off. TrapShack keeps the original Windows value."/>
+                        <TextBlock x:Name="TweakFoot" Style="{StaticResource PageFoot}" Text="Every switch can be turned back off. TrapShack keeps the original Windows value."/>
                     </StackPanel>
                 </ScrollViewer>
+                </ui:Workspace>
             </Grid>
 
             <!-- the My PC and Tools pages: built when first needed (MainWindow.Pages.cs), so the window appears sooner -->
@@ -1147,14 +1159,14 @@
                         <Button AutomationProperties.Name="Apply recommended here" x:Name="QuickApplyBtn" Style="{StaticResource MenuRow}" Click="OnApplyPage">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0">
+                                <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource AccentSoftBrush}" Margin="0,0,12,0">
                                     <ui:SectionIcon Glyph="tick" Width="17" Height="17" Foreground="{DynamicResource AccentHotBrush}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock x:Name="QuickApplyName" Text="Apply recommended" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                                     <TextBlock x:Name="QuickApplySub" Text="Turn on the settings picked for this PC" TextWrapping="Wrap" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
                                 </StackPanel>
-                                <Border Grid.Column="2" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
+                                <Border Grid.Column="2" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
                                     <TextBlock x:Name="QuickApplyCount" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
                                 </Border>
                             </Grid>
@@ -1163,7 +1175,7 @@
                         <Button AutomationProperties.Name="Choose settings to apply" x:Name="QuickChooseBtn" Style="{StaticResource MenuRow}" Click="OnChooseSettings">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource Ink_FF1D1D24}" Margin="0,0,12,0">
+                                <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource Ink_FF1D1D24}" Margin="0,0,12,0">
                                     <ui:SectionIcon Glyph="list" Width="18" Height="18" Foreground="{DynamicResource MutedBrush}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -1176,7 +1188,7 @@
                         <Button AutomationProperties.Name="Show only recommended settings" x:Name="QuickShowBtn" Style="{StaticResource MenuRow}" Click="OnShowRecommended">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource Ink_FF1D1D24}" Margin="0,0,12,0">
+                                <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource Ink_FF1D1D24}" Margin="0,0,12,0">
                                     <ui:SectionIcon Glyph="&#xE721;" Width="18" Height="18" Foreground="{DynamicResource MutedBrush}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
@@ -1189,14 +1201,14 @@
                         <Button AutomationProperties.Name="Undo this tab" x:Name="QuickResetBtn" Style="{StaticResource MenuRow}" Click="OnUndoPage">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <Border Width="34" Height="34" CornerRadius="10" Background="{DynamicResource Ink_FF1D1D24}" Margin="0,0,12,0">
+                                <Border Width="36" Height="36" CornerRadius="8" Background="{DynamicResource Ink_FF1D1D24}" Margin="0,0,12,0">
                                     <ui:SectionIcon Glyph="undo" Width="18" Height="18" Foreground="{DynamicResource MutedBrush}"/>
                                 </Border>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                     <TextBlock x:Name="QuickResetName" Text="Undo this tab" FontSize="17" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
                                     <TextBlock x:Name="QuickResetSub" Text="Put the changed settings back" TextWrapping="Wrap" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" Margin="0,1,0,0"/>
                                 </StackPanel>
-                                <Border Grid.Column="2" CornerRadius="10" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
+                                <Border Grid.Column="2" CornerRadius="6" Padding="8,2" Margin="10,0,0,0" VerticalAlignment="Center" Background="{DynamicResource Ink_FF1C1C22}">
                                     <TextBlock x:Name="QuickResetCount" FontSize="14.5" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}"/>
                                 </Border>
                             </Grid>
@@ -1210,7 +1222,7 @@
                 <!-- the lists get the room under them; the Dashboard keeps its own margin -->
                 <Grid.Style>
                     <Style TargetType="Grid">
-                        <Setter Property="Height" Value="24"/>
+                        <Setter Property="Height" Value="12"/>
                         <Style.Triggers><DataTrigger Binding="{Binding Home, ElementName=PageBackdrop}" Value="True"><Setter Property="Height" Value="40"/></DataTrigger></Style.Triggers>
                     </Style>
                 </Grid.Style>
@@ -1227,11 +1239,11 @@
             <ui:ProgressDock x:Name="Apply" Grid.RowSpan="3"/>
 
             <!-- Restart prompt: only shown once every queued change has finished -->
-            <Grid x:Name="RestartBar" Grid.RowSpan="3" MinWidth="460" MaxWidth="640" Margin="24,0,24,22"
+            <Grid x:Name="RestartBar" Grid.RowSpan="3" MinWidth="460" MaxWidth="760" Margin="24,0,24,22"
                   VerticalAlignment="Bottom" HorizontalAlignment="Center" Visibility="Collapsed" Opacity="0">
                 <!-- the shadow is on a layer of its own, so the text above it stays sharp -->
                 <Border Style="{StaticResource GlassShadow}" CornerRadius="12"/>
-                <Border Style="{StaticResource FloatPanel}" Padding="22,16,16,16">
+                <Border Style="{StaticResource FloatPanel}" Padding="16">
                 <Grid>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto"/>
@@ -1239,7 +1251,7 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Rectangle Width="3" RadiusX="1.5" RadiusY="1.5" Fill="{DynamicResource AmberBrush}" Margin="0,0,14,0"/>
+                    <Border Style="{StaticResource IconPill}" Width="44" Height="44" Margin="0,0,14,0" Background="{DynamicResource HeadTileBrush}" BorderThickness="0"><ui:SectionIcon Glyph="restart" Width="24" Height="24" Foreground="{DynamicResource AmberBrush}" HorizontalAlignment="Center"/></Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">
                         <TextBlock x:Name="RestartTitle" Text="Restart to finish" Style="{StaticResource CardTitle}"/>
                         <TextBlock x:Name="RestartSub" FontSize="14.5" Foreground="{DynamicResource MutedBrush}" TextWrapping="Wrap" Margin="0,2,0,0"/>
@@ -1255,12 +1267,16 @@
             <!-- ============ BUSY OVERLAY ============ -->
             <Grid x:Name="BusyOverlay" Grid.RowSpan="3" Visibility="Collapsed">
                 <Border x:Name="BusyFill" Background="{DynamicResource Ink_D80B0B0E}"/>
-                <Border Style="{StaticResource FloatPanel}" BorderBrush="{DynamicResource AccentPanelBorderBrush}"
-                        Padding="36,30" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="380" MaxWidth="560">
+                <Border Style="{StaticResource FloatPanel}"
+                        Padding="26,24,26,26" HorizontalAlignment="Center" VerticalAlignment="Center" MinWidth="380" MaxWidth="560">
                     <StackPanel>
-                        <TextBlock x:Name="BusyText" Style="{StaticResource PaneTitle}" FontSize="22" TextWrapping="Wrap"/>
-                        <TextBlock Text="Please keep this window open." FontSize="16"
-                                   Foreground="{DynamicResource MutedBrush}" Margin="0,6,0,18"/>
+                        <DockPanel Margin="0,0,0,20">
+                            <Border Style="{StaticResource IconPill}" Width="44" Height="44" Margin="0,0,16,0"><ui:SectionIcon Glyph="gear" Width="24" Height="24" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/></Border>
+                            <StackPanel VerticalAlignment="Center">
+                                <TextBlock x:Name="BusyText" Style="{StaticResource PaneTitle}" FontSize="20" TextWrapping="Wrap"/>
+                                <TextBlock Text="Please keep this window open." FontSize="15" Foreground="{DynamicResource MutedBrush}" Margin="0,3,0,0"/>
+                            </StackPanel>
+                        </DockPanel>
                         <Border Height="3" CornerRadius="1.5" Background="{DynamicResource TrackBrush}" ClipToBounds="True">
                             <Border Width="130" HorizontalAlignment="Left" CornerRadius="1.5"
                                     Background="{DynamicResource AccentBarBrush}">

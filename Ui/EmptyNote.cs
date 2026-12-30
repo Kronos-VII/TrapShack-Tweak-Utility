@@ -38,7 +38,7 @@ public sealed class EmptyNote : Border
 
         var pill = new Border
         {
-            Width = 45, Height = 45, CornerRadius = new CornerRadius(11.3),
+            Width = 45, Height = 45, CornerRadius = new CornerRadius(8),
             HorizontalAlignment = HorizontalAlignment.Center, Child = _glyph,
         };
         pill.SetResourceReference(BackgroundProperty, "RowTileBrush");

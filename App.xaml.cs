@@ -265,10 +265,19 @@ public partial class App : Application
         e.Handled = true;
         if (_telling) return;   // the same fault again, from a timer say: one message is enough
         _telling = true;
-        MessageBox.Show(
-            "TrapShack ran into an error it didn't expect. You can keep using it. If something looks wrong, close it and open it again.\n\n" + TrapShack.Core.PlainError.Say(e.Exception) +
-            "\n\nThe details are in the log:\n" + Log.FilePath,
-            "TrapShack", MessageBoxButton.OK, MessageBoxImage.Warning);
-        _telling = false;
+        var says = "You can keep using TrapShack. If something looks wrong, close it and open it again.\n\n" + TrapShack.Core.PlainError.Say(e.Exception) + "\n\nThe details are in the log:\n" + Log.FilePath;
+        const string title = "TrapShack ran into an error";
+        try
+        {
+            // the app's own window; Windows' plain box only when there is nothing to show it over, or drawing it is what fails
+            if (Current?.MainWindow is { IsLoaded: true, IsVisible: true } main) TrapShack.Ui.Dialogs.Info(main, title, says);
+            else MessageBox.Show(says, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        catch (Exception ex)
+        {
+            Log.Error("The error window: " + ex.Message);
+            MessageBox.Show(says, title, MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { _telling = false; }
     }
 }

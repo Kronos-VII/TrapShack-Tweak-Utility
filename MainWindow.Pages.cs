@@ -19,6 +19,7 @@ public partial class MainWindow
     CleanerPage? _cleanerPage;
     UtilitiesPage? _utilitiesPage;
     StartupPage? _startupPage;
+    CustomPage? _customPage;
     RestorePage? _restorePage;
     MonitorPage? _monitorPage;
     DriversPage? _driversPage;
@@ -29,11 +30,11 @@ public partial class MainWindow
     AppsPage AppsPanel => _appsPage ?? AddPage(_appsPage = new AppsPage(), p =>
     {
         p.Init(this);
-        p.RemoveBtn.IsVisibleChanged += (_, _) => { if (p.IsVisible) PageBackdrop.Beside = p.RemoveBtn.IsVisible ? 758 : 638; };
         p.ScanFinished += () => { if (HomePanel.Visibility == Visibility.Visible) RefreshHome(); };
         p.Counted += (installed, all) => Tab("apps", $"{installed} installed", all > 0 ? (double)installed / all : -1);
     });
     DebloatAppsPage DebloatAppsPanel => _debloatAppsPage ?? AddPage(_debloatAppsPage = new DebloatAppsPage(), p => { p.Init(this); p.Counted += ShowWinAppsTab; p.Tabs.Picked += OnTabPicked; p.Tabs.ToolRun += OnRunNowClick; });
+    CustomPage CustomPanel => _customPage ?? AddPage(_customPage = new CustomPage(), SetUpCustom);
     CleanerPage CleanerPanel => _cleanerPage ?? AddPage(_cleanerPage = new CleanerPage(), p => { p.Init(this); p.Measured += ShowCleanSize; });
     UtilitiesPage UtilitiesPanel => _utilitiesPage ?? AddPage(_utilitiesPage = new UtilitiesPage(), p => p.Init(this, _sys.IsLaptop));
     StartupPage StartupPanel => _startupPage ?? AddPage(_startupPage = new StartupPage(), p => p.Counted += ShowHomeStartup);
@@ -58,7 +59,7 @@ public partial class MainWindow
     /// <summary>Builds the pages nothing has needed yet, each in a quiet moment, so opening one later is instant.</summary>
     async Task BuildRemainingPagesAsync()
     {
-        foreach (var build in new Action[] { () => _ = DebloatAppsPanel, () => _ = UtilitiesPanel, () => _ = DriversPanel, () => _ = HealthPanel, () => _ = FpsPanel, () => _ = GearPanel })
+        foreach (var build in new Action[] { () => _ = DebloatAppsPanel, () => _ = CustomPanel, () => _ = UtilitiesPanel, () => _ = DriversPanel, () => _ = HealthPanel, () => _ = FpsPanel, () => _ = GearPanel })
             await Dispatcher.InvokeAsync(build, DispatcherPriority.ApplicationIdle);
     }
 
@@ -200,8 +201,8 @@ public partial class MainWindow
     {
         var old = !CheckMode && _settings.HealthAt is { } at && Age.BeforeRestart(at);
         var score = CheckMode ? 64 : old ? -1 : _settings.HealthScore;
-        Tab("health", score < 0 ? "Not checked" : $"{score} of 100", score < 0 ? -1 : score / 100.0);
-        HomeHealthValue.Text = score < 0 ? "Check" : $"{score} of 100";
+        Tab("health", score < 0 ? "Not checked" : $"{score} / 100", score < 0 ? -1 : score / 100.0);
+        HomeHealthValue.Text = score < 0 ? "Check" : $"{score} / 100";
         HomeHealthText.Text = old ? "Not checked since the PC restarted. It takes a few seconds." : score < 0 ? "Not checked yet. It takes a few seconds." : _settings.HealthOpen.Count > 0 ? Words.Count(_settings.HealthOpen.Count, "problem") + ": " + Words.Names(_settings.HealthOpen.Values) : "What is wrong with this PC, and a fix for each problem";
         Highlight(HomeHealthTile, !old && _settings.HealthOpen.Count > 0);
     }

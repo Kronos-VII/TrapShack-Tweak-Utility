@@ -45,16 +45,16 @@ public sealed class Shimmer : FrameworkElement
         var joined = Pane.GetJoined(this);   // a strip above it is the top of the panel
         dc.PushClip(new RectangleGeometry(new Rect(0, 0, w, ActualHeight)));
         dc.DrawRoundedRectangle((Brush)FindResource("PanelFillBrush"), new Pen((Brush)FindResource("PanelEdgeBrush"), 1),
-            new Rect(0.5, joined ? -30 : 0.5, w - 1, joined ? ActualHeight + 29.5 : ActualHeight - 1), 13, 13);
+            new Rect(0.5, joined ? -30 : 0.5, w - 1, joined ? ActualHeight + 29.5 : ActualHeight - 1), 10, 10);
         var line = (Brush)FindResource("PanelLineBrush");
         for (var r = 0; r < Rows; r++)
         {
-            double y = r * RowHeight, mid = y + RowHeight / 2, room = Math.Max(60, w - 74.5 - 260);
+            double y = r * RowHeight, mid = y + RowHeight / 2, room = Math.Max(60, w - 69 - 260);
             if (r > 0 || joined) dc.DrawRectangle(line, null, new Rect(1, y, w - 2, 1));
-            dc.DrawRoundedRectangle(light, null, new Rect(21, mid - 18.8, 37.6, 37.6), 9, 9);
-            dc.DrawRoundedRectangle(light, null, new Rect(75.5, mid - 14, room * (0.22 + r % 3 * 0.05), 11), 5.5, 5.5);
-            dc.DrawRoundedRectangle(light, null, new Rect(75.5, mid + 5, room * (0.44 + r % 2 * 0.12), 9), 4.5, 4.5);
-            dc.DrawRoundedRectangle(light, null, new Rect(w - 21 - 52, mid - 13, 52, 26), 13, 13);
+            dc.DrawRoundedRectangle(light, null, new Rect(24, mid - 11, 22, 22), 6, 6);
+            dc.DrawRoundedRectangle(light, null, new Rect(69, mid - 14, room * (0.22 + r % 3 * 0.05), 11), 5.5, 5.5);
+            dc.DrawRoundedRectangle(light, null, new Rect(69, mid + 5, room * (0.44 + r % 2 * 0.12), 9), 4.5, 4.5);
+            dc.DrawRoundedRectangle(light, null, new Rect(w - 20 - 49, mid - 13, 49, 26), 13, 13);
         }
         dc.Pop();
     }
@@ -67,11 +67,11 @@ public sealed class Shimmer : FrameworkElement
         for (var r = 0; r < Rows; r++)
         {
             double y = r * (RowHeight + Gap), mid = y + RowHeight / 2;
-            dc.DrawRoundedRectangle(fill, edge, new Rect(0.5, y + 0.5, w - 1, RowHeight - 1), 13, 13);
-            dc.DrawRoundedRectangle(light, null, new Rect(17.9, mid - 22.6, 45.2, 45.2), 11, 11);
-            dc.DrawRoundedRectangle(light, null, new Rect(80, mid - 15, 130 + r % 3 * 34, 12), 6, 6);
-            dc.DrawRoundedRectangle(light, null, new Rect(80, mid + 5, 240 + r % 2 * 60, 9), 4.5, 4.5);
-            if (w > 640) dc.DrawRoundedRectangle(light, null, new Rect(w - 60 - 92, mid - 5, 92, 10), 5, 5);
+            dc.DrawRoundedRectangle(fill, edge, new Rect(0.5, y + 0.5, w - 1, RowHeight - 1), 10, 10);
+            dc.DrawRoundedRectangle(light, null, new Rect(15, mid - 19.5, 39, 39), 8, 8);
+            dc.DrawRoundedRectangle(light, null, new Rect(69, mid - 15, 130 + r % 3 * 34, 12), 6, 6);
+            dc.DrawRoundedRectangle(light, null, new Rect(69, mid + 5, 240 + r % 2 * 60, 9), 4.5, 4.5);
+            if (w > 640) dc.DrawRoundedRectangle(light, null, new Rect(w - 55 - 92, mid - 5, 92, 10), 5, 5);
         }
     }
 
@@ -99,7 +99,7 @@ public sealed class Shimmer : FrameworkElement
             for (var c = 0; c < cols; c++)
             {
                 double x = c * (cell + Gap), y = r * (RowHeight + Gap), top = RowHeight > 200 ? y + 24 : y + (RowHeight - icon) / 2, pad = Bare ? 12 : 18;
-                if (!Bare) dc.DrawRoundedRectangle(card, edge, new Rect(x + 0.5, y + 0.5, cell - 1, RowHeight - 1), 13, 13);
+                if (!Bare) dc.DrawRoundedRectangle(card, edge, new Rect(x + 0.5, y + 0.5, cell - 1, RowHeight - 1), 10, 10);
                 dc.DrawRoundedRectangle(light, null, new Rect(x + pad, top, icon, icon), icon * 0.32, icon * 0.32);
                 var left = x + pad + icon + 14;
                 var room = Math.Max(10, x + cell - left - pad);

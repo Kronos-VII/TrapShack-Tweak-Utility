@@ -51,7 +51,7 @@ public sealed class HeadsetView : GearDrawing
             double x = left ? 66 : 194, way = left ? -1 : 1;
             d.DrawRoundedRectangle(Ink("BarTrackBrush"), null, new Rect(x - way * 13 - 6, 96, 12, 46), 6, 6);   // the cushion, against the ear
             var cup = new Rect(x - 17, 88, 34, 62);
-            d.DrawRoundedRectangle(Ink("CardBrush"), null, cup, 13, 13);
+            d.DrawRoundedRectangle(Ink("GearBodyBrush"), null, cup, 13, 13);
             d.DrawRoundedRectangle(Ink(on ? "AccentBrush" : heard ? "AccentSoftBrush" : "KeyFillBrush"), new Pen(Ink(on ? "AccentBrush" : heard ? "AccentPanelBorderBrush" : "BarTrackBrush"), 2), cup, 13, 13);
             Middle(d, Text(left ? "L" : "R", 16, Ink(on ? "OnAccentBrush" : heard ? "TextBrush" : "MutedBrush"), true), cup);
             if (!on) continue;

@@ -41,7 +41,8 @@ public sealed class RateGraph : GearDrawing
     protected override void OnRender(DrawingContext d)
     {
         if (ActualWidth < 80 || ActualHeight < 60) return;
-        var area = new Rect(54, 10, ActualWidth - 64, ActualHeight - 24);
+        d.DrawRoundedRectangle(Ink("InsetFillBrush"), new Pen(Ink("PanelEdgeBrush"), 1), new Rect(0.5, 0.5, ActualWidth - 1, ActualHeight - 1), 8, 8);
+        var area = new Rect(54, 10, ActualWidth - 74, ActualHeight - 42);
         var top = Top(_values.Count == 0 ? 1000 : _values.Max());
         var rule = new Pen(Ink("QuietEdgeBrush"), 1);
         foreach (var share in new[] { 0, 0.5, 1 })
@@ -50,6 +51,13 @@ public sealed class RateGraph : GearDrawing
             d.DrawLine(rule, new Point(area.X, y), new Point(area.Right, y));
             var t = Text($"{top / 1.15 * share:0}", 12.5, Ink("FaintBrush"));
             d.DrawText(t, new Point(area.X - 10 - t.Width, y - t.Height / 2));
+        }
+        foreach (var (share, words) in new[] { (0.0, "10 s ago"), (0.5, "5 s"), (1.0, "Now") })
+        {
+            var x = Math.Round(area.X + area.Width * share) + 0.5;
+            if (share == 0.5) d.DrawLine(rule, new Point(x, area.Y), new Point(x, area.Bottom));
+            var t = Text(words, 12.5, Ink("FaintBrush"));
+            d.DrawText(t, new Point(x - t.Width * share, area.Bottom + 8));
         }
         if (_values.Count < 2) return;
         Point At(int i) => new(area.Right - (_values.Count - 1 - i) * area.Width / (Room - 1), area.Bottom - area.Height * Math.Min(1, _values[i] / top));
@@ -61,8 +69,12 @@ public sealed class RateGraph : GearDrawing
             g.BeginFigure(new Point(At(0).X, area.Bottom), true, true);
             g.PolyLineTo(Enumerable.Range(0, _values.Count).Select(At).Append(new Point(area.Right, area.Bottom)).ToList(), false, false);
         }
-        d.DrawGeometry(Ink("AccentSoftBrush"), null, fill);
+        var wash = Ink("AccentSoftBrush");
+        if (Ink("AccentBrush") is SolidColorBrush { Color: var a })
+            wash = new LinearGradientBrush(Color.FromArgb(0x5A, a.R, a.G, a.B), Color.FromArgb(0x08, a.R, a.G, a.B), 90) { MappingMode = BrushMappingMode.Absolute, StartPoint = area.TopLeft, EndPoint = area.BottomLeft };
+        d.DrawGeometry(wash, null, fill);
         d.DrawGeometry(null, new Pen(Ink("AccentBrush"), 2.2) { LineJoin = PenLineJoin.Round }, line);
+        d.DrawEllipse(Ink("AccentSoftBrush"), null, At(_values.Count - 1), 8, 8);
         d.DrawEllipse(Ink("AccentBrush"), null, At(_values.Count - 1), 4, 4);
     }
 }
@@ -377,7 +389,7 @@ public sealed class PadView : GearDrawing
         }
         Pill(sony ? "L1" : "LB", new Rect(72, 32, 82, 17), 7, sony ? "L1" : "LB");
         Pill(sony ? "R1" : "RB", new Rect(246, 32, 82, 17), 7, sony ? "R1" : "RB");
-        d.DrawGeometry(Ink("CardBrush"), new Pen(Ink("KeyEdgeBrush"), 1.8) { LineJoin = PenLineJoin.Round }, Body);
+        d.DrawGeometry(Ink("GearBodyBrush"), new Pen(Ink("KeyEdgeBrush"), 1.8) { LineJoin = PenLineJoin.Round }, Body);
 
         if (sony)
         {

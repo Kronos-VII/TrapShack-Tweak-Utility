@@ -5,8 +5,10 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>A finding shown as one line: what it means and what to do open underneath.</summary>
-public abstract class FindingRow : Notify
+public abstract class FindingRow : DetailRow
 {
+    protected Details About(string title, string measured, string button) => new(title, Line, new("Measured", measured), new(MeansTitle, Means), new("What to do", Steps), new("The button", button));
+
     public string Line { get; init; } = "";
     public string Means { get; init; } = "";
     public string Steps { get; init; } = "";
@@ -25,6 +27,7 @@ public abstract class FindingRow : Notify
 public sealed class HealthRowVM : FindingRow, IFindable
 {
     string IFindable.Words => $"{Title} {Line} {Means} {Steps}";
+    public override Details Details => About(Title, "", ButtonTip is { } tip && Found.Level != FoundLevel.Good ? tip + "." : "");
     public required Found Found { get; init; }
     /// <summary>Which check it came from, so only that one runs again after a fix.</summary>
     public int Part { get; init; }
@@ -57,8 +60,11 @@ public sealed class HealthRowVM : FindingRow, IFindable
 }
 
 /// <summary>One line of the health history.</summary>
-public sealed class PastRowVM : Notify, IFindable
+public sealed class PastRowVM : DetailRow, IFindable
 {
+    public override Details Details => new(Title, Sub, new("When", At.ToString("dddd d MMMM") + (Time.Length > 0 ? ", " + Time : "")), new("Before it", Before),
+        new("Settings", Still, false, Settings.Select(s => s.Title).ToList()));
+
     string IFindable.Words => $"{Title} {Sub} {Before} {string.Join(" ", Settings.Select(s => s.Title))}";
     /// <param name="settings">The settings switched on together, with where each stands now. Empty when the line isn't about settings.</param>
     public PastRowVM(Past p, List<PastSetting>? settings = null)
@@ -112,7 +118,7 @@ public partial class HealthPage : UserControl, ISectionPage
     public HealthPage()
     {
         InitializeComponent();
-        Deck = new(PageList, OpenAllBtn);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
         foreach (var s in new[] { SecFix, SecNotes, SecUnsure, SecGood, SecHistory }) s.Has = false;
         SecHistory.Figure = "Last 30 days";
         Deck.Keep(Search, SearchHint, NoneFound, SecFix, SecNotes, SecUnsure, SecGood, SecHistory);
@@ -324,7 +330,7 @@ public partial class HealthPage : UserControl, ISectionPage
         var found = all.Select(x => x.Found).ToList();
         var parts = Parts;
         // what the last fix did comes first; then how the PC is, the score and when it was checked
-        StateLine.Text = (_news ?? Health.Word(found)) + $". {Health.Score(found)} of 100" + (at is { } t ? $", checked {Words.Day(t)}" : "");
+        StateLine.Text = (_news ?? Health.Word(found)) + ".";   // the score and when it was read are on the cards under it
         StateLine.ToolTip = $"The score starts at 100. A problem takes off {Health.ProblemCost}, one that can lose your files {Health.SeriousCost}, and a note {Health.NoteCost}. It looks at what Windows and your hardware reported in the last 30 days.";
 
         var order = Health.Sort(found);
@@ -350,6 +356,12 @@ public partial class HealthPage : UserControl, ISectionPage
         SecNotes.Has = notes + hidden > 0;
         SecUnsure.Figure = Words.Count(groups[2].Rows.Count, "check");
         SecGood.Figure = Words.Count(groups[3].Rows.Count, "check");
+        var score = Health.Score(found);
+        (StatScore.Figure, StatScore.Says) = ($"{score} / 100", at is { } day ? "Checked " + Words.Day(day) : "Checked just now");
+        (StatFix.Figure, StatFix.Says) = (fix.ToString(), fix == 0 ? "No problems found" : "Each one has a next step");
+        (StatNotes.Figure, StatNotes.Says) = (notes.ToString(), hidden > 0 ? $"{hidden} hidden" : notes == 0 ? "Nothing to note" : "Not broken");
+        (StatGood.Figure, StatGood.Says) = (groups[3].Rows.Count.ToString(), groups[2].Rows.Count is > 0 and var unsure ? $"{unsure} couldn't be checked" : "Checks in good shape");
+        ScoreNote.Text = StateLine.ToolTip as string ?? "";
         HiddenLine.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
         HiddenText.Text = hidden == 1 ? "1 note is hidden" : $"{hidden} notes are hidden";
         SecHistory.Has = true;
@@ -388,7 +400,7 @@ public partial class HealthPage : UserControl, ISectionPage
 
     void OnRowClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is FindingRow { CanOpen: true } row) row.Open = !row.Open;
+        if (((FrameworkElement)sender).DataContext is FindingRow { CanOpen: true } row && !Work.ShowsDetails) row.Open = !row.Open;
     }
 
     async void OnUndoPast(object sender, RoutedEventArgs e)

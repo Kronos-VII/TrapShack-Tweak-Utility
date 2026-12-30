@@ -114,6 +114,11 @@ static class UpgradeChecks
         var gap = new ReadingHistory(true);
         gap.Add(0, 40); gap.Add(5, null); gap.Add(500, 45);
         check(gap.For(3600).Count == 2 && gap.For(60).Count == 1, "missing readings must stay missing");
+        var part = new MonitorDeviceVM("cpu", "Processor", "", "cpu", true, default);
+        part.Update(1, 60, 50, "60 °C", "ok", new()); part.ShowNow(false);
+        check(part.Now == "60 °C" && part.Gauge == 0.5, $"a reading of 60 shows {part.Now}, bar {part.Gauge}");
+        part.Update(2, null, 50, "– °C", "none", new()); part.ShowNow(false);
+        check(part.Now == "—" && part.Gauge == 0 && part.Peak == "Peak 60 °C", $"a lost reading still shows {part.Now}, bar {part.Gauge}");
 
         var answer = new byte[40];
         BitConverter.GetBytes((short)95).CopyTo(answer, 8); BitConverter.GetBytes((short)82).CopyTo(answer, 10); answer[12] = 1; BitConverter.GetBytes((short)47).CopyTo(answer, 26);

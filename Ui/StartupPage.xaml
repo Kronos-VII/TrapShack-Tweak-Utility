@@ -57,16 +57,30 @@
                     </ui:SearchSpot>
                 </StackPanel>
             </Grid>
-            <ui:TabSlot/>
-            <DockPanel Style="{StaticResource PageBar}">
-                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                <TextBlock x:Name="StatLine" Style="{StaticResource PageBarText}" Text="Finding startup programs…"/>
-            </DockPanel>
         </StackPanel>
 
-        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
-            <StackPanel Margin="0,0,0,26">
-                <ui:Shimmer x:Name="Loading" Rows="3" RowHeight="73.4" Gap="9.4" Closed="True" ToolTip="Finding startup programs…"/>
+        <ui:Workspace x:Name="Work" Grid.Row="1" SideTitle="Utilities" Title="Programs">
+            <ui:Workspace.Side><ui:TabSlot/></ui:Workspace.Side>
+            <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                        <TextBlock x:Name="StatLine" Style="{StaticResource PageBarText}" Text="Finding startup programs…"/>
+                    </DockPanel>
+            </ui:Workspace.Bar>
+            <ui:Workspace.Context>
+                <StackPanel>
+                    <ui:DetailCard Glyph="info" Head="Program details" Hint="Pick a program to see what starts it, how long it took and what switching it off means."/>
+                    <ui:NoteCard Glyph="&#xE7E8;" Header="Switching one off" Text="It stays installed and still opens when you start it yourself. Switch it on again any time."/>
+                </StackPanel>
+            </ui:Workspace.Context>
+        <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
+            <StackPanel Margin="0,0,0,16">
+                <ui:StatRow x:Name="Stats">
+                    <ui:StatCard x:Name="StatBoot" Glyph="&#xEC4A;" Head="Last startup" Figure="&#x2013;" Says="Windows has no time for it"/>
+                    <ui:StatCard x:Name="StatOn" Glyph="&#xE7E8;" Head="Switched on" Figure="&#x2013;" Says=""/>
+                    <ui:StatCard x:Name="StatSlow" Glyph="warn" Head="Slow to start" Figure="&#x2013;" Says=""/>
+                </ui:StatRow>
+                <ui:Shimmer x:Name="Loading" Rows="3" RowHeight="61" Gap="8.5" Closed="True" ToolTip="Finding startup programs…"/>
                 <ui:EmptyNote x:Name="Empty" Acted="OnEmptyAct" Glyph="&#xE7E8;" Visibility="Collapsed"/>
                 <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                 <ui:Section x:Name="SecSlow" Title="Slow to start" About="Programs Windows measured slowing your startup down" Glyph="&#xEC4A;">
@@ -92,5 +106,6 @@
                 <TextBlock Style="{StaticResource PageFoot}" Text="The delay is what Windows itself measured on this PC. Scheduled tasks that belong to Windows aren't listed."/>
             </StackPanel>
         </ScrollViewer>
+        </ui:Workspace>
     </Grid>
 </UserControl>

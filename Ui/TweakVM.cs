@@ -4,7 +4,7 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>What one tweak card in the UI binds to.</summary>
-public sealed class TweakVM : INotifyPropertyChanged
+public sealed class TweakVM : INotifyPropertyChanged, IDetails
 {
     public Tweak T { get; }
     public Verdict V { get; private set; }
@@ -38,21 +38,22 @@ public sealed class TweakVM : INotifyPropertyChanged
     public string DetailText => T.Detail is not { } d || d.Trim() == T.Summary ? "" : T.Summary.EndsWith('.') && d.StartsWith(T.Summary, StringComparison.Ordinal) ? d[T.Summary.Length..].Trim() : d;
     public bool HasDetail => DetailText.Length > 0;
 
-    public List<string> ChangeLines
-    {
-        get
-        {
-            var lines = T.Actions.Take(6).Select(a => "•  " + a.Describe()).ToList();
-            if (T.Actions.Count > 6) lines.Add($"•  …and {T.Actions.Count - 6} more");
-            return lines;
-        }
-    }
+    /// <summary>Everything it changes, a line each. It is only read when someone opens it, so none is left out.</summary>
+    public List<string> ChangeLines => T.Actions.Select(a => a.Describe()).ToList();
 
-    public string RestoreNote => T.StoreRestore
-        ? "To get them back, reinstall the apps from the Microsoft Store."
-        : "To undo it, switch it off. Quick actions can undo everything here at once.";
-    /// <summary>How to undo it only matters while it is on.</summary>
-    public bool HasRestoreNote => _isOn;
+    bool _picked;
+    /// <summary>It is the row the panel at the right is about.</summary>
+    public bool Picked { get => _picked; set { if (_picked == value) return; _picked = value; Raise(nameof(Picked)); } }
+
+    /// <summary>What that panel says: what it does, what it costs, what it needs, how to undo it, and what it changes.</summary>
+    public Details Details => new(Title, HasDetail ? DetailText : Summary,
+        new(NoteWarns ? "Trade-off" : V.Fit == Fit.Unavailable && !_isOn ? "Not on this PC" : V.Fit == Fit.Recommended ? "Recommended for this PC" : "Good to know",
+            Note ?? (V.Fit == Fit.Recommended && !_isOn ? "Apply recommended turns this on." : ""), NoteWarns),
+        new("Needed afterwards", T.RestartRequired ? "Restart your PC for this to take effect." : T.SignOutRequired ? "Sign out of Windows and back in for this to take effect." : ""),
+        new("Right now", StatusNote.StartsWith("Status: ") ? char.ToUpper(StatusNote[8]) + StatusNote[9..] : StatusNote),
+        new("Restore", T.OneShot ? "" : T.StoreRestore ? "Reinstall the apps from the Microsoft Store to get them back."
+            : _isOn ? "Switch it off to put it back. Quick actions can undo everything here at once." : "Once it is on, you can switch it off again."),
+        DetailPart.Technical("What it changes", ChangeLines));
 
     /// <summary>Set once by the main window: does TrapShack hold the original value of this setting?</summary>
     public static Func<Tweak, bool> HasBackup { get; set; } = _ => false;
@@ -93,21 +94,6 @@ public sealed class TweakVM : INotifyPropertyChanged
     /// <summary>Locked only when the tweak can't apply to this PC and isn't already on (so it can always be undone).</summary>
     public bool CanToggle => !_busy && (V.Fit != Fit.Unavailable || _isOn);
 
-    public string Tags
-    {
-        get
-        {
-            var tags = new List<string>();
-            if (T.RestartRequired) tags.Add("Restart required");
-            else if (T.SignOutRequired) tags.Add("Sign-out required");
-            if (T.StoreRestore) tags.Add("Restore: reinstall from Microsoft Store");
-            return string.Join(", ", tags);
-        }
-    }
-
-    public bool HasTags => Tags.Length > 0;
-    public bool HasFooter => FitText.Length > 0 || HasTags;
-
     /// <summary>Set while this row is on Debloat's Advanced list: the tab already says so, the row needn't.</summary>
     public bool OnAdvancedTab
     {
@@ -146,7 +132,7 @@ public sealed class TweakVM : INotifyPropertyChanged
     {
         _isOn = on;
         // Always raise, even if the value is unchanged, so a ToggleButton the user clicked snaps back to the real state.
-        foreach (var name in new[] { nameof(IsOn), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(NoteWarns), nameof(HasFooter), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(AlsoRestart), nameof(StatusNote), nameof(HasRestoreNote), nameof(StateLine), nameof(StateTip) })
+        foreach (var name in new[] { nameof(IsOn), nameof(Details), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(NoteWarns), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(AlsoRestart), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
             Raise(name);
     }
 

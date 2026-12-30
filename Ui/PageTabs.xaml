@@ -3,27 +3,29 @@
               xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
               xmlns:ui="clr-namespace:TrapShack.Ui"
               xmlns:main="clr-namespace:TrapShack"
-              Focusable="False" Style="{DynamicResource PageTabRow}">
+              Focusable="False" Style="{DynamicResource SideList}">
     <ItemsControl.Resources>
         <!-- one tab: icon, name, and how much of it is on -->
         <DataTemplate DataType="{x:Type main:MainWindow+RailItem}">
             <RadioButton Style="{StaticResource PageTab}" GroupName="{Binding Group, RelativeSource={RelativeSource AncestorType=ui:PageTabs}}" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnChecked"
-                         AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding CountText}"/>
+                         AutomationProperties.Name="{Binding Title}" AutomationProperties.HelpText="{Binding Says}"/>
         </DataTemplate>
-        <!-- a tool of its own at the end of the row, with a button instead of a page behind it -->
+        <!-- a tool of its own at the end of the list, with a button instead of a page behind it -->
         <DataTemplate DataType="{x:Type ui:TweakVM}">
-            <Border Style="{StaticResource PageTabBox}" ToolTip="A free privacy tool by O&amp;O Software. Run makes a restore point first, then downloads the tool from its maker, checks it and opens it.">
-                <DockPanel>
-                    <Button DockPanel.Dock="Right" Style="{StaticResource MiniButton}" Content="Run" Width="67" Height="40" FontSize="14" Margin="10,0,-9,0" VerticalAlignment="Center" IsEnabled="{Binding CanToggle}"
+            <Border BorderThickness="0,1,0,0" BorderBrush="{DynamicResource PanelLineBrush}" Margin="0,4,0,0" Padding="13,12,6,8" Background="Transparent" ToolTip="A free privacy tool by O&amp;O Software. Run makes a restore point first, then downloads the tool from its maker, checks it and opens it.">
+                <StackPanel>
+                    <DockPanel>
+                        <ui:SectionIcon Glyph="&#xE72E;" Style="{StaticResource SideIcon}"/>
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource SideName}"/>
+                            <TextBlock Text="Separate free tool" Style="{StaticResource SideFigure}"/>
+                        </StackPanel>
+                    </DockPanel>
+                    <Button Style="{StaticResource RowButton}" Content="Run" Margin="0,10,6,0" IsEnabled="{Binding CanToggle}"
                             ToolTipService.ShowOnDisabled="True" AutomationProperties.Name="{Binding Title, StringFormat='Run {0}'}" AutomationProperties.HelpText="{Binding Summary}" Click="OnTool"/>
-                    <ui:SectionIcon Glyph="&#xE72E;" Style="{StaticResource PageTabIcon}"/>
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource PageTabName}"/>
-                        <TextBlock Text="Opens the free privacy tool" Style="{StaticResource PageTabFigure}"/>
-                    </StackPanel>
-                </DockPanel>
+                </StackPanel>
             </Border>
         </DataTemplate>
     </ItemsControl.Resources>
-    <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:EqualRow/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+    <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:SideColumn/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
 </ItemsControl>

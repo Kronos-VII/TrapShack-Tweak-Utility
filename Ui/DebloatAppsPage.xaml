@@ -64,21 +64,32 @@
                     <Button x:Name="RemoveBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Remove apps" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Click="OnRemoveClick"/>
                 </StackPanel>
             </Grid>
-            <ui:PageTabs x:Name="Tabs"/>
-            <DockPanel Style="{StaticResource PageBar}">
-                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                <Button x:Name="ClearBtn" DockPanel.Dock="Right" Style="{StaticResource QuietLink}" FontSize="14.1" Content="Untick all" Visibility="Collapsed" Click="OnClear"/>
-                <TextBlock x:Name="BarLine" Style="{StaticResource PageBarText}" Text="Most of them can be put back from Removed."/>
-            </DockPanel>
         </StackPanel>
 
-        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
-            <StackPanel Margin="0,0,0,26">
-                <ui:Shimmer x:Name="Loading" Rows="8" RowHeight="73.4" Gap="9.4" Closed="True" ToolTip="Looking at what's installed…"/>
+        <ui:Workspace x:Name="Work" Grid.Row="1" SideTitle="Debloat" Title="Apps on this PC">
+            <ui:Workspace.Side><ui:PageTabs x:Name="Tabs"/></ui:Workspace.Side>
+            <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                        <Button x:Name="ClearBtn" DockPanel.Dock="Right" Style="{StaticResource QuietLink}" FontSize="14.1" Content="Untick all" Visibility="Collapsed" Click="OnClear"/>
+                        <TextBlock x:Name="BarLine" Style="{StaticResource PageBarText}" Text="Most of them can be put back from Removed."/>
+                    </DockPanel>
+            </ui:Workspace.Bar>
+            <ui:Workspace.Context>
+                <StackPanel>
+                    <ui:FigureCard x:Name="Chosen" Glyph="&#xE74D;" Head="Ticked to remove" Figure="0"/>
+                    <ui:DetailCard Glyph="info" Head="App details" Hint="Pick an app to read what it does and what happens without it."/>
+                    <ui:NoteCard Glyph="undo" Header="Getting an app back" Text="Removed apps are listed under Removed, with a button to its Store page. Apps marked No reinstall are no longer in the Store."/>
+                </StackPanel>
+            </ui:Workspace.Context>
+        <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
+            <StackPanel Margin="0,0,0,16">
+                <ui:Shimmer x:Name="Loading" Rows="8" RowHeight="61" Gap="8.5" Closed="True" ToolTip="Looking at what's installed…"/>
                 <ui:EmptyNote x:Name="Empty" Acted="OnEmptyAct" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                 <ItemsControl x:Name="Rows" Style="{StaticResource SectionList}"/>
                 <TextBlock Style="{StaticResource PageFoot}" Text="“Best kept” means everyday Windows apps most people want. “Required” means Windows or other apps stop working without it."/>
             </StackPanel>
         </ScrollViewer>
+        </ui:Workspace>
     </Grid>
 </UserControl>

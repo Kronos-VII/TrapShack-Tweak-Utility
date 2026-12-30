@@ -15,13 +15,16 @@
             <Setter Property="FontSize" Value="14"/>
             <Setter Property="Foreground" Value="{DynamicResource SoftTextBrush}"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="FontSize" Value="13"/></Trigger></Style.Triggers>
         </Style>
         <Style x:Key="Figure" TargetType="TextBlock">
             <Setter Property="FontSize" Value="22"/>
             <Setter Property="FontWeight" Value="Bold"/>
             <Setter Property="Typography.NumeralAlignment" Value="Tabular"/>
             <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
-            <Setter Property="Margin" Value="0,2,0,0"/>
+            <Setter Property="Margin" Value="0,2,8,0"/>
+            <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="FontSize" Value="17"/><Setter Property="Margin" Value="0,2,4,0"/></Trigger></Style.Triggers>
         </Style>
         <Style x:Key="Said" TargetType="TextBlock" BasedOn="{StaticResource PanelRowSub}"/>
     </UserControl.Resources>
@@ -34,20 +37,23 @@
                 <HeaderedContentControl Style="{StaticResource PageHeading}" Header="&#xE962;" Content="Test my gear"
                                      Tag="Does everything you play with work the way it should?"/>
             </Grid>
-            <ui:TabSlot/>
-            <DockPanel Style="{StaticResource PageBar}">
-                <ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource ListLink}" GroupName="gearrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-            </DockPanel>
         </StackPanel>
 
-            <ScrollViewer x:Name="Scroller" Grid.Row="1" Style="{StaticResource PageScroll}">
-                <StackPanel Margin="0,0,0,26">
+        <ui:Workspace x:Name="Work" Grid.Row="1" SideTitle="Utilities" Title="Tests">
+            <ui:Workspace.Side><ui:TabSlot/></ui:Workspace.Side>
+            <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Border Style="{StaticResource FilterRow}" HorizontalAlignment="Left"><ItemsControl x:Name="Rail" Style="{StaticResource CategoryRail}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <RadioButton AutomationProperties.Name="{Binding Title}" Style="{StaticResource ListLink}" GroupName="gearrail" IsChecked="{Binding Selected, Mode=OneWay}" Checked="OnRailChecked"/>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl></Border>
+                    </DockPanel>
+            </ui:Workspace.Bar>
+            <ScrollViewer x:Name="Scroller" Style="{StaticResource WorkScroll}">
+                <StackPanel Margin="0,0,0,16">
                     <ContentControl Style="{StaticResource ListCard}" ui:Pane.Joined="True">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -69,17 +75,38 @@
                     <StackPanel x:Name="MousePane" Visibility="Collapsed">
                         <Border x:Name="MousePad" ui:Pane.Joined="True" Style="{StaticResource Panel}" Padding="0,0,0,8">
                             <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="43*" MaxWidth="470"/><ColumnDefinition Width="1"/><ColumnDefinition Width="57*"/></Grid.ColumnDefinitions>
-                                <gear:MouseView x:Name="MouseLook" Height="290" Margin="14,16,14,8" VerticalAlignment="Center"/>
+                                <Grid.ColumnDefinitions><ColumnDefinition MaxWidth="470">
+                                        <ColumnDefinition.Style>
+                                            <Style TargetType="ColumnDefinition">
+                                                <Setter Property="Width" Value="43*"/>
+                                                <!-- in a small window the drawing gets half, so its words can be read -->
+                                                <Style.Triggers><DataTrigger Binding="{Binding (ui:PageFit.Small), RelativeSource={RelativeSource AncestorType=Grid}}" Value="True"><Setter Property="Width" Value="60*"/></DataTrigger></Style.Triggers>
+                                            </Style>
+                                        </ColumnDefinition.Style>
+                                    </ColumnDefinition><ColumnDefinition Width="1"/><ColumnDefinition Width="57*"/></Grid.ColumnDefinitions>
+                                <gear:MouseView x:Name="MouseLook" Height="290" VerticalAlignment="Center">
+                                    <gear:MouseView.Style>
+                                        <Style TargetType="gear:MouseView">
+                                            <Setter Property="Margin" Value="14,16,14,8"/>
+                                            <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Margin" Value="4,16,4,8"/></Trigger></Style.Triggers>
+                                        </Style>
+                                    </gear:MouseView.Style>
+                                </gear:MouseView>
                                 <Rectangle Grid.Column="1" Fill="{DynamicResource PanelLineBrush}" Margin="0,16,0,8"/>
                                 <DockPanel Grid.Column="2">
-                                    <UniformGrid DockPanel.Dock="Top" Columns="4" Margin="22,14,18,6">
+                                    <UniformGrid DockPanel.Dock="Top" Margin="22,14,18,6">
+                                        <UniformGrid.Style>
+                                            <Style TargetType="UniformGrid">
+                                                <Setter Property="Columns" Value="4"/>
+                                                <Style.Triggers><Trigger Property="ui:PageFit.Small" Value="True"><Setter Property="Columns" Value="2"/></Trigger></Style.Triggers>
+                                            </Style>
+                                        </UniformGrid.Style>
                                         <StackPanel><TextBlock Text="Now" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseNow" Style="{StaticResource Figure}" Text="0 Hz"/></StackPanel>
                                         <StackPanel><TextBlock Text="Highest" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseMost" Style="{StaticResource Figure}" Text="0 Hz"/></StackPanel>
                                         <StackPanel><TextBlock Text="Set to about" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseSet" Style="{StaticResource Figure}" Text="Keep moving"/></StackPanel>
                                         <StackPanel><TextBlock Text="Wheel steps" Style="{StaticResource FigureName}"/><TextBlock x:Name="MouseWheelText" Style="{StaticResource Figure}" Text="0"/></StackPanel>
                                     </UniformGrid>
-                                    <gear:RateGraph x:Name="MouseGraph" Margin="12,0,8,0"/>
+                                    <gear:RateGraph x:Name="MouseGraph" Margin="21,10,18,0"/>
                                 </DockPanel>
                             </Grid>
                         </Border>
@@ -172,21 +199,21 @@
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="280"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
                                 <gear:HeadsetView x:Name="Headset" Height="176"/>
                                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="22.6,0,0,0">
-                                    <TextBlock Text="Headset or speakers" Style="{StaticResource PanelRowTitle}" FontSize="17.9" FontWeight="Bold"/>
+                                    <TextBlock Text="Headset or speakers" Style="{StaticResource PanelRowTitle}" FontSize="16.2" FontWeight="SemiBold"/>
                                     <TextBlock Style="{StaticResource Said}" Margin="0,4,0,16" MaxWidth="960" HorizontalAlignment="Left"
                                                Text="Each button plays two short notes. If the left one comes from the right, the headset is on backwards or its sides are swapped."/>
-                                    <StackPanel Orientation="Horizontal">
-                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,0" Content="Left" Tag="L" Click="OnTone"/>
-                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,0" Content="Right" Tag="R" Click="OnTone"/>
-                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,0" Content="Both" Tag="LR" Click="OnTone"/>
-                                        <Button Style="{StaticResource RowButton}" Margin="0" Content="Choose another device" Click="OnSoundSettings"/>
-                                    </StackPanel>
+                                    <WrapPanel Margin="0,0,0,-8">
+                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,8" Content="Left" Tag="L" Click="OnTone"/>
+                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,8" Content="Right" Tag="R" Click="OnTone"/>
+                                        <Button Style="{StaticResource RowButton}" Margin="0,0,8,8" Content="Both" Tag="LR" Click="OnTone"/>
+                                        <Button Style="{StaticResource RowButton}" Margin="0,0,0,8" Content="Choose another device" Click="OnSoundSettings"/>
+                                    </WrapPanel>
                                 </StackPanel>
                             </Grid>
                         </Border>
                         <Border Style="{StaticResource Panel}" Padding="16.9,17,21.6,17">
                             <StackPanel>
-                                <Grid>
+                                <Grid Margin="-4,0,0,0">
                                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                                     <Border Style="{StaticResource RowIcon}">
                                         <ui:SectionIcon Glyph="&#xE720;" Style="{StaticResource PanelIcon}"/>
@@ -207,5 +234,6 @@
                     </StackPanel>
                 </StackPanel>
             </ScrollViewer>
+        </ui:Workspace>
     </Grid>
 </UserControl>

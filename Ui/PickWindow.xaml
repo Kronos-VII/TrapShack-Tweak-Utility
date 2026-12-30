@@ -45,8 +45,11 @@
                 <RowDefinition Height="Auto"/>
             </Grid.RowDefinitions>
 
-            <TextBlock x:Name="TitleText" Style="{StaticResource PaneTitle}" FontSize="25" TextWrapping="Wrap"/>
-            <TextBlock x:Name="IntroText" Grid.Row="1" Margin="0,10,0,0" FontSize="16.5" LineHeight="22" TextWrapping="Wrap" Foreground="{DynamicResource Ink_FFC9C9D3}"/>
+            <DockPanel>
+                <Border Style="{StaticResource IconPill}" Width="44" Height="44" Margin="0,0,16,0" VerticalAlignment="Top"><ui:SectionIcon x:Name="TitleIcon" Width="24" Height="24" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/></Border>
+                <TextBlock x:Name="TitleText" Style="{StaticResource PaneTitle}" FontSize="24" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            </DockPanel>
+            <TextBlock x:Name="IntroText" Grid.Row="1" Margin="0,14,0,0" FontSize="16" LineHeight="22" TextWrapping="Wrap" Foreground="{DynamicResource Ink_FFC9C9D3}"/>
 
             <!-- the list, what can be added to it, and a search through both -->
             <Grid x:Name="TabRow" Grid.Row="2" Margin="0,16,0,2">
@@ -157,7 +160,10 @@
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
-                    <TextBlock x:Name="EmptyText" Margin="20,18,20,20" FontSize="15" LineHeight="22" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                    <DockPanel Margin="20,18" Visibility="{Binding Visibility, ElementName=EmptyText}">
+                        <ui:SectionIcon Glyph="info" Width="19" Height="19" Margin="0,2,0,0" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}" Visibility="{Binding Visibility, ElementName=EmptyText}"/>
+                        <TextBlock x:Name="EmptyText" Margin="12,0,0,0" FontSize="15" LineHeight="22" TextWrapping="Wrap" Foreground="{DynamicResource MutedBrush}" Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                    </DockPanel>
                     </StackPanel>
                 </ScrollViewer>
             </Border>

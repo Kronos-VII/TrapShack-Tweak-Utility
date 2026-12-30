@@ -8,8 +8,11 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>One line of the drive view: a folder, a file, or what is too small to list.</summary>
-public sealed class DriveRowVM
+public sealed class DriveRowVM : DetailRow
 {
+    public override Details Details => new(Name, Sub, new("Size", SizeText + (Share > 0 ? $", {Share:P0} of what is shown" : "")), DetailPart.Technical("Where it is", Path is { Length: > 0 } ? new[] { Path } : null),
+        new("Good to know", CanOpen ? "Click it to look inside. Nothing is deleted here." : "Nothing is deleted here. Show opens it in File Explorer."));
+
     public required string Name { get; init; }
     public required string Sub { get => field; init => field = value.Contains(":\\") ? value : Words.Line(value); }
     public required long Bytes { get; init; }

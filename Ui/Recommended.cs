@@ -109,8 +109,23 @@ public static class Recommended
         "cz.no-videos-in-this-pc",
         "cz.no-tree-follow",
         "cz.taskbar-preview-delay.instant",
-        "cz.always-show-all-system-tray-icons",
         "cz.use-small-taskbar-buttons",
+    };
+
+    /// <summary>
+    /// "Best extras" on Custom setup: optional settings, chosen one by one, that are safe on every PC, undo cleanly and that
+    /// hardly anyone misses. Nothing in here lowers protection, removes a program, costs speed or battery, or needs a warning.
+    /// </summary>
+    public static readonly HashSet<string> BestExtras = new()
+    {
+        // less of Microsoft's own promotion
+        "extra.hide-settings-home-page", "clean.new-outlook", "cz.explorer-no-store-open-with", "opt.no-location-request-notices",
+        // quicker and quieter
+        "clean.lockscreen", "custom.startup-sound", "cz.no-auto-play",
+        // more to see when it matters
+        "custom.detailed-bsod", "cz.explorer-copy-details", "opt.tell-me-restart-needed",
+        // services hardly any PC uses
+        "opt.no-retail-demo-service", "opt.no-wallet-service", "opt.no-payments-nfc-se-manager",
     };
 
     /// <summary>How well a setting suits this PC, and whether Apply recommended includes it.</summary>

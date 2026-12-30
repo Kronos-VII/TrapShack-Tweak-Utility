@@ -14,13 +14,13 @@
         </Style>
 
         <DataTemplate DataType="{x:Type ui:MonitorDeviceVM}">
-            <Border Style="{StaticResource PanelCard}" CornerRadius="13.2" Padding="21.6,17,21.6,8">
+            <Border Style="{StaticResource PanelCard}" CornerRadius="10" Padding="21.6,17,21.6,8">
                 <StackPanel>
                     <!-- device -->
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                         <!-- the icon inside a ring of the live load (memory: how full), in the card's colour -->
-                        <Border Style="{StaticResource IconPill}" Width="50" Height="50" CornerRadius="11.3" BorderThickness="0" Margin="0,0,16.9,0" TextElement.Foreground="{DynamicResource AccentBrush}">
+                        <Border Style="{StaticResource IconPill}" Width="50" Height="50" CornerRadius="8" BorderThickness="0" Margin="0,0,16.9,0" TextElement.Foreground="{DynamicResource AccentBrush}">
                             <ui:LiveMark Kind="ring" Glyph="{Binding Glyph}" GlyphSize="23" Thickness="3.5" Width="44" Height="44" Level="{Binding Load}">
                                 <ui:LiveMark.Style>
                                     <Style TargetType="ui:LiveMark">
@@ -123,7 +123,7 @@
                     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*" MinHeight="270" MaxHeight="620"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
                     <!-- in one line: is anything too hot. Beside it, what the graph shows -->
-                    <StackPanel Margin="0,0,0,9.4">
+                    <StackPanel Margin="0,0,0,12">
                     <ContentControl Style="{StaticResource ListCard}" Margin="0">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -150,8 +150,8 @@
                         </Grid>
                     </ContentControl>
                     <!-- only when the processor's temperature is missing for want of its driver -->
-                    <Border x:Name="NeedDriver" Style="{StaticResource SectionPanel}" Margin="0,9.4,0,0" Visibility="Collapsed">
-                    <Border Style="{StaticResource PanelRow}" BorderThickness="0" CornerRadius="12.2">
+                    <Border x:Name="NeedDriver" Style="{StaticResource SectionPanel}" Margin="0,8.5,0,0" Visibility="Collapsed">
+                    <Border Style="{StaticResource PanelRow}" BorderThickness="0" CornerRadius="10">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="chip" Style="{StaticResource PanelIcon}"/></Border>
@@ -166,9 +166,10 @@
                     </StackPanel>
 
                     <!-- the last minute, ten minutes or hour, moving -->
-                    <Border Grid.Row="1" Style="{StaticResource PanelCard}" CornerRadius="13.2" Padding="21.6,14,21.6,15">
+                    <Border Grid.Row="1" Style="{StaticResource PanelCard}" CornerRadius="10" Padding="21.6,14,21.6,15">
                         <DockPanel>
-                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+                            <DockPanel DockPanel.Dock="Top" Margin="2,0,0,12">
+                                <TextBlock x:Name="GraphTitle" Text="Temperature" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/>
                                 <ItemsControl x:Name="Legend" HorizontalAlignment="Right" VerticalAlignment="Center" Focusable="False">
                                     <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
@@ -182,17 +183,17 @@
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
                             </DockPanel>
-                            <Border Background="{DynamicResource InsetFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="9.4" Padding="6,6,6,2">
+                            <Border Background="{DynamicResource InsetFillBrush}" BorderBrush="{DynamicResource CardEdgeBrush}" BorderThickness="1" CornerRadius="8" Padding="6,6,6,2">
                                 <ui:LiveChart x:Name="Graph" AutomationProperties.Name="The latest readings as a graph. The cards below give the latest figures."/>
                             </Border>
                         </DockPanel>
                     </Border>
 
-                    <StackPanel Grid.Row="2" Margin="0,9.4,0,0">
-                        <ui:Shimmer x:Name="Loading" Rows="1" Columns="3" RowHeight="190" MinItemWidth="320" Gap="9.4" ToolTip="Starting the sensors…"/>
+                    <StackPanel Grid.Row="2" Margin="0,12,0,0">
+                        <ui:Shimmer x:Name="Loading" Rows="1" Columns="3" RowHeight="190" MinItemWidth="320" Gap="12" ToolTip="Starting the sensors…"/>
                         <ItemsControl x:Name="Cards" Focusable="False">
                             <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="4" MinItemWidth="320" Gap="9.4" NoneAlone="True"/></ItemsPanelTemplate>
+                                <ItemsPanelTemplate><ui:AdaptiveGrid Columns="4" MinItemWidth="320" Gap="12" NoneAlone="True"/></ItemsPanelTemplate>
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </StackPanel>

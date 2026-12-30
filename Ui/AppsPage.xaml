@@ -72,7 +72,7 @@
                             <RadioButton Style="{StaticResource FilterKey}" GroupName="programs" Content="A to Z" Tag="2" IsChecked="{Binding ByName, Mode=OneWay}" Click="OnSort"/>
                         </StackPanel>
                     </Border>
-                    <TextBlock Text="{Binding News}" Style="{StaticResource PageBarText}" ui:PageFit.Inset="True" Margin="62.1,0,0,0"/>
+                    <TextBlock Text="{Binding News}" Style="{StaticResource PageBarText}" ui:PageFit.Inset="True" Margin="51,0,0,0"/>
                 </DockPanel>
             </Border>
         </DataTemplate>
@@ -99,7 +99,7 @@
                         <Button Style="{StaticResource RowButton}" Content="Keep them" IsEnabled="{Binding Ready}" Click="OnKeepLeftovers" Margin="0,0,10,0"/>
                         <Button Style="{StaticResource RowMainButton}" Content="{Binding MoveText}" IsEnabled="{Binding CanMove}" Click="OnRecycleLeftovers"/>
                     </StackPanel>
-                    <TextBlock Text="Untick what you want to keep. You can restore the rest from the Recycle Bin." Style="{StaticResource PageBarText}" ui:PageFit.Inset="True" Margin="62.1,0,0,0"/>
+                    <TextBlock Text="Untick what you want to keep. You can restore the rest from the Recycle Bin." Style="{StaticResource PageBarText}" ui:PageFit.Inset="True" Margin="51,0,0,0"/>
                 </DockPanel>
             </Border>
         </DataTemplate>
@@ -172,7 +172,7 @@
                         <ContentControl Focusable="False" Content="{Binding X64}" ContentTemplate="{StaticResource Build}" Tag="64-bit"/>
                         <ContentControl Focusable="False" Content="{Binding X86}" ContentTemplate="{StaticResource Build}" Tag="32-bit"/>
                     </StackPanel>
-                    <TextBlock x:Name="Here" Grid.Column="2" Text="Installed" Style="{StaticResource RowFigure}" Margin="16.9,0,35.7,0" Visibility="Collapsed"/>
+                    <TextBlock x:Name="Here" Grid.Column="2" Text="Installed" Style="{StaticResource RowFigure}" Margin="14,0,33,0" Visibility="Collapsed"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -203,17 +203,27 @@
                     <Button x:Name="InstallBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Install apps" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Click="OnInstallClick"/>
                 </StackPanel>
             </Grid>
-            <ui:TabSlot/>
-            <DockPanel Style="{StaticResource PageBar}">
-                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                <Button x:Name="ClearBtn" DockPanel.Dock="Right" Style="{StaticResource QuietLink}" FontSize="14.1" Content="Untick all" Visibility="Collapsed" Click="OnClearPicks"/>
-                <TextBlock x:Name="BarLine" Style="{StaticResource PageBarText}" Text="Apps come straight from their makers."/>
-            </DockPanel>
         </StackPanel>
 
-        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
-            <StackPanel Margin="0,0,0,26">
-                <Border x:Name="WingetNotice" Visibility="Collapsed" Background="{DynamicResource Ink_FF1E1812}" BorderBrush="{DynamicResource Ink_FF4A3716}" BorderThickness="1" CornerRadius="13.2" Padding="22.6,13" Margin="0,0,0,9.4">
+        <ui:Workspace x:Name="Work" Grid.Row="1" SideTitle="Utilities" Title="Apps">
+            <ui:Workspace.Side><ui:TabSlot/></ui:Workspace.Side>
+            <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                        <Button x:Name="ClearBtn" DockPanel.Dock="Right" Style="{StaticResource QuietLink}" FontSize="14.1" Content="Untick all" Visibility="Collapsed" Click="OnClearPicks"/>
+                        <TextBlock x:Name="BarLine" Style="{StaticResource PageBarText}" Text="Apps come straight from their makers."/>
+                    </DockPanel>
+            </ui:Workspace.Bar>
+            <ui:Workspace.Context>
+                <StackPanel>
+                    <ui:FigureCard x:Name="Installed" Glyph="apps" Head="Apps on this PC" Figure="&#x2013;"/>
+                    <ui:NoteCard x:Name="Chosen" Glyph="tick" Header="Your selection" Text="Nothing is ticked. Tick apps to install, or to uninstall what you have, several at once."/>
+                    <ui:DetailCard Glyph="info" Head="App details" Hint="Pick an app to read what it is and where it comes from."/>
+                </StackPanel>
+            </ui:Workspace.Context>
+        <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
+            <StackPanel Margin="0,0,0,16">
+                <Border x:Name="WingetNotice" Visibility="Collapsed" Background="{DynamicResource Ink_FF1E1812}" BorderBrush="{DynamicResource Ink_FF4A3716}" BorderThickness="1" CornerRadius="10" Padding="22.6,13" Margin="0,0,0,9.4">
                     <TextBlock Foreground="{DynamicResource AmberBrush}" FontSize="14.1" TextWrapping="Wrap"
                                Text="Windows' package manager (winget) isn't available on this PC, so installing is switched off. Update “App Installer” in the Microsoft Store, then reopen TrapShack."/>
                 </Border>
@@ -222,5 +232,6 @@
                 <TextBlock Style="{StaticResource PageFoot}" Text="Apps are installed with Windows' own package manager, winget. Apps that come with Windows are on Debloat apps."/>
             </StackPanel>
         </ScrollViewer>
+        </ui:Workspace>
     </Grid>
 </UserControl>

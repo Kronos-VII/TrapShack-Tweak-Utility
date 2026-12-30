@@ -8,8 +8,14 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>One startup program on the page.</summary>
-public sealed class StartupVM : Notify, IFindable
+public sealed class StartupVM : DetailRow, IFindable
 {
+    public override Details Details => new(Name, Sub,
+        new("Startup time", Removed != null || !E.Enabled ? "" : E.DelayMs > 0 ? Impact + " last time." : "Windows recorded no delay for it."),
+        new(Advice == StartupPage.Keep ? "Best kept on" : Advice == StartupPage.Safe ? "Safe to switch off" : "Good to know", Removed != null || E.Leftover ? "" : AdviceTip ?? "Nothing is known that depends on it. Switch it on again if you miss something.", Advice == StartupPage.Keep),
+        new("Leftover", Removed == null && E.Leftover ? "The program is gone and only this entry is left. Removing it changes nothing else, and it can be put back." : ""),
+        DetailPart.Technical("What starts it", E.Command.Length > 0 ? new[] { E.Command } : null));
+
     string IFindable.Words => $"{Name} {Sub} {Note}";
     /// <summary>The section it is in. A switch doesn't move it, so it stays under the mouse; it moves when you leave the page.</summary>
     internal string? Place { get; set; }
@@ -34,7 +40,7 @@ public sealed class StartupVM : Notify, IFindable
     public bool Enabled => E.Enabled;
     bool _busy;
     public bool NotBusy { get => !_busy && !E.Locked; set { _busy = !value; Raise(); } }
-    public void Refresh() { Raise(nameof(Advice)); Raise(nameof(Note)); Raise(nameof(HasNote)); Raise(nameof(Enabled)); Raise(nameof(Impact)); Raise(nameof(HasImpact)); }
+    public void Refresh() { Raise(nameof(Details)); Raise(nameof(Advice)); Raise(nameof(Note)); Raise(nameof(HasNote)); Raise(nameof(Enabled)); Raise(nameof(Impact)); Raise(nameof(HasImpact)); }
 
     /// <summary>"Keep this on" or "Safe to switch off", only where that is certain and only while it is on.</summary>
     public string Advice => !E.Enabled || Removed != null || E.Leftover ? "" : StartupPage.AdviceFor(this);
@@ -63,7 +69,7 @@ public partial class StartupPage : UserControl, ISectionPage
     public StartupPage()
     {
         InitializeComponent();
-        Deck = new(PageList, OpenAllBtn);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
         foreach (var s in new[] { SecSlow, SecOn, SecOff, SecRemoved }) s.Has = false;
         Deck.Keep(Search, SearchHint, NoneFound, SecSlow, SecOn, SecOff, SecRemoved);
         // what you switched moves to its new section once you have left the page
@@ -154,7 +160,11 @@ public partial class StartupPage : UserControl, ISectionPage
         var on = _all.Count(v => v.E.Enabled);
         Added = ((int)_all.Where(v => v.E.Enabled).Sum(v => (long)Math.Max(0, v.E.DelayMs)), _all.Count(v => v.E.Enabled && v.E.DelayMs >= 400), on);
         Counted?.Invoke();
-        StatLine.Text = _bootText + (_all.Count > 0 ? $"{on} of {Words.Count(_all.Count, "program")} start with Windows." : "");   // many PCs don't record how long it took
+        var secs = Regex.Match(_bootText, @"\d+").Value;
+        (StatBoot.Figure, StatBoot.Says) = secs.Length > 0 ? ($"{secs} seconds", "Measured by Windows") : ("Not recorded", "Windows didn't measure it");
+        (StatOn.Figure, StatOn.Says) = ($"{on} / {_all.Count}", $"{_all.Count - on} switched off");
+        (StatSlow.Figure, StatSlow.Says) = (Added.Value.Slow.ToString(), Added.Value.Ms > 0 ? $"{Added.Value.Ms / 1000.0:0.0} s measured in all" : "No delay measured");
+        StatLine.Text = (_all.Count > 0 ? $"{on} of {Words.Count(_all.Count, "program")} start with Windows." : "");   // many PCs don't record how long it took
         // what is true now, also right after a switch
         var slow = SlowList.Items.SourceCollection.OfType<StartupVM>().Count(v => v.E.Enabled);
         (SecSlow.Figure, SecSlow.Hot) = slow > 0 ? ($"{slow} slow", true) : ("All switched off", false);

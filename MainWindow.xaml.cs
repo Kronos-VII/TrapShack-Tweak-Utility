@@ -410,7 +410,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>A section of the top menu: its pill, its row of tabs, and the page it opens on.</summary>
     sealed record NavSection(RadioButton Pill, string Main, FrameworkElement? Tabs);
     readonly List<NavSection> _sections = new();
-    readonly Dictionary<string, NavSection> _sectionOf = new();
+    readonly Dictionary<string, NavSection?> _sectionOf = new();
     readonly Dictionary<UIElement, TabSlot?> _slots = new();
     string _open = "home";   // the page that is showing
 
@@ -425,6 +425,7 @@ public partial class MainWindow : Window, IPageHost
         var debloat = new NavSection(TopDebloat, "debloat", null);
         _sections.Add(debloat);
         _sectionOf["debloat"] = _sectionOf["winapps"] = debloat;
+        _sectionOf["custom"] = null;   // opened from the Dashboard: it belongs to every part of the app
         PageTabs.Picked += OnTabPicked; PageTabs.ToolRun += OnRunNowClick;
         // Optimize is one page: its areas are the list on the left, so it has no tabs
         var optimize = new NavSection(TopOptimize, "optimize", null);
@@ -435,8 +436,8 @@ public partial class MainWindow : Window, IPageHost
 
         void Section(RadioButton pill, params (string Key, string Title)[] pages)
         {
-            // equally wide, like the tabs on Tweaks
-            var row = new EqualRow();
+            // the list at the left, like the one on Tweaks
+            var row = new SideColumn();
             var tabs = new Border { Child = row };
             var section = new NavSection(pill, pages[0].Key, tabs);
             _sections.Add(section);
@@ -548,7 +549,6 @@ public partial class MainWindow : Window, IPageHost
         // in a small window the pages keep the size of their words and sit closer together instead
         var pages = new ScaleTransform(PageFit.Extra(zoom), PageFit.Extra(zoom));
         foreach (var p in new FrameworkElement[] { SystemPanel, SearchPanel, TweakPanel, SettingsPanel, PageHost }) p.LayoutTransform = pages;
-        PageBackdrop.PageZoom = PageFit.Extra(zoom);
         if (System.Windows.Shell.WindowChrome.GetWindowChrome(this) is { IsFrozen: false } chrome) chrome.CaptionHeight = 72 * zoom;
     }
 
@@ -562,8 +562,6 @@ public partial class MainWindow : Window, IPageHost
         FitTopNav(w);
         var small = RootGrid.ActualWidth < PageFit.SmallBelow;
         foreach (var p in new FrameworkElement[] { SystemPanel, SearchPanel, TweakPanel, SettingsPanel, PageHost }) { PageFit.SetSmall(p, small); PageFit.SetNarrow(p, RootGrid.ActualWidth < 1180); }
-        PageBackdrop.Bands = !small;   // they go before the buttons get close to them
-        KeepLightsClear();
         HomeOsTile.Visibility = w < 1320 ? Visibility.Collapsed : Visibility.Visible;   // a narrow window keeps four hardware boxes so none is cut
     }
 
@@ -580,38 +578,16 @@ public partial class MainWindow : Window, IPageHost
         if (((FrameworkElement)sender).Tag is string key) SelectNav(key);
     }
 
-    /// <summary>The lights beside a page's name stay clear of the line under it, however long that is and however narrow the window.</summary>
-    void KeepLightsClear() => Dispatcher.BeginInvoke(() =>
-    {
-        static TextBlock? Line(DependencyObject at)
-        {
-            if (at is UIElement { IsVisible: false } or ScrollViewer) return null;
-            if (at is TextBlock { Name: "Subtitle" } t) return t;
-            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(at); i++) if (Line(VisualTreeHelper.GetChild(at, i)) is { } found) return found;
-            return null;
-        }
-        if (new UIElement[] { SystemPanel, SearchPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()).FirstOrDefault(p => p.IsVisible) is { } page && Line(page) is { } line)
-            PageBackdrop.WordsEnd = line.TranslatePoint(new Point(Math.Min(line.DesiredSize.Width, line.ActualWidth), 0), PageBackdrop).X;
-    }, DispatcherPriority.Loaded);
-
     /// <summary>Shows one panel and hides the others.</summary>
     void ShowPanel(UIElement panel)
     {
         var changed = panel.Visibility != Visibility.Visible;
         foreach (var p in new UIElement[] { HomePanel, SystemPanel, SearchPanel, TweakPanel, SettingsPanel }.Concat(PageHost.Children.Cast<UIElement>()))
             p.Visibility = ReferenceEquals(p, panel) ? Visibility.Visible : Visibility.Collapsed;
-        TopNav.Tag = ReferenceEquals(panel, HomePanel);
         PageBackdrop.Home = ReferenceEquals(panel, HomePanel);
         PageBackdrop.Shift = PageBackdrop.Home ? HomePanel.VerticalOffset : 0;
-        // the lights end where the buttons beside the page's name begin, and pages have one to three of those
-        PageBackdrop.Beside = panel switch
-        {
-            StartupPage or UtilitiesPage or MonitorPage or TrapShack.Ui.Gear.GearPage => 290, HealthPage or FpsPage => 412, RestorePage => 487, TrapShack.Ui.Drivers.DriversPage or CleanerPage => 619,
-            AppsPage { RemoveBtn.Visibility: Visibility.Visible } => 758,
-            _ => ReferenceEquals(panel, SettingsPanel) || ReferenceEquals(panel, SearchPanel) ? 290 : ReferenceEquals(panel, SystemPanel) ? 534 : 638,
-        };
+        PageBackdrop.Visibility = PageBackdrop.Home ? Visibility.Visible : Visibility.Collapsed;   // the other pages are plain, so nothing competes with their lists
         PlaceTabs(panel);
-        KeepLightsClear();
         if (changed) Fx.Appear(panel);
         // the page's live graphics fill up from empty as it opens, once per visit
         Dispatcher.BeginInvoke(() => { if (panel.Visibility == Visibility.Visible) LiveMark.Replay(panel); }, DispatcherPriority.Loaded);
@@ -634,6 +610,7 @@ public partial class MainWindow : Window, IPageHost
             case "settings": ShowSettings(); break;
             case "apps": ShowPanel(AppsPanel); _ = AppsPanel.ScanAsync(); break;
             case "winapps": ShowWinAppsTabs(); ShowPanel(DebloatAppsPanel); _ = DebloatAppsPanel.LoadAsync(); break;
+            case "custom": ShowPanel(CustomPanel); FillCustom(); break;
             case "cleaner": ShowPanel(CleanerPanel); _ = CleanerPanel.LoadAsync(); break;
             case "drivers": ShowPanel(DriversPanel); break;   // it scans by itself the first time it opens
             case "utilities": UtilitiesPanel.Reopened(); ShowPanel(UtilitiesPanel); break;
@@ -659,9 +636,8 @@ public partial class MainWindow : Window, IPageHost
     {
         _page = page;
         ShowPanel(TweakPanel);
-        PageTitle.Header = area != null ? "\uE945" : "\uE74D";
-        PageTitle.Content = area != null ? "Tweaks" : "Debloat";
-        PageTitle.Tag = page.Subtitle;
+        TweakWork.SideTitle = area != null ? "Tweaks" : "Debloat";
+        TweakSafety.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
         _cat = area;
         _show = ShowAll;
         if (area != null) _area = area;
@@ -749,15 +725,22 @@ public partial class MainWindow : Window, IPageHost
         public string Glyph { get; init; } = "";
         public List<TweakVM> Items { get; init; } = new();
         /// <summary>What a tab that isn't a list of settings says under its name.</summary>
-        public string? Figure { get; init; }
+        public string? Figure { get; set; }
         bool _sel; string _count = "";
         public bool Selected { get => _sel; set => Set(ref _sel, value); }
         public string CountText { get => _count; private set => Set(ref _count, value); }
+        /// <summary>How much of it is on, 0 to 1. Below 0 it has no switches to count.</summary>
+        public double Level { get => _level; private set => Set(ref _level, value); }
+        double _level = -1;
+        /// <summary>The count as a screen reader says it.</summary>
+        public string Says => CountText.Contains(" / ") ? CountText.Replace(" / ", " of ") + " on" : CountText;
         public void Refresh()
         {
             // what this PC doesn't have can't be switched on, so it isn't counted as if it were left to do
             var sw = Items.Where(v => !v.T.OneShot && v.T.ChoiceGroup == null && v.FitKind != nameof(Fit.Unavailable)).ToList();
-            CountText = Figure ?? (sw.Count == 0 ? Words.Count(Items.Count, "setting") : $"{sw.Count(v => v.IsOn)} of {sw.Count} on");
+            var on = sw.Count(v => v.IsOn);
+            CountText = Figure ?? (sw.Count == 0 ? Words.Count(Items.Count, "setting") : $"{on} / {sw.Count}");
+            Level = Figure != null || sw.Count == 0 ? -1 : (double)on / sw.Count;
         }
     }
 
@@ -845,6 +828,7 @@ public partial class MainWindow : Window, IPageHost
         _rail = BuildRail(key, pageItems);
         if (_cat == null || _rail.All(r => r.Key != _cat)) _cat = _rail.FirstOrDefault()?.Key;
         foreach (var r in _rail) r.Selected = !_searching && r.Key == _cat;
+        NamePage();
         foreach (var v in _rail.Where(r => r.Key == "Advanced").SelectMany(r => r.Items)) v.OnAdvancedTab = !_searching;
         var tool = key == "debloat" ? DebloatToolRow : null;
         PageTabs.Show(key == "debloat" ? DebloatTabs(_rail, null) : _rail);
@@ -870,6 +854,32 @@ public partial class MainWindow : Window, IPageHost
         PanelEmpty.Visibility = _rows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ShowBarText();
         ShowApplyButton();
+    }
+
+    /// <summary>The page is named after the list that is open, with its icon and what it is for.</summary>
+    void NamePage()
+    {
+        if (_page == null || _rail.FirstOrDefault(r => r.Key == _cat) is not { } r) return;
+        PageTitle.Header = r.Glyph;
+        PageTitle.Content = r.Key switch { "Safe" => "Safe debloat", "Advanced" => "Advanced debloat", _ => r.Name };
+        PageTitle.Tag = r.Key switch
+        {
+            "Safe" => "Things most people never miss. Each one says what it does.",
+            "Advanced" => "These can cost you something you use. Read each one before you turn it on.",
+            _ => PageDefs.All.FirstOrDefault(p => p.Key == r.Key)?.Subtitle ?? _page.Subtitle,
+        };
+    }
+
+    /// <summary>The card at the right: how much of the open list is on, and whether anything recommended is left.</summary>
+    void ShowStatusCard()
+    {
+        if (_page == null || _rail.FirstOrDefault(r => r.Key == _cat) is not { } tab) return;
+        TweakStatus.Figure = tab.CountText;
+        TweakStatus.Level = tab.Level;
+        var left = StillToApply(TabScope()).Count;
+        var picks = RecommendedSet(TabScope()).Count;
+        TweakStatus.Mark = left > 0 ? "pick" : picks > 0 ? "tick" : "info";
+        TweakStatus.Says = left > 0 ? StillToApply(TabScope()).All(v => v.T.OneShot) ? $"{Words.Count(left, "clean-up")} left to run" : $"{Words.Count(left, "recommended setting")} left" : picks > 0 ? "All recommended on" : "Nothing here is recommended for everyone. Pick what you like.";
     }
 
     /// <summary>The lists of one category, in order, each with its small heading.</summary>
@@ -985,6 +995,7 @@ public partial class MainWindow : Window, IPageHost
         if (_page == null || _rail.FirstOrDefault(r => r.Key == _cat) is not { } tab) return;
         var toApply = StillToApply(TabScope());
         var (left, cleanUps) = (toApply.Count, toApply.Count(v => v.T.OneShot));
+        ShowStatusCard();
         PageApplyBtn.Content = left > 0 ? ApplyWords(left, cleanUps) : RecommendedSet(TabScope()).Count > 0 ? "All recommended on" : "Nothing to recommend";
         PageApplyBtn.IsEnabled = left > 0;
         PageApplyBtn.Tag = left == 0 && RecommendedSet(TabScope()).Count > 0 ? "done" : null;   // a tick beside the words
@@ -1114,7 +1125,7 @@ public partial class MainWindow : Window, IPageHost
         {
             IEnumerable<TweakVM> set = key switch
             {
-                "home" or "system" or "temps" or "search" or "settings" or "apps" or "winapps" or "cleaner" or "utilities" or "startup" or "restore" or "drivers" or "health" or "fps" or "gear" => Enumerable.Empty<TweakVM>(),
+                "home" or "system" or "temps" or "search" or "settings" or "apps" or "winapps" or "custom" or "cleaner" or "utilities" or "startup" or "restore" or "drivers" or "health" or "fps" or "gear" => Enumerable.Empty<TweakVM>(),
                 _ => _vms.Where(v => v.PageKey == key),
             };
             var n = set.Count(v => v.IsOn && !v.T.OneShot && v.T.ChoiceGroup == null);
@@ -1193,6 +1204,7 @@ public partial class MainWindow : Window, IPageHost
         UpdatePutBack();
         if (_page != null) { RefreshListPage(); }
         else RefreshHome();
+        if (_open == "custom") FillCustom();
         ShowIdleStatus();
     }
 
@@ -1339,13 +1351,14 @@ public partial class MainWindow : Window, IPageHost
         HomeTodoList.ItemsSource = left.Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
         ReviewChoices.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
         if (pending == 0) ReviewChoices.IsChecked = false;
-        HomeAllOn.Visibility = HomeAddMore.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
+        HomeAllOn.Visibility = allOn ? Visibility.Visible : Visibility.Collapsed;
         HomeAllOn.ToolTip = $"All {recommended.Count} recommended debloat and tweak settings for this PC are on. Use Restore to put your own settings back.";
         HomeTodoMark.Level = recommended.Count == 0 ? -1 : (double)done / recommended.Count;
         HomeTodoMark.Glyph = pending == 0 ? "tick" : "\uE945";
         ApplyAllButton.ToolTip = ApplyAllNote(left);
         ApplyAllButton.IsEnabled = pending > 0;
         ApplyAllButton.Visibility = pending > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowCustomWord();
         ShowHomeDrivers();
         ShowHomeStartup();
     }
@@ -1392,17 +1405,6 @@ public partial class MainWindow : Window, IPageHost
         await ToggleAsync(vm, button.IsChecked == true);
     }
 
-    /// <summary>A click anywhere on a setting's key switches it, the same as its switch; its own buttons keep their clicks.</summary>
-    async void OnKeyClick(object sender, MouseButtonEventArgs e)
-    {
-        if (sender is not FrameworkElement key || key.DataContext is not TweakVM vm || !vm.IsSwitch || !vm.CanToggle) return;
-        for (var d = e.OriginalSource as DependencyObject; d != null && d != key;
-             d = d is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(d) : LogicalTreeHelper.GetParent(d))
-            if (d is ButtonBase or Popup) return;
-        e.Handled = true;
-        await ToggleAsync(vm, !vm.IsOn);
-    }
-
     async void OnRunNowClick(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is not TweakVM vm || _busy || DriversInstalling()) return;
@@ -1435,11 +1437,14 @@ public partial class MainWindow : Window, IPageHost
 
     /// <summary>For each setting, the other settings that write the same Windows value differently (they would undo each other).</summary>
     readonly Dictionary<string, List<TweakVM>> _clash = new();
+    /// <summary>Settings that write the same Windows value and are both on with it: neither makes room for the other, but what changes one can change the other.</summary>
+    readonly Dictionary<string, List<TweakVM>> _beside = new();
 
     void BuildClashMap()
     {
         _clash.Clear();
-        var writes = new Dictionary<string, List<(TweakVM Vm, string Target)>>();
+        _beside.Clear();
+        var writes = new Dictionary<string, List<(TweakVM Vm, string Target, TweakAction By)>>();
         foreach (var v in _vms.Where(v => !v.T.OneShot && v.T.ChoiceGroup == null))
             foreach (var a in v.T.Actions)
             {
@@ -1451,16 +1456,20 @@ public partial class MainWindow : Window, IPageHost
                 };
                 if (key == null) continue;
                 if (!writes.TryGetValue(key, out var list)) writes[key] = list = new();
-                list.Add((v, target!));
+                list.Add((v, target!, a));
             }
         foreach (var list in writes.Values)
             foreach (var x in list)
                 foreach (var y in list)
                     if (!ReferenceEquals(x.Vm, y.Vm) && x.Target != y.Target)
                     {
-                        if (!_clash.TryGetValue(x.Vm.T.Id, out var c)) _clash[x.Vm.T.Id] = c = new();
+                        // one is also on with the other's value ("at most this much" and "none"): both stay on, whichever comes first
+                        var both = x.By is RegistryAction one && y.By is RegistryAction two && (one.AlsoAccepts(two) || two.AlsoAccepts(one));
+                        var map = both ? _beside : _clash;
+                        if (!map.TryGetValue(x.Vm.T.Id, out var c)) map[x.Vm.T.Id] = c = new();
                         if (!c.Contains(y.Vm)) c.Add(y.Vm);
                     }
+        foreach (var (id, list) in _beside) Log.Info($"On together with {id}: {string.Join(", ", list.Select(v => v.T.Id))}");
         foreach (var (id, list) in _clash) Log.Info($"Settings that share a value with {id}: {string.Join(", ", list.Select(v => v.T.Id))}");
     }
 
@@ -1677,14 +1686,14 @@ public partial class MainWindow : Window, IPageHost
         var where = IsOptimizations && _cat != null ? PageDefs.Get(_cat).Title + ": " : "";
 
         var allRec = st.RecTotal > 0 && st.RecDone == st.RecTotal;
-        QuickApplyCount.Text = st.RecTotal == 0 ? "none" : allRec ? "all on" : $"{st.RecDone}/{st.RecTotal}";
+        QuickApplyCount.Text = st.RecTotal == 0 ? "None" : allRec ? "All on" : $"{st.RecDone} / {st.RecTotal}";
         QuickApplyCount.SetResourceReference(TextBlock.ForegroundProperty, allRec ? "TextBrush" : "MutedBrush");
         QuickApplySub.Text = st.RecTotal == 0 ? "Nothing is recommended here"
                            : allRec ? "Everything recommended is already on"
                            : $"{st.RecTotal - st.RecDone} still to turn on for this PC" + (IsOptimizations ? ". Customization is left out" : "");
         QuickApplyBtn.IsEnabled = st.RecDone < st.RecTotal;
 
-        QuickResetCount.Text = $"{changed}/{items.Count}";
+        QuickResetCount.Text = $"{changed} / {items.Count(v => v.IsOn || v.FitKind != nameof(Fit.Unavailable))}";   // what this PC doesn't have isn't counted, as on the page
         QuickResetSub.Text = where + (changed == 0 ? "nothing is switched on" : $"{Words.Count(changed, "setting")} would be undone");
         QuickResetBtn.IsEnabled = changed > 0;
     }
@@ -1724,11 +1733,12 @@ public partial class MainWindow : Window, IPageHost
     void OnUndoPage(object sender, RoutedEventArgs e) { QuickPop.IsOpen = false; _ = UndoAsync(CurrentScope(), toDefaults: true); }
 
     /// <param name="group">One group of a page: too small for a restore point of its own.</param>
+    /// <param name="ticked">What was ticked on Custom setup, where the list itself was the question.</param>
     /// <param name="more">Everything else in the scope can be added in the question. Home, a tab and Quick actions have this; one section doesn't.</param>
-    Task ApplyRecommendedAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile = null, bool putBack = false, string? profileName = null, bool more = false) =>
-        Changing(() => ApplyCoreAsync(scope, profile, putBack, profileName, more));
+    Task ApplyRecommendedAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile = null, bool putBack = false, string? profileName = null, bool more = false, List<TweakVM>? ticked = null) =>
+        Changing(() => ApplyCoreAsync(scope, profile, putBack, profileName, more, ticked));
 
-    async Task ApplyCoreAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile, bool putBack, string? profileName, bool more)
+    async Task ApplyCoreAsync(Func<TweakVM, bool>? scope, List<TweakVM>? profile, bool putBack, string? profileName, bool more, List<TweakVM>? ticked)
     {
         if (_busy || DriversInstalling()) return;
 
@@ -1737,6 +1747,7 @@ public partial class MainWindow : Window, IPageHost
         // a loaded profile applies its own list (only settings that are off and allowed on this PC)
         var todo = profile != null
             ? profile.Where(v => !v.IsOn && v.CanToggle && !v.T.OneShot).ToList()
+            : ticked != null ? ticked.Where(v => !v.IsOn && v.CanToggle).ToList()
             : StillToApply(scope);
         // settings first, one-time clean-ups after them, and Disk Cleanup last (it then carries on in the background)
         todo = todo.OrderBy(v => !v.T.OneShot ? 0 : v.T.Id == DiskCleanupId ? 2 : 1).ToList();
@@ -1748,13 +1759,14 @@ public partial class MainWindow : Window, IPageHost
         }
 
         // for the result at the end: what was left as it is, and why
-        var already = profile != null ? profile.Count(v => v.IsOn) : RecommendedSet(scope).Count(v => v.IsOn);
-        var cantUse = profile != null ? new List<TweakVM>()
+        var already = ticked != null ? 0 : profile != null ? profile.Count(v => v.IsOn) : RecommendedSet(scope).Count(v => v.IsOn);
+        var cantUse = profile != null || ticked != null ? new List<TweakVM>()
             : _vms.Where(v => v.V.Fit == Fit.Unavailable && !v.IsOn && (scope != null ? scope(v) : v.PageKey != "customize")).ToList();
 
         // the ones ticked in a profile were already chosen by you, so that button just does it
         List<TweakVM> forget = new(), added = new();
-        if (profileName == null)
+        if (ticked != null) added = todo.Where(v => v.V.Fit != Fit.Recommended).ToList();
+        else if (profileName == null)
         {
             if (Dialogs.Choose(this, ApplyQuestion(todo, putBack, bulk, shelf), todo, shelf) is not { } picked) return;
             (todo, forget, added) = (picked.Settings.OrderBy(v => !v.T.OneShot ? 0 : v.T.Id == DiskCleanupId ? 2 : 1).ToList(), picked.Forget, picked.Added);
@@ -1772,7 +1784,7 @@ public partial class MainWindow : Window, IPageHost
             ? "Your drive is decrypted in the background. The PC stays usable; it can take an hour or more."
             : v.Summary)));
         var firstRow = steps.Count - todo.Count;
-        Apply.Begin(putBack ? "Turning your settings back on" : profileName != null ? $"Turning on \u201c{profileName}\u201d" : onlyCleanUps ? todo.Count == 1 ? "Running the clean-up" : "Running the clean-ups" : added.Count > 0 ? "Applying your settings" : "Applying recommended settings", steps, true);
+        Apply.Begin(putBack ? "Turning your settings back on" : profileName != null ? $"Turning on \u201c{profileName}\u201d" : onlyCleanUps ? todo.Count == 1 ? "Running the clean-up" : "Running the clean-ups" : added.Count > 0 || ticked != null ? "Applying your settings" : "Applying recommended settings", steps, true);
 
         // no backup, no changes: the registry backup has to succeed
         Apply.StartStep(0);
@@ -1790,6 +1802,7 @@ public partial class MainWindow : Window, IPageHost
             return;
         }
         Apply.EndStep(0);
+        _applies++;
         foreach (var v in forget) KeepOut(v);
 
         // Windows may refuse a restore point. The registry backup and the undo file still protect everything, so this never asks.
@@ -1893,7 +1906,7 @@ public partial class MainWindow : Window, IPageHost
         await Apply.WaitClosedAsync();
         _busy = false;
         RefreshViews();
-        SetStatus((putBack ? $"Turned {good} of {todo.Count} settings back on" : profileName != null ? $"Turned on {good} of {todo.Count} settings from the profile" : onlyCleanUps ? $"Ran {good} of {Words.Count(todo.Count, "clean-up")}" : $"Applied {good} of {todo.Count} {(added.Count > 0 ? "" : "recommended ")}settings") +
+        SetStatus((putBack ? $"Turned {good} of {todo.Count} settings back on" : profileName != null ? $"Turned on {good} of {todo.Count} settings from the profile" : onlyCleanUps ? $"Ran {good} of {Words.Count(todo.Count, "clean-up")}" : $"Applied {good} of {todo.Count} {(added.Count > 0 || ticked != null ? "" : "recommended ")}settings") +
                   (cleanupStarted ? ". Disk Cleanup keeps running quietly in the background." : ""));
         QueueRestartPrompt();
     }
@@ -1964,7 +1977,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>Other settings can read the same Windows value as the ones that changed: the other options of a drop-down, or one it took the place of. Their switches follow.</summary>
     async Task ReadSharedAsync(IReadOnlyCollection<TweakVM> changed)
     {
-        foreach (var o in _vms.Concat(changed.SelectMany(v => _clash.GetValueOrDefault(v.T.Id) ?? new())).Distinct().Where(o => !changed.Contains(o) && changed.Any(v => Shares(v, o))).ToList())
+        foreach (var o in _vms.Concat(changed.SelectMany(v => _clash.GetValueOrDefault(v.T.Id) ?? new())).Distinct().Where(o => !changed.Contains(o) && changed.Any(v => Shares(v, o) || _beside.TryGetValue(v.T.Id, out var beside) && beside.Contains(o))).ToList())
             o.SetOn(await Task.Run(() => _engine.IsApplied(o.T)));
     }
 

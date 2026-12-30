@@ -108,8 +108,14 @@ public sealed class TileArt : Notify
 }
 
 /// <summary>One installable app (or one architecture of a runtime).</summary>
-public sealed class AppCardVM : Notify
+public sealed class AppCardVM : DetailRow
 {
+    public override Details Details => new(Name, Desc,
+        new("On this PC", _phase.Length > 0 ? _phase : _installed ? "Installed" : "Not installed"),
+        new("Update", HasUpdate ? $"From {_update!.Installed.TrimStart('<', '>', ' ')} to {_update.Available}" : ""),
+        new("Good to know", Def.Dep ? "Games and programs need this to start. It is kept off the uninstall tick, so nothing breaks by accident." : ""),
+        new("Where it comes from", "Downloaded from its maker through Windows' own package manager."), DetailPart.Technical("Package name", new[] { Package }));
+
     public AppDef Def { get; }
     public TileArt Art { get; }
     public Action<AppCardVM>? Changed;
@@ -137,7 +143,7 @@ public sealed class AppCardVM : Notify
             if (!Set(ref _installed, value)) return;
             // ticked to install, or ticked to uninstall: either way it is done
             if (_selected) { _selected = false; Raise(nameof(Selected)); }
-            Raise(nameof(CanSelect)); Raise(nameof(ShowInstalled)); Raise(nameof(CanUninstall)); Raise(nameof(NotInstalled)); Raise(nameof(ShowTick)); Raise(nameof(HasUpdate)); Raise(nameof(NoUpdate));
+            Raise(nameof(CanSelect)); Raise(nameof(ShowInstalled)); Raise(nameof(CanUninstall)); Raise(nameof(NotInstalled)); Raise(nameof(ShowTick)); Raise(nameof(HasUpdate)); Raise(nameof(NoUpdate)); Raise(nameof(Details));
             Changed?.Invoke(this);
         }
     }
@@ -159,7 +165,7 @@ public sealed class AppCardVM : Notify
 
     public bool Busy { get => _busy; set { if (Set(ref _busy, value)) { Raise(nameof(CanSelect)); Raise(nameof(CanUninstall)); Raise(nameof(NotBusy)); } } }
     public bool Failed { get => _failed; set { if (Set(ref _failed, value)) Raise(nameof(FailedVisible)); } }
-    public string Phase { get => _phase; set { if (Set(ref _phase, value)) { Raise(nameof(HasPhase)); Raise(nameof(Subline)); } } }
+    public string Phase { get => _phase; set { if (Set(ref _phase, value)) { Raise(nameof(HasPhase)); Raise(nameof(Subline)); Raise(nameof(Details)); } } }
 
     /// <summary>The small line at the bottom of a card: what it is doing right now, or else its package id.</summary>
     public string Subline => _phase.Length > 0 ? _phase : Def.Winget;
@@ -178,8 +184,11 @@ public sealed class AppCardVM : Notify
 }
 
 /// <summary>A runtime that comes in 64-bit and 32-bit builds, shown as one card with two check boxes.</summary>
-public sealed class PairCardVM : Notify
+public sealed class PairCardVM : DetailRow
 {
+    public override Details Details => new(Title, Desc, new("On this PC", $"64-bit: {(X64.Installed ? "installed" : "not installed")}. 32-bit: {(X86.Installed ? "installed" : "not installed")}."),
+        new("Where it comes from", "Downloaded from Microsoft through Windows' own package manager."), DetailPart.Technical("Package names", new[] { X64.Package, X86.Package }));
+
     public AppCardVM X64 { get; }
     public AppCardVM X86 { get; }
     public TileArt Art { get; }
@@ -190,8 +199,8 @@ public sealed class PairCardVM : Notify
         X64 = x64; X86 = x86;
         Title = Regex.Replace(x64.Name, @"\s*\((x64|x86)\)\s*$", "");
         Art = new TileArt(x64.Id, Title, "C++");
-        x64.PropertyChanged += (_, _) => { Raise(nameof(AllInstalled)); Raise(nameof(NoneYet)); };
-        x86.PropertyChanged += (_, _) => { Raise(nameof(AllInstalled)); Raise(nameof(NoneYet)); };
+        x64.PropertyChanged += (_, _) => { Raise(nameof(Details)); Raise(nameof(AllInstalled)); Raise(nameof(NoneYet)); };
+        x86.PropertyChanged += (_, _) => { Raise(nameof(Details)); Raise(nameof(AllInstalled)); Raise(nameof(NoneYet)); };
     }
 
     public string Title { get; }
@@ -204,8 +213,14 @@ public sealed class PairCardVM : Notify
 }
 
 /// <summary>One removable Windows app on the Debloat apps page.</summary>
-public sealed class WinAppVM : Notify
+public sealed class WinAppVM : DetailRow
 {
+    public override Details Details => new(Name, Desc,
+        new("If you remove it", _removed ? "" : Warning ?? "", true),
+        new(_removed ? "Getting it back" : Def.Tier switch { RemoveTier.Protected => "Required by Windows", RemoveTier.Core => "Best kept", RemoveTier.Perm => "Can't be reinstalled", RemoveTier.Optional => "Optional", _ => "Safe to remove" },
+            _removed ? CanGetBack ? BackTip + "." : "The Microsoft Store no longer offers this app." : Hint, !_removed && Def.Tier == RemoveTier.Perm),
+        DetailPart.Technical("Package name", new[] { Def.Appx }));
+
     public WinAppDef Def { get; }
     bool _selected, _busy, _removed;
     string _phase = "";
@@ -286,7 +301,7 @@ public sealed class WinAppVM : Notify
     public bool Removed
     {
         get => _removed;
-        set { if (Set(ref _removed, value)) { if (value) { _selected = false; Raise(nameof(Selected)); } Raise(nameof(Quiet)); Raise(nameof(CanSelect)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); } }
+        set { if (Set(ref _removed, value)) { Raise(nameof(Details)); if (value) { _selected = false; Raise(nameof(Selected)); } Raise(nameof(Quiet)); Raise(nameof(CanSelect)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); } }
     }
     public string Phase { get => _phase; set { if (Set(ref _phase, value)) Raise(nameof(HasPhase)); } }
     public bool HasPhase => _phase.Length > 0;

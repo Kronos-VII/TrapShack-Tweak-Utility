@@ -78,7 +78,7 @@ public static class AccentTheme
         {
             var candidate = Mix(target, accent, i / 20.0);
             if (light ? Lum(candidate) <= (text ? 0.095 : 0.19)
-                      : Lum(candidate) >= (raised ? text ? 0.30 : 0.16 : text ? 0.235 : 0.14)) return candidate;
+                      : Lum(candidate) >= (raised ? text ? 0.30 : 0.16 : text ? 0.25 : 0.14)) return candidate;
         }
         return target;
     }
@@ -140,6 +140,7 @@ public static class AccentTheme
         var raised = !light && Grounds.Raised(ThemeMode.Ground);
         c = VisibleColor(c, light, raised: raised);
         ThemeMode.ShadeGreys(res, c);
+        // the lighter accent also has to read well on a row under the mouse, which is a step lighter than the page
         var hot = VisibleColor(light ? Mix(c, Colors.Black, 0.82) : Brighter(c), light, text: true, raised);
         var page = light ? ThemeMode.Map(Color.FromRgb(0x08, 0x08, 0x08)) : Grounds.Shade(Color.FromRgb(0x08, 0x08, 0x08), ThemeMode.Ground, c);
 
@@ -174,19 +175,28 @@ public static class AccentTheme
         res["ShadowStrength"] = light ? 0.28 : 1.0;   // a grey page needs far less shadow than a black one
         // one solid surface and one hairline for every box, menu and list, so no two ever look like a different grey
         Color Rgb(byte r, byte g, byte b) => light ? Color.FromRgb(r, g, b) : Grounds.Shade(Color.FromRgb(r, g, b), ThemeMode.Ground, c);
-        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x0F, 0x0F, 0x0F);
-        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1B, 0x1B, 0x1C);
-        var edge = light ? K(0.12) : Rgb(0x2A, 0x2A, 0x2B);
+        var surface = light ? Rgb(0xF3, 0xF3, 0xF5) : Rgb(0x13, 0x13, 0x16);
+        var hover = light ? Rgb(0xFC, 0xFC, 0xFD) : Rgb(0x1F, 0x1F, 0x23);
+        var edge = light ? K(0.12) : Rgb(0x30, 0x30, 0x35);
         Brush(res, "CardFillBrush", surface);
         // lit from above: a card, a setting's row, and whatever is chosen (a dark wash of the accent)
         Point top = new(0, 0), down = new(0, 1);
-        Gradient(res, "DashboardSurfaceBrush", top, down, (light ? Rgb(0xFA, 0xFA, 0xFB) : Rgb(0x11, 0x11, 0x11), 0), (light ? surface : Rgb(0x0A, 0x0A, 0x0A), 1));
-        Gradient(res, "RowFillBrush", top, down, (light ? Rgb(0xFA, 0xFA, 0xFB) : Rgb(0x18, 0x18, 0x18), 0), (light ? surface : Rgb(0x13, 0x13, 0x13), 1));
-        Gradient(res, "SelectedSurfaceBrush", top, down, (Mix(c, surface, light ? 0.16 : 0.27), 0), (Mix(c, surface, light ? 0.06 : 0.07), 1));
+        Gradient(res, "DashboardSurfaceBrush", top, down, (light ? Rgb(0xFA, 0xFA, 0xFB) : Rgb(0x17, 0x17, 0x1A), 0), (light ? surface : Rgb(0x11, 0x11, 0x14), 1));
+        Gradient(res, "RowFillBrush", top, down, (light ? Rgb(0xFA, 0xFA, 0xFB) : Rgb(0x1B, 0x1B, 0x1E), 0), (light ? surface : Rgb(0x16, 0x16, 0x19), 1));
+        // whatever is chosen, on every page: a quiet wash of the accent with a thin edge, and a short bar of the full accent at its left
+        var picked = (Fill: light ? Mix(c, surface, 0.11) : Mix(c, Rgb(0x1B, 0x18, 0x1C), 0.065), Edge: light ? Mix(c, surface, 0.42) : Mix(c, Rgb(0x31, 0x31, 0x3A), 0.26));
+        Brush(res, "SelectedSurfaceBrush", picked.Fill);
+        Brush(res, "SelectedEdgeBrush", picked.Edge);
+        res["PickedFillBrush"] = Barred(c, picked.Fill, 2.6);
+        res["HeadOpenFillBrush"] = Barred(c, light ? Rgb(0xEC, 0xEC, 0xEE) : Rgb(0x19, 0x19, 0x1C), 2.6);
+        Brush(res, "ListFillBrush", light ? Rgb(0xE6, 0xE6, 0xE9) : Rgb(0x10, 0x10, 0x12));   // the rows of an open section, a step under its header
+        Gradient(res, "ContextFillBrush", new Point(1, 0), new Point(0.25, 1), (light ? Mix(c, surface, 0.10) : Mix(c, Rgb(0x19, 0x19, 0x1C), 0.10), 0), (light ? surface : Rgb(0x19, 0x19, 0x1C), 0.75));
+        Gradient(res, "RaisedFillBrush", top, down, (light ? Rgb(0xFA, 0xFA, 0xFB) : Rgb(0x1D, 0x1D, 0x21), 0), (light ? surface : Rgb(0x17, 0x17, 0x1A), 1));
+        Gradient(res, "GearBodyBrush", top, down, (light ? Rgb(0xFF, 0xFF, 0xFF) : Rgb(0x2A, 0x2A, 0x2F), 0), (light ? Rgb(0xDE, 0xDE, 0xE2) : Rgb(0x10, 0x10, 0x13), 1));   // the drawings of a mouse, a controller and a headset
         Gradient(res, "HwEdgeBrush", top, down, (c, 0), (c, 0.6), (Mix(c, surface, 0.45), 1));
         Gradient(res, "HwGlowBrush", new Point(0, 0), new Point(1, 0), (Acc(light ? 0.08 : 0.11), 0), (Acc(0), 1));
-        Brush(res, "ListCardFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x11, 0x11, 0x11));
-        Brush(res, "QuietEdgeBrush", light ? K(0.09) : Rgb(0x1F, 0x1F, 0x20));
+        Brush(res, "ListCardFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x13, 0x13, 0x16));
+        Brush(res, "QuietEdgeBrush", light ? K(0.09) : Rgb(0x25, 0x25, 0x29));
         Brush(res, "SoftTextBrush", light ? Rgb(0x3C, 0x3C, 0x46) : Rgb(0xCF, 0xCF, 0xD2));   // descriptions: a step quieter than a title
         Brush(res, "IconBrush", light ? Rgb(0x2C, 0x2C, 0x34) : Rgb(0xD6, 0xD6, 0xD8));
         Brush(res, "SoftAccentBrush", light ? hot : Mix(c, Colors.White, 0.5));
@@ -198,18 +208,17 @@ public static class AccentTheme
         lit.Freeze();
         res["LitFillBrush"] = lit;
         Brush(res, "OptimizedEdgeBrush", Acc(0.6));
-        Brush(res, "InsetFillBrush", light ? Rgb(0xEC, 0xEC, 0xEF) : Rgb(0x09, 0x09, 0x09));
+        Brush(res, "InsetFillBrush", light ? Rgb(0xEC, 0xEC, 0xEF) : Rgb(0x0D, 0x0D, 0x0F));
         Brush(res, "IconTileBrush", Mix(c, light ? surface : Rgb(0x12, 0x12, 0x12), light ? 0.09 : 0.115));
         Brush(res, "IconTileEdgeBrush", Mix(c, light ? surface : Rgb(0x12, 0x12, 0x12), light ? 0.24 : 0.24));
         Brush(res, "RecPillBrush", Mix(c, light ? surface : Rgb(0x12, 0x12, 0x12), light ? 0.14 : 0.20));
-        Brush(res, "BarTrackBrush", light ? K(0.14) : Rgb(0x30, 0x30, 0x30));
+        Brush(res, "BarTrackBrush", light ? K(0.14) : Rgb(0x30, 0x30, 0x35));
         res["BackdropStrength"] = light ? 0.42 : 1.0;
         Brush(res, "CardEdgeBrush", edge);
         Brush(res, "CardHoverFillBrush", hover);
         Brush(res, "PopupFillBrush", light ? Rgb(0xF6, 0xF6, 0xF8) : Rgb(0x17, 0x17, 0x19));
         Brush(res, "PopupEdgeBrush", light ? K(0.14) : W(0.11));
         Color Line(double a) => light ? K(a * 1.3) : W(a);
-        Gradient(res, "FadeRuleV", new Point(0, 0), new Point(0, 1), (Line(0), 0), (Line(0.075), 0.03), (Line(0.075), 0.97), (Line(0), 1));
         Gradient(res, "FadeRuleH", new Point(0, 0), new Point(1, 0), (Line(0), 0), (Line(0.075), 0.03), (Line(0.075), 0.97), (Line(0), 1));
         var button = Button(c);
         Brush(res, "PrimaryFillBrush", button.Fill);   // accent buttons and ticks: one flat accent
@@ -220,21 +229,21 @@ public static class AccentTheme
         Brush(res, "AccentPillEdgeBrush", Acc(0.23));
 
         // a section and the rows in it: one panel, a header that is a touch lighter when it is open, a fine line above every row
-        Brush(res, "PanelFillBrush", light ? Rgb(0xE0, 0xE0, 0xE3) : Rgb(0x11, 0x11, 0x13));
-        Brush(res, "PanelHeadBrush", light ? Rgb(0xE2, 0xE2, 0xE4) : Rgb(0x13, 0x13, 0x15));
-        Brush(res, "PanelHeadOpenBrush", light ? Rgb(0xE7, 0xE7, 0xE9) : Rgb(0x18, 0x18, 0x1B));
-        Brush(res, "PanelHeadHoverBrush", light ? Rgb(0xEA, 0xEA, 0xEC) : Rgb(0x1B, 0x1B, 0x1E));
-        Brush(res, "PanelEdgeBrush", light ? Rgb(0xC4, 0xC4, 0xC8) : Rgb(0x23, 0x23, 0x25));
+        Brush(res, "PanelFillBrush", light ? Rgb(0xE0, 0xE0, 0xE3) : Rgb(0x13, 0x13, 0x16));
+        Gradient(res, "PanelHeadBrush", top, down, (light ? Rgb(0xEE, 0xEE, 0xF0) : Rgb(0x1D, 0x1D, 0x21), 0), (light ? Rgb(0xE9, 0xE9, 0xEB) : Rgb(0x18, 0x18, 0x1B), 1));
+        Brush(res, "PanelHeadOpenBrush", light ? Rgb(0xEC, 0xEC, 0xEE) : Rgb(0x19, 0x19, 0x1C));
+        Brush(res, "PanelHeadHoverBrush", light ? Rgb(0xF2, 0xF2, 0xF4) : Rgb(0x22, 0x22, 0x26));
+        Brush(res, "PanelEdgeBrush", light ? Rgb(0xC4, 0xC4, 0xC8) : Rgb(0x2B, 0x2B, 0x30));
         Brush(res, "WindowEdgeBrush", light ? Rgb(0xA8, 0xA8, 0xAE) : Rgb(0x30, 0x30, 0x34));   // the line round the window itself
-        Brush(res, "PanelEdgeOpenBrush", light ? Rgb(0xB2, 0xB2, 0xB7) : Rgb(0x32, 0x32, 0x36));
-        Brush(res, "PanelEdgeHoverBrush", light ? Rgb(0xAB, 0xAB, 0xB1) : Rgb(0x38, 0x38, 0x3C));
-        Brush(res, "PanelLineBrush", light ? Rgb(0xCA, 0xCA, 0xCD) : Rgb(0x1E, 0x1E, 0x20));
+        Brush(res, "PanelEdgeOpenBrush", picked.Edge);
+        Brush(res, "PanelEdgeHoverBrush", light ? Rgb(0xAB, 0xAB, 0xB1) : Rgb(0x42, 0x42, 0x48));
+        Brush(res, "PanelLineBrush", light ? Rgb(0xCA, 0xCA, 0xCD) : Rgb(0x25, 0x25, 0x29));
         Brush(res, "PanelLightBrush", W(light ? 0.55 : 0.035));   // the light along the top inside edge
         Brush(res, "PanelTrackBrush", light ? Rgb(0xBC, 0xBC, 0xC0) : Rgb(0x2A, 0x2A, 0x2D));
         Brush(res, "PanelLevelBrush", light ? Rgb(0x72, 0x72, 0x7C) : Rgb(0x8E, 0x8E, 0x97));   // how much is on, while the section is closed
         Brush(res, "AboutBrush", light ? Rgb(0x4D, 0x4D, 0x56) : Rgb(0xB4, 0xB4, 0xBC));
         // its icon: grey while it is closed, the accent once it is open
-        Brush(res, "HeadTileBrush", light ? Rgb(0xEC, 0xEC, 0xED) : Rgb(0x1D, 0x1D, 0x20));
+        Brush(res, "HeadTileBrush", light ? Rgb(0xDE, 0xDE, 0xE1) : Rgb(0x25, 0x25, 0x29));
         Brush(res, "HeadIconBrush", light ? Rgb(0x2F, 0x2F, 0x34) : Rgb(0xD6, 0xD6, 0xDA));
         var warm = Mix(c, light ? Rgb(0xEC, 0xEC, 0xED) : Rgb(0x0E, 0x0C, 0x0E), light ? 0.137 : 0.11);
         Brush(res, "HeadTileOpenBrush", warm);
@@ -245,21 +254,19 @@ public static class AccentTheme
         // a page's own icon, and the tab that is open
         Brush(res, "PageTileBrush", light ? warm : Mix(c, Rgb(0x0E, 0x0C, 0x0E), 0.085));
         Brush(res, "PageTileEdgeBrush", light ? Mix(c, Rgb(0xDC, 0xDC, 0xE0), 0.24) : Mix(c, Rgb(0x12, 0x12, 0x14), 0.2));
-        Gradient(res, "TabOnBrush", top, down, (light ? Mix(c, Rgb(0xF3, 0xF3, 0xF5), 0.2) : Mix(c, Rgb(0x0F, 0x0F, 0x0F), 0.35), 0), (light ? Mix(c, Rgb(0xEC, 0xEC, 0xED), 0.25) : Mix(c, Rgb(0x0A, 0x0A, 0x0A), 0.145), 1));
-        Brush(res, "TabOnInkBrush", light ? Mix(c, Colors.Black, 0.62) : Mix(c, Colors.White, 0.37));
-        Brush(res, "TabEdgeBrush", light ? Rgb(0xC0, 0xC0, 0xC3) : Rgb(0x27, 0x27, 0x29));
+        Brush(res, "TabEdgeBrush", light ? Rgb(0xC0, 0xC0, 0xC3) : Rgb(0x30, 0x30, 0x35));
         Brush(res, "TabIconBrush", light ? Rgb(0x3A, 0x3A, 0x41) : Rgb(0xC9, 0xC9, 0xCF));
         // a row: its icon is bright while the setting is on and dim while it is off. Only its switch has the accent
         Brush(res, "RowIconBrush", light ? Rgb(0x1E, 0x1E, 0x24) : Rgb(0xE6, 0xE6, 0xEA));
-        Brush(res, "RowTileBrush", light ? Rgb(0xCF, 0xCF, 0xD6) : Rgb(0x23, 0x23, 0x27));
+        Brush(res, "RowTileBrush", Colors.Transparent);
         Brush(res, "OffIconBrush", light ? Rgb(0x84, 0x84, 0x8D) : Rgb(0x7C, 0x7C, 0x85));
-        Brush(res, "OffTileBrush", light ? Rgb(0xE7, 0xE7, 0xE9) : Rgb(0x18, 0x18, 0x1A));
-        Brush(res, "RowHoverBrush", light ? Rgb(0xE8, 0xE8, 0xE9) : Rgb(0x19, 0x19, 0x1B));
+        Brush(res, "OffTileBrush", Colors.Transparent);
+        Brush(res, "RowHoverBrush", light ? Rgb(0xEA, 0xEA, 0xEC) : Rgb(0x19, 0x19, 0x1C));
         Brush(res, "SwitchOffBrush", light ? Rgb(0xAC, 0xAC, 0xB2) : Rgb(0x37, 0x37, 0x3B));
         Brush(res, "SwitchKnobBrush", light ? Colors.White : Rgb(0xC4, 0xC4, 0xCC));
         Brush(res, "TickEdgeBrush", light ? Rgb(0x88, 0x88, 0x91) : Rgb(0x55, 0x55, 0x5C));
-        Brush(res, "PageKeyBrush", light ? Rgb(0xEC, 0xEC, 0xED) : Rgb(0x1D, 0x1D, 0x20));   // the buttons and pickers on a page
-        Brush(res, "PageKeyEdgeBrush", light ? Rgb(0xB7, 0xB7, 0xBC) : Rgb(0x2E, 0x2E, 0x31));
+        Brush(res, "PageKeyBrush", light ? Rgb(0xEC, 0xEC, 0xED) : Rgb(0x1C, 0x1C, 0x1F));   // the buttons and pickers on a page
+        Brush(res, "PageKeyEdgeBrush", light ? Rgb(0xB7, 0xB7, 0xBC) : Rgb(0x36, 0x36, 0x3B));
         Brush(res, "PageScrollBrush", light ? Rgb(0xA9, 0xA9, 0xAE) : Rgb(0x3A, 0x3A, 0x3E));
         Brush(res, "FilterOnBrush", light ? Rgb(0xBC, 0xBC, 0xC0) : Rgb(0x2A, 0x2A, 0x2D));
 
@@ -268,6 +275,15 @@ public static class AccentTheme
         Brush(res, "KeyEdgeBrush", edge);
         Brush(res, "KeyOnEdgeBrush", Acc(0.55));
         Brush(res, "KeyWashBrush", Acc(0.08));
+    }
+
+    /// <summary>A fill with a thin bar of the accent along its left edge. The bar is as wide on every element, whatever that one's width.</summary>
+    static LinearGradientBrush Barred(Color bar, Color fill, double width)
+    {
+        var g = new LinearGradientBrush { MappingMode = BrushMappingMode.Absolute, StartPoint = new Point(0, 0), EndPoint = new Point(width, 0) };
+        foreach (var (col, off) in new[] { (bar, 0.0), (bar, 0.96), (fill, 1.0) }) g.GradientStops.Add(new GradientStop(col, off));
+        g.Freeze();
+        return g;
     }
 
     static void Gradient(ResourceDictionary res, string key, Point start, Point end, params (Color Color, double Offset)[] stops)

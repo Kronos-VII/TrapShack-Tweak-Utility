@@ -44,6 +44,7 @@ public partial class PickWindow : Window
         (_text, _shelf) = (text, shelf is { Optional.Count: > 0 } || shelf is { FromFile: true } && rows.Count > PickList.Short ? shelf : null);
         TitleText.Text = Title = text.Title;
         IntroText.Text = text.Intro;
+        TitleIcon.Glyph = Dialogs.Glyph(text.Act);
         FootText.Text = text.Foot;
         _rows = rows;
         _extras = _shelf?.Optional.Select(v => new PickRow(v, true, _shelf.Warn(v))).ToList() ?? new();

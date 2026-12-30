@@ -5,8 +5,11 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>One app with a newer version, as a row.</summary>
-public sealed class UpdateVM : Notify
+public sealed class UpdateVM : DetailRow
 {
+    public override Details Details => new(Name, Skipped ? "You chose to skip updates for this app." : "A newer version is out.",
+        new("You have", From), new("New version", To + (Size.Trim() is { Length: > 0 } size ? ", " + size : "")), new("Where it comes from", "Downloaded from its maker through Windows' own package manager."), DetailPart.Technical("Package name", new[] { Update.Id }));
+
     public UpdateVM(AppUpdate u, bool skipped)
     {
         Update = u; Skipped = skipped;
@@ -25,7 +28,7 @@ public sealed class UpdateVM : Notify
     public bool Quiet => _phase.Length == 0;
     UpdateAbout? _about;
     /// <summary>Arrives a moment after the row itself.</summary>
-    public UpdateAbout? About { get => _about; set { if (Set(ref _about, value)) { Raise(nameof(Size)); Raise(nameof(HasNews)); } } }
+    public UpdateAbout? About { get => _about; set { if (Set(ref _about, value)) { Raise(nameof(Size)); Raise(nameof(HasNews)); Raise(nameof(Details)); } } }
     public string Size => AppUpdates.SizeText(_about?.Bytes ?? 0) is { Length: > 0 } s ? "  " + s + " download" : "";
     public bool HasNews => _about?.Notes != null;
     public string From => Update.Installed.TrimStart('<', '>', ' ');

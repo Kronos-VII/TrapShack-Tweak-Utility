@@ -17,7 +17,7 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
     {
         InitializeComponent();
         foreach (var (name, glyph, about, _) in Groups) _sections.Add(new(name, new(), glyph, about));
-        Deck = new(PageList, OpenAllBtn);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
     }
 
     public SectionDeck Deck { get; }
@@ -234,6 +234,10 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
                   warn > 0 ? $"{warn} will change how Windows works" : null,
               }.Where(x => x != null)) + ". You'll see exactly what before anything is removed."
             : "Ticked: " + Words.Names(p.Select(a => a.Name), 6) + ".";
+        Chosen.Figure = p.Count.ToString();
+        Chosen.Mark = p.Count == 0 ? "" : perm + warn > 0 ? "warn" : "tick";
+        Chosen.Says = p.Count == 0 ? "Tick the apps you don't use. Nothing is removed until you press Remove."
+            : perm > 0 ? $"{perm} can't be reinstalled from the Store" : warn > 0 ? $"{warn} will change how Windows works" : "All of them can be reinstalled";
         SafeBtn.IsEnabled = _loaded && !_working;
         RemoveBtn.Content = p.Count > 0 ? $"Remove {Words.Count(p.Count, "app")}" : "Remove apps";
         RemoveBtn.IsEnabled = !_working && p.Count > 0;
@@ -276,23 +280,36 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
     {
         if (_host == null || _working || _host.Busy) return;
         var queue = Picked;
-        if (queue.Count == 0) return;
+        if (queue.Count == 0 || AskRemove(queue) is not { } chosen) return;
+        _building = true;
+        foreach (var a in queue.Except(chosen)) a.Selected = false;
+        _building = false;
+        await RemoveAsync(chosen);
+    }
 
+    /// <summary>Asks before these apps go, and gives back the ones that may. Null: none of them.</summary>
+    internal List<WinAppVM>? AskRemove(List<WinAppVM> queue)
+    {
+        if (_host == null) return null;
         // spell out every consequence before anything is removed; several are listed, and any of them can still be left out
         if (queue.Count == 1)
         {
-            if (!Dialogs.Confirm(_host.Win, OneApp(queue[0]).Title, OneApp(queue[0]).Message, "Remove", "Cancel")) return;
+            if (!Dialogs.Confirm(_host.Win, OneApp(queue[0]).Title, OneApp(queue[0]).Message, "Remove", "Cancel")) return null;
+            return queue;
         }
-        else
-        {
-            var ask = AppPicks.Window(queue);
-            if (!Dialogs.Choose(_host.Win, ask) || ask.Chosen<WinAppVM>() is not { Count: > 0 } chosen) return;
-            _building = true;
-            foreach (var a in queue.Except(chosen)) a.Selected = false;
-            _building = false;
-            queue = chosen;
-        }
+        var ask = AppPicks.Window(queue);
+        return Dialogs.Choose(_host.Win, ask) && ask.Chosen<WinAppVM>() is { Count: > 0 } chosen ? chosen : null;
+    }
 
+    /// <summary>The apps anyone can remove without missing something, and that the Store can put back.</summary>
+    internal List<WinAppVM> SafeToRemove => _all.Where(IsSafe).OrderBy(a => a.Name, StringComparer.OrdinalIgnoreCase).ToList();
+
+    internal static bool IsSafe(WinAppVM a) => !a.Removed && !a.Locked && !a.HasWarning && a.Def.Tier == RemoveTier.Ok && WinAppCatalog.IsSafePick(a.Def);
+
+    /// <summary>Removes these apps one after another, with the progress at the bottom of the window. Whoever calls it has asked first.</summary>
+    internal async Task RemoveAsync(List<WinAppVM> queue)
+    {
+        if (_host == null || _working || _host.Busy || queue.Count == 0) return;
         _working = true; _host.Busy = true;
         foreach (var a in queue) { a.Busy = true; }
         UpdateStats();

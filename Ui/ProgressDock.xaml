@@ -8,7 +8,7 @@
         </Grid.RenderTransform>
         <!-- the shadow is on a layer of its own, so the text above it stays sharp -->
         <Border Style="{StaticResource GlassShadow}" CornerRadius="12"/>
-        <Border Style="{StaticResource FloatPanel}" BorderBrush="{DynamicResource AccentPanelBorderBrush}">
+        <Border Style="{StaticResource FloatPanel}">
             <StackPanel Margin="18,16,18,16">
                 <Grid>
                     <Grid.ColumnDefinitions>

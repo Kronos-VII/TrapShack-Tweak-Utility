@@ -4,8 +4,9 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>One thing that can stop working, as a row.</summary>
-public sealed class TroubleVM
+public sealed class TroubleVM : DetailRow
 {
+    public override Details Details => new(Title, Sub, new DetailPart("How it works", "Open it to see which of your settings can cause this, each with a button that undoes it and puts it back."));
     public required Trouble Trouble { get; init; }
     public int On { get; init; }
     public string Title => Trouble.Title;
@@ -14,8 +15,9 @@ public sealed class TroubleVM
 }
 
 /// <summary>A setting that can be behind the problem, with one button that undoes it and puts it back.</summary>
-public sealed class CauseVM : Notify
+public sealed class CauseVM : DetailRow
 {
+    public override Details Details => new(Title, Sub, new("What the setting does", Setting.Summary), new("Trying it", Undone ? "Put it back if it wasn't this." : "Undo it, try again, and put it back if nothing changed."));
     readonly string _why;
     public CauseVM(TweakVM setting, string why, bool undone) { Setting = setting; _why = why; Undone = undone; }
     public TweakVM Setting { get; }
@@ -28,7 +30,7 @@ public sealed class CauseVM : Notify
     /// <summary>Removed Windows apps only come back from the Store.</summary>
     public string Button => Undone ? "Put it back" : Setting.T.StoreRestore ? "Open Store" : "Undo";
     bool NeedsRestart => CauseHunt.AsksRestart(Setting.T);
-    public void Refresh() { Undone = !Setting.IsOn; Raise(nameof(Undone)); Raise(nameof(Sub)); Raise(nameof(Button)); }
+    public void Refresh() { Undone = !Setting.IsOn; Raise(nameof(Undone)); Raise(nameof(Sub)); Raise(nameof(Button)); Raise(nameof(Details)); }
 }
 
 /// <summary>A step that isn't a setting: Windows' own page for the thing.</summary>

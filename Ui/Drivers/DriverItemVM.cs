@@ -1,24 +1,12 @@
-using System.ComponentModel;
-using System.Runtime.CompilerServices;
 using TrapShack.Core.Drivers;
 
 namespace TrapShack.Ui.Drivers;
 
-public abstract class Notify : INotifyPropertyChanged
-{
-    public event PropertyChangedEventHandler? PropertyChanged;
-    protected void Set<T>(ref T field, T value, [CallerMemberName] string? name = null)
-    {
-        if (EqualityComparer<T>.Default.Equals(field, value)) return;
-        field = value;
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-    }
-    protected void Raise(string name) => PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
-}
-
 /// <summary>One "update ready" row.</summary>
-public sealed class OfferVM : Notify, IFindable
+public sealed class OfferVM : DetailRow, IFindable
 {
+    public override Details Details => new(Name, Sub, new("You have", From), new("New version", To), new("Released", Dates), new("Checked by", Badge), new("From the maker", HasInfo ? Description : ""));
+
     string IFindable.Words => $"{Name} {Sub} {To}";
     public DriverOffer Offer { get; }
     public OfferVM(DriverOffer offer) { Offer = offer; _selected = true; }
@@ -55,8 +43,9 @@ public sealed class OfferVM : Notify, IFindable
 }
 
 /// <summary>One "managed by maker app" row.</summary>
-public sealed class ToolVM : IFindable
+public sealed class ToolVM : DetailRow, IFindable
 {
+    public override Details Details => new(Title, Detail, new("Software", Found), new("Good to know", Tool.Kind == ToolKind.Motherboard ? "Only update a BIOS when it fixes something you have. Follow the maker's own steps." : ""));
     string IFindable.Words => $"{Title} {Detail} {AppName} {Kind}";
     public MakerTool Tool { get; }
     public ToolVM(MakerTool t) => Tool = t;
@@ -82,8 +71,9 @@ public sealed class ToolVM : IFindable
 }
 
 /// <summary>One driver from the last install, checked against what Windows uses now.</summary>
-public sealed class LastVM : IFindable
+public sealed class LastVM : DetailRow, IFindable
 {
+    public override Details Details => new(Name, Status, new DetailPart("Version", Change));
     string IFindable.Words => $"{Name} {Status}";
     public InstallHistory.Check Check { get; }
     public LastVM(InstallHistory.Check c) => Check = c;
@@ -95,8 +85,9 @@ public sealed class LastVM : IFindable
 }
 
 /// <summary>A saved driver that can be put back.</summary>
-public sealed class SavedVM : IFindable
+public sealed class SavedVM : DetailRow, IFindable
 {
+    public override Details Details => new(Name, Sub, new("In use now", Now), new("Putting it back", CanPutBack ? "A restore point and a copy of the driver you have now are made first." : State == "In use now" ? "This is the version in use, so there is nothing to put back." : "Its device isn't connected."));
     string IFindable.Words => $"{Name} {Sub} {State}";
     public SavedDriver Saved { get; }
     /// <param name="device">The device it is for, or null when it isn't connected.</param>
@@ -118,8 +109,9 @@ public sealed class SavedVM : IFindable
 }
 
 /// <summary>One "up to date" row.</summary>
-public sealed class DeviceVM : IFindable
+public sealed class DeviceVM : DetailRow, IFindable
 {
+    public override Details Details => new(Name, Sub, new("Version", Version), new("Age", Date));
     string IFindable.Words => $"{Name} {Sub} {Version}";
     public DeviceInfo Device { get; }
     public DeviceVM(DeviceInfo d) => Device = d;

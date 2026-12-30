@@ -39,7 +39,7 @@ static class Speed
         await w.CheckReady.Task;
         await Task.Delay(9000);   // lists fill in the background
 
-        string[] pages = { "home", "gaming", "privacy", "customize", "debloat", "winapps", "cleaner", "drivers", "startup", "apps", "utilities", "restore", "temps", "system", "settings" };
+        string[] pages = { "home", "gaming", "privacy", "customize", "debloat", "custom", "winapps", "cleaner", "drivers", "startup", "apps", "utilities", "restore", "temps", "system", "settings" };
         var known = MainWindow.CheckPages().Select(p => p.Key).ToHashSet();
         var results = new Dictionary<string, List<(double Ready, double Pause)>>();
         for (var round = 0; round < 4; round++)

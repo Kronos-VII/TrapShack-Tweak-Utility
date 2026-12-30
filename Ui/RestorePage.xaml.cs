@@ -4,8 +4,13 @@ using TrapShack.Core;
 
 namespace TrapShack.Ui;
 
-public sealed class RestoreVM : Notify, IFindable
+public sealed class RestoreVM : DetailRow, IFindable
 {
+    public override Details Details => new(Description, Sub,
+        new("Going back to it", "Windows restarts and puts its own files, drivers, programs and settings back as they were then. It can take a while."),
+        new("Your files", "Documents, pictures and saves are left alone. Programs installed since then are removed."),
+        new("Made by", ByTrapShack ? "TrapShack, before a change" : Kind));
+
     string IFindable.Words => $"{Description} {Sub}";
     public string Glyph => ByTrapShack ? "\uE81C" : Description.Contains("driver", StringComparison.OrdinalIgnoreCase) || Kind.Contains("driver", StringComparison.OrdinalIgnoreCase) ? "chip"
         : Description.Contains("update", StringComparison.OrdinalIgnoreCase) ? "update" : "\uE81C";
@@ -32,8 +37,12 @@ public sealed class RestoreVM : Notify, IFindable
 }
 
 /// <summary>One saved registry backup.</summary>
-public sealed class RegBackupVM : Notify, IFindable
+public sealed class RegBackupVM : DetailRow, IFindable
 {
+    public override Details Details => new(Title, Sub,
+        new("Putting it back", Values > 0 ? "Only the values it holds change. How they are now is saved first, so this can be undone too." : "This file can't be read, so it can't be put back."),
+        new("What is in it", Items == null ? "Open it to see every setting it holds and which would change." : About));
+
     string IFindable.Words => $"{Title} {Sub}";
     public RegBackupVM(RegBackupFile f, int values) { File = f; Values = values; }
     public RegBackupFile File { get; }
@@ -61,7 +70,7 @@ public sealed class RegBackupVM : Notify, IFindable
         About = (changed == 0 ? "Everything in it is as it is now, so putting it back changes nothing." : changed == found.Count ? "Putting it back changes all of these." : $"Putting it back changes {changed} of these {found.Count}. The rest already match.")
               + turns + (found.Count > Most ? $" The first {Most} are shown." : "");
         Items = found.OrderByDescending(f => f.Changes).Take(Most).Select(f => new BackupItemVM(f)).ToList();
-        Raise(nameof(Items));
+        Raise(nameof(Items)); Raise(nameof(Details));
     }
 }
 
@@ -87,7 +96,7 @@ public partial class RestorePage : UserControl, ISectionPage
     public RestorePage()
     {
         InitializeComponent();
-        Deck = new(PageList, OpenAllBtn);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
         foreach (var s in All) s.Has = false;
         SecBroke.Figure = "Last 30 days";
         Deck.Keep(Search, SearchHint, NoneFound, All);
@@ -132,6 +141,8 @@ public partial class RestorePage : UserControl, ISectionPage
             : "The last 20 of each kind are kept. Restoring one only changes the values it holds, and how they are now is saved first.";
         SecBackups.Figure = _backups.Count > 0 ? Words.Count(_backups.Count, "backup") : "None yet";
 
+        (StatPoints.Figure, StatPoints.Says) = (_points.Count.ToString(), _points.Count > 0 && _points.Max(p => p.P.Created) is var last && last > DateTime.MinValue ? "Newest " + Words.Day(last.ToLocalTime()) : "None yet");
+        (StatBackups.Figure, StatBackups.Says) = (_backups.Count.ToString(), _backups.Count > 0 ? "Newest " + Words.Day(_backups.Max(b => b.File.Made)) : "None yet");
         ShowUndo();
         ShowState();
         Deck.Fit();
@@ -144,6 +155,7 @@ public partial class RestorePage : UserControl, ISectionPage
     void ShowState()
     {
         var drive = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").TrimEnd('\\');
+        (StatSystem.Figure, StatSystem.Says) = _on ? ("On", $"For the {drive} drive") : ("Off", "Windows can't go back");
         StateLine.Text = _say ?? (_on ? $"System Restore is on for the {drive} drive." : "System Restore is off.");
     }
 
@@ -152,6 +164,7 @@ public partial class RestorePage : UserControl, ISectionPage
     {
         var n = _example ? 42 : _host?.UndoCount ?? 0;
         SecUndo.Figure = n > 0 ? Words.Count(n, "setting") : "Nothing to undo";
+        (StatUndo.Figure, StatUndo.Says) = (n.ToString(), n > 0 ? "Can be put back" : "Nothing to undo");
         UndoAllBtn.IsEnabled = n > 0;
     }
 

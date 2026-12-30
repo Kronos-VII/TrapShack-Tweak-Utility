@@ -76,7 +76,7 @@ public partial class AppsPage : UserControl, ISectionPage
         Opened(_new, () => CheckUpdatesAsync());
         Opened(_gone, LoadProgramsAsync);
         PageList.AddHandler(Section.ActedEvent, new RoutedEventHandler(OnSectionButton));
-        Deck = new(PageList, OpenAllBtn);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
     }
 
     public SectionDeck Deck { get; }
@@ -277,6 +277,13 @@ public partial class AppsPage : UserControl, ISectionPage
         BarLine.Text = failed > 0 ? $"{Words.Count(failed, "app")} didn't install last time. Still ticked, so you can try again."
             : names.Count > 0 ? (picked.Count > 0 && going.Count > 0 ? $"{picked.Count} to install, {going.Count} to uninstall: " : "Ticked: ") + Words.Names(names, 6) + "."
             : "Apps come straight from their makers.";
+        var have = _apps.Count(a => a.Installed);
+        Installed.Figure = Scanned ? $"{have} / {_apps.Count}" : "\u2013";
+        Installed.Level = Scanned && _apps.Count > 0 ? (double)have / _apps.Count : -1;
+        Installed.Mark = OpenUpdates > 0 ? "update" : _updates != null ? "tick" : "";
+        Installed.Says = !Scanned ? "Looking at what is installed\u2026" : OpenUpdates > 0 ? $"{Words.Count(OpenUpdates, "update")} ready" : _updates != null ? "Everything is up to date" : "";
+        Chosen.Text = names.Count == 0 ? "Nothing is ticked. Tick apps to install, or to uninstall what you have, several at once."
+            : string.Join("\n", new[] { picked.Count > 0 ? "To install: " + Words.Names(picked.Select(a => a.Name), 8) + "." : "", going.Count > 0 ? "To uninstall: " + Words.Names(going, 8) + "." : "" }.Where(s => s.Length > 0));
         RemoveBtn.Visibility = going.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RemoveBtn.Content = $"Uninstall {going.Count}";
         RemoveBtn.IsEnabled = !_working;

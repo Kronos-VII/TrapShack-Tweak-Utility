@@ -10,6 +10,7 @@ public enum FpsPlace { Fix, Good, Games, Other }
 public sealed class FpsRowVM : FindingRow, IFindable
 {
     string IFindable.Words => $"{Title} {Line} {Means} {Steps} {Reading}";
+    public override Details Details => About(Title, Reading, ButtonTip is { } tip && HasButton ? tip + "." : "");
     /// <summary>Which check it came from, and the section it belongs in.</summary>
     public string Key { get; init; } = "";
     public FpsPlace Place { get; init; }
@@ -49,7 +50,7 @@ public partial class FpsPage : UserControl, ISectionPage
     public FpsPage()
     {
         InitializeComponent();
-        Deck = new(PageList, OpenAllBtn);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
         foreach (var s in new[] { SecFix, SecGood, SecGames, SecOther }) s.Has = false;
         Deck.Keep(Search, SearchHint, NoneFound, SecFix, SecGood, SecGames, SecOther);
     }
@@ -124,7 +125,8 @@ public partial class FpsPage : UserControl, ISectionPage
 
     void OnRowClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
-        if (((FrameworkElement)sender).DataContext is FindingRow { CanOpen: true } row) row.Open = !row.Open;
+        if (((FrameworkElement)sender).DataContext is FindingRow { CanOpen: true } row && !Work.ShowsDetails)   // the panel beside the list says it already
+            row.Open = !row.Open;
     }
 
     async void OnHide(object sender, RoutedEventArgs e)
@@ -171,6 +173,11 @@ public partial class FpsPage : UserControl, ISectionPage
             section.Has = mine.Count > 0;
             section.Figure = place switch { FpsPlace.Fix => $"{mine.Count} to fix", FpsPlace.Games => "All set", _ => Words.Count(mine.Count, "check") };
         }
+        int Of(FpsPlace place) => rows.Count(r => r.Place == place);
+        var good = Of(FpsPlace.Good) + Of(FpsPlace.Games);
+        (StatFix.Figure, StatFix.Says) = (Of(FpsPlace.Fix).ToString(), Of(FpsPlace.Fix) > 0 ? "Worth changing" : "Nothing found");
+        (StatGood.Figure, StatGood.Says) = ($"{good} / {rows.Count}", "Nothing to change");
+        (StatOther.Figure, StatOther.Says) = (Of(FpsPlace.Other).ToString(), Of(FpsPlace.Other) > 0 ? "Under Everything else" : "Every check gave an answer");
         SecFix.Hot = true;
         _looks = looks;
         var n = Count(_checks, hidden);
@@ -191,6 +198,5 @@ public partial class FpsPage : UserControl, ISectionPage
             new("games", "Graphics card per game", "", GameGpu.Judge(new(1, "NVIDIA GeForce RTX 5070 Ti", true), new(2, "AMD Radeon Graphics", false), new() { new("a", "Example Game", "GpuPreference=1;"), new("b", "Another Game", "GpuPreference=1;") }, false)),
         };
         Show();
-        if (FixList.Items.OfType<FpsRowVM>().FirstOrDefault() is { } first) first.Open = true;   // one open, so the picture shows both
     }
 }

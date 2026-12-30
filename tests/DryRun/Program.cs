@@ -32,6 +32,14 @@ static class Program
     static int Main(string[] args)
     {
         if (args.Contains("--details")) { Console.OutputEncoding = Encoding.UTF8; foreach (var t in Catalog.Build()) Console.WriteLine($"{t.Id}\t{t.Title}\t{t.Summary}\t{t.Detail}"); return 0; }   // every explanation, to read through
+        if (args.Contains("--optional"))   // every setting that isn't recommended here, for choosing the ones Custom setup suggests
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            foreach (var t in Catalog.Build())
+                if (TrapShack.Ui.Recommended.Judge(t, SystemInfo.Current) is { Fit: Fit.Optional } v)
+                    Console.WriteLine($"{TrapShack.Ui.PageDefs.KeyOf(t)}\t{t.Id}\t{(t.OneShot ? "once" : t.ChoiceGroup != null ? "choice" : "")}\t{t.Risk}\t{t.Title}\t{t.Summary}\t{v.Note}\t{t.Confirm}");
+            return 0;
+        }
         if (args.Contains("--ids")) { foreach (var t in Catalog.Build()) Console.WriteLine(t.Id); return 0; }   // makes tweak-ids.txt
         if (args.Contains("--words")) { Console.OutputEncoding = Encoding.UTF8; foreach (var t in Catalog.Build()) Console.WriteLine($"{t.Id}\t{t.Title}\t{t.Summary}\t{Icon(TrapShack.Ui.TweakGlyph.For(t))}\t{t.ChoiceGroup}\t{TrapShack.Ui.PageDefs.KeyOf(t)}\t{t.Group}"); static string Icon(string g) => g.Length == 1 ? ((int)g[0]).ToString("X4") : g; return 0; }   // every setting's words, to read through
         if (args.Contains("--latency")) { LatencyChecks.Real(); return 0; }   // looks at this PC's hardware, changes nothing
@@ -48,6 +56,7 @@ static class Program
         if (args.Contains("--deep-window")) return DeepChecks.Window();   // things going wrong in the real window; nothing is run or changed
         if (args.Contains("--scroll")) return ScrollChecks.Run();   // the wheel over every page, timed
         if (args.Contains("--shape")) return ShapeChecks.Run(Array.IndexOf(args, "--shape") is var sh && sh + 1 < args.Length ? args[sh + 1] : null);   // the window's round corners, measured on the screen
+        if (args.Contains("--custom")) return CustomChecks.Run();   // Custom setup in the real window; nothing is applied
         if (args.Contains("--places")) return Places.Run();   // opens everything the search can find
         if (args.Contains("--clean-times")) return CleanTimes.Run();   // how long the PC Cleaner takes; only reads this PC
         if (args.Contains("--times")) return FeatureTimes.Run().GetAwaiter().GetResult();   // how long every look at this PC takes; only reads
@@ -885,6 +894,18 @@ static class Program
         e.Revert(watch);
         Check(RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "A") == 7 && RegUtil.Read(RegistryHive.CurrentUser, @"Software\Test", "B") == null && !new StateStore().HasPrefix("test.watch/"), "undo leaves something behind");
 
+        // "off" and "at most the minimum" for one value: both are on whichever comes first, and undoing both gives back the original
+        foreach (var offFirst in new[] { true, false })
+        {
+            Sandbox.Set(RegistryHive.CurrentUser, @"Software\Test", "D", 3);
+            var off = Of("test.off", V("D", 0)); var least = Of("test.least", new RegistryAction(RegistryHive.CurrentUser, @"Software\Test", "D", 1, matcher: v => v is int i && i is 0 or 1));
+            var order = offFirst ? new[] { off, least } : new[] { least, off };
+            foreach (var x in order) e.Apply(x);
+            Check(e.IsApplied(off) && e.IsApplied(least), $"two that are on together push each other out ({order[0].Id} first)");
+            foreach (var x in order.Reverse()) e.Revert(x);
+            Check(RegUtil.ReadInt(RegistryHive.CurrentUser, @"Software\Test", "D") == 3, $"undoing both doesn't give back the original ({order[0].Id} first)");
+        }
+
         var twice = Of("test.twice", V("A", 1), V("A", 1), V("A", 2));
         e.Apply(twice);
         Check(e.State.Get("test.twice/0") == "DWord|7" && e.State.Get("test.twice/1") == TweakEngine.AlreadySet && e.State.Get("test.twice/2") == "DWord|1", "parts that share a value don't save what they really saw");
@@ -1001,6 +1022,10 @@ static class Program
         foreach (var pc in Pcs())
         {
             var set = all.Where(t => InHome(t, pc)).ToList();
+            // the tray stays as Windows has it, and the extras on Custom setup are safe everywhere
+            Check(Recommended.Judge(byId["cz.always-show-all-system-tray-icons"], pc).Fit != Fit.Recommended, "showing every tray icon is recommended");
+            foreach (var id in Recommended.BestExtras)
+                Check(byId.TryGetValue(id, out var x) && x is { OneShot: false, Confirm: null } && Recommended.Judge(x, pc).Fit is not Fit.Caution, $"{id} isn't fit to be a best extra on {pc.Cpu}");
             Check(set.Count > 100, $"Apply recommended is nearly empty on {pc.Cpu}");
             Check(!set.Any(t => t.Actions.Any(a => Regex.IsMatch(a.Describe(), "DeviceGuard|HypervisorEnforced"))), "Apply recommended touches VBS or Memory integrity");
             Check(!set.Any(t => HardwareRules.HardwareReason(t, pc) != null), "Apply recommended ignores a hardware rule");

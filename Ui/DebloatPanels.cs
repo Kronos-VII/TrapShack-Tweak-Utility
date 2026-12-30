@@ -113,8 +113,16 @@ public sealed class ChoiceOptionVM : Notify
 }
 
 /// <summary>A drop-down made of several settings that write the same value (only one can be in effect).</summary>
-public sealed class ChoiceVM : Notify
+public sealed class ChoiceVM : DetailRow
 {
+    /// <summary>What the panel at the right says: what it is for, what is chosen, and Windows' own choice.</summary>
+    public override Details Details => new(Title, Options.FirstOrDefault()?.Vm.DetailText is { Length: > 0 } more ? more : Sub,
+        new("Chosen now", SelectedLabel),
+        new("Recommended for this PC", PickLeft ? Words.Names(Options.Where(o => o.IsPick && !o.Vm.IsOn).Select(o => o.Label)) : ""),
+        new("Needed afterwards", Options.Any(o => o.Vm.T.RestartRequired) ? "Restart your PC for a new choice to take effect." : Options.Any(o => o.Vm.T.SignOutRequired) ? "Sign out of Windows and back in for a new choice to take effect." : ""),
+        new("Restore", Options.FirstOrDefault(o => o.IsDefault)?.Label is { } def ? "Windows' own choice is " + def.Replace(" (default)", "") + ". Pick it to go back." : ""),
+        DetailPart.Technical("What you can choose", Options.Select(o => o.Label).ToList()));
+
     public ChoiceVM(string title, IEnumerable<TweakVM> options)
     {
         Title = title;
@@ -165,5 +173,6 @@ public sealed class ChoiceVM : Notify
         SelectedLabel = on?.Label ?? "No change";
         Raise(nameof(CanPick)); Raise(nameof(Sub)); Raise(nameof(Tip)); Raise(nameof(IsChanged));
         Raise(nameof(PickLeft)); Raise(nameof(PickTip)); Raise(nameof(PickSays));
+        Raise(nameof(Details));
     }
 }

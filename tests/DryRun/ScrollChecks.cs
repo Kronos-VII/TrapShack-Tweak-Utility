@@ -71,7 +71,7 @@ static class ScrollChecks
         var w = new MainWindow { WindowStartupLocation = WindowStartupLocation.Manual, Left = -8000, Top = 0, Width = 1200, Height = 660, ShowActivated = false, ShowInTaskbar = false };
         w.Show(); await w.CheckReady.Task; await Task.Delay(14000);   // what the app reads after it starts is done by then
         Console.WriteLine($"graphics tier {RenderCapability.Tier >> 16}, wheel lines {SystemParameters.WheelScrollLines}");
-        foreach (var page in new[] { "gaming", "privacy", "customize", "debloat:Safe", "cleaner", "apps", "winapps", "startup", "utilities", "restore", "health", "system", "settings:Appearance" })
+        foreach (var page in new[] { "gaming", "privacy", "customize", "debloat:Safe", "custom", "cleaner", "apps", "winapps", "startup", "utilities", "restore", "health", "system", "settings:Appearance" })
         {
             w.CheckOpen(page);
             for (var i = 0; i < 12 && Find(w) == null; i++) await Task.Delay(400);

@@ -31,6 +31,7 @@ public partial class MainWindow
     internal static IEnumerable<(string Key, string Name)> CheckPages()
     {
         yield return ("home", "Home");
+        yield return ("home:pending", "Home - Pending");
         yield return ("search", "Search");
         yield return ("search:", "Search - Recent");
         yield return ("search:dns", "Search - DNS");
@@ -39,6 +40,13 @@ public partial class MainWindow
         foreach (var list in new[] { "Safe", "Advanced" }) yield return ("debloat:" + list, "Debloat - " + list);
         foreach (var key in PageDefs.AreaOrder) yield return (key, "Optimize - " + PageDefs.Get(key).Title);
         foreach (var list in new[] { "Start menu", "Taskbar & clock" }) yield return ("customize:" + list, "Customization - " + list);
+        yield return ("custom", "Custom setup");
+        yield return ("custom:fresh", "Custom setup - Fresh PC");
+        yield return ("custom:all", "Custom setup - All open");
+        yield return ("custom:apps", "Custom setup - Windows apps");
+        yield return ("custom:ticked", "Custom setup - Ticked");
+        yield return ("custom:tweaks", "Custom setup - Tweaks");
+        yield return ("custom:customize", "Custom setup - Customization");
         yield return ("winapps", "Debloat apps");
         yield return ("winapps:ticked", "Debloat apps - Ticked");
         yield return ("winapps:removed", "Debloat apps - Removed");
@@ -109,6 +117,11 @@ public partial class MainWindow
             CheckOpen(key[..cut]);
             UpdateLayout();
             if (CheckDeckNow is not { } deck) return;
+            if (key[(cut + 1)..] == "details")   // the panel at the right, opened with its button where the window has no room for it
+            {
+                foreach (var work in new[] { TweakWork, SysWork, SettingsWork }.Concat(PageHost.Children.OfType<FrameworkElement>().Select(p => p.FindName("Work") as Workspace).OfType<Workspace>())) if (work.IsVisible) work.Drawer = work.Folds;
+                return;
+            }
             deck.CloseAll();
             if (key[(cut + 1)..] is var which && which == "*") deck.OpenAll();
             else if (deck.Sections.FirstOrDefault(s => s.Shown && (s.Key == which || s.Key.EndsWith("|" + which))) is { } s) deck.GoTo(s.Key);
@@ -135,6 +148,14 @@ public partial class MainWindow
             else Console.WriteLine($"Unavailable on this machine: {category}");
             return;
         }
+        if (key == "home:pending")   // as on a PC where nothing was done yet
+        {
+            SelectNav("home");
+            HomeTodoTitle.Text = "231 pending"; HomeTodoMark.Glyph = "\uE945"; HomeTodoMark.Level = 0.1;
+            HomeAllOn.Visibility = HomeCleanNote.Visibility = Visibility.Collapsed;
+            ReviewChoices.Visibility = ApplyAllButton.Visibility = Visibility.Visible; ApplyAllButton.IsEnabled = true; ShowCustomWord();
+            return;
+        }
         if (key == "profile") { ((IPageHost)this).GoTo("settings:Profiles"); ShowProfileExample(); return; }
         if (key == "search:") { SearchAllBox.Text = ""; SelectNav("search"); return; }
         if (key.StartsWith("search:")) { SearchAllBox.Text = key["search:".Length..]; SelectNav("search"); return; }
@@ -150,6 +171,7 @@ public partial class MainWindow
         if (key == "power:unfit") { CheckOpen("power"); foreach (var g in _groups.Take(1)) g.Refresh(0, 5, 3); return; }
         if (key == "health:history") { SelectNav("health"); HealthPanel.OpenHistory(); return; }
         if (key == "drivers:saved") { SelectNav("drivers"); DriversPanel.ShowExample(); return; }
+        if (key.StartsWith("custom:")) { SelectNav("custom"); if (key is "custom:fresh" or "custom:apps") CustomPanel.Fill(CustomRows(true)); CustomPanel.ShowExample(key["custom:".Length..]); return; }
         if (key == "winapps:ticked") { SelectNav("winapps"); DebloatAppsPanel.ShowTickedExample(); return; }
         if (key == "winapps:removed") { SelectNav("winapps"); DebloatAppsPanel.ShowRemovedExample(); return; }
         if (key == "restore:backups") { SelectNav("restore"); RestorePanel.ShowBackupsExample(); return; }
@@ -309,9 +331,9 @@ public partial class MainWindow
             // the list only opens while something is left to apply
             HomeTodoTitle.Text = "3 pending"; HomeTodoMark.Glyph = "\uE945"; HomeTodoMark.Level = 0.98;
             HomeTodoList.ItemsSource = _vms.Where(v => InHomeSet(v) && !v.T.OneShot).Take(3).Select(v => new HomeTodo(PageDefs.Get(v.PageKey).Glyph, v.T.Title, TodoLine(v))).ToList();
-            HomeAllOn.Visibility = HomeAddMore.Visibility = Visibility.Collapsed;
+            HomeAllOn.Visibility = Visibility.Collapsed;
             ReviewChoices.Visibility = ApplyAllButton.Visibility = Visibility.Visible;
-            ApplyAllButton.ToolTip = ApplyAllNote(_vms.Where(v => InHomeSet(v) && !v.T.OneShot).Take(3).ToList()); ApplyAllButton.IsEnabled = true;
+            ApplyAllButton.ToolTip = ApplyAllNote(_vms.Where(v => InHomeSet(v) && !v.T.OneShot).Take(3).ToList()); ApplyAllButton.IsEnabled = true; ShowCustomWord();
         }
         ReviewChoices.IsChecked = part == "recommendations";
         ResetSplash();

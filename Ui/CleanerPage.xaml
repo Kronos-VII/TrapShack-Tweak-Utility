@@ -95,20 +95,37 @@
                     <Button x:Name="CleanBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Clean" IsEnabled="False" Click="OnCleanClick"/>
                 </StackPanel>
             </Grid>
-            <ui:TabSlot/>
-            <DockPanel Style="{StaticResource PageBar}">
-                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                <Button x:Name="ResetBtn" Style="{StaticResource OpenAllButton}" Content="Tick the safe ones" Visibility="Collapsed" Click="OnResetTicks" ToolTip="Ticks every safe rule again, as it was when the page opened"/>
-                <Grid>
-                    <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" Text="Finding the programs on this PC…" AutomationProperties.LiveSetting="Polite"/>
-                    <ProgressBar x:Name="WorkBar" Style="{StaticResource ThinBar}" Height="3" Maximum="1" VerticalAlignment="Bottom" Margin="0,0,0,7" Visibility="Collapsed"/>
-                </Grid>
-            </DockPanel>
         </StackPanel>
 
-        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
-            <StackPanel Margin="0,0,0,26">
-                <ui:Shimmer x:Name="Loading" Rows="6" RowHeight="73.4" Gap="9.4" Closed="True" ToolTip="Finding the programs on this PC…"/>
+        <ui:Workspace x:Name="Work" Grid.Row="1" SideTitle="Utilities" Title="Scan results">
+            <ui:Workspace.Side><ui:TabSlot/></ui:Workspace.Side>
+            <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                        <Button x:Name="ResetBtn" Style="{StaticResource OpenAllButton}" Content="Tick the safe ones" Visibility="Collapsed" Click="OnResetTicks" ToolTip="Ticks every safe rule again, as it was when the page opened"/>
+                        <Grid>
+                            <TextBlock x:Name="StateLine" Style="{StaticResource PageBarText}" Text="Finding the programs on this PC…" AutomationProperties.LiveSetting="Polite"/>
+                            <ProgressBar x:Name="WorkBar" Style="{StaticResource ThinBar}" Height="3" Maximum="1" VerticalAlignment="Bottom" Margin="0,0,0,7" Visibility="Collapsed"/>
+                        </Grid>
+                    </DockPanel>
+            </ui:Workspace.Bar>
+            <ui:Workspace.Context>
+                <StackPanel>
+                    <ui:FigureCard x:Name="Breakdown" Glyph="bars" Head="Cleanup breakdown"/>
+                    <ui:NoteCard Glyph="shield" Header="Before you continue" Text="Only what is ticked is cleaned. Files a program has open are left alone. Windows and your apps make caches again when they need them.">
+                        <Button Style="{StaticResource RowButton}" Content="Review selection" ToolTip="Opens every category, so you can see what is ticked" Margin="0,12,0,0" HorizontalAlignment="Stretch" Click="OnReview"/>
+                    </ui:NoteCard>
+                    <ui:DetailCard Glyph="info" Head="Item details" Hint="Open a category and pick a line to read what it is."/>
+                </StackPanel>
+            </ui:Workspace.Context>
+        <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
+            <StackPanel Margin="0,0,0,16">
+                <ui:StatRow x:Name="Stats">
+                    <ui:StatCard x:Name="StatFound" Glyph="&#xEA99;" Head="Available to clean" Figure="&#x2013;" Says="Not scanned yet"/>
+                    <ui:StatCard x:Name="StatLast" Glyph="&#xE81C;" Head="Last clean" Figure="&#x2013;" Says="Nothing cleaned yet"/>
+                    <ui:StatCard x:Name="StatKinds" Glyph="apps" Head="Categories" Figure="&#x2013;" Says="Review before cleaning"/>
+                </ui:StatRow>
+                <ui:Shimmer x:Name="Loading" Rows="6" RowHeight="61" Gap="8.5" Closed="True" ToolTip="Finding the programs on this PC…"/>
                 <ui:EmptyNote x:Name="PaneEmpty" Acted="OnEmptyAct" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                 <ItemsControl x:Name="Programs" Style="{StaticResource SectionList}"/>
 
@@ -156,5 +173,6 @@
                 <TextBlock Style="{StaticResource PageFoot}" Text="Caches are rebuilt by Windows and your apps when needed. Cleaning rules: winapp2.ini safe set (CC BY-SA 4.0)."/>
             </StackPanel>
         </ScrollViewer>
+        </ui:Workspace>
     </Grid>
 </UserControl>

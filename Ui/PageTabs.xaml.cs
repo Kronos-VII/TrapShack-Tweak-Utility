@@ -3,7 +3,7 @@ using System.Windows.Controls;
 
 namespace TrapShack.Ui;
 
-/// <summary>A page's tabs, all equally wide: one <see cref="MainWindow.RailItem"/> each, and a setting for a tool with its own Run button.</summary>
+/// <summary>The pages of a section, in a list at the left: one <see cref="MainWindow.RailItem"/> each, and a setting for a tool with its own Run button.</summary>
 public partial class PageTabs : ItemsControl
 {
     public PageTabs() => InitializeComponent();
@@ -40,110 +40,45 @@ public partial class PageTabs : ItemsControl
 }
 
 /// <summary>
-/// Everything in it is as wide as its neighbours. In a small window, or when the widest one doesn't fit, each is as wide as its
-/// own words. Then they move closer together in steps, so they stay on one line; only when that isn't enough do they go back to
-/// their usual size on two lines, in columns as wide as each other. Nothing is ever cut.
+/// The list at the left of a page: every place in it is as high as the others. In a low window they move closer together, so the
+/// whole list always shows and never needs a scroll bar. What isn't a place to go to (a tool with a button) is as high as it needs.
 /// </summary>
-public sealed class EqualRow : Panel
+public sealed class SideColumn : Panel
 {
-    public double Gap { get; set; } = 9.4;
-    double GapNow => PageFit.GetTight(this) == 3 ? Gap * 0.5 : PageFit.GetSmall(this) || PageFit.GetTight(this) > 0 ? Gap * 0.7 : Gap;
+    internal const double High = 56, Low = 37;
+    const double Gap = 4;
 
-    List<UIElement> Shown => InternalChildren.Cast<UIElement>().Where(c => c.Visibility != Visibility.Collapsed).ToList();
+    static bool IsPlace(UIElement c) => c is RadioButton || c is ContentPresenter { Content: MainWindow.RailItem };
+    double _each = High;
+    /// <summary>How often it was measured, so a check can see that it rests.</summary>
+    internal int Measured;
 
-    /// <summary>Do they fit beside each other, all as wide as the widest one?</summary>
-    internal static bool Equal(int count, double widest, double room, double gap) => count * widest + (count - 1) * gap <= room + 0.5;
-
-    /// <summary>Which line each one goes on, when each is as wide as it needs.</summary>
-    internal static List<int> Lines(IReadOnlyList<double> widths, double room, double gap)
-    {
-        var on = new List<int>();
-        double x = 0; var line = 0;
-        foreach (var w in widths)
-        {
-            if (x > 0 && x + w > room + 0.5) { line++; x = 0; }
-            on.Add(line);
-            x += w + gap;
-        }
-        return on;
-    }
-
-    /// <summary>How many go beside each other when they need more than one line: shared out evenly, all as wide as each other. 0 when the widest one is too wide for that.</summary>
-    internal static int Columns(IReadOnlyList<double> widths, double room, double gap)
-    {
-        var lines = Lines(widths, room, gap)[^1] + 1;
-        if (lines == 1) return 0;
-        var across = (widths.Count + lines - 1) / lines;
-        return Equal(across, widths.Max(), room, gap) ? across : 0;
-    }
-
-    int _columns;
-    List<double> _widths = new();
-    bool _equal;
-
-    /// <summary>Measures them this close together: are they on one line?</summary>
-    bool Fits(int tight, IReadOnlyList<UIElement> all, double room)
-    {
-        if (PageFit.GetTight(this) != tight)
-        {
-            PageFit.SetTight(this, tight);
-            foreach (var c in all) Again(c);
-        }
-        foreach (var c in all) c.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
-        _widths = all.Select(c => c.DesiredSize.Width).ToList();
-        return Lines(_widths, room, GapNow)[^1] == 0;
-    }
-
-    /// <summary>What changed deep inside a tab is only measured with it when everything above that is measured again too.</summary>
-    static void Again(DependencyObject at)
-    {
-        (at as UIElement)?.InvalidateMeasure();
-        for (var i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(at); i++) Again(System.Windows.Media.VisualTreeHelper.GetChild(at, i));
-    }
-
-    /// <summary>How often it was measured, for the check that it comes to rest.</summary>
-    internal int Measured { get; private set; }
+    /// <summary>How high each place is, when this many share what is left of the height.</summary>
+    internal static double Each(double room, double other, int places, double gaps) =>
+        places == 0 ? High : double.IsInfinity(room) ? High : Math.Clamp((room - other - gaps) / places, Low, High);
 
     protected override Size MeasureOverride(Size room)
     {
         Measured++;
-        var all = Shown;
-        if (all.Count == 0) { _widths = new(); return new Size(0, 0); }
-        if (!Fits(0, all, room.Width) && !Fits(1, all, room.Width) && !Fits(2, all, room.Width) && !Fits(3, all, room.Width)) Fits(0, all, room.Width);
-        var gap = GapNow;
-        var endless = double.IsInfinity(room.Width);
-        _equal = endless || !PageFit.GetSmall(this) && Equal(all.Count, _widths.Max(), room.Width, gap);
-        var high = all.Max(c => c.DesiredSize.Height);
-        if (!_equal && Lines(_widths, room.Width, gap)[^1] == 0)
-        {
-            // one line with some room left: shared out, so the last one ends where the page does
-            var more = (room.Width - _widths.Sum() - (all.Count - 1) * gap) / all.Count;
-            if (more > 0) _widths = _widths.Select(w => w + more).ToList();
-        }
-        _columns = _equal ? 0 : Columns(_widths, room.Width, gap);
-        if (_columns > 0) return new Size(room.Width, (all.Count + _columns - 1) / _columns * (high + gap) - gap);
-        if (_equal) return new Size(endless ? all.Count * _widths.Max() + (all.Count - 1) * gap : room.Width, high);
-        return new Size(room.Width, (Lines(_widths, room.Width, gap)[^1] + 1) * (high + gap) - gap);
+        var all = InternalChildren.Cast<UIElement>().Where(c => c.Visibility != Visibility.Collapsed).ToList();
+        double other = 0, wide = 0;
+        foreach (var c in all.Where(c => !IsPlace(c))) { c.Measure(new Size(room.Width, double.PositiveInfinity)); other += c.DesiredSize.Height; wide = Math.Max(wide, c.DesiredSize.Width); }
+        var gaps = Math.Max(0, all.Count - 1) * Gap;
+        var places = all.Where(IsPlace).ToList();
+        _each = Math.Floor(Each(room.Height, other, places.Count, gaps));
+        foreach (var c in places) { c.Measure(new Size(room.Width, _each)); wide = Math.Max(wide, c.DesiredSize.Width); }
+        return new Size(double.IsInfinity(room.Width) ? wide : room.Width, places.Count * _each + other + gaps);
     }
 
     protected override Size ArrangeOverride(Size size)
     {
-        var all = Shown;
-        if (all.Count == 0) return size;
-        double gap = GapNow, high = all.Max(c => c.DesiredSize.Height), each = Math.Max(0, (size.Width - (all.Count - 1) * gap) / all.Count), x = 0;
-        if (_columns > 0)
+        double y = 0;
+        foreach (UIElement c in InternalChildren)
         {
-            var wide = (size.Width - (_columns - 1) * gap) / _columns;
-            for (var i = 0; i < all.Count; i++) all[i].Arrange(new Rect(i % _columns * (wide + gap), i / _columns * (high + gap), wide, high));
-            return size;
-        }
-        var lines = _equal ? null : Lines(_widths, size.Width, gap);
-        for (var i = 0; i < all.Count; i++)
-        {
-            if (lines != null && i > 0 && lines[i] != lines[i - 1]) x = 0;
-            var w = _equal ? each : _widths[i];
-            all[i].Arrange(new Rect(x, (lines?[i] ?? 0) * (high + gap), w, high));
-            x += w + gap;
+            if (c.Visibility == Visibility.Collapsed) continue;
+            var h = IsPlace(c) ? _each : c.DesiredSize.Height;
+            c.Arrange(new Rect(0, y, size.Width, h));
+            y += h + Gap;
         }
         return size;
     }

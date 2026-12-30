@@ -149,7 +149,8 @@ static class GearChecks
     public class Host : DispatchProxy
     {
         public Window Win = null!;
-        protected override object? Invoke(MethodInfo? m, object?[]? args) => m!.Name == "get_Win" ? Win : throw new NotSupportedException(m.Name);
+        readonly Settings _cfg = new();   // never saved
+        protected override object? Invoke(MethodInfo? m, object?[]? args) => m!.Name == "get_Win" ? Win : m.Name == "get_Cfg" ? _cfg : throw new NotSupportedException(m.Name);
     }
 
     [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);

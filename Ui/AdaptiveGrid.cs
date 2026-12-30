@@ -3,6 +3,9 @@ using System.Windows.Controls;
 
 namespace TrapShack.Ui;
 
+/// <summary>The part of a list's width a row takes.</summary>
+public enum RowHalf { Whole, Left, Right }
+
 /// <summary>
 /// A tidy grid for cards: the same number of equal columns on every row, whatever the window size. It uses
 /// <see cref="Columns"/> columns (3 by default) and only drops to fewer when a column would be narrower than
@@ -31,6 +34,12 @@ public sealed class AdaptiveGrid : Panel
         "LastRow", typeof(bool), typeof(AdaptiveGrid), new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
     public static bool GetLastRow(DependencyObject o) => (bool)o.GetValue(LastRowProperty);
     public static void SetLastRow(DependencyObject o, bool value) => o.SetValue(LastRowProperty, value);
+
+    /// <summary>Which half of the list a row takes when two stand beside each other.</summary>
+    public static readonly DependencyProperty HalfProperty = DependencyProperty.RegisterAttached(
+        "Half", typeof(RowHalf), typeof(AdaptiveGrid), new FrameworkPropertyMetadata(RowHalf.Whole, FrameworkPropertyMetadataOptions.Inherits));
+    public static RowHalf GetHalf(DependencyObject o) => (RowHalf)o.GetValue(HalfProperty);
+    public static void SetHalf(DependencyObject o, RowHalf value) => o.SetValue(HalfProperty, value);
 
     /// <summary>How many columns to aim for.</summary>
     public int Columns { get => (int)GetValue(ColumnsProperty); set => SetValue(ColumnsProperty, value); }
@@ -132,6 +141,7 @@ public sealed class AdaptiveGrid : Panel
             for (var j = 0; j < n; j++)
             {
                 if (RowHeight > 0 || Gap == 0) SetLastRow(visible[start + j], Ends && k == rows.Count - 1);
+                if (Gap == 0) SetHalf(visible[start + j], n != 2 ? RowHalf.Whole : j == 0 ? RowHalf.Left : RowHalf.Right);
                 visible[start + j].Arrange(new Rect(j * (cell + Gap), y, cell, heights[k]));
             }
             y += heights[k] + Gap;

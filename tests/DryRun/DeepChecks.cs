@@ -361,7 +361,7 @@ static class DeepChecks
         check(w.HomeFpsValue.Text == "Check" && !w.HomeFpsText.Text.Contains("Resizable"), $"the Dashboard still names what was wrong before the restart: {w.HomeFpsValue.Text}, {w.HomeFpsText.Text}");
         check(w.HomeHealthValue.Text == "Check", "PC Health's score from before the restart is still shown");
         Said(DateTime.Now); Show();
-        check(w.HomeFpsValue.Text == "1 to fix" && w.HomeFpsText.Text.Contains("Resizable BAR") && w.HomeHealthValue.Text == "61 of 100", "what was found just now isn't shown");
+        check(w.HomeFpsValue.Text == "1 to fix" && w.HomeFpsText.Text.Contains("Resizable BAR") && w.HomeHealthValue.Text == "61 / 100", "what was found just now isn't shown");
 
         // a setting that can't be read back after it was switched
         Privileges.DryRunAdmin = true;   // the app itself always runs as administrator
@@ -389,20 +389,20 @@ static class DeepChecks
         var late = new TweakVM(Setting("deep.late", () => ready), Verdict.Rec()); var helper = new TweakVM(Setting("deep.helper", () => ready, () => ready = true), Verdict.Rec());
         var clash = (Dictionary<string, List<TweakVM>>)Field(typeof(MainWindow), "_clash").GetValue(w)!;
         clash["deep.first"] = new() { secondOne }; clash["deep.second"] = new() { firstOne };
-        var run = (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne, secondOne }, false, "Example", false)!;
+        var run = (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne, secondOne }, false, "Example", false, null)!;
         await run; await Settle();
         var told = ((TextBlock)host.Dock.FindName("SubText")).Text;
         check(!firstOne.IsOn && secondOne.IsOn && told.StartsWith("1 changed, 1 couldn't be applied") && !told.Contains("Every change was read back"), "a setting another one switched off again is counted as applied: " + told);
         check(told.Contains(secondOne.T.Title), "it doesn't say which setting got in the way: " + told);
         check(firstOne.V.Fit == Fit.Recommended && !told.Contains("work on this PC"), "a setting another one switched off is taken for one this PC can't use");
         host.Dock.Dismiss();
-        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { late, helper }, false, "Example", false)!; await Settle();
+        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { late, helper }, false, "Example", false, null)!; await Settle();
         told = ((TextBlock)host.Dock.FindName("SubText")).Text;
         check(late.IsOn && told.StartsWith("2 changed.") && told.Contains("Every change was read back"), "a setting that Windows reports a moment later is counted as failed: " + told);
         // a profile turns on what another setting, on now and not in the profile, has set differently: that switch may not stay on
         host.Dock.Dismiss(); busy.SetValue(w, false);
         check(secondOne.IsOn && !firstOne.IsOn, "the start of the profile check");
-        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne }, false, "Example", false)!; await Settle();
+        await (Task)Call(typeof(MainWindow), w, "ApplyCoreAsync", null, new List<TweakVM> { firstOne }, false, "Example", false, null)!; await Settle();
         check(firstOne.IsOn && last == "deep.first", "a profile's setting isn't on");
         check(!secondOne.IsOn, "after a profile, a switch still shows on although another setting replaced it");
         clash.Remove("deep.first"); clash.Remove("deep.second"); host.Dock.Dismiss(); busy.SetValue(w, false);

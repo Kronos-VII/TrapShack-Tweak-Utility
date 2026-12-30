@@ -6,8 +6,17 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>One utility as shown on the page.</summary>
-public sealed partial class UtilVM : Notify
+public sealed partial class UtilVM : DetailRow
 {
+    /// <summary>What kind of job it is, so nobody mistakes a check for a repair.</summary>
+    string Kind => Tool.Desc.Contains("hanges nothing") || Tool.Read ? "A check. It only looks and changes nothing." : OpensWindow ? "A shortcut. It opens Windows' own window."
+        : Tool.Section == "DNS" ? Tool.Id == "dns-speed" ? "A check. It only measures and changes nothing." : "Changes a setting. Pick another one here to change it again." : "A repair. It changes something on this PC.";
+    public override Details Details => new(Title, Words.Line(_said ?? Tool.Desc),
+        new("What kind of tool", Kind),
+        new("Restart", Tool.Restart ? "Restart the PC afterwards to finish." : ""),
+        new("Before it starts", Tool.Confirm is { } ask ? ask : ""),
+        new("Last time", LastText));
+
     public UtilVM(UtilTool t) { Tool = t; }
     public UtilTool Tool { get; }
     public string Title => Tool.Title;
@@ -27,7 +36,7 @@ public sealed partial class UtilVM : Notify
 
     ToolRun? _last;
     /// <summary>When it last ran and how it went; null when it never did.</summary>
-    public ToolRun? Last { get => _last; set { _last = value; Raise(nameof(LastText)); Raise(nameof(HasLast)); } }
+    public ToolRun? Last { get => _last; set { _last = value; Raise(nameof(LastText)); Raise(nameof(HasLast)); Raise(nameof(Details)); } }
     public string LastText => _last == null ? "" : $"{_last.How}, {Words.Day(_last.At)}";
     public bool HasLast => _last != null && !Tested;
 
@@ -39,8 +48,9 @@ public sealed partial class UtilVM : Notify
 }
 
 /// <summary>A Windows tool shortcut, as a row.</summary>
-public sealed class WinToolVM
+public sealed class WinToolVM : DetailRow
 {
+    public override Details Details => new(Name, Sub, new("What kind of tool", "A shortcut to a tool Windows comes with. Opening it changes nothing."), DetailPart.Technical("What it opens", new[] { (Tool.Target + " " + Tool.Args).Trim() }));
     public WinToolVM(WinTool t) { Tool = t; }
     public WinTool Tool { get; }
     public string Name => Tool.Name;
@@ -58,7 +68,7 @@ public partial class UtilitiesPage : UserControl, ISectionPage
     public UtilitiesPage()
     {
         InitializeComponent();
-        Deck = new(PageList, OpenAllBtn);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
     }
 
     public SectionDeck Deck { get; }

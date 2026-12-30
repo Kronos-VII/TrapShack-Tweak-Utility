@@ -176,6 +176,7 @@ public sealed class LiveChart : FrameworkElement
         {
             var label = Words(text, 13.5, LabelInk);
             var x = plot.Right - ago / Span * plot.Width;
+            if (ago != 0 && ago != Span) dc.DrawLine(rule, new Point(Math.Round(x) + 0.5, plot.Top), new Point(Math.Round(x) + 0.5, plot.Bottom));   // a fine line over each time
             dc.DrawText(label, new Point(ago == Span ? x : ago == 0 ? x - label.Width : x - label.Width / 2, plot.Bottom + 9));
         }
     }

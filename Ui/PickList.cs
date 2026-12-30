@@ -159,14 +159,14 @@ public static class PickList
         return parts;
     }
 
-    static string Shelf(TweakVM v) => v.PageKey == "privacy" && Heading(v) == Security ? Security
+    internal static string Shelf(TweakVM v) => v.PageKey == "privacy" && Heading(v) == Security ? Security
         : v.PageKey != "debloat" ? v.PageKey : v.T.Id == "browsers.edge-remove" || Heading(v) == Removes ? Removes : "debloat";
 
-    static string Tab(TweakVM v) => v.PageKey == "debloat" ? Catalog.DebloatList(v.T.Id) : v.PageKey;
-    static string Heading(TweakVM v) => v.PageKey == "debloat" ? Catalog.DebloatHeading(v.T.Id) : Catalog.PlaceOf(v.PageKey, v.T.Id)?.Heading ?? SectionTexts.More;
+    internal static string Tab(TweakVM v) => v.PageKey == "debloat" ? Catalog.DebloatList(v.T.Id) : v.PageKey;
+    internal static string Heading(TweakVM v) => v.PageKey == "debloat" ? Catalog.DebloatHeading(v.T.Id) : Catalog.PlaceOf(v.PageKey, v.T.Id)?.Heading ?? SectionTexts.More;
 
     /// <summary>The order of the app: the Tweaks tabs, then Debloat's two, each as its page has it.</summary>
-    static (int, int, int) Order(TweakVM v) => v.PageKey == "debloat"
+    internal static (int, int, int) Order(TweakVM v) => v.PageKey == "debloat"
         ? (1, Tab(v) == "Safe" ? 0 : 1, Catalog.DebloatRank(v.T.Id))
         : (0, Array.IndexOf(PageDefs.AreaOrder, v.PageKey), Catalog.PlaceOf(v.PageKey, v.T.Id)?.Place ?? int.MaxValue);
 
@@ -176,19 +176,22 @@ public static class PickList
         if (rows.Count > Short && rows.Select(r => Heading(r.Vm)).Distinct().Count() > 1)
             for (var i = 0; i < rows.Count; i++)
                 if (i == 0 || Heading(rows[i].Vm) != Heading(rows[i - 1].Vm)) rows[i].Head = Heading(rows[i].Vm);
-        var (title, glyph, about) = tab switch
+        var (title, glyph, about) = About(tab, rows);
+        return new(title, glyph, about, rows, whole);
+    }
+
+    /// <summary>What a tab's section is called in a list that has several tabs, its icon and what is in it.</summary>
+    internal static (string Title, string Glyph, string About) About(string tab, IReadOnlyList<PickRow>? rows = null) => tab switch
         {
             "Safe" => ("Safe debloat", "\uEA18", "Extras, ads and tracking you won't miss"),
             "Advanced" => ("Advanced debloat", "\uE7BA", "Bigger changes. Worth reading first"),
             "debloat" => ("Debloat", PageDefs.Get(tab).Glyph, "Features and services not everyone wants gone"),
-            Security => ("Security", "shield", rows.Any(r => r.Vm.T.Id is "opt.no-memory-integrity" or "opt.no-virtualization-based-security")
+            Security => ("Security", "shield", rows != null && rows.Any(r => r.Vm.T.Id is "opt.no-memory-integrity" or "opt.no-virtualization-based-security")
                 ? "VBS, Memory Integrity and more. Most of these lower protection" : "Most of these lower protection. Read each one first"),
-            Removes => ("Remove apps", "\uE74D", Words.Names(rows.Select(r => r.Title.Replace("Uninstall ", "")))),
+            Removes => ("Remove apps", "\uE74D", Words.Names((rows ?? Array.Empty<PickRow>()).Select(r => r.Title.Replace("Uninstall ", "")))),
             "gaming" => (PageDefs.Get(tab).Title, PageDefs.Get(tab).Glyph, "Smoother games and quicker response"),
             _ => (PageDefs.Get(tab).Title, PageDefs.Get(tab).Glyph, PageDefs.Get(tab).Subtitle),
         };
-        return new(title, glyph, about, rows, whole);
-    }
 
     static List<PickGroup> BySection(List<PickRow> rows, bool whole) => rows.GroupBy(r => Heading(r.Vm)).Select(g =>
     {

@@ -892,7 +892,7 @@ public static partial class Catalog
         yield return Mk("cz.always-show-all-system-tray-icons", Category.Customize, "Taskbar & clock",
             "Always show all system tray icons",
             "Every tray icon sits on the taskbar instead of the overflow menu.",
-            s => Verdict.Rec(),
+            s => Verdict.Opt(),   // a choice: most people want the tray the way Windows has it
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer", @"EnableAutoTray", 0, RegistryValueKind.DWord, 1, applicable: () => !SystemInfo.Current.IsWindows11),
               TrayIcons.ShowAll()),
             detail: "Every tray icon sits on the taskbar instead of the overflow menu. Pick single icons in Settings > Personalization > Taskbar if this shows too many.", restart: true);

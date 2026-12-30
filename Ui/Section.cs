@@ -42,6 +42,8 @@ public class SectionVM : Notify, ISection
     /// <summary>Something of its own above the rows, for example "Tick all".</summary>
     public object? Extra { get; init; }
     public bool Shown => true;
+    /// <summary>How many of its rows stand beside each other where there is room.</summary>
+    public int Across { get; init; } = 1;
     /// <summary>Something in it is running: opening another section leaves this one open.</summary>
     public bool Pinned { get; set; }
 
@@ -145,7 +147,7 @@ public sealed class Section : ContentControl, ISection
     static void Said(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var s = (Section)d;
-        s.Says = string.Join(", ", new[] { s.Title, s.Figure, s.Todo.Length > 0 ? s.Todo : s.Done ? s.DoneSays.ToLowerInvariant() : s.Free ? "optional" : "" }.Where(x => x.Length > 0));
+        s.Says = string.Join(", ", new[] { s.Title, s.Figure.Replace(" / ", " of "), s.Todo.Length > 0 ? s.Todo : s.Done ? s.DoneSays.ToLowerInvariant() : s.Free ? "optional" : "" }.Where(x => x.Length > 0));
     }
 
     /// <summary>Someone opened or closed it with its header.</summary>

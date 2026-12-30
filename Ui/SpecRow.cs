@@ -83,6 +83,8 @@ public static class SpecSections
         }
         return new(s.Title, rows, glyph, about)
         {
+            // short facts, two by two; a drive needs the width for its name, its room and its bar
+            Across = s.Title == "Storage" ? 1 : 2,
             Figure = s.Title switch
             {
                 "Operating system" => Row("Edition") is { Length: > 0 } edition ? edition : sys.OsName,

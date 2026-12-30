@@ -38,7 +38,7 @@ public static class PageFit
     static void Place(DependencyObject d)
     {
         if (d is not FrameworkElement e || !GetInset(e)) return;
-        var left = GetSmall(e) ? 59 : 62.1;
+        var left = GetSmall(e) ? 47 : 51;
         if (e.Margin.Left != left) e.Margin = new Thickness(left, e.Margin.Top, e.Margin.Right, e.Margin.Bottom);
     }
 
@@ -66,7 +66,7 @@ public sealed class SearchSpot : Grid
     internal void Fit()
     {
         var folded = PageFit.GetNarrow(this) && _box is { IsKeyboardFocusWithin: false, Text.Length: 0 };
-        Width = folded ? 41.4 : PageFit.GetSmall(this) ? 169 : 207;
+        Width = folded ? 40 : PageFit.GetSmall(this) ? 169 : 207;
         if (_hint != null) _hint.Opacity = folded ? 0 : 1;
     }
 
@@ -84,8 +84,8 @@ public sealed class SearchSpot : Grid
 public class RowGrid : Grid
 {
     /// <summary>The space between two columns, and the widths of the columns themselves.</summary>
-    public const double Gap = 16.9, Icon = 45.2, Status = 178.7, Info = 52.7, End = 79;
-    const double SmallGap = 13.2, SmallStatus = 156;
+    public const double Gap = 14, Icon = 37, Status = 152, Info = 34, End = 70;
+    const double SmallGap = 10, SmallStatus = 134;
 
     public RowGrid()
     {

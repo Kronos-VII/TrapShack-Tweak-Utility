@@ -13,6 +13,7 @@ public partial class DialogWindow : Window
         TitleText.Text = title;
         MessageText.Text = message;
         PrimaryButton.Content = primary;
+        TitleIcon.Glyph = Dialogs.Glyph(primary, secondary == null);
 
         if (secondary == null) SecondaryButton.Visibility = Visibility.Collapsed;
         else SecondaryButton.Content = secondary;
@@ -46,6 +47,21 @@ public static class Dialogs
     /// nothing is ever started by a question the check can't answer.
     /// </summary>
     public static Action<string, string>? Intercept;
+
+    /// <summary>The icon of a question goes by what its button does, so each kind of question is known at a glance.</summary>
+    public static string Glyph(string act, bool telling = false) => telling ? "info" : act.Split(' ')[0] switch
+    {
+        "Uninstall" or "Remove" or "Delete" => "\uE74D",
+        "Clean" => "broom",
+        "Restart" => "restart",
+        "Restore" or "Undo" or "Put" => "undo",
+        "Install" or "Update" or "Download" => "down",
+        "Create" => "history",
+        "Apply" or "Turn" or "Run" => "\uE945",
+        "Switch" => "\uE7E8",
+        "Repair" => "wrench",
+        _ => "help",
+    };
 
     public static bool Confirm(Window owner, string title, string message, string ok = "Continue", string cancel = "Cancel")
     {

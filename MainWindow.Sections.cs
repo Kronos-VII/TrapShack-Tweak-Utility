@@ -51,7 +51,7 @@ public partial class MainWindow
             foreach (var h in _heads)
             {
                 var switches = Switches(h.Rows);
-                h.Count = switches.Count > 0 ? $"{switches.Count(v => v.IsOn)} of {switches.Count} on" : Words.Count(h.Rows.Count, h.Rows.All(r => r is ChoiceVM) ? "choice" : "setting");
+                h.Count = switches.Count > 0 ? $"{switches.Count(v => v.IsOn)} / {switches.Count}" : Words.Count(h.Rows.Count, h.Rows.All(r => r is ChoiceVM) ? "choice" : "setting");
             }
         }
         static List<TweakVM> Switches(IEnumerable<object> rows) => rows.OfType<TweakVM>().Where(v => v.FitKind != nameof(Fit.Unavailable) && !v.T.OneShot).ToList();
@@ -77,7 +77,7 @@ public partial class MainWindow
             var on = switches.Count(v => v.IsOn);
             // what isn't on this PC is only counted: "1 of 1 on" with a full bar would say it is all done
             var absent = Title == SectionTexts.Missing;
-            Figure = absent ? Words.Count(All.Count, "setting") : switches.Count > 0 ? $"{on} of {switches.Count} on"
+            Figure = absent ? Words.Count(All.Count, "setting") : switches.Count > 0 ? $"{on} / {switches.Count}"
                 : here.Count == 1 && All.Count == 1 ? "Runs once"
                 : here.Count > 0 && here.Count == All.Count ? Words.Count(here.Count, "clean-up")
                 : Words.Count(All.Count, "setting");
@@ -108,12 +108,15 @@ public partial class MainWindow
     void SetUpSections()
     {
         _deck = new SectionDeck(TweakScroll, OpenAllBtn);
+        TweakWork.Follow(_deck);
         TweakScroll.AddHandler(Section.ActedEvent, new RoutedEventHandler(OnSectionApply));
         _sysDeck = new SectionDeck(SysScroll, SysOpenAll);
         _setDeck = new SectionDeck(SettingsScroll, SetOpenAll);
         SetProfiles.Figure = "Save and load";
         RecentHead.Content = new RowHead("Recent profiles");
         _setDeck.Keep(SetSearch, SetSearchHint, SetNone, SetAppearance, SetProfiles, SetSafety, SetUpdates);
+        _ = new SectionRail(SysRail, _sysDeck, SysScroll);
+        _ = new SectionRail(SetRail, _setDeck, SettingsScroll);
     }
 
     /// <summary>

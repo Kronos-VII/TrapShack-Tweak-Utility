@@ -169,7 +169,7 @@ static class Pictures
                         if (bottom > viewport.ViewportHeight + 1)
                             problems.Add($"Dashboard panel bottom is {bottom - viewport.ViewportHeight:0.#} px below the viewport in {look}");
                     }
-                    CheckPageBackdrop(w, key == "home", $"{name} @ {s.Name} {look}", problems);
+                    CheckPageBackdrop(w, key is "home" or "home:pending", $"{name} @ {s.Name} {look}", problems);
                     Look(root, root, $"{name} @ {s.Name} {look}", problems);
                     Picture(root, s.Scale, Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.png"));
                     if (Environment.GetEnvironmentVariable("TS_MEASURE") == "1") File.WriteAllLines(Path.Combine(into, $"{name.Replace(" - ", " ")} {s.Name}.txt"), Places(root, root));

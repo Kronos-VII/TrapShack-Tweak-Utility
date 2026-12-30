@@ -47,7 +47,7 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <Border Background="{StaticResource ConsoleSurface}" BorderBrush="{DynamicResource AccentPanelBorderBrush}" BorderThickness="1" CornerRadius="12" ClipToBounds="True">
+    <Border Background="{StaticResource ConsoleSurface}" BorderBrush="{DynamicResource PanelEdgeBrush}" BorderThickness="1" CornerRadius="8" ClipToBounds="True">
             <ItemsControl x:Name="Lines" FontFamily="Cascadia Mono, Cascadia Code, Consolas, Courier New" FontSize="14"
                           VirtualizingPanel.ScrollUnit="Pixel" VirtualizingStackPanel.IsVirtualizing="True" VirtualizingStackPanel.VirtualizationMode="Recycling" ScrollViewer.CanContentScroll="True">
                 <ItemsControl.Template>

@@ -31,7 +31,7 @@ public partial class DriversPage : UserControl, ISectionPage
     {
         InitializeComponent();
         OffersList.ItemsSource = _offers;
-        Deck = new(PageList, OpenAllBtn);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
         foreach (var s in Scanned) s.Has = false;
         SecSaved.Has = false;
         Deck.Keep(Search, SearchHint, NoneFound, SecOffers, SecMain, SecGraphics, SecChipset, SecBoard, SecPeripherals, SecUpToDate, SecSaved, SecLast, SecIgnored);
@@ -80,6 +80,13 @@ public partial class DriversPage : UserControl, ISectionPage
     }
 
     void OnScan(object sender, RoutedEventArgs e) => _ = ScanAsync();
+
+    /// <summary>Before the first scan the page says what a scan does, and Scan is its main button; afterwards Install is.</summary>
+    void ShowEmpty(bool show)
+    {
+        EmptyState.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        ScanButton.SetResourceReference(StyleProperty, show ? "RecommendButton" : "PageButton");
+    }
 
     Task<ScanResult>? _prefetch;
 
@@ -133,7 +140,7 @@ public partial class DriversPage : UserControl, ISectionPage
         InstallButton.IsEnabled = false;
         SavedList.IsEnabled = false;
         ScanButton.Content = "Scanning…";
-        EmptyState.Visibility = Visibility.Collapsed;
+        ShowEmpty(false);
         ShowStatus("Reading your hardware");
         Counted?.Invoke();
         try
@@ -154,7 +161,7 @@ public partial class DriversPage : UserControl, ISectionPage
         {
             Log.Error("[Drivers] Scan failed: " + ex);
             NotesList.ItemsSource = new[] { "The scan couldn't finish. " + PlainError.Say(ex) + " Try Scan again. If it keeps happening, restart the PC and scan once more." };
-            if (_result == null) EmptyState.Visibility = Visibility.Visible;
+            if (_result == null) ShowEmpty(true);
         }
         finally
         {
@@ -184,6 +191,10 @@ public partial class DriversPage : UserControl, ISectionPage
         if (_result == null) return;
         CheckedText.Text = "Last checked " + Words.Day(_result.ScannedAt);
         ScanButton.Content = "Scan again";
+        var (ready, tools) = (_offers.Count, _result.Tools.Count(t => t.App == null && t.AppName.Length > 0));
+        (StatUpdates.Figure, StatUpdates.Says) = (ready.ToString(), ready == 0 ? "Nothing newer right now" : "Newer versions for this PC");
+        (StatCurrent.Figure, StatCurrent.Says) = (_result.UpToDate.Count.ToString(), _result.WindowsUpdateOk ? "Drivers with nothing newer" : "Microsoft's catalog didn't answer");
+        (StatTools.Figure, StatTools.Says) = (tools.ToString(), tools == 0 ? "Nothing is missing" : "Makers' apps not installed");
     }
 
     /// <summary>The PC's main parts as the app read them when it started. A scan replaces this with what it finds.</summary>
@@ -245,7 +256,7 @@ public partial class DriversPage : UserControl, ISectionPage
         SecUpToDate.Figure = Words.Count(res.UpToDate.Count, "driver");
         SecUpToDate.Has = res.UpToDate.Count > 0;
 
-        EmptyState.Visibility = Visibility.Collapsed;
+        ShowEmpty(false);
         Deck.Fit();
         if (IsVisible) _ = ShowSavedAsync();
         ShowChecked();
@@ -769,7 +780,7 @@ public partial class DriversPage : UserControl, ISectionPage
                 Now("Intel(R) Wireless Bluetooth(R)", "bluetooth", "Intel", "23.60.0.1", 2025), Now("Realtek High Definition Audio", "media", "Realtek", "6.0.9743.1", 2025),
                 Now("Standard NVM Express Controller", "scsiadapter", "Microsoft", "10.0.26100.1", 2006) });
             Deck.Fit();
-            EmptyState.Visibility = Visibility.Collapsed; ScanButton.Content = "Scanning\u2026"; ShowStatus("Checking Microsoft's driver catalog");
+            ShowEmpty(false); ScanButton.Content = "Scanning\u2026"; ShowStatus("Checking Microsoft's driver catalog");
         }
         else { HideStatus(); ScanButton.Content = _result == null ? "Scan" : "Scan again"; if (_result == null) { SecMain.Has = false; Deck.Fit(); } }
     }

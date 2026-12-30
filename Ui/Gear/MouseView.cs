@@ -52,7 +52,7 @@ public sealed class MouseView : GearDrawing
 
         // the side buttons stick out from under the shell
         foreach (var (b, y) in new[] { (4, 154.0), (3, 190.0) }) { var (fill, edge) = Look(b); d.DrawRoundedRectangle(_down[b] || _clicks[b] > 0 ? fill : Ink("BarTrackBrush"), edge, new Rect(148, y, 19, 32), 5, 5); }
-        d.DrawGeometry(Ink("CardBrush"), new Pen(Ink("BarTrackBrush"), 2.4), Body);
+        d.DrawGeometry(Ink("GearBodyBrush"), new Pen(Ink("BarTrackBrush"), 2.4), Body);
         foreach (var (b, shape) in new[] { (0, LeftKey), (1, RightKey) }) { var (fill, edge) = Look(b); d.DrawGeometry(fill, edge, shape); }
 
         // the wheel, with ridges that move along as it turns

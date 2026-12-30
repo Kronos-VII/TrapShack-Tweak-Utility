@@ -66,6 +66,7 @@ public sealed class MonitorDeviceVM : Notify
     readonly ReadingHistory _temperatures = new(true), _loads = new(false);
     string _head = "–", _level = "none", _levelText = "", _peak = "", _now = "";
     double _peakValue = double.MinValue, _gauge, _load = -1;
+    bool _noTemperature, _noLoad;   // the last pass got nothing: the past stays on the graph, but is not shown as the reading of now
     List<MonitorStat> _stats = new();
 
     string Headline { set { if (Set(ref _head, value)) { Raise(nameof(Big)); Raise(nameof(Unit)); } } }
@@ -87,19 +88,21 @@ public sealed class MonitorDeviceVM : Notify
 
     /// <summary>The readings behind the graph: the temperature, or how hard the part works (memory: how full it is).</summary>
     public IReadOnlyList<LivePoint> Line(bool load, double span = 60) => (load ? _loads : _temperatures).For(span);
-    public void ShowNow(bool load) => Now = Line(load) is { Count: > 0 } p ? $"{p[^1].Value:0}{(load ? " %" : " °C")}" : "—";
+    public void ShowNow(bool load) => Now = (load ? _noLoad : _noTemperature) ? "—" : Line(load) is { Count: > 0 } p ? $"{p[^1].Value:0}{(load ? " %" : " °C")}" : "—";
 
     /// <summary>Takes this device's readings from one sensor pass.</summary>
     public void Update(double at, double? temperature, double? load, string headline, string level, List<MonitorStat> stats)
     {
         _temperatures.Add(at, temperature);
         _loads.Add(at, load);
+        _noTemperature = temperature == null;
+        _noLoad = load == null;
         Headline = headline;
         Load = load is { } pct ? Math.Clamp(pct / 100, 0, 1) : -1;
         Level = level;
         LevelText = level switch { "ok" => _isTemp ? "Cool" : "Normal", "warm" => _isTemp ? "Warm" : "Busy", "hot" => _isTemp ? "Hot" : "Nearly full", _ => "" };
         if (!Stats.SequenceEqual(stats)) Stats = stats;
-        if ((_isTemp ? temperature : load) is not { } v) return;
+        if ((_isTemp ? temperature : load) is not { } v) { Gauge = 0; return; }
         _peakValue = Math.Max(_peakValue, v);
         Peak = _isTemp ? $"Peak {_peakValue:0} °C" : $"Peak {_peakValue:0} %";
         Gauge = _isTemp ? Math.Clamp((v - 20) / 80, 0, 1) : Math.Clamp(v / 100, 0, 1);
@@ -175,6 +178,7 @@ public partial class MonitorPage : UserControl
     {
         var load = LoadTab.IsChecked == true;
         var span = Span;
+        GraphTitle.Text = (load ? "Load" : "Temperature") + (span > 600 ? ", last hour" : span > 60 ? ", last 10 minutes" : ", last minute");
         var shown = _devices.Where(d => d.Line(load, span).Count > 0).ToList();
         foreach (var d in shown) d.ShowNow(load);
         if (!Legend.Items.OfType<MonitorDeviceVM>().SequenceEqual(shown)) Legend.ItemsSource = shown;
@@ -282,7 +286,7 @@ public partial class MonitorPage : UserControl
                 var pct = used.Pct >= 0 ? used.Pct : (double?)null;
                 var lvl = pct is null ? "none" : pct >= 90 ? "hot" : pct >= 75 ? "warm" : "ok";
                 dev.Update(now, null, pct, used.Value.Replace(" GB", "") + " GB", lvl,
-                    new List<MonitorStat> { new("In use", pct is null ? "–" : $"{pct:0} %") });
+                    FreeOf(used.Value) is { } free ? new() { new("In use", pct is null ? "–" : $"{pct:0} %"), new("Free", free) } : new() { new("In use", pct is null ? "–" : $"{pct:0} %") });
                 continue;
             }
             var isCpu = g.Key == "CPU";
@@ -372,6 +376,13 @@ public partial class MonitorPage : UserControl
     }
 
     const string Drives = "Drives";
+
+    /// <summary>What is left of "15.1 / 31.6 GB", or null when it doesn't read like that.</summary>
+    internal static string? FreeOf(string value)
+    {
+        var both = value.Replace(" GB", "").Split('/');
+        return both.Length == 2 && double.TryParse(both[0], out var used) && double.TryParse(both[1], out var all) && all >= used ? $"{all - used:0.0} GB" : null;
+    }
 
     /// <summary>Every drive on one card: the warmest one big, then each by its letters. The warmest is also the line on the graph.</summary>
     void ShowDrives(List<SensorReading> drives, double now)

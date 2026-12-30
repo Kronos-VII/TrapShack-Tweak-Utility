@@ -177,19 +177,29 @@
                     </ui:SearchSpot>
                 </StackPanel>
             </Grid>
-            <ui:TabSlot/>
-            <DockPanel Style="{StaticResource PageBar}">
-                <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                <TextBlock Style="{StaticResource PageBarText}" Text="Tools that only look are safe to run at any time."/>
-            </DockPanel>
         </StackPanel>
 
-        <ScrollViewer x:Name="PageList" Grid.Row="1" Style="{StaticResource PageScroll}">
-            <StackPanel Margin="0,0,0,26">
+        <ui:Workspace x:Name="Work" Grid.Row="1" SideTitle="Utilities" Title="Tools">
+            <ui:Workspace.Side><ui:TabSlot/></ui:Workspace.Side>
+            <ui:Workspace.Bar>
+                    <DockPanel>
+                        <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
+                        <TextBlock Style="{StaticResource PageBarText}" Text="Tools that only look are safe to run at any time."/>
+                    </DockPanel>
+            </ui:Workspace.Bar>
+            <ui:Workspace.Context>
+                <StackPanel>
+                    <ui:DetailCard Glyph="info" Head="Tool details" Hint="Pick a tool to read what it does, how long it takes and whether it changes anything."/>
+                    <ui:NoteCard Glyph="play" Header="How they run" Text="One tool runs at a time, in its own window that shows every step. Tools that say Changes nothing only look."/>
+                </StackPanel>
+            </ui:Workspace.Context>
+        <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
+            <StackPanel Margin="0,0,0,16">
                 <ui:EmptyNote x:Name="NoMatch" Action="Clear search" Acted="OnEmptyAct" Glyph="&#xE721;" Text="Nothing matches that." Visibility="Collapsed"/>
                 <ItemsControl x:Name="Rows" Style="{StaticResource SectionList}"/>
                 <TextBlock Style="{StaticResource PageFoot}" Text="The tools use Windows' own programs with their documented options, or checks built into TrapShack. The only download is Gaming Services, from the Microsoft Store."/>
             </StackPanel>
         </ScrollViewer>
+        </ui:Workspace>
     </Grid>
 </UserControl>

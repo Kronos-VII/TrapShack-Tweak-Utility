@@ -7,8 +7,11 @@ using TrapShack.Core;
 namespace TrapShack.Ui;
 
 /// <summary>One installed program, as a row.</summary>
-public sealed class ProgramVM : Notify
+public sealed class ProgramVM : DetailRow
 {
+    public override Details Details => new(Name, Line, new("Version", Program.Version), new("Size", SizeText),
+        new("Uninstalling", "Runs the program's own uninstaller. Afterwards you can choose what to do with folders it leaves behind."), DetailPart.Technical("Folder", Program.Folder != null ? new[] { Program.Folder } : null));
+
     public ProgramVM(Core.Program p)
     {
         Program = p; _bytes = p.Bytes;

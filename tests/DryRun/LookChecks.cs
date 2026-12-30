@@ -59,6 +59,24 @@ static class LookChecks
         info[7] = new("Storage", "", new() { new("Drive 1", "Samsung SSD 9100 PRO 1TB\n1 TB SSD, NVMe"), new("Drive 2", "Disk 11TB\n1 TB SSD, NVMe") }, "2 drives, 2 TB in total");
         check(PcCardFacts.From(info, Program.Pc()).First(f => f.Title == "Storage").Lines.SequenceEqual(new[] { "Samsung SSD 9100 PRO 1TB, SSD", "Disk 11TB, 1 TB SSD" }), "a drive's size is said twice, or left out");
         check(PcCardFacts.From(new() { new("This PC", "", new(), "") }, Program.Pc()).Count == 0, "the short version makes boxes");
+        // a long list in the details panel: every line is in one half or the other, in order, and a short one is never cut
+        foreach (var n in new[] { 0, 1, 6, 7, 40 })
+        {
+            var lines = Enumerable.Range(1, n).Select(i => "line " + i).ToList();
+            var part = new DetailPart("What it changes", "", false, lines);
+            check(part.FirstLines.Concat(part.MoreLines).SequenceEqual(lines) && part.HasMore == n > 6 && part.MoreLines.Any() == part.HasMore && (!part.HasMore || part.AllText == $"Show all {n}"), $"{n} lines in the details panel");
+        }
+        check(DetailPart.Technical("What it changes", new[] { "a", "b", "c", "d", "e", "f", "g", "h" }) is { HasMore: false, Plain: false } shut && shut.FirstLines.Count() == 8, "what a setting changes: opening it doesn't show all of it");
+        check(new Details("t", "", DetailPart.Technical("Package name", new[] { "x" }), new DetailPart("Restore", "y"), DetailPart.Technical("Folder", null)).Shown.Select(p => p.Head).SequenceEqual(new[] { "Restore", "Package name" }), "technical lines aren't last in the details panel");
+        // two rows side by side where there is room, one under the other where there isn't, an odd last one across
+        foreach (var (width, halves) in new[] { (1290.0, new[] { RowHalf.Left, RowHalf.Right, RowHalf.Whole }), (900.0, new[] { RowHalf.Whole, RowHalf.Whole, RowHalf.Whole }) })
+        {
+            var grid = new AdaptiveGrid { Columns = 2, MinItemWidth = 560, Gap = 0 };
+            for (var i = 0; i < 3; i++) grid.Children.Add(new System.Windows.Controls.Border { Height = 50 });
+            grid.Measure(new System.Windows.Size(width, double.PositiveInfinity)); grid.Arrange(new System.Windows.Rect(grid.DesiredSize));
+            var got = grid.Children.Cast<System.Windows.UIElement>().ToList();
+            check(got.Select(AdaptiveGrid.GetHalf).SequenceEqual(halves) && AdaptiveGrid.GetLastRow(got[2]) && !AdaptiveGrid.GetLastRow(got[0]), $"rows side by side at {width}: " + string.Join(", ", got.Select(AdaptiveGrid.GetHalf)));
+        }
     }
 
     public static void Words(Action<bool, string> check, List<Tweak> all)
@@ -436,11 +454,11 @@ static class LookChecks
         var controls = toggles.Where(t => t.Name != "InfoBtn").Concat<FrameworkElement>(All<Button>(w.TweakScroll).Where(b => b.Content is "Run")).Select(Right).Distinct().ToList();
         Is(info.Count <= 1, $"{key}: the info buttons sit in {info.Count} places");
         Is(controls.Count > 0 && controls.Max() - controls.Min() <= 1, $"{key}: switches, buttons and drop-downs end in {controls.Count} places: {string.Join(", ", controls)}");
-        var tabs = All<RadioButton>(w.PageTabs).Select(t => Math.Round(t.ActualWidth, 1)).Distinct().ToList();
-        Is(tabs.Count == 1 || All<RadioButton>(w.PageTabs).Max(t => t.DesiredSize.Width) > (w.PageTabs.ActualWidth - 10 * (w.PageTabs.Items.Count - 1)) / w.PageTabs.Items.Count,   // the longest one doesn't fit in an equal share
-            $"{key}: the tabs are {string.Join(", ", tabs)} wide");
-        double edge = Right(w.PageApplyBtn), list = Right(All<Section>(w.TweakScroll).First());
-        Is(Math.Abs(edge - list) < 1 && Math.Abs(Right(w.PageTabs) - list) < 1, $"{key}: the list ends at {list}, its button at {edge}, the tabs at {Right(w.PageTabs)}");
+        var tabs = All<RadioButton>(w.PageTabs).Select(t => (Math.Round(t.ActualWidth, 1), Math.Round(t.ActualHeight, 1))).Distinct().ToList();
+        Is(tabs.Count == 1, $"{key}: the places at the left are {string.Join(", ", tabs)} in size");
+        Is(All<FrameworkElement>(w.PageTabs).All(t => t.TranslatePoint(new Point(0, t.ActualHeight), w.TweakWork).Y <= w.TweakWork.ActualHeight + 0.5), $"{key}: the list at the left goes on below its panel");
+        double edge = Right(w.PageApplyBtn), frame = Right(w.TweakWork), list = Right(All<Section>(w.TweakScroll).First());
+        Is(Math.Abs(edge - frame) < 1 && list < frame && Right(w.PageTabs) < All<Section>(w.TweakScroll).First().TranslatePoint(new Point(), w.TweakPanel).X, $"{key}: the page ends at {frame}, its button at {edge}, its list at {list}, the places at {Right(w.PageTabs)}");
         // the words of a row start under the name of its section
         double Left(FrameworkElement e) => e.TranslatePoint(new Point(), w.TweakPanel).X;
         var names = All<TextBlock>(w.TweakScroll).Where(t => t.Text.Length > 0 && w.CheckGroups.Any(g => g.Title == t.Text) && !t.Name.Equals("Ttl")).Select(Left).Take(1).ToList();
@@ -471,11 +489,11 @@ static class LookChecks
         void Press(string t) { deck.Shown(G(t))!.Head!.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); }
         async Task Fold(string t) { var head = deck.Shown(G(t))!.Head!; head.IsChecked = head.IsChecked != true; Press(t); await settle(w); }
         w.CheckOpen("gaming"); await settle(w); deck.CloseAll(); await settle(w);
-        Is(Open() == "" && (string)w.OpenAllBtn.Content == "Open all", "these start open: " + Open());
-        await Fold("Gaming"); Is(Open() == "Gaming" && (string)w.OpenAllBtn.Content == "Close all", "after opening Gaming, open are: " + Open());
+        Is(Open() == "" && (string)w.OpenAllBtn.Content == "Expand all", "these start open: " + Open());
+        await Fold("Gaming"); Is(Open() == "Gaming" && (string)w.OpenAllBtn.Content == "Collapse all", "after opening Gaming, open are: " + Open());
         await Fold("Graphics"); Is(Open() == "Graphics", "opening Graphics leaves open: " + Open());
         // what is open is remembered for each tab, and on the way back
-        w.CheckOpen("power"); await settle(w); Is(Open() == "", "Power opens with these open: " + Open());
+        w.CheckOpen("power"); await settle(w); Is(Open() == "", "Power was left with everything closed, and shows open: " + Open());
         w.CheckOpen("gaming"); await settle(w); Is(Open() == "Graphics", "back on Gaming & Performance, open are: " + Open());
         // a search opens what it finds, says how much, and brings the rest back when it is cleared
         w.SearchBox.Text = "game"; await settle(w);
@@ -484,7 +502,7 @@ static class LookChecks
         Is(Open() == "Graphics", "after a search, open are: " + Open());
         // after Open all each one stands on its own
         w.OpenAllBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await settle(w);
-        Is(Open() == "" && (string)w.OpenAllBtn.Content == "Open all", "Close all leaves open: " + Open());
+        Is(Open() == "" && (string)w.OpenAllBtn.Content == "Expand all", "Close all leaves open: " + Open());
         w.OpenAllBtn.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); await settle(w);
         Is(w.CheckGroups.All(g => g.Open), "Open all leaves one closed");
         await Fold("Gaming"); Is(!G("Gaming").Open && w.CheckGroups.Count(g => !g.Open) == 1, "after Open all, closing one closes others");
@@ -498,7 +516,10 @@ static class LookChecks
         var at = last.Head!.TranslatePoint(new Point(), w.TweakScroll).Y;
         Is(at >= -0.5 && at < w.TweakScroll.ViewportHeight - last.HeadHeight, $"the header of the last section is at {at:0} of {w.TweakScroll.ViewportHeight:0} once it is open");
         // and stays there while its rows go by
-        w.TweakScroll.ScrollToBottom(); await settle(w); w.TweakScroll.ScrollToVerticalOffset(w.TweakScroll.VerticalOffset - 120); await settle(w);
+        deck.CloseAll(); await settle(w);
+        var most = w.CheckGroups.MaxBy(g => g.Laid.Count)!;
+        await Fold(most.Title); last = deck.Shown(most)!;
+        w.TweakScroll.ScrollToVerticalOffset(w.TweakScroll.VerticalOffset + last.Head!.TranslatePoint(new Point(), w.TweakScroll).Y + 160); await settle(w);
         at = last.Head!.TranslatePoint(new Point(), w.TweakScroll).Y;
         Is(last.Stuck && Math.Abs(at) < 0.6, $"the header of a long section is at {at:0.0} while its rows go by");
         deck.CloseAll(); await settle(w);
@@ -537,7 +558,7 @@ static class LookChecks
         w.CheckOpen("cleaner"); await settle(w);
         Is(!w.Step(false), "there is a way forward after opening another page");
         // how to undo a setting is only said while it is on
-        Is(w.CheckVms.All(v => v.HasRestoreNote == v.IsOn), "a setting that is off says how to undo it");
+        Is(w.CheckVms.Where(v => !v.T.OneShot && !v.T.StoreRestore).All(v => v.Details.Shown.Any(p => p.Head == "Restore" && p.Text.StartsWith("Switch it off") == v.IsOn)), "a setting doesn't say rightly how to undo it");
         // "Recommended on" never stands beside something that doesn't suit this PC, and what is recommended comes first
         w.CheckOpen("power"); await settle(w);
         var some = w.CheckGroups.First();
@@ -561,7 +582,8 @@ static class LookChecks
             var waiting = w.CleanUpsLeft().Count; var settings = w.StillToApply(null).Count - waiting;
             Is(waiting > 0, "no clean-up is recommended on a PC that was never cleaned");
             Is(w.CleanUpsLeft().All(v => v.T.Id is "extra.disk-cleanup" or "extra.delete-temp"), "something that isn't a clean-up would be called one");
-            Is(w.HomeAddMore.IsVisible == w.HomeAllOn.IsVisible && w.HomeAddMore.IsVisible != w.ApplyAllButton.IsVisible, "the Dashboard has no way to the settings, or two");
+            Is(w.HomeCustomBtn.IsVisible && w.HomeAllOn.IsVisible != w.ApplyAllButton.IsVisible, "the Dashboard has no way to Custom setup, or says both all on and Apply All");
+            Is(w.HomeQuickTiles.Children.Count == 4, $"Quick actions has {w.HomeQuickTiles.Children.Count} tiles, the card above it has 4");
             Is(w.HomeCleanNote.IsVisible == (settings == 0 && waiting > 0) && (!w.HomeCleanNote.IsVisible || (string)w.HomeCleanNote.Content == $"{waiting} clean-up{(waiting == 1 ? "" : "s")} left"),
                 $"the Dashboard says \"{w.HomeCleanNote.Content}\" with {waiting} clean-ups and {settings} settings left");
             cfg.CleanedAt = DateTime.Now; w.CheckOpen("home"); await settle(w);
@@ -615,6 +637,13 @@ static class LookChecks
     /// </summary>
     public static async Task Decks(MainWindow w, List<string> problems, Func<Window, Task> settle)
     {
+        // the first visit to a page opens its first section with something in it
+        foreach (var key in new[] { "gaming", "customize", "power", "debloat:Safe", "debloat:Advanced" })
+        {
+            w.CheckOpen(key); await settle(w);
+            var open = w.CheckGroups.Where(g => g.Open).Select(g => g.Title).ToList();
+            if (w.CheckGroups.FirstOrDefault(g => !g.Quiet)?.Title is { } first && !open.SequenceEqual(new[] { first })) problems.Add($"{key}: the first visit opens \"{string.Join(", ", open)}\", not {first}");
+        }
         void Is(bool ok, string what) { if (!ok) problems.Add(what); }
         // a section of settings: what is recommended comes first, nothing is lost, and its header lines up with its rows
         void Parts(MainWindow.PaneGroup g, Section shown, string key)
@@ -631,19 +660,21 @@ static class LookChecks
                 Is(heads.Count == (rows.Count >= 4 && picks > 0 && picks < rows.Count ? 2 : 0), $"{at}: {heads.Count} lines between {picks} recommended and {rows.Count - picks} optional settings");
                 if (heads.Count == 2)
                 {
-                    static int[] Sum(string s) => System.Text.RegularExpressions.Regex.Match(s, @"^(\d+) of (\d+) on$") is { Success: true } m ? new[] { int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value) } : new[] { 0, 0 };
+                    static int[] Sum(string s) => System.Text.RegularExpressions.Regex.Match(s, @"^(\d+) / (\d+)$") is { Success: true } m ? new[] { int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value) } : new[] { 0, 0 };
                     int[] a = Sum(heads[0].Count), b = Sum(heads[1].Count), whole = Sum(g.Figure);
                     Is(ReferenceEquals(laid[picks + 1], heads[1]) && a[0] + b[0] == whole[0] && a[1] + b[1] == whole[1], $"{at}: its parts say {heads[0].Count} and {heads[1].Count}, its header {g.Figure}");
                 }
                 Is(!(g.Free && g.Title == SectionTexts.Danger), $"{at}: is called optional");
                 Is(!g.Free || picks == 0, $"{at}: says Optional with {picks} recommended");
             }
-            if (g.Level >= 0) Is(System.Text.RegularExpressions.Regex.Match(g.Figure, @"^(\d+) of (\d+) on$") is { Success: true } m && Math.Abs(g.Level - double.Parse(m.Groups[1].Value) / double.Parse(m.Groups[2].Value)) < 0.001, $"{at}: the line is {g.Level:0.00} full, the words say {g.Figure}");
+            if (g.Level >= 0) Is(System.Text.RegularExpressions.Regex.Match(g.Figure, @"^(\d+) / (\d+)$") is { Success: true } m && Math.Abs(g.Level - double.Parse(m.Groups[1].Value) / double.Parse(m.Groups[2].Value)) < 0.001, $"{at}: the line is {g.Level:0.00} full, the words say {g.Figure}");
             Is(new[] { g.Done, g.Free, g.Todo.Length > 0 }.Count(x => x) <= 1, $"{at}: says two things at once");
             var words = Under<TextBlock>(shown).Where(t => t.IsVisible && t.ActualWidth > 0).ToList();
             double End(TextBlock t) => t.TranslatePoint(new Point(t.ActualWidth, 0), shown).X;
-            var said = words.FirstOrDefault(t => g.Free ? t.Text == "Optional" : g.Done && t.Text == g.DoneSays);
-            Is(said != null || !g.Free && !g.Done, $"{at}: doesn't say it is {(g.Free ? "optional" : "done")}");
+            var said = words.FirstOrDefault(t => g.Free && t.Text == "Optional");
+            // done is a tick, and in words for a screen reader
+            var ticked = shown.Template.FindName("DoneWords", shown) is FrameworkElement { IsVisible: true } && shown.Says.EndsWith(g.DoneSays.ToLowerInvariant());
+            Is(said != null || g.Done && ticked || !g.Free && !g.Done, $"{at}: doesn't say it is {(g.Free ? "optional" : "done")}");
             var tag = words.FirstOrDefault(t => t.DataContext is TweakVM v && t.Text.Length > 0 && t.Text == v.Label);
             if (said != null && tag != null) Is(Math.Abs(End(said) - End(tag)) < 1.6, $"{at}: \"{said.Text}\" ends at {End(said):0.0}, \"{tag.Text}\" under it at {End(tag):0.0}");
         }
@@ -693,12 +724,12 @@ static class LookChecks
             if (shown.Count == 0) { problems.Add($"{key}: no section shows"); continue; }
             string Open() => string.Join(", ", deck.Sections.Where(s => s.Shown && s.Open).Select(s => s.Key));
             if (shown.Count == 1) { Is(shown[0].Solo && shown[0].Open, $"{key}: the only section has a header, or is closed"); continue; }
-            Is(Open() == "", $"{key}: these start open: {Open()}");
-            // the row of tabs finds its size once and then rests
-            foreach (var row in Under<EqualRow>(w))
+            Is(deck.Sections.Count(s => s.Shown && s.Open) <= 1, $"{key}: these start open: {Open()}");
+            // the list at the left finds its size once and then rests
+            foreach (var row in Under<SideColumn>(w))
             {
                 var before = row.Measured; await Task.Delay(120); await settle(w);
-                Is(row.Measured - before <= 2, $"{key}: its tabs were measured {row.Measured - before} times while nothing happened");
+                Is(row.Measured - before <= 2, $"{key}: the list at its left was measured {row.Measured - before} times while nothing happened");
             }
             // an icon of its own for each; the cleaner's browsers and players share theirs, they are of one kind
             if (key != "cleaner")
@@ -710,7 +741,7 @@ static class LookChecks
             double cardLeft = Left(card), cardRight = Right(card);
             foreach (var note in Under<TextBlock>(w).Where(t => t.IsVisible && t.Text.Length > 0 && (ReferenceEquals(t.Style, t.TryFindResource("PageFoot")) || ReferenceEquals(t.Style, t.TryFindResource("PageBarText")) && !PageFit.GetInset(t))))
                 Is(Math.Abs(Left(note) - cardLeft) <= 1.1, $"{key}: \"{note.Text}\" starts at {Left(note):0.0}, the cards at {cardLeft:0.0}");
-            foreach (var all in Under<Button>(w).Where(b => b.IsVisible && b.Content as string == "Open all").SelectMany(Under<TextBlock>))
+            foreach (var all in Under<Button>(w).Where(b => b.IsVisible && b.Content as string is "Expand all" or "Collapse all").SelectMany(Under<TextBlock>))
                 Is(Math.Abs(Right(all) - cardRight) <= 1.6, $"{key}: \"Open all\" ends at {Right(all):0.0}, the cards at {cardRight:0.0}");
             var quiet = shown.Select(s => deck.Shown(s)!.Quiet).ToList();
             Is(quiet.SequenceEqual(quiet.OrderBy(q => q)), $"{key}: a section with nothing in it comes before one with something");
@@ -718,6 +749,7 @@ static class LookChecks
             Button? Main() => ((FrameworkElement?)w.PageHost.Children.OfType<ISectionPage>().FirstOrDefault(p => ((UIElement)p).IsVisible) ?? w.TweakPanel) is { IsVisible: true } page
                 ? Under<Button>(page).FirstOrDefault(b => ReferenceEquals(b.Style, b.TryFindResource("RecommendButton"))) : null;
             var says = Main()?.Content as string;
+            deck.CloseAll(); await settle(w);
             await Press(shown[0]); Is(Open() == shown[0].Key, $"{key}: after opening {shown[0].Key}, open are: {Open()} ({deck.Shown(shown[0])?.Open}, {deck.Sections.Contains(shown[0])}, {deck.Shown(shown[0])?.Head?.IsChecked})");
             await Press(shown[1]); Is(Open() == shown[1].Key, $"{key}: opening {shown[1].Key} leaves open: {Open()}");
             deck.OpenAll(); await settle(w);
@@ -1004,7 +1036,7 @@ static class LookChecks
             foreach (var r in rail.Where(r => r.Figure == null))
             {
                 var can = r.Items.Count(v => !v.T.OneShot && v.T.ChoiceGroup == null && v.FitKind != "Unavailable");
-                Is(can == 0 || r.CountText.EndsWith($" of {can} on"), $"{r.Name} says {r.CountText}, but {can} can be used here");
+                Is(can == 0 || r.CountText.EndsWith($" / {can}"), $"{r.Name} says {r.CountText}, but {can} can be used here");
             }
             var groups = (List<MainWindow.PaneGroup>)typeof(MainWindow).GetField("_groups", own)!.GetValue(w)!;
             Is(groups.Where(g => g.Title == SectionTexts.Missing).All(g => g.Level < 0 && !g.Figure.Contains(" on")), page + ": what isn't on this PC is counted as on");
