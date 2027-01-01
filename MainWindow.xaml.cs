@@ -738,18 +738,19 @@ public partial class MainWindow : Window, IPageHost
         bool _sel; string _count = "";
         public bool Selected { get => _sel; set => Set(ref _sel, value); }
         public string CountText { get => _count; private set => Set(ref _count, value); }
-        /// <summary>How much of it is on, 0 to 1. Below 0 it has no switches to count.</summary>
-        public double Level { get => _level; private set => Set(ref _level, value); }
-        double _level = -1;
+        /// <summary>Everything recommended on it is on.</summary>
+        public bool PicksOn { get => _picksOn; set => Set(ref _picksOn, value); }
+        bool _picksOn; string _left = "";
+        /// <summary>How much of it isn't: "2 left".</summary>
+        public string Left { get => _left; set { if (Set(ref _left, value)) Raise(nameof(Says)); } }
         /// <summary>The count as a screen reader says it.</summary>
-        public string Says => CountText.Contains(" / ") ? CountText.Replace(" / ", " of ") + " on" : CountText;
+        public string Says => CountText.Contains(" / ") ? CountText.Replace(" / ", " of ") + " on" + (PicksOn ? ", all recommended on" : Left.Length > 0 ? ", recommended " + Left : "") : CountText;
         public void Refresh()
         {
             // what this PC doesn't have can't be switched on, so it isn't counted as if it were left to do
             var sw = Items.Where(v => !v.T.OneShot && v.T.ChoiceGroup == null && v.FitKind != nameof(Fit.Unavailable)).ToList();
             var on = sw.Count(v => v.IsOn);
             CountText = Figure ?? (sw.Count == 0 ? Words.Count(Items.Count, "setting") : $"{on} / {sw.Count}");
-            Level = Figure != null || sw.Count == 0 ? -1 : (double)on / sw.Count;
         }
     }
 
@@ -771,7 +772,7 @@ public partial class MainWindow : Window, IPageHost
                 var pd = PageDefs.Get(area);
                 list.Add(new RailItem { Key = area, Title = pd.Title, Glyph = pd.Glyph, Items = items });
             }
-            foreach (var r in list) r.Refresh();
+            foreach (var r in list) Recount(r);
             return list;
         }
         if (key == "debloat")
@@ -781,7 +782,7 @@ public partial class MainWindow : Window, IPageHost
             var advanced = pageItems.Where(v => Catalog.DebloatList(v.T.Id) == "Advanced").ToList();
             list.Add(new RailItem { Key = "Safe", Title = "Safe", Glyph = "\uEA18", Items = safe.OrderBy(v => Catalog.DebloatRank(v.T.Id)).ToList() });
             list.Add(new RailItem { Key = "Advanced", Title = "Advanced", Glyph = "\uE7BA", Items = advanced.OrderBy(v => Catalog.DebloatRank(v.T.Id)).ToList() });
-            foreach (var r in list) r.Refresh();
+            foreach (var r in list) Recount(r);
             return list;
         }
         foreach (var g in pageItems.Select(v => v.Group).Distinct())
@@ -790,7 +791,7 @@ public partial class MainWindow : Window, IPageHost
             var items = pageItems.Where(v => v.Group == g).ToList();
             list.Add(new RailItem { Key = g, Title = g, Glyph = TweakGlyph.ForGroup(g, items), Items = items });
         }
-        foreach (var r in list) r.Refresh();
+        foreach (var r in list) Recount(r);
         return list;
     }
 
@@ -884,11 +885,17 @@ public partial class MainWindow : Window, IPageHost
     {
         if (_page == null || _rail.FirstOrDefault(r => r.Key == _cat) is not { } tab) return;
         TweakStatus.Figure = tab.CountText;
-        TweakStatus.Level = tab.Level;
-        var left = StillToApply(TabScope()).Count;
-        var picks = RecommendedSet(TabScope()).Count;
-        TweakStatus.Mark = left > 0 ? "pick" : picks > 0 ? "" : "info";
-        TweakStatus.Says = left > 0 ? StillToApply(TabScope()).All(v => v.T.OneShot) ? $"{Words.Count(left, "clean-up")} left to run" : $"{Words.Count(left, "recommended setting")} left" : picks > 0 ? "" : "Nothing here is recommended for everyone. Pick what you like.";   // the button says it when all of them are on
+        var toDo = StillToApply(TabScope());
+        var picks = RecommendedSet(TabScope());
+        TweakPickLine.Visibility = picks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TweakPickWords.Text = PicksSay(toDo.Count, toDo.Count(v => v.T.OneShot), picks.All(v => v.T.OneShot));
+        TweakPickWords.SetResourceReference(TextBlock.ForegroundProperty, toDo.Count == 0 ? "TextBrush" : "AccentHotBrush");
+        (TweakPickMark.Lit, TweakPickMark.Says) = (toDo.Count == 0, "This mark means recommended for this PC");
+        var free = tab.Items.Where(v => !v.T.OneShot && v.T.ChoiceGroup == null && v.FitKind != nameof(Fit.Unavailable) && !v.IsPick).ToList();
+        TweakRestLine.Visibility = free.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        TweakRestWords.Text = $"{free.Count(v => v.IsOn)} of {free.Count} on";
+        TweakStatus.Mark = picks.Count > 0 ? "" : "info";
+        TweakStatus.Says = picks.Count > 0 ? "" : "Nothing here is recommended for everyone. Pick what you like.";
         TweakDetail.Hint = TweakHint(_vms.Where(TabScope()).ToList());
     }
 
@@ -1079,7 +1086,7 @@ public partial class MainWindow : Window, IPageHost
     /// <summary>After any change: the counts in the category list, the drop-downs and the header follow.</summary>
     void RefreshListPage()
     {
-        foreach (var r in _rail) r.Refresh();
+        foreach (var r in _rail) Recount(r);
         foreach (var c in _rows.OfType<ChoiceVM>()) c.Refresh();
         RefreshSections();
         ShowApplyButton();
@@ -2814,8 +2821,9 @@ public partial class MainWindow : Window, IPageHost
     {
         if (CheckMode)
         {
-            SetSafety.Figure = "Restore point today";
-            SafetyPoint.Text = SayPoint(true, new(1, "TrapShack - before changes", DateTime.Today.AddDays(-2).AddHours(19.2).ToUniversalTime(), "Made by hand"), 6);
+            var example = new RestorePointInfo(1, "TrapShack - before changes", DateTime.Today.AddDays(-2).AddHours(19.2).ToUniversalTime(), "Made by hand");
+            SetSafety.Figure = PointFigure(true, example);
+            SafetyPoint.Text = SayPoint(true, example, 6);
             SafetyBackup.Text = SayBackup(new() { new("", DateTime.Today.AddHours(10.4), "before applying") }, 214);
             return;
         }

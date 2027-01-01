@@ -33,7 +33,7 @@ public partial class MainWindow
         p.ScanFinished += () => { if (HomePanel.Visibility == Visibility.Visible) RefreshHome(); };
         p.Counted += (installed, all) => Tab("apps", $"{installed} installed", all > 0 ? (double)installed / all : -1);
     });
-    DebloatAppsPage DebloatAppsPanel => _debloatAppsPage ?? AddPage(_debloatAppsPage = new DebloatAppsPage(), p => { p.Init(this); p.Counted += ShowWinAppsTab; p.Tabs.Picked += OnTabPicked; p.Tabs.ToolRun += OnRunNowClick; });
+    internal DebloatAppsPage DebloatAppsPanel => _debloatAppsPage ?? AddPage(_debloatAppsPage = new DebloatAppsPage(), p => { p.Init(this); p.Counted += ShowWinAppsTab; p.Tabs.Picked += OnTabPicked; p.Tabs.ToolRun += OnRunNowClick; });
     CustomPage CustomPanel => _customPage ?? AddPage(_customPage = new CustomPage(), SetUpCustom);
     CleanerPage CleanerPanel => _cleanerPage ?? AddPage(_cleanerPage = new CleanerPage(), p => { p.Init(this); p.Measured += ShowCleanSize; });
     UtilitiesPage UtilitiesPanel => _utilitiesPage ?? AddPage(_utilitiesPage = new UtilitiesPage(), p => p.Init(this, _sys.IsLaptop));

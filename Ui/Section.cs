@@ -74,6 +74,12 @@ public class SectionVM : Notify, ISection
     bool _actMain;
     public string ActTip { get => _actTip; set => Set(ref _actTip, value); }
     public bool Open { get => _open; set => Set(ref _open, value); }
+    /// <summary>A list of settings says two things instead of a figure: whether what is recommended is on ("All on", "2 left"),</summary>
+    public string Picks { get => _picksSay; set => Set(ref _picksSay, value); }
+    public bool PicksOn { get => _picksOn; set => Set(ref _picksOn, value); }
+    /// <summary>and how much of what is up to the person is ("1 of 4 optional").</summary>
+    public string Rest { get => _rest; set => Set(ref _rest, value); }
+    string _picksSay = "", _rest = ""; bool _picksOn;
     public bool Solo { get => _solo; set => Set(ref _solo, value); }
 }
 
@@ -109,13 +115,22 @@ public sealed class Section : ContentControl, ISection
     public static readonly DependencyProperty FreeProperty = Reg(nameof(Free), typeof(bool), false, Said);
     public bool Free { get => (bool)GetValue(FreeProperty); set => SetValue(FreeProperty, value); }
     public static readonly DependencyProperty DoneSaysProperty = Reg(nameof(DoneSays), typeof(string), "Recommended on", Said);
-    public static readonly DependencyProperty WarnProperty = Reg(nameof(Warn), typeof(bool), false);
+    public static readonly DependencyProperty WarnProperty = Reg(nameof(Warn), typeof(bool), false, Said);
     public static readonly DependencyProperty ActMainProperty = Reg(nameof(ActMain), typeof(bool), false);
     public static readonly DependencyProperty ActProperty = Reg(nameof(Act), typeof(string), "");
     public static readonly DependencyProperty ActTipProperty = Reg(nameof(ActTip), typeof(string), "");
     public static readonly DependencyProperty SoloProperty = Reg(nameof(Solo), typeof(bool), false, (d, _) => ((Section)d).Round());
     /// <summary>What the page is opened for: always open, without a header.</summary>
     public bool Flat { get; set; }
+    public static readonly DependencyProperty PicksProperty = Reg(nameof(Picks), typeof(string), "", Said);
+    public static readonly DependencyProperty PicksOnProperty = Reg(nameof(PicksOn), typeof(bool), false);
+    public static readonly DependencyProperty RestProperty = Reg(nameof(Rest), typeof(string), "", Said);
+    public static readonly DependencyProperty PairedProperty = Reg(nameof(Paired), typeof(bool), false);
+    public string Picks { get => (string)GetValue(PicksProperty); set => SetValue(PicksProperty, value); }
+    public bool PicksOn { get => (bool)GetValue(PicksOnProperty); set => SetValue(PicksOnProperty, value); }
+    public string Rest { get => (string)GetValue(RestProperty); set => SetValue(RestProperty, value); }
+    /// <summary>It says <see cref="Picks"/> and <see cref="Rest"/> in place of a figure.</summary>
+    public bool Paired { get => (bool)GetValue(PairedProperty); private set => SetValue(PairedProperty, value); }
     public static readonly DependencyProperty StuckProperty = Reg(nameof(Stuck), typeof(bool), false);
     public static readonly DependencyProperty SaysProperty = Reg(nameof(Says), typeof(string), "");
     public static readonly DependencyProperty OpenProperty = DependencyProperty.Register(nameof(Open), typeof(bool), typeof(Section),
@@ -151,6 +166,12 @@ public sealed class Section : ContentControl, ISection
     static void Said(DependencyObject d, DependencyPropertyChangedEventArgs e)
     {
         var s = (Section)d;
+        s.Paired = s.Picks.Length + s.Rest.Length > 0;
+        if (s.Paired)
+        {
+            s.Says = string.Join(", ", new[] { s.Title, s.Picks.Length > 0 ? "recommended " + s.Picks.ToLowerInvariant() : "", s.Rest, s.Warn ? s.Todo : "" }.Where(x => x.Length > 0));
+            return;
+        }
         s.Says = string.Join(", ", new[] { s.Title, s.Figure.Replace(" / ", " of "), s.Todo.Length > 0 ? s.Todo : s.Done ? s.DoneSays.ToLowerInvariant() : s.Free ? "optional" : "" }.Where(x => x.Length > 0));
     }
 

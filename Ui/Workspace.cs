@@ -18,6 +18,9 @@ public sealed record DetailPart(string Head, string Text, bool Warn = false, IRe
     /// <summary>Technical, so only its heading shows until someone opens it.</summary>
     public bool Folded { get; init; }
     public bool Plain => !Folded;
+    /// <summary>It is about what is recommended: the T.T.U mark stands in place of an icon, lit once it is on.</summary>
+    public bool Pick => !Warn && Head == "Recommended for this PC";
+    public bool PickOn { get; init; }
     /// <summary>A path, a package name, registry lines: a quiet line at the bottom that opens them.</summary>
     public static DetailPart Technical(string head, IReadOnlyList<string>? lines) => new(head, "", false, lines) { Folded = true };
     public IEnumerable<string> FirstLines => HasMore ? Lines!.Take(Few) : Lines ?? [];
@@ -26,7 +29,6 @@ public sealed record DetailPart(string Head, string Text, bool Warn = false, IRe
     /// <summary>The small icon before those words: the same kind of information looks the same on every page.</summary>
     public string Glyph => Warn ? "warn" : Head switch
     {
-        "Recommended for this PC" => "pick",
         "Right now" or "In use" or "In use now" or "On this PC" or "You have" or "Chosen now" or "Measured" => "\uE9D5",
         "Restore" or "Putting it back" or "Going back to it" => "undo",
         "What it changes" or "What is in it" or "Settings" or "What you can choose" or "Windows calls it" or "Found" => "list",
@@ -189,7 +191,8 @@ public sealed class Workspace : ContentControl
         deck.Changed += Refollow;
         RoomChanged += Refollow;
     }
-    void Refollow()
+    /// <summary>A list in an open section was filled again: what is told beside it is about a row that is still there.</summary>
+    public void Refollow()
     {
         if (_deck == null) return;
         if (ShowsDetails) { Show(_deck.OpenRows()); return; }

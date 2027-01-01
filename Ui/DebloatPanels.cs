@@ -155,13 +155,15 @@ public sealed class ChoiceVM : DetailRow
     /// <summary>Something else than Windows' own choice is in effect.</summary>
     public bool IsChanged => Options.FirstOrDefault(o => o.IsCurrent) is { IsDefault: false };
 
-    /// <summary>Apply recommended would pick another option than the one in effect: the row has the same star as a switch.</summary>
+    /// <summary>Apply recommended would pick another option than the one in effect: its mark is grey until then.</summary>
     public bool PickLeft => Options.Any(o => o.IsPick && !o.Vm.IsOn);
     public string PickTip => "Recommended for this PC: " + Words.Names(Options.Where(o => o.IsPick && !o.Vm.IsOn).Select(o => o.Label));
     /// <summary>What a screen reader adds to the drop-down's name.</summary>
-    public string PickWord => PickLeft ? "Recommended" : "";
-    public string PickMark => PickLeft ? "For this PC: " + Words.Names(Options.Where(o => o.IsPick && !o.Vm.IsOn).Select(o => o.Label)) + "." : "";
     public string PickSays => PickLeft ? PickTip : "";
+    /// <summary>One of its options is recommended for this PC.</summary>
+    public bool HasPick => Options.Any(o => o.IsPick);
+    public bool PickOn => HasPick && !PickLeft;
+    public string PickMark => !HasPick ? "" : PickLeft ? PickTip : "Recommended for this PC, and chosen";
 
     string _selected = "";
     public string SelectedLabel { get => _selected; private set => Set(ref _selected, value); }
@@ -174,7 +176,7 @@ public sealed class ChoiceVM : DetailRow
         foreach (var o in Options) { o.IsCurrent = ReferenceEquals(o, on); o.Refresh(); }
         SelectedLabel = on?.Label ?? "No change";
         Raise(nameof(CanPick)); Raise(nameof(Sub)); Raise(nameof(Tip)); Raise(nameof(IsChanged));
-        Raise(nameof(PickLeft)); Raise(nameof(PickTip)); Raise(nameof(PickSays)); Raise(nameof(PickWord)); Raise(nameof(PickMark));
+        Raise(nameof(PickLeft)); Raise(nameof(PickTip)); Raise(nameof(PickSays)); Raise(nameof(HasPick)); Raise(nameof(PickOn)); Raise(nameof(PickMark));
         Raise(nameof(Details));
     }
 }

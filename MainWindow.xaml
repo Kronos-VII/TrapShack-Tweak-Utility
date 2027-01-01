@@ -35,7 +35,10 @@
                     <!-- what the setting is about, at a glance; grey while its switch is off -->
                     <Border x:Name="Tile" Style="{StaticResource PanelTile}"><ui:SectionIcon x:Name="Ico" Glyph="{Binding RowGlyph}" Style="{StaticResource PanelIcon}"/></Border>
                     <StackPanel x:Name="Says" Grid.Column="1" VerticalAlignment="Center" Margin="0,8,0,9">
-                        <TextBlock x:Name="Ttl" Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
+                        <ui:NameLine>
+                            <TextBlock x:Name="Ttl" Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
+                            <ui:PickMark Lit="{Binding PickOn}" Says="{Binding PickSays}" Visibility="{Binding IsPick, Converter={StaticResource B2V}}"/>
+                        </ui:NameLine>
                         <TextBlock x:Name="Sum" Text="{Binding Summary}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
                     <!-- the one thing to know about it: what it is opens on hover -->
@@ -132,11 +135,12 @@
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
-                        <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
+                        <ui:NameLine>
+                            <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
+                            <ui:PickMark Lit="{Binding PickOn, Mode=OneWay}" Says="{Binding PickMark, Mode=OneWay}" Visibility="{Binding HasPick, Mode=OneWay, Converter={StaticResource B2V}}"/>
+                        </ui:NameLine>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <!-- the same star a switch has, while another option than this one is recommended -->
-                    <ui:RowMark Grid.Column="2" Margin="0,0,14,0" Kind="rec" Word="{Binding PickWord, Mode=OneWay}" Says="{Binding PickMark, Mode=OneWay}"/>
                     <!-- what the choice in effect looks like -->
                     <ui:ChoicePicture Grid.Column="3" Width="64" Height="40" Margin="0,4,18,4" VerticalAlignment="Center" Group="{Binding Title}" Option="{Binding SelectedLabel}"
                                       Visibility="{Binding HasPicture, Converter={StaticResource B2V}}"/>
@@ -1122,7 +1126,24 @@
                     </ui:Workspace.Bar>
                     <ui:Workspace.Context>
                         <StackPanel>
-                            <ui:FigureCard x:Name="TweakStatus" Glyph="bars" Head="Settings enabled"/>
+                            <ui:FigureCard x:Name="TweakStatus" Glyph="bars" Head="Settings enabled">
+                                <!-- the two kinds of settings, each with its own answer. This is also where the mark is explained -->
+                                <StackPanel x:Name="TweakSplit" Margin="0,11,0,0">
+                                    <Border x:Name="TweakPickLine" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource PanelEdgeBrush}" Padding="0,9">
+                                        <DockPanel>
+                                            <TextBlock x:Name="TweakPickWords" DockPanel.Dock="Right" FontSize="13.6" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                                            <TextBlock Text="Recommended" FontSize="13.6" Foreground="{DynamicResource SoftTextBrush}"/>
+                                            <ui:PickMark x:Name="TweakPickMark" HorizontalAlignment="Left" Margin="9,1,0,0"/>
+                                        </DockPanel>
+                                    </Border>
+                                    <Border x:Name="TweakRestLine" BorderThickness="0,1,0,0" BorderBrush="{DynamicResource PanelEdgeBrush}" Padding="0,9,0,0">
+                                        <DockPanel>
+                                            <TextBlock x:Name="TweakRestWords" DockPanel.Dock="Right" FontSize="13.6" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource SoftTextBrush}"/>
+                                            <TextBlock Text="Optional" FontSize="13.6" Foreground="{DynamicResource SoftTextBrush}"/>
+                                        </DockPanel>
+                                    </Border>
+                                </StackPanel>
+                            </ui:FigureCard>
                             <ui:DetailCard x:Name="TweakDetail" Glyph="info" Head="Setting details" Hint="Pick a setting to read what it does, what it costs and how to put it back."/>
                             <!-- Debloat only: the way back, before anything is removed -->
                             <ui:NoteCard Glyph="shield" x:Name="TweakSafety" Header="Before you start" Visibility="Collapsed" Text="Make a restore point first. It puts Windows back as it was if you change your mind.">

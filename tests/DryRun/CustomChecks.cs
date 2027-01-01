@@ -166,6 +166,7 @@ public static class CustomChecks
         Is(w.CheckBeside.OrderBy(x => x).SequenceEqual(new[] { "extra.telemetry", "opt.least-diagnostic-data" }), "on together: " + string.Join(", ", w.CheckBeside));
         Is(w.CheckShares(w.CheckSetting("network.prefer-ipv4")!, w.CheckSetting("advanced.disable-ipv6")!) && !w.CheckShares(w.CheckSetting("extra.telemetry")!, w.CheckSetting("opt.least-diagnostic-data")!), "the wrong settings make room for each other");
         // the same on a PC where nothing was done yet: apps too, and the cards never tick two settings for the same thing
+        await w.DebloatAppsPanel.LoadAsync(); await Settle(w);   // once the PC's own apps are read the page lists those, and would do away with the example
         page.Fill(w.CustomRows(true)); await Settle(w);
         rows = page.CheckRows;
         var free = rows.Where(r => r.App != null).ToList();

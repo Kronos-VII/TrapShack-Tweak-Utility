@@ -526,6 +526,21 @@ static class DeepChecks
         var cleaner = (FrameworkElement)typeof(MainWindow).GetField("_cleanerPage", Any)!.GetValue(w)!;
         var openers = Under<Button>((ItemsControl)cleaner.FindName("DriveRows")).Where(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Open ")).ToList();
         check(openers.Count > 0 && openers.All(b => b.Focusable && b.IsTabStop && b.FocusVisualStyle != null), "a folder on the drive can only be opened with the mouse");
+        // the card at the right is about a row that is in the list, also after the list turned into another one
+        var beside = (Workspace)cleaner.FindName("Work"); var listed = (ItemsControl)cleaner.FindName("DriveRows");
+        foreach (var turn in new[] { "the biggest files", "the folders again" })
+        {
+            if (listed.Items.Count > 0) beside.Take((IDetails)listed.Items[listed.Items.Count - 1]);
+            ((Button)cleaner.FindName("DriveFilesBtn")).RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent)); await Settle();
+            check(beside.Picked is not DriveRowVM driveRow || listed.Items.Contains(driveRow), $"with {turn} listed, the card still tells about {(beside.Picked as DriveRowVM)?.Name}");
+        }
+        foreach (var drive in Under<RadioButton>((Panel)cleaner.FindName("DriveTabs")).Reverse().ToList())
+        {
+            if (listed.Items.Count > 0) beside.Take((IDetails)listed.Items[0]);
+            drive.IsChecked = true; await Settle();
+            check(beside.Picked is not DriveRowVM driveRow || listed.Items.Contains(driveRow), $"with {drive.Tag} picked, the card still tells about {(beside.Picked as DriveRowVM)?.Name} on the other drive");
+        }
+        openers = Under<Button>(listed).Where(b => b.IsVisible && System.Windows.Automation.AutomationProperties.GetName(b).StartsWith("Open ")).ToList();
         if (openers.Count > 0)
         {
             var node = Field(typeof(CleanerPage), "_node"); var was = node.GetValue(cleaner);

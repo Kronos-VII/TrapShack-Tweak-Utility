@@ -134,6 +134,14 @@ public partial class MainWindow
             else Console.WriteLine($"No section \"{which}\" on {key[..cut]}: {string.Join(", ", deck.Sections.Where(x => x.Shown).Select(x => x.Key))}");
             return;
         }
+        if (key.EndsWith(":left"))   // as on a PC where some of what is recommended is off. Only what is shown changes
+        {
+            CheckOpen(key[..^5]);
+            foreach (var v in StillOn().Where((_, i) => i % 3 == 0).ToList()) v.SetOn(false);
+            RefreshListPage();
+            return;
+            IEnumerable<TweakVM> StillOn() => RecommendedSet(TabScope()).Where(v => v.IsOn);
+        }
         if (key.StartsWith("customize:"))
         {
             SelectNav("customize");

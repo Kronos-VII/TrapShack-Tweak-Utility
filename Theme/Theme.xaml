@@ -1245,6 +1245,14 @@
                                         <ui:LevelLine x:Name="Line" Level="{TemplateBinding Level}" Width="88" Height="2.8" Margin="0,6.5,0,0" HorizontalAlignment="Right" SnapsToDevicePixels="False"
                                                       Track="{DynamicResource PanelTrackBrush}" Fill="{DynamicResource PanelLevelBrush}"/>
                                     </StackPanel>
+                                    <!-- a list of settings: whether all that is recommended is on, and how much of what is optional -->
+                                    <StackPanel x:Name="Pair" Grid.Column="3" Margin="16.9,0,0,0" VerticalAlignment="Center" Visibility="Collapsed" IsHitTestVisible="False">
+                                        <StackPanel x:Name="PickLine" Orientation="Horizontal" HorizontalAlignment="Right">
+                                            <ui:PickMark Lit="{Binding PicksOn, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,1,8,0"/>
+                                            <TextBlock x:Name="PickText" Text="{TemplateBinding Picks}" FontSize="13.8" FontWeight="SemiBold" LineHeight="18" Foreground="{DynamicResource AccentHotBrush}"/>
+                                        </StackPanel>
+                                        <TextBlock x:Name="RestText" Text="{TemplateBinding Rest}" FontSize="12.8" LineHeight="17" Typography.NumeralAlignment="Tabular" TextAlignment="Right" Foreground="{DynamicResource AboutBrush}"/>
+                                    </StackPanel>
                                     <Path x:Name="Chev" Grid.Column="4" Data="M0,0 L5.2,5.2 L10.4,0" Stroke="{DynamicResource TabIconBrush}" StrokeThickness="1.9" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
                                           HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,4.2,0" SnapsToDevicePixels="False" RenderTransformOrigin="0.5,0.5" IsHitTestVisible="False">
                                         <Path.RenderTransform><RotateTransform x:Name="Turn"/></Path.RenderTransform>
@@ -1289,6 +1297,18 @@
                         <!-- open, its "2 recommended" is a button, if there is something to press -->
                         <Trigger Property="Open" Value="True"><Setter TargetName="PART_Act" Property="Visibility" Value="Visible"/><Setter TargetName="TodoWords" Property="Visibility" Value="Collapsed"/></Trigger>
                         <Trigger Property="Act" Value=""><Setter TargetName="PART_Act" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Paired" Value="True">
+                            <Setter TargetName="Pair" Property="Visibility" Value="Visible"/>
+                            <Setter TargetName="FigureText" Property="Visibility" Value="Collapsed"/><Setter TargetName="Line" Property="Visibility" Value="Collapsed"/>
+                            <Setter TargetName="DoneWords" Property="Visibility" Value="Collapsed"/><Setter TargetName="FreeWords" Property="Visibility" Value="Collapsed"/>
+                        </Trigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions><Condition Property="Paired" Value="True"/><Condition Property="Warn" Value="False"/></MultiTrigger.Conditions>
+                            <Setter TargetName="TodoWords" Property="Visibility" Value="Collapsed"/>
+                        </MultiTrigger>
+                        <Trigger Property="Picks" Value=""><Setter TargetName="PickLine" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="Rest" Value=""><Setter TargetName="RestText" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <Trigger Property="PicksOn" Value="True"><Setter TargetName="PickText" Property="Foreground" Value="{DynamicResource TextBrush}"/></Trigger>
                         <Trigger Property="Solo" Value="True"><Setter TargetName="PART_Top" Property="Visibility" Value="Collapsed"/></Trigger>
                         <Trigger Property="Stuck" Value="True"><Setter TargetName="Light" Property="Margin" Value="0"/></Trigger>
                         <Trigger Property="ui:PageFit.Small" Value="True">
@@ -1320,8 +1340,8 @@
                                               Visibility="{Binding Parent.HasPicture, Converter={StaticResource ShowIf}}"/>
                             <TextBlock Grid.Column="2" Text="{Binding Label}" FontSize="16" Foreground="{DynamicResource TextBrush}" VerticalAlignment="Center" Margin="0,0,8,0"/>
                             <StackPanel Grid.Column="3" Orientation="Horizontal" Margin="16,0,4,0" VerticalAlignment="Center" Visibility="{Binding IsPick, Mode=OneWay, Converter={StaticResource ShowIf}}">
-                                <ui:SectionIcon Glyph="pick" Width="14" Height="14" Margin="0,1,6,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
-                                <TextBlock Text="Recommended" FontSize="13.6" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
+                                <TextBlock Text="Recommended" FontSize="13.6" VerticalAlignment="Center" Foreground="{DynamicResource SoftTextBrush}"/>
+                                <ui:PickMark Lit="True" Margin="9,1,0,0"/>
                             </StackPanel>
                         </Grid>
                     </Border>
@@ -1334,7 +1354,7 @@
         </Setter>
     </Style>
     <DataTemplate x:Key="SectionOfRows">
-        <ui:Section Title="{Binding Title, Mode=OneTime}" About="{Binding About, Mode=OneTime}" Glyph="{Binding Glyph, Mode=OneTime}" Figure="{Binding Figure}" Hot="{Binding Hot}" Quiet="{Binding Quiet}" Level="{Binding Level}"
+        <ui:Section Title="{Binding Title, Mode=OneTime}" About="{Binding About, Mode=OneTime}" Glyph="{Binding Glyph, Mode=OneTime}" Figure="{Binding Figure}" Hot="{Binding Hot}" Quiet="{Binding Quiet}" Level="{Binding Level}" Picks="{Binding Picks}" PicksOn="{Binding PicksOn}" Rest="{Binding Rest}"
                     Todo="{Binding Todo}" Warn="{Binding Warn}" Done="{Binding Done}" Free="{Binding Free}" DoneSays="{Binding DoneSays}" Act="{Binding Act}" ActMain="{Binding ActMain}" ActTip="{Binding ActTip}" Open="{Binding Open}" Solo="{Binding Solo}">
             <StackPanel>
                 <ContentPresenter Content="{Binding Extra, Mode=OneTime}"/>
@@ -1535,7 +1555,9 @@
                             <StackPanel VerticalAlignment="Center">
                                 <TextBlock Text="{Binding Title}" Style="{StaticResource SideName}"/>
                                 <DockPanel x:Name="Under">
-                                    <ui:LevelLine x:Name="Lvl" DockPanel.Dock="Right" Level="{Binding Level}" Width="30" Height="2.8" Margin="8,2,0,0" VerticalAlignment="Center" SnapsToDevicePixels="False" Track="{DynamicResource PanelTrackBrush}" Fill="{DynamicResource PanelLevelBrush}"/>
+                                    <!-- everything recommended on it is on, or how much is left -->
+                                    <ui:PickMark x:Name="Lit" DockPanel.Dock="Right" Lit="True" Margin="8,1,1,0" Visibility="Collapsed"/>
+                                    <TextBlock x:Name="Left" DockPanel.Dock="Right" Text="{Binding Left}" Style="{StaticResource SideFigure}" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}" Margin="8,0,1,0"/>
                                     <TextBlock x:Name="Val" Text="{Binding CountText}" Style="{StaticResource SideFigure}"/>
                                 </DockPanel>
                             </StackPanel>
@@ -1545,14 +1567,14 @@
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsPressed" Value="True"><Setter TargetName="Prs" Property="Opacity" Value="1"/></Trigger>
                         <DataTrigger Binding="{Binding CountText}" Value=""><Setter TargetName="Under" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                        <DataTrigger Binding="{Binding Level}" Value="-1"><Setter TargetName="Lvl" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                        <DataTrigger Binding="{Binding PicksOn}" Value="True"><Setter TargetName="Lit" Property="Visibility" Value="Visible"/></DataTrigger>
+                        <DataTrigger Binding="{Binding Left}" Value=""><Setter TargetName="Left" Property="Visibility" Value="Collapsed"/></DataTrigger>
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Key" Property="Background" Value="{DynamicResource SelectedSurfaceBrush}"/>
                             <Setter TargetName="Key" Property="BorderBrush" Value="{DynamicResource SelectedEdgeBrush}"/>
                             <Setter TargetName="Bar" Property="Visibility" Value="Visible"/>
                             <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                             <Setter TargetName="Val" Property="Foreground" Value="{DynamicResource SoftTextBrush}"/>
-                            <Setter TargetName="Lvl" Property="Fill" Value="{DynamicResource AccentBrush}"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -2079,6 +2101,7 @@
                                 <ToggleButton x:Name="Fold" Style="{StaticResource FoldLine}" Content="{Binding Head}" Visibility="{Binding Folded, Converter={StaticResource Shows}}"/>
                                 <DockPanel Visibility="{Binding Plain, Converter={StaticResource Shows}}">
                                     <ui:SectionIcon x:Name="HG" Glyph="{Binding Glyph}" Width="14" Height="14" Margin="0,2,8,0" VerticalAlignment="Top" Foreground="{DynamicResource MutedBrush}"/>
+                                    <ui:PickMark x:Name="Own" Lit="{Binding PickOn}" Margin="0,5,8,0" VerticalAlignment="Top" Visibility="Collapsed"/>
                                     <TextBlock x:Name="H" Text="{Binding Head}" FontSize="13.4" FontWeight="SemiBold" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"/>
                                 </DockPanel>
                                 <TextBlock Text="{Binding Text}" Style="{StaticResource ContextText}" Margin="0,4,0,0" Visibility="{Binding HasText, Converter={StaticResource Shows}}"/>
@@ -2096,6 +2119,7 @@
                                 <MultiDataTrigger.Conditions><Condition Binding="{Binding Folded}" Value="True"/><Condition Binding="{Binding IsChecked, ElementName=Fold}" Value="False"/></MultiDataTrigger.Conditions>
                                 <Setter TargetName="Tech" Property="Visibility" Value="Collapsed"/>
                             </MultiDataTrigger>
+                            <DataTrigger Binding="{Binding Pick}" Value="True"><Setter TargetName="HG" Property="Visibility" Value="Collapsed"/><Setter TargetName="Own" Property="Visibility" Value="Visible"/></DataTrigger>
                             <DataTrigger Binding="{Binding Warn}" Value="True"><Setter TargetName="H" Property="Foreground" Value="{DynamicResource AmberBrush}"/><Setter TargetName="HG" Property="Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger></DataTemplate.Triggers>
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>

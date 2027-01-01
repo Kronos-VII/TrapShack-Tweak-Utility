@@ -179,12 +179,13 @@ static class LookChecks
         {
             var vm = new TweakVM(t, new Verdict(Fit.Recommended, ""));
             vm.SetOn(true);
-            check(vm.Label != "Recommended" && !vm.AlsoRestart, $"{t.Id} is on and still says {vm.Label}");
+            check(vm.IsPick && vm.PickOn && vm.PickSays.Length > 0, $"{t.Id} is on and recommended, and its mark isn't lit");
             var after = t.RestartRequired ? "Needs a restart" : t.SignOutRequired ? "Sign out required" : "";
             var quiet = vm.LabelKind != "warn" && vm.FitKind != nameof(Fit.Unavailable);
             check(!quiet || after == "" || vm.Label == after, $"{t.Id} is on and says {vm.Label} instead of {after}");
             var off = new TweakVM(t, new Verdict(Fit.Recommended, ""));
-            check(off.Label == "Recommended" && off.AlsoRestart == (after != "") && (after == "" || off.AlsoTip != ""), $"{t.Id} is off and recommended, and says {off.Label}{(off.AlsoRestart ? " with" : " without")} the restart mark");
+            check(off.IsPick && !off.PickOn && off.PickSays != vm.PickSays && (off.LabelKind == "warn" || after == "" || off.Label == after || off.Label == "Not available"), $"{t.Id} is off and recommended, its mark says \"{off.PickSays}\", its row {off.Label}");
+            check(!new TweakVM(t, new Verdict(Fit.Optional, "")).IsPick, $"{t.Id} isn't recommended and has the mark");
         }
 
         // every icon belongs to a setting that exists, and Windows 10 and 11 both have it
@@ -580,10 +581,11 @@ static class LookChecks
         var some = w.CheckGroups.First();
         some.Refresh(0, 5, 3); await settle(w);
         Is(!some.Done && some.Warn && some.Todo == "3 not advised" && some.Act == "Switch off 3 not advised", $"a section with 3 not advised says \"{some.Todo}\", \"{some.Act}\", done {some.Done}");
-        var share = w.CheckVms.Where(v => some.All.Contains(v) && !v.T.OneShot && v.FitKind != "Unavailable").ToList() is var its ? (double)its.Count(v => v.IsOn) / its.Count : -1;
-        some.Refresh(2, 5, 3); Is(!some.Done && !some.Warn && some.Todo == "2 recommended", $"with 2 left to apply it says \"{some.Todo}\"");
-        Is(Math.Abs(some.Level - share) < 0.001, $"with \"{some.Figure}\" the line is at {some.Level}");
-        some.Refresh(0, 5); Is(Math.Abs(some.Level - share) < 0.001 && some.DoneSays == "Recommended on" && deck.Shown(some)!.Says.EndsWith("recommended on"), $"a finished section has its line at {some.Level} and says \"{deck.Shown(some)!.Says}\"");
+        Is(some.Picks == "All on" && some.PicksOn && deck.Shown(some)!.Says.EndsWith("3 not advised"), $"with 3 not advised it reads \"{deck.Shown(some)!.Says}\"");
+        some.Refresh(2, 5, 3); Is(!some.Done && !some.Warn && some.Todo == "2 recommended" && some.Picks == "2 left" && !some.PicksOn, $"with 2 left to apply it says \"{some.Todo}\", \"{some.Picks}\"");
+        some.Refresh(1, 5, 0, 1); Is(some.Picks == "1 to run", $"with a clean-up left it says \"{some.Picks}\"");
+        some.Refresh(0, 0); Is(some.Picks == "" && !some.PicksOn, $"with nothing recommended it says \"{some.Picks}\"");
+        some.Refresh(0, 5); Is(some.PicksOn && deck.Shown(some)!.Says.Contains("recommended all on"), $"a finished section reads \"{deck.Shown(some)!.Says}\"");
         Is(some.Done && !some.Warn && some.Todo == "" && some.Act == "", "a section where all is well has something to do");
 
         // the menu says how much is left on Debloat: the same as its two lists together
@@ -609,11 +611,11 @@ static class LookChecks
             // the button names what is left: clean-ups are run, settings are applied, and with both left it says settings
             cfg.CleanedAt = null; w.CheckOpen("home"); await settle(w); w.CheckOpen("debloat:Safe"); await settle(w);
             var jobs = w.CheckGroups.Single(g => g.Title == "One-time clean-ups");
-            Is(jobs.Todo == $"{waiting} to run" && jobs.Act == (waiting == 1 ? "Run 1 clean-up" : $"Run {waiting} clean-ups") && jobs.Figure == "2 clean-ups" && !jobs.Done, $"the clean-ups say \"{jobs.Todo}\", \"{jobs.Act}\", \"{jobs.Figure}\"");
+            Is(jobs.Todo == $"{waiting} to run" && jobs.Act == (waiting == 1 ? "Run 1 clean-up" : $"Run {waiting} clean-ups") && jobs.Picks == $"{waiting} to run" && !jobs.PicksOn && !jobs.Done, $"the clean-ups say \"{jobs.Todo}\", \"{jobs.Act}\", \"{jobs.Figure}\"");
             Is(MainWindow.ApplyWords(2, 2) == "Run 2 clean-ups" && MainWindow.ApplyWords(1, 1) == "Run 1 clean-up" && MainWindow.ApplyWords(5, 2) == "Apply 5 recommended", "the apply button's words are wrong");
             cfg.CleanedAt = DateTime.Now; w.CheckOpen("home"); await settle(w); w.CheckOpen("debloat:Safe"); await settle(w);
             jobs = w.CheckGroups.Single(g => g.Title == "One-time clean-ups");
-            Is(jobs.Done && jobs.DoneSays == "Done" && jobs.Todo == "" && !((string)w.PageApplyBtn.Content).StartsWith("Run"), $"after a clean the clean-ups say \"{jobs.Todo}\", \"{jobs.DoneSays}\", the button \"{w.PageApplyBtn.Content}\"");
+            Is(jobs.Done && jobs.Picks == "All done" && jobs.PicksOn && jobs.Todo == "" && !((string)w.PageApplyBtn.Content).StartsWith("Run"), $"after a clean the clean-ups say \"{jobs.Todo}\", \"{jobs.DoneSays}\", the button \"{w.PageApplyBtn.Content}\"");
         }
         finally { cfg.CleanedAt = cleaned; w.CheckOpen("home"); await settle(w); }
 
@@ -669,9 +671,16 @@ static class LookChecks
                 Is(Under<RowMark>(row).Any(m => m.IsVisible && m.Kind == "warn"), $"{page}: {((TweakVM)row.DataContext).Title} doesn't show that it has a downside");
             foreach (var row in Under<CheckBox>(w).Where(c => c.IsVisible && c.DataContext is CustomRowVM { MarkKind: "warn", HasTag: true }))
                 Is(marks.Any(m => m.DataContext == row.DataContext && m.Kind == "warn" && m.Says.Length > 12), $"{page}: {((CustomRowVM)row.DataContext).Title} doesn't show that it has a downside");
-            // a drop-down has a star only while another option than the one in effect is recommended
+            // the T.T.U mark: on every recommended row and on no other, lit exactly when it is on
+            var stamps = Under<PickMark>(w).Where(m => m.IsVisible).ToList();
+            foreach (var v in Under<Border>(w).Where(b => b.IsVisible && b.Name == "Key").Select(b => b.DataContext).OfType<TweakVM>().Distinct())
+            {
+                var own = stamps.Where(m => m.DataContext == v).ToList();
+                Is(own.Count == (v.V.Fit == Fit.Recommended ? 1 : 0), $"{page}: {v.Title} has {own.Count} marks, and is {v.V.Fit}");
+                Is(own.All(m => m.Lit == (v.IsOn || v.Ran) && m.Says.StartsWith("Recommended") && m.ActualWidth is > 20 and < 40), $"{page}: the mark of {v.Title} is wrong");
+            }
             foreach (var drop in Under<System.Windows.Controls.Primitives.ToggleButton>(w).Where(d => d.Name == "Drop" && d.DataContext is ChoiceVM).Select(d => (ChoiceVM)d.DataContext).Distinct())
-                Is(marks.Any(m => m.DataContext == drop) == drop.PickLeft, $"{page}: {drop.Title} {(drop.PickLeft ? "has no star" : "has a star, and is on the recommended option")}");
+                Is(stamps.Count(m => m.DataContext == drop) == (drop.HasPick ? 1 : 0) && stamps.Where(m => m.DataContext == drop).All(m => m.Lit == !drop.PickLeft), $"{page}: the mark of {drop.Title} is wrong");
             w.CheckDeckNow?.CloseAll(); await settle(w);
         }
         Is(new[] { "warn", "good", "info" }.All(kinds.Contains), $"only the marks {string.Join(", ", kinds)} were seen");
@@ -788,21 +797,21 @@ static class LookChecks
                 Is(heads.Count == (rows.Count >= 4 && picks > 0 && picks < rows.Count ? 2 : 0), $"{at}: {heads.Count} lines between {picks} recommended and {rows.Count - picks} optional settings");
                 if (heads.Count == 2)
                 {
-                    static int[] Sum(string s) => System.Text.RegularExpressions.Regex.Match(s, @"^(\d+) / (\d+)$") is { Success: true } m ? new[] { int.Parse(m.Groups[1].Value), int.Parse(m.Groups[2].Value) } : new[] { 0, 0 };
-                    int[] a = Sum(heads[0].Count), b = Sum(heads[1].Count), whole = Sum(g.Figure);
-                    Is(ReferenceEquals(laid[picks + 1], heads[1]) && a[0] + b[0] == whole[0] && a[1] + b[1] == whole[1], $"{at}: its parts say {heads[0].Count} and {heads[1].Count}, its header {g.Figure}");
+                    var free = rows.Skip(picks).OfType<TweakVM>().Where(v => !v.T.OneShot && v.FitKind != "Unavailable").ToList();
+                    Is(ReferenceEquals(laid[picks + 1], heads[1]) && heads.All(h => h.Count == "") && (free.Count == 0 || g.Rest.StartsWith($"{free.Count(v => v.IsOn)} of {free.Count} ")), $"{at}: its header says {g.Picks} and {g.Rest}");
                 }
                 Is(!(g.Free && g.Title == SectionTexts.Danger), $"{at}: is called optional");
                 Is(!g.Free || picks == 0, $"{at}: says Optional with {picks} recommended");
             }
-            if (g.Level >= 0) Is(System.Text.RegularExpressions.Regex.Match(g.Figure, @"^(\d+) / (\d+)$") is { Success: true } m && Math.Abs(g.Level - double.Parse(m.Groups[1].Value) / double.Parse(m.Groups[2].Value)) < 0.001, $"{at}: the line is {g.Level:0.00} full, the words say {g.Figure}");
             Is(new[] { g.Done, g.Free, g.Todo.Length > 0 }.Count(x => x) <= 1, $"{at}: says two things at once");
             var words = Under<TextBlock>(shown).Where(t => t.IsVisible && t.ActualWidth > 0).ToList();
-            double End(TextBlock t) => t.TranslatePoint(new Point(t.ActualWidth, 0), shown).X;
-            var said = words.FirstOrDefault(t => g.Free && t.Text == "Optional");
-            // done is a tick, and in words for a screen reader
-            var ticked = shown.Template.FindName("DoneWords", shown) is FrameworkElement { IsVisible: true } && shown.Says.EndsWith(g.DoneSays.ToLowerInvariant());
-            Is(said != null || g.Done && ticked || !g.Free && !g.Done, $"{at}: doesn't say it is {(g.Free ? "optional" : "done")}");
+            // no bar: what is recommended and what is optional each in a few words, and a lit mark only when nothing is left
+            var left = w.StillToApply(g.Has); var some = w.RecommendedSet(g.Has).Count;
+            Is(!Under<LevelLine>(shown).Any(l => l.IsVisible), $"{at}: has a bar");
+            Is(g.PicksOn == (some > 0 && left.Count == 0) && (g.Picks.Length > 0) == (some > 0), $"{at}: says \"{g.Picks}\" with {left.Count} of {some} left");
+            Is((g.Title == SectionTexts.Missing) == (g.Picks + g.Rest == ""), $"{at}: says \"{g.Picks}\" and \"{g.Rest}\"");
+            foreach (var (name, text) in new[] { ("PickText", g.Picks), ("RestText", g.Rest) })
+                Is(words.Count(t => t.Name == name && t.Text == text && t.TextTrimming == TextTrimming.None) == (text.Length > 0 ? 1 : 0), $"{at}: \"{text}\" isn't in its header");
             Is(!words.Any(t => t.DataContext is TweakVM v && t.Text.Length > 0 && t.Text == v.Label), $"{at}: a row writes out what its mark says");
         }
         // the same in a small window, where the columns are narrower
@@ -1207,9 +1216,11 @@ static class LookChecks
             {
                 var can = r.Items.Count(v => !v.T.OneShot && v.T.ChoiceGroup == null && v.FitKind != "Unavailable");
                 Is(can == 0 || r.CountText.EndsWith($" / {can}"), $"{r.Name} says {r.CountText}, but {can} can be used here");
+                var due = w.StillToApply(r.Items.Contains).Count;
+                Is(r.PicksOn == (due == 0 && w.RecommendedSet(r.Items.Contains).Count > 0) && (due > 0 ? r.Left.StartsWith($"{due} ") : r.Left == ""), $"{r.Name} says \"{r.Left}\" with {due} left");
             }
             var groups = (List<MainWindow.PaneGroup>)typeof(MainWindow).GetField("_groups", own)!.GetValue(w)!;
-            Is(groups.Where(g => g.Title == SectionTexts.Missing).All(g => g.Level < 0 && !g.Figure.Contains(" on")), page + ": what isn't on this PC is counted as on");
+            Is(groups.Where(g => g.Title == SectionTexts.Missing).All(g => g.Picks == "" && g.Rest == "" && !g.Figure.Contains(" on")), page + ": what isn't on this PC is counted as on");
         }
 
         w.CheckOpen("search:update"); await settle(w);

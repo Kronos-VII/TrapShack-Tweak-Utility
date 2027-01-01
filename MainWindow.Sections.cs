@@ -40,20 +40,10 @@ public partial class MainWindow
             var rest = Items.Except(_picks).ToList();
             if (Items.Count < 4 || Items.Count < All.Count) return _picks.Concat(rest).ToList();
             _heads = new[] { new PartHead(PickWords, _picks), new PartHead(RestWords, rest) };
-            CountParts();
             return _picks.Prepend<object>(_heads[0]).Append(_heads[1]).Concat(rest).ToList();
         }
 
         PartHead[] _heads = Array.Empty<PartHead>();
-        /// <summary>Counted the way the header is, so the two parts add up to it.</summary>
-        void CountParts()
-        {
-            foreach (var h in _heads)
-            {
-                var switches = Switches(h.Rows);
-                h.Count = switches.Count > 0 ? $"{switches.Count(v => v.IsOn)} / {switches.Count}" : Words.Count(h.Rows.Count, h.Rows.All(r => r is ChoiceVM) ? "choice" : "setting");
-            }
-        }
         static List<TweakVM> Switches(IEnumerable<object> rows) => rows.OfType<TweakVM>().Where(v => v.FitKind != nameof(Fit.Unavailable) && !v.T.OneShot).ToList();
 
         readonly HashSet<TweakVM> _settings;
@@ -71,18 +61,19 @@ public partial class MainWindow
         {
             // what is recommended can change while the app is open, for example when Windows keeps putting a setting back
             if (_laid != null && !_picks.SequenceEqual(Items.Where(Pick))) { _laid = null; Raise(nameof(Laid)); }
-            CountParts();
             var here = All.OfType<TweakVM>().Where(v => v.FitKind != nameof(Fit.Unavailable)).ToList();
             var switches = Switches(All);
-            var on = switches.Count(v => v.IsOn);
             // what isn't on this PC is only counted: "1 of 1 on" with a full bar would say it is all done
             var absent = Title == SectionTexts.Missing;
-            Figure = absent ? Words.Count(All.Count, "setting") : switches.Count > 0 ? $"{on} / {switches.Count}"
+            Figure = absent ? Words.Count(All.Count, "setting")
                 : here.Count == 1 && All.Count == 1 ? "Runs once"
                 : here.Count > 0 && here.Count == All.Count ? Words.Count(here.Count, "clean-up")
                 : Words.Count(All.Count, "setting");
-            // the line is as full as the words beside it say
-            Level = absent || switches.Count == 0 ? -1 : (double)on / switches.Count;
+            // what is recommended and what is up to the person are two questions, so each has its own answer
+            Picks = absent || recommended == 0 ? "" : PicksSay(left, cleanUps, here.Where(v => v.IsPick).All(v => v.T.OneShot) && !All.Any(r => r is ChoiceVM { HasPick: true }));
+            PicksOn = Picks.Length > 0 && left == 0;
+            var rest = All.Where(r => !Pick(r)).ToList(); var free = Switches(rest);
+            Rest = absent || rest.Count == 0 ? "" : (free.Count > 0 ? $"{free.Count(v => v.IsOn)} of {free.Count}" : $"{rest.Count}") + (Title == SectionTexts.Danger ? free.Count > 0 ? " on" : rest.Count == 1 ? " setting" : " settings" : " optional");
             var clean = left > 0 && cleanUps == left;
             Todo = clean ? $"{left} to run" : left > 0 ? $"{left} recommended" : "";
             Act = left > 0 ? ApplyWords(left, cleanUps) : "";
@@ -98,6 +89,20 @@ public partial class MainWindow
             Act = $"Switch off {unfit} not advised";
             ActTip = $"Puts back what doesn't suit this PC under {Title}, and nothing else. You see the list first";
         }
+    }
+
+    /// <summary>How much of what is recommended is left, in two words. Clean-ups are run, settings are on.</summary>
+    internal static string PicksSay(int left, int cleanUps, bool onlyCleanUps) => left == 0 ? onlyCleanUps ? "All done" : "All on" : left == cleanUps ? $"{left} to run" : $"{left} left";
+
+    /// <summary>A tab at the left: its count, and a lit mark once everything recommended on it is on.</summary>
+    void Recount(RailItem tab)
+    {
+        tab.Refresh();
+        if (tab.Figure != null) return;
+        var own = tab.Items.ToHashSet();
+        var left = StillToApply(own.Contains);
+        tab.Left = left.Count > 0 ? PicksSay(left.Count, left.Count(v => v.T.OneShot), false) : "";
+        tab.PicksOn = left.Count == 0 && RecommendedSet(own.Contains).Count > 0;
     }
 
     /// <summary>What an apply button says: clean-ups are run, settings are applied.</summary>
@@ -128,6 +133,7 @@ public partial class MainWindow
 
     void RefreshSections()
     {
+        foreach (var v in _vms.Where(v => v.T.OneShot)) v.Ran = CleanUpDone(v.T);
         foreach (var g in _groups)
         {
             var left = StillToApply(g.Has);

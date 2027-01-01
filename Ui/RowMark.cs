@@ -9,7 +9,7 @@ using System.Windows.Media;
 namespace TrapShack.Ui;
 
 /// <summary>
-/// The one thing to know about a row, as a small mark: a triangle for a downside, a star for recommended, an arrow for a restart.
+/// The one thing to know about a row, as a small mark: a triangle for a downside, an arrow for a restart.
 /// What it means is in the box that opens when the mouse is on it, when it is clicked, or when it is reached with Tab.
 /// Without a <see cref="Word"/> there is no mark.
 /// </summary>

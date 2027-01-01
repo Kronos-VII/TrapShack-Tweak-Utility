@@ -202,7 +202,6 @@ static class Pictures
                 foreach (var (kind, glyph, word, says, more) in new[]
                 {
                     ("warn", "", "Less protection", "You have Riot Vanguard, which can ask for this. Its games may not start without it.", "VBS keeps Windows' secrets in a walled-off part of memory. Without it, malware has an easier time."),
-                    ("rec", "", "Recommended", "It suits this PC, and it is off right now.", "Needs a restart after you turn it on."),
                     ("info", "again", "Needs a restart", "Needs a restart after you turn it on.", ""), ("good", "", "Fine here", "You have Firefox. WebView2 stays, so your apps keep working.", ""),
                     ("goes", "", "Will be removed", "It goes when you press Remove apps.", ""), ("info", "", "Not ticked for you", "Games build it again, and may stutter for a while until they have.", ""),
                 })
@@ -213,6 +212,16 @@ static class Pictures
                     around.SetResourceReference(Border.BackgroundProperty, "PopupFillBrush"); around.SetResourceReference(Border.BorderBrushProperty, "PopupEdgeBrush");
                     System.Windows.Documents.TextElement.SetFontFamily(around, w.FontFamily);
                     all.Children.Add(around);
+                }
+                // a drop-down's open list, with the option that is recommended
+                foreach (var choice in w.CheckVms.Where(v => v.T.ChoiceGroup != null).GroupBy(v => v.T.ChoiceGroup!).Where(g => g.Any(v => v.IsPick)).Take(2))
+                {
+                    var list = new StackPanel { MinWidth = 250 };
+                    foreach (var o in new TrapShack.Ui.ChoiceVM(choice.Key, choice).Options) list.Children.Add(new Button { Style = (Style)w.FindResource("ChoiceOption"), DataContext = o });
+                    var drop = new Border { Child = list, BorderThickness = new(1), CornerRadius = new(10), Padding = new(6), Margin = new(10), VerticalAlignment = VerticalAlignment.Top };
+                    drop.SetResourceReference(Border.BackgroundProperty, "PopupFillBrush"); drop.SetResourceReference(Border.BorderBrushProperty, "PopupEdgeBrush");
+                    System.Windows.Documents.TextElement.SetFontFamily(drop, w.FontFamily);
+                    all.Children.Add(drop);
                 }
                 var page = new Border { Child = all }; page.SetResourceReference(Border.BackgroundProperty, "BgBrush");
                 page.Measure(new Size(1160, 2000)); page.Arrange(new Rect(page.DesiredSize)); page.UpdateLayout();

@@ -111,8 +111,10 @@ public partial class CleanerPage
         if (said != null) DriveLine.Text = said;
     }
 
-    /// <summary>The bar with the drive's figures, and the list under it.</summary>
-    void ShowDrivePane()
+    /// <summary>The bar with the drive's figures, the list under it, and the card beside it.</summary>
+    void ShowDrivePane() { FillDrivePane(); Work.Refollow(); }
+
+    void FillDrivePane()
     {
         var has = _looked.TryGetValue(_drive, out var seen);
         if (_driveCts == null)
