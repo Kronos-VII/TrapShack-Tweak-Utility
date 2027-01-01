@@ -23,16 +23,24 @@
                     <Button Grid.Column="3" Style="{StaticResource RowMainButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="113" Margin="16.9,0,0,0" Click="OnFix" Visibility="{Binding HasFix, Converter={StaticResource B2V}}"/>
                     <Button Grid.Column="3" Style="{StaticResource RowButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="113" Margin="16.9,0,0,0" Click="OnFix" Visibility="{Binding HasStep, Converter={StaticResource B2V}}"/>
                     <!-- right under the arrow of the section's header -->
-                    <ToggleButton Grid.Column="4" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" IsChecked="{Binding Open}" ToolTip="What it means and what to do" Margin="0,0,-4.7,0"
+                    <ToggleButton x:Name="Arrow" Grid.Column="4" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" IsChecked="{Binding Open}" ToolTip="What it means and what to do" Margin="0,0,-4.7,0"
                                   AutomationProperties.Name="{Binding Title, StringFormat='More about {0}'}" Visibility="{Binding CanOpen, Converter={StaticResource B2V}}"/>
                 </Grid>
-                <StackPanel Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="51,4,0,12">
+                <StackPanel x:Name="More" Visibility="{Binding Open, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="51,4,0,12">
                     <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource FindingMore}"/>
-                    <Button Style="{StaticResource RowButton}" Height="36" Content="{Binding Second}" ToolTip="{Binding SecondTip}" HorizontalAlignment="Left" Margin="130,2,0,4" Click="OnHide"
+                    <Button x:Name="Other" Style="{StaticResource RowButton}" Height="36" Content="{Binding Second}" ToolTip="{Binding SecondTip}" HorizontalAlignment="Left" Margin="130,2,0,4" Click="OnHide"
                             Visibility="{Binding HasSecond, Converter={StaticResource B2V}}"/>
                 </StackPanel>
                 </StackPanel>
             </Border>
+            <DataTemplate.Triggers>
+                <!-- what it means is read in the panel at the right, so the arrow is only for what else can be done -->
+                <DataTrigger Binding="{Binding Reads, RelativeSource={RelativeSource AncestorType=ui:Workspace}}" Value="True"><Setter TargetName="Other" Property="Margin" Value="0,2,0,4"/><Setter TargetName="Arrow" Property="ToolTip" Value="What else you can do"/></DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions><Condition Binding="{Binding Reads, RelativeSource={RelativeSource AncestorType=ui:Workspace}}" Value="True"/><Condition Binding="{Binding HasSecond}" Value="False"/></MultiDataTrigger.Conditions>
+                    <Setter TargetName="Arrow" Property="Visibility" Value="Collapsed"/><Setter TargetName="More" Property="Visibility" Value="Collapsed"/>
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
     </UserControl.Resources>
 

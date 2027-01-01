@@ -232,8 +232,8 @@
             <ui:Workspace.Context>
                 <StackPanel>
                     <ui:FigureCard x:Name="Installed" Glyph="apps" Head="Apps on this PC" Figure="&#x2013;"/>
-                    <ui:NoteCard x:Name="Chosen" Glyph="tick" Header="Your selection" Text="Nothing is ticked. Tick apps to install, or to uninstall what you have, several at once."/>
                     <ui:DetailCard Glyph="info" Head="App details" Hint="Newer versions of what you have are under Updates. Apps that come with Windows are on Debloat apps. Pick an app to read what it is and where it comes from."/>
+                    <ui:NoteCard x:Name="Chosen" Glyph="tick" Header="Your selection" Text="Nothing is ticked. Tick apps to install, or to uninstall what you have, several at once."/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">

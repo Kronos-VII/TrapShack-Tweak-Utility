@@ -461,9 +461,12 @@ static class LookChecks
             }
         }
         var toggles = All<ToggleButton>(w.TweakScroll).Where(t => t is not SectionHead).ToList();
-        var info = toggles.Where(t => t.Name == "InfoBtn").Select(Right).Distinct().ToList();
+        // the details button stands next to what is at the end of its row: a mark, or the switch where there is none. It shows on the row in use only
+        var keys = toggles.Where(t => t.Name == "InfoBtn").ToList();
+        foreach (var bare in new[] { true, false })
+            Is(keys.Where(t => t.DataContext is TweakVM vm && vm.LabelKind.Length == 0 == bare).Select(Right).Distinct().Count() <= 1, $"{key}: the details buttons of rows {(bare ? "without" : "with")} a mark aren't in one line");
+        Is(keys.All(t => t.Opacity > 0 == (((TweakVM)t.DataContext).Picked || t.IsMouseOver || t.IsKeyboardFocused)), $"{key}: {keys.Count(t => t.Opacity > 0)} details buttons show");
         var controls = toggles.Where(t => t.Name != "InfoBtn").Concat<FrameworkElement>(All<Button>(w.TweakScroll).Where(b => b.Content is "Run")).Select(Right).Distinct().ToList();
-        Is(info.Count <= 1, $"{key}: the info buttons sit in {info.Count} places");
         var marks = All<RowMark>(w.TweakScroll).Where(m => m.DataContext is TweakVM).Select(Right).Distinct().ToList();
         Is(marks.Count <= 1, $"{key}: the marks sit in {marks.Count} places");
         Is(controls.Count > 0 && controls.Max() - controls.Min() <= 1, $"{key}: switches, buttons and drop-downs end in {controls.Count} places: {string.Join(", ", controls)}");
@@ -867,8 +870,19 @@ static class LookChecks
             var card = deck.Shown(shown[0])!;
             double Left(FrameworkElement e) => e.TranslatePoint(default, w.RootGrid).X; double Right(FrameworkElement e) => e.TranslatePoint(new Point(e.ActualWidth, 0), w.RootGrid).X;
             double cardLeft = Left(card), cardRight = Right(card);
-            foreach (var note in Under<TextBlock>(w).Where(t => t.IsVisible && t.Text.Length > 0 && (ReferenceEquals(t.Style, t.TryFindResource("PageFoot")) || ReferenceEquals(t.Style, t.TryFindResource("PageBarText")) && !PageFit.GetInset(t))))
+            foreach (var note in Under<TextBlock>(w).Where(t => t.IsVisible && t.Text.Length > 0 && ReferenceEquals(t.Style, t.TryFindResource("PageFoot"))))
                 Is(Math.Abs(Left(note) - cardLeft) <= 1.1, $"{key}: \"{note.Text}\" starts at {Left(note):0.0}, the cards at {cardLeft:0.0}");
+            // one line over the list: its heading starts where the cards do, and what there is to say comes right after it, level with it
+            var work = Workspace.Of(card)!;
+            var heads = Under<TextBlock>(work).Where(t => t.IsVisible && t.Name == "Beside").ToList();
+            Is(heads.Count == 1 && heads[0].Text == work.Title && Math.Abs(Left(heads[0]) - cardLeft) <= 2.5, $"{key}: the heading over the list isn't where the cards start");
+            double Mid(FrameworkElement e) => e.TranslatePoint(new Point(0, e.ActualHeight / 2), w.RootGrid).Y;
+            foreach (var note in Under<TextBlock>(work).Where(t => t.IsVisible && t.Text.Length > 0 && ReferenceEquals(t.Style, t.TryFindResource("PageBarText")) && !PageFit.GetInset(t)))
+                Is(heads.Count == 1 && Left(note) - Right(heads[0]) is > 8 and < 24 && Math.Abs(Mid(note) - Mid(heads[0])) <= 3, $"{key}: \"{note.Text}\" isn't beside the heading");
+            // what a finding means is read beside the list, so its arrow is only there for something else to do
+            foreach (var arrow in Under<ToggleButton>(w).Where(t => t.Name == "Arrow"))
+                Is(!work.Reads || !arrow.IsVisible || arrow.DataContext is HealthRowVM { HasSecond: true } or FpsRowVM { HasSecond: true }, $"{key}: an arrow opens nothing");
+            Is(Under<StatCard>(w).Where(s => s.IsVisible).All(s => s.Figure.Length > 0 && s.Says.Length > 0), $"{key}: a box on top says nothing");
             foreach (var all in Under<Button>(w).Where(b => b.IsVisible && b.Content as string is "Expand all" or "Collapse all").SelectMany(Under<TextBlock>))
                 Is(Math.Abs(Right(all) - cardRight) <= 1.6, $"{key}: \"Open all\" ends at {Right(all):0.0}, the cards at {cardRight:0.0}");
             var quiet = shown.Select(s => deck.Shown(s)!.Quiet).ToList();

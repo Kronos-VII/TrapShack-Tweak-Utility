@@ -73,7 +73,7 @@
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
             <StackPanel Margin="0,0,0,16">
-                <ui:StatRow x:Name="Stats">
+                <ui:StatRow x:Name="Stats" Visibility="Collapsed">
                     <ui:StatCard x:Name="StatBoot" Glyph="&#xEC4A;" Head="Last startup" Figure="&#x2013;" Says="Windows has no time for it"/>
                     <ui:StatCard x:Name="StatOn" Glyph="&#xE7E8;" Head="Switched on" Figure="&#x2013;" Says=""/>
                     <ui:StatCard x:Name="StatSlow" Glyph="warn" Head="Slow to start" Figure="&#x2013;" Says=""/>

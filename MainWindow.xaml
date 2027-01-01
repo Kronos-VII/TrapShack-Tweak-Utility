@@ -39,9 +39,10 @@
                         <TextBlock x:Name="Sum" Text="{Binding Summary}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
                     <!-- the one thing to know about it: what it is opens on hover -->
-                    <ui:RowMark x:Name="Mark" Grid.Column="2" HorizontalAlignment="Right" Kind="{Binding LabelKind}" Glyph="{Binding LabelGlyph}" Word="{Binding Label}" Says="{Binding MarkSays}" More="{Binding MarkMore}"/>
-                    <ui:InfoButton x:Name="InfoBtn" Grid.Column="3" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="{Binding Title, StringFormat='Details for {0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
-                    <Popup Grid.Column="3" IsOpen="{Binding IsChecked, ElementName=InfoBtn, Mode=TwoWay}" PlacementTarget="{Binding ElementName=InfoBtn}"
+                    <ui:RowMark x:Name="Mark" Grid.Column="3" HorizontalAlignment="Right" Kind="{Binding LabelKind}" Glyph="{Binding LabelGlyph}" Word="{Binding Label}" Says="{Binding MarkSays}" More="{Binding MarkMore}"/>
+                    <!-- its details: on the row under the mouse, the one the keyboard is on and the one that is picked. A click anywhere on a row reads it too -->
+                    <ui:InfoButton x:Name="InfoBtn" Grid.Column="2" Opacity="0" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="{Binding Title, StringFormat='Details for {0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+                    <Popup Grid.Column="2" IsOpen="{Binding IsChecked, ElementName=InfoBtn, Mode=TwoWay}" PlacementTarget="{Binding ElementName=InfoBtn}"
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4">
                         <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource InfoPopupBody}"/>
                     </Popup>
@@ -54,8 +55,12 @@
                 </ui:RowGrid>
             </Border>
             <DataTemplate.Triggers>
-                <!-- nothing stands in the status column: the words may use it -->
-                <DataTrigger Binding="{Binding LabelKind}" Value=""><Setter TargetName="Says" Property="Grid.ColumnSpan" Value="2"/></DataTrigger>
+                <!-- no mark: the details button takes its place, and the words may use the column before it -->
+                <DataTrigger Binding="{Binding LabelKind}" Value=""><Setter TargetName="Says" Property="Grid.ColumnSpan" Value="2"/><Setter TargetName="InfoBtn" Property="Grid.Column" Value="3"/></DataTrigger>
+                <Trigger SourceName="Key" Property="IsMouseOver" Value="True"><Setter TargetName="InfoBtn" Property="Opacity" Value="1"/></Trigger>
+                <Trigger SourceName="Key" Property="IsKeyboardFocusWithin" Value="True"><Setter TargetName="InfoBtn" Property="Opacity" Value="1"/></Trigger>
+                <Trigger SourceName="Key" Property="ui:Pick.On" Value="True"><Setter TargetName="InfoBtn" Property="Opacity" Value="1"/></Trigger>
+                <Trigger SourceName="InfoBtn" Property="IsChecked" Value="True"><Setter TargetName="InfoBtn" Property="Opacity" Value="1"/></Trigger>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions><Condition Binding="{Binding IsOn}" Value="False"/><Condition Binding="{Binding IsSwitch}" Value="True"/></MultiDataTrigger.Conditions>
                     <Setter TargetName="Ico" Property="Foreground" Value="{DynamicResource OffIconBrush}"/>

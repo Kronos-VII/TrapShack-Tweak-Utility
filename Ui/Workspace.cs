@@ -127,7 +127,11 @@ public sealed class Workspace : ContentControl
     public static readonly DependencyProperty WideProperty = Reg(nameof(Wide), typeof(bool), true);
     public static readonly DependencyProperty FoldsProperty = Reg(nameof(Folds), typeof(bool), false);
     public static readonly DependencyProperty DrawerProperty = DependencyProperty.Register(nameof(Drawer), typeof(bool), typeof(Workspace),
-        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => ((Workspace)d).RoomChanged?.Invoke()));
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, (d, _) => { var w = (Workspace)d; w.Reads = w.ShowsDetails; w.RoomChanged?.Invoke(); }));
+
+    public static readonly DependencyProperty ReadsProperty = Reg(nameof(Reads), typeof(bool), false);
+    /// <summary>The same as <see cref="ShowsDetails"/>, for the rows to follow.</summary>
+    public bool Reads { get => (bool)GetValue(ReadsProperty); private set => SetValue(ReadsProperty, value); }
 
     /// <summary>The section's pages.</summary>
     public UIElement? Side { get => (UIElement?)GetValue(SideProperty); set => SetValue(SideProperty, value); }
@@ -173,6 +177,7 @@ public sealed class Workspace : ContentControl
         Wide = ActualWidth <= 0 || ActualWidth >= WideFrom;
         Folds = !Wide && Context != null;
         if (!Folds) Drawer = false;
+        Reads = ShowsDetails;
         if (was != ShowsDetails) RoomChanged?.Invoke();
     }
 

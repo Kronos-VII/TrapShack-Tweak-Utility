@@ -352,11 +352,11 @@ public sealed class WinAppVM : DetailRow
         _ => "Required",
     };
 
-    /// <summary>Its mark. None for the best kept and required ones: the heading over them says it already.</summary>
-    public string MarkWord => ShowTag && TagKind is not ("core" or "keep") ? ShortTag : "";
-    public string MarkKind => TagKind switch { "goes" => "goes", "warn" or "perm" => "warn", _ => "info" };
+    /// <summary>Its mark. None for the best kept and required ones, whose heading says it already, nor for a tick: that is what ticking is for here.</summary>
+    public string MarkWord => ShowTag && TagKind is not ("core" or "keep" or "goes") ? ShortTag : "";
+    public string MarkKind => TagKind switch { "warn" or "perm" => "warn", _ => "info" };
     public string MarkSays => _removed ? "The Microsoft Store stopped offering this app, so there is no page to get it back from."
-        : Goes ? "It goes when you press Remove apps." : TagKind == "perm" && HasWarning && Warning != Hint ? Hint + " " + Warning : HasWarning ? "If you remove it: " + Warning : Hint;
+        : TagKind == "perm" && HasWarning && Warning != Hint ? Hint + " " + Warning : HasWarning ? "If you remove it: " + Warning : Hint;
 
     public string Hint => Def.Tier switch
     {

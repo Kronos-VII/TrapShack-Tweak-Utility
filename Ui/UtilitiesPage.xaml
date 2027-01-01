@@ -184,7 +184,7 @@
             <ui:Workspace.Bar>
                     <DockPanel>
                         <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                        <TextBlock Style="{StaticResource PageBarText}" Text="A green tick means the tool only looks and changes nothing."/>
+                        <TextBlock Style="{StaticResource PageBarText}" Text="The eye means a tool only looks and changes nothing."/>
                     </DockPanel>
             </ui:Workspace.Bar>
             <ui:Workspace.Context>

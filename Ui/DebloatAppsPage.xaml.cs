@@ -17,7 +17,7 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
     {
         InitializeComponent();
         foreach (var (name, glyph, about, _) in Groups) _sections.Add(new(name, new(), glyph, about));
-        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
+        Deck = new(PageList, OpenAllBtn); Work.Follow(Deck); Work.RoomChanged += UpdateStats;
     }
 
     public SectionDeck Deck { get; }
@@ -253,20 +253,16 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
         var p = Picked;
         var perm = p.Count(a => a.Def.Tier == RemoveTier.Perm);
         var warn = p.Count(a => a.HasWarning && a.Def.Tier != RemoveTier.Perm);
+        var cost = string.Join(", ", new[] { perm > 0 ? $"{perm} can't be reinstalled" : null, warn > 0 ? $"{warn} will change how Windows works" : null }.Where(s => s != null));
         ClearBtn.Visibility = p.Count > 0 && !_working ? Visibility.Visible : Visibility.Collapsed;
         BarLine.Text = _left.Count > 0 ? $"Left alone, because you may have installed {(_left.Count == 1 ? "it" : "them")} yourself: {Words.Names(_left, 4)}."
             : p.Count == 0 ? "Most of them can be put back from Removed."
-            : perm > 0 || warn > 0
-            ? string.Join(", ", new[]
-              {
-                  perm > 0 ? $"{perm} can't be reinstalled" : null,
-                  warn > 0 ? $"{warn} will change how Windows works" : null,
-              }.Where(x => x != null)) + ". You'll see exactly what before anything is removed."
+            : cost.Length > 0 && !Work.ShowsDetails ? cost + "."   // otherwise the card beside the list says it
             : "Ticked: " + Words.Names(p.Select(a => a.Name), 6) + ".";
         Chosen.Figure = p.Count.ToString();
         Chosen.Mark = p.Count == 0 ? "" : perm + warn > 0 ? "warn" : "tick";
         Chosen.Says = p.Count == 0 ? "Tick the apps you don't use. Nothing is removed until you press Remove."
-            : perm > 0 ? $"{perm} can't be reinstalled from the Store" : warn > 0 ? $"{warn} will change how Windows works" : "All of them can be reinstalled";
+            : cost.Length > 0 ? cost : "All of them can be reinstalled";
         SafeBtn.IsEnabled = _loaded && !_working;
         RemoveBtn.Content = p.Count > 0 ? $"Remove {Words.Count(p.Count, "app")}" : "Remove apps";
         RemoveBtn.IsEnabled = !_working && p.Count > 0;

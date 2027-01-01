@@ -39,7 +39,7 @@
                             </StackPanel>
                             <TextBlock Text="{Binding Dates}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
                         </StackPanel>
-                        <ui:RowMark Grid.Column="2" Margin="14,0,0,0" Kind="good" Word="{Binding MarkWord}"/>
+                        <ui:RowMark Grid.Column="2" Margin="14,0,0,0" Kind="good" Glyph="shield" Word="{Binding MarkWord}"/>
                         <CheckBox Grid.Column="6" AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="13.1,0,0,0"
                                   ToolTip="Install this one"/>
                         <ToggleButton Grid.Column="7" Style="{StaticResource OpenToggle}" IsChecked="{Binding ShowInfo}" Margin="9,0,-4.7,0" ToolTip="What's new, and ignoring it"

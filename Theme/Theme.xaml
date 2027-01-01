@@ -1085,6 +1085,8 @@
     <!-- what a finding means and what to do about it, under its line -->
     <DataTemplate x:Key="FindingMore">
         <StackPanel>
+            <!-- the panel at the right says all of this while it shows -->
+            <StackPanel.Style><Style TargetType="StackPanel"><Style.Triggers><DataTrigger Binding="{Binding Reads, RelativeSource={RelativeSource AncestorType=ui:Workspace}}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers></Style></StackPanel.Style>
             <StackPanel.Resources><BooleanToVisibilityConverter x:Key="Vis"/></StackPanel.Resources>
             <Grid Visibility="{Binding HasMeans, Converter={StaticResource Vis}}" Margin="0,0,0,8">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="130"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
@@ -1879,11 +1881,11 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition x:Name="ContextCol" Width="318"/></Grid.ColumnDefinitions>
                                 <DockPanel>
-                                    <TextBlock x:Name="Head" DockPanel.Dock="Top" Text="{TemplateBinding Title}" Style="{StaticResource FrameTitle}" Margin="17,13,17,7"/>
-                                    <DockPanel x:Name="Tools" DockPanel.Dock="Top" Margin="15,3,14,7" MinHeight="37">
+                                    <!-- the heading beside what is on its line, so the list keeps the height -->
+                                    <DockPanel x:Name="Tools" DockPanel.Dock="Top" Margin="15,8,14,8" MinHeight="37">
                                         <ToggleButton x:Name="More" DockPanel.Dock="Right" Style="{StaticResource DrawerToggle}" Content="Details" Margin="14,0,0,0" Visibility="Collapsed" VerticalAlignment="Center"
                                                       ToolTip="What is on, and more about the row you picked" IsChecked="{Binding Drawer, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"/>
-                                        <TextBlock x:Name="Beside" DockPanel.Dock="Left" Text="{TemplateBinding Title}" Style="{StaticResource FrameTitle}" Margin="2,0,16,0" Visibility="Collapsed"/>
+                                        <TextBlock x:Name="Beside" DockPanel.Dock="Left" Text="{TemplateBinding Title}" Style="{StaticResource FrameTitle}" Margin="2,0,16,3"/>
                                         <ContentPresenter ContentSource="Bar" VerticalAlignment="Center"/>
                                     </DockPanel>
                                     <ContentPresenter/>
@@ -1901,7 +1903,8 @@
                             <Setter TargetName="SideBox" Property="Visibility" Value="Collapsed"/><Setter TargetName="SideCol" Property="Width" Value="0"/><Setter TargetName="GapCol" Property="Width" Value="0"/>
                         </Trigger>
                         <Trigger Property="Context" Value="{x:Null}"><Setter TargetName="ContextBox" Property="Visibility" Value="Collapsed"/><Setter TargetName="ContextCol" Property="Width" Value="0"/></Trigger>
-                        <Trigger Property="Title" Value=""><Setter TargetName="Head" Property="Visibility" Value="Collapsed"/></Trigger>
+                        <!-- no heading: what is on that line starts where the list does -->
+                        <Trigger Property="Title" Value=""><Setter TargetName="Beside" Property="Visibility" Value="Collapsed"/></Trigger>
                         <!-- no room for it: it opens over the list, from the button -->
                         <Trigger Property="Folds" Value="True">
                             <Setter TargetName="More" Property="Visibility" Value="Visible"/>
@@ -1916,21 +1919,15 @@
                             <Setter TargetName="ContextBox" Property="Background" Value="{DynamicResource PanelFillBrush}"/>
                         </Trigger>
                         <Trigger Property="Drawer" Value="True"><Setter TargetName="ContextBox" Property="Visibility" Value="Visible"/></Trigger>
-                        <!-- a small window: the heading goes beside what is on its line, so the list keeps the height -->
+                        <!-- a small window: everything a little closer together -->
                         <Trigger Property="ui:PageFit.Small" Value="True">
                             <Setter TargetName="SideCol" Property="Width" Value="219"/><Setter TargetName="GapCol" Property="Width" Value="10"/>
                             <Setter TargetName="SideHead" Property="Height" Value="38"/>
-                            <Setter TargetName="Head" Property="Visibility" Value="Collapsed"/><Setter TargetName="Beside" Property="Visibility" Value="Visible"/>
                             <Setter TargetName="Tools" Property="Margin" Value="12,5,11,4"/>
                         </Trigger>
                         <MultiTrigger>
                             <MultiTrigger.Conditions><Condition Property="ui:PageFit.Small" Value="True"/><Condition Property="Side" Value="{x:Null}"/></MultiTrigger.Conditions>
                             <Setter TargetName="SideCol" Property="Width" Value="0"/><Setter TargetName="GapCol" Property="Width" Value="0"/>
-                        </MultiTrigger>
-                        <!-- no heading: what is on that line starts where the list does -->
-                        <MultiTrigger>
-                            <MultiTrigger.Conditions><Condition Property="ui:PageFit.Small" Value="True"/><Condition Property="Title" Value=""/></MultiTrigger.Conditions>
-                            <Setter TargetName="Beside" Property="Visibility" Value="Collapsed"/>
                         </MultiTrigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

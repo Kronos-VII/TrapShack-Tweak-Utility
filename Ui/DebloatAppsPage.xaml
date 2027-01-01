@@ -23,7 +23,7 @@
                         <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Desc}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <!-- "Will be removed", "Optional", or what goes wrong without it -->
+                    <!-- "Optional", or what goes wrong without it -->
                     <ui:RowMark x:Name="Mark" Grid.Column="2" Margin="14,0,10,0" Kind="{Binding MarkKind}" Word="{Binding MarkWord}" Says="{Binding MarkSays}"/>
                     <CheckBox x:Name="Pick" Grid.Column="3" AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Center"/>
                     <ui:SectionIcon x:Name="Lock" Grid.Column="3" Glyph="&#xE72E;" Width="17" Height="17" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>

@@ -47,7 +47,7 @@ public sealed class StartupVM : DetailRow, IFindable
     /// <summary>What stands on its row: the advice, or that only the entry was left behind.</summary>
     public string Note => Removed == null && E.Leftover ? "Its program is gone" : Advice;
     public bool HasNote => Note.Length > 0;
-    public string AdviceGlyph => Note != Advice ? "info" : Advice == StartupPage.Keep ? "shield" : "tick";
+    public string AdviceGlyph => Note != Advice ? "info" : Advice == StartupPage.Keep ? "shield" : "\uE7E8";
     public string MarkKind => Note == StartupPage.Safe ? "good" : "info";
     public string MarkSays => Note == Advice ? AdviceTip ?? "" : "The program isn't on this PC any more. Remove only takes this entry away, and you can put it back.";
     public string? AdviceTip => Advice == StartupPage.Safe ? "Nothing in Windows needs it. It still works when you open it yourself, but it can't notify you until then." : StartupPage.StartupWarning(this);
@@ -163,9 +163,13 @@ public partial class StartupPage : UserControl, ISectionPage
         Added = ((int)_all.Where(v => v.E.Enabled).Sum(v => (long)Math.Max(0, v.E.DelayMs)), _all.Count(v => v.E.Enabled && v.E.DelayMs >= 400), on);
         Counted?.Invoke();
         var secs = Regex.Match(_bootText, @"\d+").Value;
-        (StatBoot.Figure, StatBoot.Says) = secs.Length > 0 ? ($"{secs} seconds", "Measured by Windows") : ("Not recorded", "Windows didn't measure it");
+        (StatBoot.Figure, StatBoot.Says) = secs.Length > 0 ? ($"{secs} seconds", "Measured by Windows") : ("", "");
         (StatOn.Figure, StatOn.Says) = ($"{on} / {_all.Count}", $"{_all.Count - on} switched off");
-        (StatSlow.Figure, StatSlow.Says) = (Added.Value.Slow.ToString(), Added.Value.Ms > 0 ? $"{Added.Value.Ms / 1000.0:0.0} s measured in all" : "No delay measured");
+        (StatSlow.Figure, StatSlow.Says) = (Added.Value.Slow.ToString(), Added.Value.Ms > 0 ? $"{Added.Value.Ms / 1000.0:0.0} s measured in all" : "");
+        // only what Windows measured; with neither there is nothing to say that the line above and the sections don't
+        StatBoot.Visibility = secs.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        StatSlow.Visibility = _all.Any(v => v.E.DelayMs > 0) ? Visibility.Visible : Visibility.Collapsed;
+        Stats.Visibility = StatBoot.Visibility == Visibility.Visible || StatSlow.Visibility == Visibility.Visible ? Visibility.Visible : Visibility.Collapsed;
         StatLine.Text = (_all.Count > 0 ? $"{on} of {Words.Count(_all.Count, "program")} start with Windows." : "");   // many PCs don't record how long it took
         // what is true now, also right after a switch
         var slow = SlowList.Items.SourceCollection.OfType<StartupVM>().Count(v => v.E.Enabled);

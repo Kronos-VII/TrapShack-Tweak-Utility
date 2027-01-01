@@ -140,6 +140,7 @@
             <ui:Workspace.Context>
                 <StackPanel>
                     <ui:FigureCard x:Name="Chosen" Glyph="pick" Head="Ticked" Figure="0"/>
+                    <ui:DetailCard Glyph="info" Head="Details" Hint="Only what isn't done yet is listed. Apps and bigger changes are never ticked for you, and nothing changes until you press Apply. Pick a row to read what it does."/>
                     <ui:NoteCard x:Name="Notice" Glyph="bulb" Header="What you would notice" Text="Once this is applied:" Visibility="Collapsed">
                         <ItemsControl x:Name="NoticeList" Focusable="False">
                             <ItemsControl.ItemTemplate>
@@ -152,7 +153,6 @@
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>
                     </ui:NoteCard>
-                    <ui:DetailCard Glyph="info" Head="Details" Hint="Only what isn't done yet is listed. Apps and bigger changes are never ticked for you, and nothing changes until you press Apply. Pick a row to read what it does."/>
                     <ui:NoteCard Glyph="undo" Header="Before it applies" Text="A registry backup is made first. Settings can be switched off again, and apps come back from the Microsoft Store.">
                         <StackPanel>
                             <Button x:Name="SaveBtn" Style="{StaticResource RowButton}" Content="Save as a profile" Margin="0,12,0,0" ToolTip="Saves what is on now and what you ticked, to use again or share" Click="OnSave"/>

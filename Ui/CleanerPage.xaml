@@ -116,10 +116,10 @@
             <ui:Workspace.Context>
                 <StackPanel>
                     <ui:FigureCard x:Name="Breakdown" Glyph="bars" Head="Cleanup breakdown"/>
+                    <ui:DetailCard Glyph="info" Head="Item details" Hint="Shader caches and event logs are never ticked for you: games rebuild the first, and the second explain a crash. Open a category and pick a line to read what it is."/>
                     <ui:NoteCard Glyph="shield" Header="Before you continue" Text="Only what is ticked is cleaned. Files a program has open are left alone. Windows and your apps make caches again when they need them.">
                         <Button Style="{StaticResource RowButton}" Content="Review selection" ToolTip="Opens every category, so you can see what is ticked" Margin="0,12,0,0" HorizontalAlignment="Stretch" Click="OnReview"/>
                     </ui:NoteCard>
-                    <ui:DetailCard Glyph="info" Head="Item details" Hint="Shader caches and event logs are never ticked for you: games rebuild the first, and the second explain a crash. Open a category and pick a line to read what it is."/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
