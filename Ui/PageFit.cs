@@ -84,8 +84,8 @@ public sealed class SearchSpot : Grid
 public class RowGrid : Grid
 {
     /// <summary>The space between two columns, and the widths of the columns themselves.</summary>
-    public const double Gap = 14, Icon = 37, Status = 152, Info = 34, End = 70;
-    const double SmallGap = 10, SmallStatus = 134;
+    public const double Gap = 14, Icon = 37, Status = 34, Info = 34, End = 70;
+    const double SmallGap = 10;
 
     public RowGrid()
     {
@@ -99,7 +99,7 @@ public class RowGrid : Grid
         var small = PageFit.GetSmall(this);
         var gap = small ? SmallGap : Gap;
         void Wide(int i, double w) => ColumnDefinitions[i].Width = new GridLength(w);
-        Wide(0, Icon + gap); Wide(2, gap + (small ? SmallStatus : Status)); Wide(3, gap + Info); Wide(4, gap + End);
+        Wide(0, Icon + gap); Wide(2, gap + Status); Wide(3, gap + Info); Wide(4, gap + End);
     }
 
     protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)

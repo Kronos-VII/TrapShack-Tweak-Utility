@@ -18,6 +18,15 @@
             </Grid>
         </DataTemplate>
         <DataTemplate DataType="{x:Type ui:TileArt}"><ContentControl Focusable="False" ContentTemplate="{StaticResource AppLogo}" Content="{Binding}"/></DataTemplate>
+        <!-- its bar has a place of its own, so it never lies over the lines and figures -->
+        <ControlTemplate x:Key="ListScroll" TargetType="ScrollViewer">
+            <Grid>
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Style="{StaticResource PageScrollBar}" Margin="3,4,3,4" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}"
+                           Value="{Binding VerticalOffset, Mode=OneWay, RelativeSource={RelativeSource TemplatedParent}}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+            </Grid>
+        </ControlTemplate>
         <!-- the whole line opens the section -->
         <Style x:Key="HeadKey" TargetType="ToggleButton">
             <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
@@ -76,7 +85,7 @@
             </DockPanel>
 
             <Border Grid.Row="4" CornerRadius="10" BorderThickness="1" BorderBrush="{DynamicResource PanelEdgeBrush}" Background="Transparent">
-                <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,1">
+                <ScrollViewer x:Name="Scroll" Template="{StaticResource ListScroll}" VerticalScrollBarVisibility="Auto" Focusable="False" Margin="0,1">
                     <StackPanel>
                     <ItemsControl x:Name="Groups" Focusable="False">
                         <ItemsControl.ItemTemplate>
@@ -125,10 +134,8 @@
                                                             <!-- what its switch would ask first -->
                                                             <TextBlock x:Name="Says" Text="{Binding Says, Mode=OneWay}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource AmberBrush}" Margin="0,4,0,2"/>
                                                         </StackPanel>
-                                                        <StackPanel x:Name="Word" Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,20,0" TextElement.Foreground="{DynamicResource MutedBrush}">
-                                                            <ui:SectionIcon x:Name="WordMark" Glyph="{Binding LabelGlyph}" Width="14" Height="14" Margin="0,1,7,0" VerticalAlignment="Center" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=StackPanel}}"/>
-                                                            <TextBlock Text="{Binding Label}" FontSize="13.6" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                                        </StackPanel>
+                                                        <TextBlock x:Name="Figure" Grid.Column="3" Text="{Binding Label}" FontSize="13.6" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,20,0" Foreground="{DynamicResource MutedBrush}" Visibility="Collapsed"/>
+                                                        <ui:RowMark Grid.Column="3" Margin="0,0,14,0" Kind="{Binding LabelKind}" Glyph="{Binding LabelGlyph}" Word="{Binding MarkWord}" Says="{Binding MarkSays}" More="{Binding MarkMore}"/>
                                                     </Grid>
                                                 </Border>
                                                 </StackPanel>
@@ -137,10 +144,7 @@
                                                     <DataTrigger Binding="{Binding Muted}" Value="True"><Setter TargetName="Name" Property="Foreground" Value="{DynamicResource MutedBrush}"/></DataTrigger>
                                                     <DataTrigger Binding="{Binding HeadShown}" Value="False"><Setter TargetName="Under" Property="Visibility" Value="Collapsed"/></DataTrigger>
                                                     <DataTrigger Binding="{Binding Says}" Value=""><Setter TargetName="Says" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                                    <DataTrigger Binding="{Binding LabelKind}" Value=""><Setter TargetName="Word" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                                    <DataTrigger Binding="{Binding LabelKind}" Value="figure"><Setter TargetName="WordMark" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                                                    <DataTrigger Binding="{Binding LabelKind}" Value="rec"><Setter TargetName="Word" Property="TextElement.Foreground" Value="{DynamicResource AccentHotBrush}"/></DataTrigger>
-                                                    <DataTrigger Binding="{Binding LabelKind}" Value="warn"><Setter TargetName="Word" Property="TextElement.Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger>
+                                                    <DataTrigger Binding="{Binding LabelKind}" Value="figure"><Setter TargetName="Figure" Property="Visibility" Value="Visible"/></DataTrigger>
                                                 </DataTemplate.Triggers>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>

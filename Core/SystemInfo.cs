@@ -142,10 +142,7 @@ public sealed class SystemInfo
             File.Exists(Path.Combine(pf86, "BraveSoftware", "Brave-Browser", "Application", "brave.exe")) ||
             File.Exists(Path.Combine(local, "BraveSoftware", "Brave-Browser", "Application", "brave.exe"));
 
-        var oneDriveRoot = Environment.GetEnvironmentVariable("OneDrive");
-        var docs = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
-        s.DocumentsInOneDrive = !string.IsNullOrEmpty(oneDriveRoot) &&
-                                docs.StartsWith(oneDriveRoot, StringComparison.OrdinalIgnoreCase);
+        s.DocumentsInOneDrive = PcFacts.FoldersInOneDrive().Count > 0;
 
         s.PriorityManager = DetectPriorityManager(pf, pf86);
 

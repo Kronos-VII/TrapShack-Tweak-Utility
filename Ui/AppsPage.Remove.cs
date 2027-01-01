@@ -7,7 +7,7 @@ namespace TrapShack.Ui;
 public partial class AppsPage
 {
     /// <summary>Installed apps that are ticked, to be uninstalled together.</summary>
-    List<AppCardVM> Leaving => _apps.Concat(_extra).Where(a => a.Selected && a.Installed).ToList();
+    List<AppCardVM> Leaving => Every.Where(a => a.Selected && a.Installed).ToList();
 
     async void OnUninstallClick(object sender, RoutedEventArgs e)
     {

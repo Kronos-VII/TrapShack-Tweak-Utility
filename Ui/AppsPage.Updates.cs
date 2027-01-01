@@ -8,7 +8,7 @@ namespace TrapShack.Ui;
 public sealed class UpdateVM : DetailRow
 {
     public override Details Details => new(Name, Skipped ? "You chose to skip updates for this app." : "A newer version is out.",
-        new("You have", From), new("New version", To + (Size.Trim() is { Length: > 0 } size ? ", " + size : "")), new("Where it comes from", "Downloaded from its maker through Windows' own package manager."), DetailPart.Technical("Package name", new[] { Update.Id }));
+        new("You have", From), new("New version", To + (Size is { Length: > 0 } size ? ", " + size : "")), new("Where it comes from", "Downloaded from its maker through Windows' own package manager."), DetailPart.Technical("Package name", new[] { Update.Id }));
 
     public UpdateVM(AppUpdate u, bool skipped)
     {
@@ -23,21 +23,22 @@ public sealed class UpdateVM : DetailRow
     public string Versions => $"{Update.Installed.TrimStart('<', '>', ' ')} to {Update.Available}";
     string _phase = "";
     bool _busy;
-    public string Phase { get => _phase; set { if (Set(ref _phase, value)) { Raise(nameof(Line)); Raise(nameof(Quiet)); } } }
-    /// <summary>Nothing is happening with it, so its two versions show.</summary>
-    public bool Quiet => _phase.Length == 0;
+    public string Phase { get => _phase; set { if (Set(ref _phase, value)) Raise(nameof(Line)); } }
     UpdateAbout? _about;
     /// <summary>Arrives a moment after the row itself.</summary>
-    public UpdateAbout? About { get => _about; set { if (Set(ref _about, value)) { Raise(nameof(Size)); Raise(nameof(HasNews)); Raise(nameof(Details)); } } }
-    public string Size => AppUpdates.SizeText(_about?.Bytes ?? 0) is { Length: > 0 } s ? "  " + s + " download" : "";
+    public UpdateAbout? About { get => _about; set { if (Set(ref _about, value)) { Raise(nameof(Line)); Raise(nameof(More)); Raise(nameof(HasNews)); Raise(nameof(Details)); } } }
+    public string Size => AppUpdates.SizeText(_about?.Bytes ?? 0) is { Length: > 0 } s ? s + " download" : "";
     public bool HasNews => _about?.Notes != null;
     public string From => Update.Installed.TrimStart('<', '>', ' ');
     public string To => Update.Available;
-    public string Line => _phase.Length > 0 ? _phase : Versions;
+    /// <summary>What is happening with it, or how big the download is.</summary>
+    public string Line => _phase.Length > 0 ? _phase : Skipped ? "Not offered until you show it again" : Size.Length > 0 ? Size : "A newer version is out";
+    bool _showInfo;
+    /// <summary>Its maker's notes and the way to skip it are open under it.</summary>
+    public bool ShowInfo { get => _showInfo; set => Set(ref _showInfo, value); }
+    public string More => "Comes from its maker, through Windows' own package manager." + (_about is { Notes: null } ? " There are no notes about this version." : "");
     public bool Busy { get => _busy; set { if (Set(ref _busy, value)) Raise(nameof(Ready)); } }
     public bool Ready => !_busy;
-    public string SkipText => Skipped ? "Show again" : "Skip";
-    public string SkipTip => Skipped ? "Offer updates for this app again" : "Don't offer updates for this app";
     public bool CanUpdate => !Skipped;
     /// <summary>The only app with an update: there is no "Update all", so its own button is the filled one.</summary>
     public bool Only { get; init; }
@@ -122,7 +123,9 @@ public partial class AppsPage
         var key = string.Join("|", all.Select(u => $"{AboutKey(u)} {IsSkipped(u)} {_why.GetValueOrDefault(u.Id)}")) + $"|{_updates == null} {_checkingUpdates} {_updatesFailed} {WingetService.Available}";
         if (key == _updateRowsOf) return _updateRows;
         _updateRowsOf = key;
-        UpdateVM Row(AppUpdate u, bool skipped) => new(u, skipped) { Only = !skipped && OpenUpdates == 1, Phase = skipped ? "" : _why.GetValueOrDefault(u.Id, ""), About = _abouts.GetValueOrDefault(AboutKey(u)) };
+        // the same rows stay open, unless the button under one just moved it
+        var open = _updateRows.OfType<UpdateVM>().Where(v => v.ShowInfo).Select(v => (v.Update.Id, v.Skipped)).ToHashSet();
+        UpdateVM Row(AppUpdate u, bool skipped) => new(u, skipped) { ShowInfo = open.Contains((u.Id, skipped)), Only = !skipped && OpenUpdates == 1, Phase = skipped ? "" : _why.GetValueOrDefault(u.Id, ""), About = _abouts.GetValueOrDefault(AboutKey(u)) };
         var rows = all.Where(u => !IsSkipped(u)).Select(u => Row(u, false)).ToList<object>();
         if (rows.Count == 0) rows.Add(
             !WingetService.Available ? new RowNote("\uE774", "Updates can't be checked", "Windows' package manager (winget) isn't available on this PC.")
@@ -264,5 +267,6 @@ public partial class AppsPage
         _exampleSkip = "VideoLAN.VLC";
         foreach (var (u, size, page) in _updates.Zip(new long[] { 1_620_000, 118_000_000, 68_000_000, 0, 44_000_000 }, new[] { "x", null, "x", null, "x" })) _abouts[AboutKey(u)] = new(page, size);
         Rebuild();
+        if (_updateRows.OfType<UpdateVM>().FirstOrDefault() is { } first) first.ShowInfo = true;
     }
 }

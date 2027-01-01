@@ -38,23 +38,54 @@ public sealed class CustomRowVM : DetailRow
     public string Warn { get; }
 
     /// <summary>Its part of the section says what kind it is, so only what is different about it is on the row.</summary>
-    public string Tag => Setting?.T.OneShot == true ? "Runs once" : !IsBest && Warn.Length > 0 ? "Read first" : "";
-    public string TagGlyph => Setting?.T.OneShot == true ? "again" : "info";
+    public string Tag => Setting?.T.OneShot == true ? "Runs once" : _found != null ? _found.How switch { Suits.Fine => "Fine here", Suits.NoUse => "Not needed here", Suits.NotYet => "Not yet", _ => WarnWord }
+        : !IsBest && Warn.Length > 0 ? WarnWord : "";
+    /// <summary>What the downside is, in two or three words.</summary>
+    string WarnWord => CautionWord.For(Warn) is var word && word != "Caution" ? word : "Has a downside";
+    public string MarkKind => Setting?.T.OneShot == true || _found?.How == Suits.NoUse ? "info" : _found?.How == Suits.Fine ? "good" : "warn";
+    public string MarkGlyph => Setting?.T.OneShot == true ? "play" : "";
+    /// <summary>What the box of its mark says: what was found on this PC, else its downside.</summary>
+    public string MarkSays => Setting?.T.OneShot == true ? "It does its job once when you press Apply, and doesn't stay on." : _found?.Says ?? Warn;
+    public string MarkMore => _found != null && !Blocked || Setting?.T.OneShot == true ? Warn : "";
+    /// <summary>The line under the row: what has to be done first, or what its tick took the place of.</summary>
+    public string Line => Blocked ? (CautionWord.For(FoundSays) is var word && word != "Caution" ? word : "Not possible yet") : !Ticked ? "" : string.Join(" ", new[] { _instead, _found == null && !HasTag ? Warn : "" }.Where(s => s.Length > 0));
     public bool HasTag => Tag.Length > 0;
+
+    Suited? _found;
+    /// <summary>What was found on this PC about it. Something that has to be done first can't be ticked.</summary>
+    public Suited? Found
+    {
+        get => _found;
+        set
+        {
+            if (_found == value) return;
+            _found = value;
+            if (Blocked) Ticked = false;
+            foreach (var n in new[] { nameof(Found), nameof(FoundSays), nameof(FoundHow), nameof(Tag), nameof(MarkKind), nameof(MarkGlyph), nameof(MarkSays), nameof(MarkMore), nameof(Line), nameof(HasTag), nameof(Blocked), nameof(CanTick), nameof(Step), nameof(Says), nameof(Reads) }) Raise(n);
+        }
+    }
+    public string FoundSays => _found?.Says ?? "";
+    public string FoundHow => _found?.How.ToString() ?? "";
+    public bool Blocked => _found?.Blocks == true;
+    public bool CanTick => !Blocked;
+    /// <summary>The button in place of the tick box.</summary>
+    public string Step => !Blocked ? "" : _found!.Go == "apps" ? "Get a browser" : "Check again";
     public bool IsRecommended => Kind == Why.Recommended;
 
     bool _ticked;
-    public bool Ticked { get => _ticked; set { if (Set(ref _ticked, value)) { if (!value) _instead = ""; Raise(nameof(Says)); Changed?.Invoke(this); } } }
+    public bool Ticked { get => _ticked; set { if (value && Blocked) { Raise(nameof(Ticked)); return; } if (Set(ref _ticked, value)) { if (!value) _instead = ""; Raise(nameof(Says)); Raise(nameof(Line)); Changed?.Invoke(this); } } }
     public Action<CustomRowVM>? Changed { get; set; }
 
     string _instead = "";
     /// <summary>Another tick this one took the place of.</summary>
-    public string Instead { set { if (Set(ref _instead, value)) Raise(nameof(Says)); } }
-    public string Says => Ticked ? string.Join(" ", new[] { _instead, Warn }.Where(s => s.Length > 0)) : "";
+    public string Instead { set { if (Set(ref _instead, value)) { Raise(nameof(Says)); Raise(nameof(Line)); } } }
+    public string Says => Ticked ? string.Join(" ", new[] { _instead, _found == null ? Warn : "" }.Where(s => s.Length > 0)) : "";
     /// <summary>What a screen reader adds to its name.</summary>
-    public string Reads => string.Join(" ", new[] { Kind switch { Why.Recommended => "Recommended.", Why.Extra => "Best extra.", _ => App != null ? "Safe to remove." : "" }, HasTag ? Tag + "." : "", Sub, Warn }.Where(s => s.Length > 0));
+    public string Reads => string.Join(" ", new[] { Kind switch { Why.Recommended => "Recommended.", Why.Extra => "Best extra.", _ => App != null ? "Safe to remove." : "" }, HasTag ? Tag + "." : "", Sub, FoundSays, Warn }.Where(s => s.Length > 0));
 
-    public override Details Details => Setting?.Details ?? App!.Details;
+    public override Details Details => Setting != null ? Short(Setting.Details) : App!.Details;
+    /// <summary>Everything listed here is still off and can be switched off again, and the card under it says so once for all of them.</summary>
+    internal static Details Short(Details all) => new(all.Title, all.Text, all.Parts.Where(p => p.Head is not ("Right now" or "Restore")).ToArray());
 
     public bool Matches(string q) => Setting != null ? SettingSearch.Rank(Setting, q) < 4 : App!.Matches(q);
 }
@@ -96,8 +127,12 @@ public sealed class CustomChoiceVM : DetailRow
     /// <summary>What the drawing shows: the option picked here, or how it is now.</summary>
     public string Pictured => Chosen?.Setting!.T.ChoiceLabel ?? _of.SelectedLabel;
     public string Says => Chosen?.Says ?? "";
+    public string Line => Chosen?.Line ?? "";
+    /// <summary>The downside of the option picked here.</summary>
+    public string MarkWord => Chosen is { MarkKind: "warn" } c ? c.Tag : "";
+    public string MarkSays => Chosen?.MarkSays ?? "";
     public CustomRowVM.Why Kind => Rows.Min(r => r.Kind);
-    public override Details Details => _of.Details;
+    public override Details Details => CustomRowVM.Short(_of.Details);
 
     public void Choose(CustomRowVM? row)
     {
@@ -108,7 +143,7 @@ public sealed class CustomChoiceVM : DetailRow
     /// <summary>Another option is ticked, or none.</summary>
     internal void Refresh()
     {
-        Raise(nameof(SelectedLabel)); Raise(nameof(Pictured)); Raise(nameof(IsChosen)); Raise(nameof(Says));
+        Raise(nameof(SelectedLabel)); Raise(nameof(Pictured)); Raise(nameof(IsChosen)); Raise(nameof(Says)); Raise(nameof(Line)); Raise(nameof(MarkWord)); Raise(nameof(MarkSays));
         foreach (var o in Options) o.Refresh();
     }
 }
@@ -128,8 +163,9 @@ public sealed class TickMark : CheckBox
 /// <summary>What Custom setup needs from the window.</summary>
 /// <param name="Shares">Only one of the two can be on.</param>
 /// <param name="Apply">Applies the settings, then removes the apps.</param>
+/// <param name="Go">Opens another page of the app.</param>
 /// <param name="Save">Saves what is on and what is ticked as a profile, and says how that went; null when it was called off.</param>
-public sealed record CustomHost(Func<TweakVM, TweakVM, bool> Shares, Func<List<TweakVM>, List<WinAppVM>, Task> Apply, Func<IReadOnlyList<TweakVM>, string?> Save);
+public sealed record CustomHost(Func<TweakVM, TweakVM, bool> Shares, Func<List<TweakVM>, List<WinAppVM>, Task> Apply, Func<IReadOnlyList<TweakVM>, string?> Save, Action<string> Go);
 
 /// <summary>
 /// Everything that is still off, in one list, the options Apply recommended leaves out first of all: debloat, Windows apps, tweaks and
@@ -182,12 +218,36 @@ public partial class CustomPage : UserControl, ISectionPage
         var was = _rows.Where(r => r.Ticked).Select(KeyOf).ToHashSet();
         _rows = rows.ToList();
         _many = true;
+        foreach (var r in _rows) if (r.Setting != null) r.Found = PcFacts.Now.About(r.Setting.T.Id);
         foreach (var r in _rows) { r.Ticked = was.Contains(KeyOf(r)); r.Changed = OnTick; }
         _many = false;
         _choices.Clear();
         foreach (var g in _rows.Where(r => r.Choice != null).GroupBy(r => r.Choice!)) { var one = new CustomChoiceVM(g.Key, g.ToList()); foreach (var r in g) _choices[r] = one; }
         _made.Clear();
         List();
+    }
+
+    /// <summary>Looks at this PC and puts what it found on the rows.</summary>
+    public async Task LookAsync(bool again = false)
+    {
+        var facts = await PcFacts.ReadAsync(again);
+        _many = true;
+        foreach (var r in _rows) if (r.Setting != null) r.Found = facts.About(r.Setting.T.Id);
+        _many = false;
+        Count();
+        Work.Refresh();
+    }
+
+    /// <summary>Something has to be done first, so coming back to the window is worth another look.</summary>
+    internal bool Waits => _rows.Any(r => r.Blocked);
+
+    async void OnStep(object sender, RoutedEventArgs e)
+    {
+        if (_working || ((FrameworkElement)sender).DataContext is not CustomRowVM { Found: { } found }) return;
+        if (found.Go == "apps") { _host?.Go("apps"); return; }
+        var button = (Button)sender;
+        button.IsEnabled = false;
+        try { await LookAsync(true); } finally { button.IsEnabled = true; }
     }
 
     /// <summary>The list has exactly these apps already.</summary>
@@ -235,6 +295,7 @@ public partial class CustomPage : UserControl, ISectionPage
         void Add(string title, string glyph, string about, List<CustomRowVM> own, bool mixed = false)
         {
             if (own.Count == 0) return;
+            about = about.TrimEnd('.');
             var lines = own.Select(LineOf).Distinct().ToList();
             var items = new List<object>();
             // what is worth ticking comes first, under a few words that say so; a section with nothing like that needs no words
@@ -311,9 +372,6 @@ public partial class CustomPage : UserControl, ISectionPage
         if (_show == "ticked") List(); else Count();
     }
 
-    /// <summary>Everything recommended and every best extra, wherever it is.</summary>
-    void OnBest(object sender, RoutedEventArgs e) { if (!_working) TickAll(_rows.Where(r => r.IsBest), true); }
-
     /// <summary>The button in a section's header: its best ones, or none of it.</summary>
     void OnSectionButton(object sender, RoutedEventArgs e)
     {
@@ -378,12 +436,16 @@ public partial class CustomPage : UserControl, ISectionPage
         Chosen.Figure = ticked.Count.ToString();
         var restart = ticked.Any(r => r.App != null || r.Setting!.T.RestartRequired);
         Chosen.Mark = ticked.Count == 0 ? "" : restart ? "again" : "tick";
-        Chosen.Says = ticked.Count == 0 ? "Press \u201cTick the best\u201d for a good start, or tick what you want." : restart ? "Some of these need a restart to finish." : "None of these needs a restart.";
-        Chosen.Lines = ticked.Count == 0 ? null : Areas.Skip(1).Select(a => (a.Title, N: ticked.Count(r => AreaOf(r) == a.Key))).Where(x => x.N > 0)
+        Chosen.Says = ticked.Count == 0 ? "Start with \u201cAll recommended\u201d, or tick what you want." : restart ? "Some of these need a restart to finish." : "None of these needs a restart.";
+        var shares = Areas.Skip(1).Select(a => (a.Title, N: ticked.Count(r => AreaOf(r) == a.Key))).Where(x => x.N > 0)
             .Select(x => new ShareLine(x.Title, x.N.ToString(), (double)x.N / ticked.Count)).ToList();
+        Chosen.Lines = shares.Count > 1 ? shares : null;   // one line would say the figure again
         ClearBtn.Visibility = ticked.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-        BestBtn.Visibility = _rows.Any(r => r.IsBest) ? Visibility.Visible : Visibility.Collapsed;
-        BestBtn.IsEnabled = !_working && _rows.Any(r => r.IsBest && !r.Ticked);
+        var (says, more) = Noticed.For(ticked.Where(r => r.Setting != null).Select(r => r.Setting!.T.Id).ToList());
+        if (apps > 0) says.Insert(0, $"{(apps == 1 ? "1 app is" : $"{apps} apps are")} removed.");
+        if (more > 0 && says.Count > 0) says.Add($"And {Words.Count(more, "smaller change")}.");
+        NoticeList.ItemsSource = says;
+        Notice.Visibility = says.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         SaveBtn.IsEnabled = !_working && settings > 0;
         ApplyBtn.Content = ticked.Count == 0 ? "Apply" : $"Apply {ticked.Count}";
         ApplyBtn.IsEnabled = !_working && ticked.Count > 0;

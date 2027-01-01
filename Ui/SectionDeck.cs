@@ -44,7 +44,7 @@ public sealed class SectionDeck
         scroll.AddHandler(Section.FoldedEvent, new RoutedEventHandler((_, e) => Folded((Section)e.OriginalSource)));
         scroll.ScrollChanged += (_, _) => HoldHeads();
         scroll.AddHandler(Keyboard.GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler(Focused), true);
-        if (openAll != null) openAll.Click += (_, _) => { if (_sections.Any(s => s.Shown && s.Open)) CloseAll(); else OpenAll(); };
+        if (openAll != null) openAll.Click += (_, _) => { if (_sections.Any(s => s.Shown && s.Open && !s.Flat)) CloseAll(); else OpenAll(); };
         Say();
     }
 
@@ -81,7 +81,7 @@ public sealed class SectionDeck
         var one = !_found && _sections.Count(s => s.Shown) == 1;
         foreach (var s in _sections)
         {
-            s.Solo = one && s.Shown;
+            s.Solo = (one || s.Flat) && s.Shown;
             s.Open = s.Solo || _found || _now.Open.Contains(s.Key);
         }
         Say();
@@ -157,9 +157,10 @@ public sealed class SectionDeck
     void Say()
     {
         if (_all == null) return;
-        var shown = _sections.Where(s => s.Shown).ToList();
+        var shown = _sections.Where(s => s.Shown && !s.Flat).ToList();
         _all.Content = shown.Any(s => s.Open) ? "Collapse all" : "Expand all";
-        _all.Visibility = shown.Count > 1 ? Visibility.Visible : Visibility.Hidden;
+        _all.Visibility = shown.Count > (_sections.Any(s => s.Shown && s.Flat) ? 0 : 1) ? Visibility.Visible : Visibility.Hidden;
+        _all.MaxWidth = _all.Visibility == Visibility.Visible ? double.PositiveInfinity : 0;   // it keeps the line's height, and nothing beside it stands apart
     }
 
     public void OpenAll()

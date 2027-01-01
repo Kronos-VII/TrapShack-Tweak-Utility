@@ -110,10 +110,12 @@ public sealed class TileArt : Notify
 /// <summary>One installable app (or one architecture of a runtime).</summary>
 public sealed class AppCardVM : DetailRow
 {
-    public override Details Details => new(Name, Desc,
+    public override Details Details => new(Name, Words.Line(Def.Desc),
+        new("Not available right now", Unavailable ? "Windows' package list doesn't have it, so it can't be installed from here. " + (HasPage ? "Its own website still has it." : "Apps do come back, so look again another day.") : "", true),
         new("On this PC", _phase.Length > 0 ? _phase : _installed ? "Installed" : "Not installed"),
         new("Update", HasUpdate ? $"From {_update!.Installed.TrimStart('<', '>', ' ')} to {_update.Available}" : ""),
         new("Good to know", Def.Dep ? "Games and programs need this to start. It is kept off the uninstall tick, so nothing breaks by accident." : ""),
+        new("Before you install", Def.Group == AppsPage.MoreKey && !_installed ? "TrapShack hasn't checked this app. Its package name starts with who makes it, so make sure that is who you expect." : ""),
         new("Where it comes from", "Downloaded from its maker through Windows' own package manager."), DetailPart.Technical("Package name", new[] { Package }));
 
     public AppDef Def { get; }
@@ -128,7 +130,7 @@ public sealed class AppCardVM : DetailRow
 
     public string Id => Def.Id;
     public string Name => Def.Name;
-    public string Desc => Words.Line(Def.Desc);
+    public string Desc => !Unavailable ? Words.Line(Def.Desc) : HasPage ? "Not in Windows' package list right now. Its own website has it" : "Not in Windows' package list right now. Look again another day";
     public string Package => Def.Winget;
     public string Group => Def.Group;
     public bool IsDep => Def.Dep;
@@ -144,26 +146,52 @@ public sealed class AppCardVM : DetailRow
             // ticked to install, or ticked to uninstall: either way it is done
             if (_selected) { _selected = false; Raise(nameof(Selected)); }
             Raise(nameof(CanSelect)); Raise(nameof(ShowInstalled)); Raise(nameof(CanUninstall)); Raise(nameof(NotInstalled)); Raise(nameof(ShowTick)); Raise(nameof(HasUpdate)); Raise(nameof(NoUpdate)); Raise(nameof(Details));
+            if (_missing) { Raise(nameof(Unavailable)); Raise(nameof(HasPage)); Raise(nameof(Desc)); }
+            Marks();
             Changed?.Invoke(this);
         }
     }
+
+    /// <summary>Its mark: on this PC, or what its tick does. None while it has an Update button or is being worked on.</summary>
+    public string MarkWord => _busy ? "" : _selected ? _installed ? "Will be removed" : "Will be installed" : _installed && !HasUpdate ? "Installed" : "";
+    public string MarkKind => _selected && _installed ? "goes" : _installed ? "good" : "rec";
+    public string MarkGlyph => _selected && !_installed ? "down" : "";
+    public string MarkSays => _selected ? _installed ? "It goes when you press Uninstall at the top." : "It is added when you press Install at the top." : "It is on this PC.";
+    void Marks() { foreach (var n in new[] { nameof(MarkKind), nameof(MarkGlyph), nameof(MarkSays), nameof(MarkWord) }) Raise(n); }
 
     /// <summary>Ticked: to install when it isn't here, to uninstall when it is. Runtimes are only uninstalled from the Uninstall list, which says what they are for.</summary>
     public bool Selected
     {
         get => _selected;
-        set { if (value && _installed && Def.Dep) return; if (Set(ref _selected, value)) Changed?.Invoke(this); }
+        set { if (value && (Unavailable || _installed && Def.Dep)) return; if (Set(ref _selected, value)) { Marks(); Changed?.Invoke(this); } }
     }
+
+    bool _missing;
+    /// <summary>Windows' package list doesn't have it, so a tick could only end in an error.</summary>
+    public bool Missing
+    {
+        get => _missing;
+        set
+        {
+            if (!Set(ref _missing, value)) return;
+            if (Unavailable) Selected = false;
+            foreach (var n in new[] { nameof(Unavailable), nameof(CanSelect), nameof(ShowTick), nameof(HasPage), nameof(Desc), nameof(Details) }) Raise(n);
+        }
+    }
+    public bool Unavailable => _missing && !_installed;
+    /// <summary>It can still be had from its maker, whose page is known.</summary>
+    public bool HasPage => Unavailable && Page != null;
+    public string? Page => WingetService.OwnPages.GetValueOrDefault(Def.Id);
 
     AppUpdate? _update;
     /// <summary>The newer version that is out for it, when there is one you didn't skip.</summary>
-    public AppUpdate? Update { get => _update; set { if (Set(ref _update, value)) { Raise(nameof(HasUpdate)); Raise(nameof(NoUpdate)); Raise(nameof(UpdateTip)); } } }
+    public AppUpdate? Update { get => _update; set { if (Set(ref _update, value)) { Raise(nameof(HasUpdate)); Raise(nameof(NoUpdate)); Raise(nameof(UpdateTip)); Marks(); } } }
     public bool HasUpdate => _update != null && _installed;
     public bool NoUpdate => !HasUpdate;
     public string? UpdateTip => _update is { } u ? $"{u.Installed} to {u.Available}" : null;
     public bool NotBusy => !_busy;
 
-    public bool Busy { get => _busy; set { if (Set(ref _busy, value)) { Raise(nameof(CanSelect)); Raise(nameof(CanUninstall)); Raise(nameof(NotBusy)); } } }
+    public bool Busy { get => _busy; set { if (Set(ref _busy, value)) { Raise(nameof(CanSelect)); Raise(nameof(CanUninstall)); Raise(nameof(NotBusy)); Marks(); } } }
     public bool Failed { get => _failed; set { if (Set(ref _failed, value)) Raise(nameof(FailedVisible)); } }
     public string Phase { get => _phase; set { if (Set(ref _phase, value)) { Raise(nameof(HasPhase)); Raise(nameof(Subline)); Raise(nameof(Details)); } } }
 
@@ -171,8 +199,8 @@ public sealed class AppCardVM : DetailRow
     public string Subline => _phase.Length > 0 ? _phase : Def.Winget;
 
     public bool NotInstalled => !_installed;
-    public bool CanSelect => !_busy && !(_installed && Def.Dep);
-    public bool ShowTick => !(_installed && Def.Dep);
+    public bool CanSelect => !_busy && !Unavailable && !(_installed && Def.Dep);
+    public bool ShowTick => !Unavailable && !(_installed && Def.Dep);
     public bool HasPhase => _phase.Length > 0;
     public Visibility ShowInstalled => _installed ? Visibility.Visible : Visibility.Collapsed;
     public Visibility FailedVisible => _failed ? Visibility.Visible : Visibility.Collapsed;
@@ -199,13 +227,14 @@ public sealed class PairCardVM : DetailRow
         X64 = x64; X86 = x86;
         Title = Regex.Replace(x64.Name, @"\s*\((x64|x86)\)\s*$", "");
         Art = new TileArt(x64.Id, Title, "C++");
-        x64.PropertyChanged += (_, _) => { Raise(nameof(Details)); Raise(nameof(AllInstalled)); Raise(nameof(NoneYet)); };
-        x86.PropertyChanged += (_, _) => { Raise(nameof(Details)); Raise(nameof(AllInstalled)); Raise(nameof(NoneYet)); };
+        x64.PropertyChanged += (_, _) => { Raise(nameof(Details)); Raise(nameof(AllInstalled)); Raise(nameof(MarkWord)); Raise(nameof(NoneYet)); };
+        x86.PropertyChanged += (_, _) => { Raise(nameof(Details)); Raise(nameof(AllInstalled)); Raise(nameof(MarkWord)); Raise(nameof(NoneYet)); };
     }
 
     public string Title { get; }
     public string Desc => "Needed by many games and programs. Most want both the 64-bit and the 32-bit build.";
     public double CardW { get => _cardW; set => Set(ref _cardW, value); }
+    public string MarkWord => AllInstalled ? "Installed" : "";
     public bool AllInstalled => X64.Installed && X86.Installed;
     /// <summary>Not on this PC and not ticked either: its logo steps back.</summary>
     public bool NoneYet => !X64.Installed && !X86.Installed && !X64.Selected && !X86.Selected;
@@ -287,7 +316,7 @@ public sealed class WinAppVM : DetailRow
     public bool Selected
     {
         get => _selected;
-        set { if (Locked && value) return; if (Set(ref _selected, value)) { Raise(nameof(Quiet)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); Changed?.Invoke(this); } }
+        set { if (Locked && value) return; if (Set(ref _selected, value)) { Raise(nameof(Quiet)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); Raise(nameof(MarkWord)); Raise(nameof(MarkKind)); Raise(nameof(MarkSays)); Changed?.Invoke(this); } }
     }
     /// <summary>In the list of removed apps: the button that opens the Store. "" when the Store stopped offering the app.</summary>
     public string BackText => !_removed || Def.Tier == RemoveTier.Perm ? "" : Def.Store is { Length: > 0 } ? "Get it back" : "Search the Store";
@@ -301,7 +330,7 @@ public sealed class WinAppVM : DetailRow
     public bool Removed
     {
         get => _removed;
-        set { if (Set(ref _removed, value)) { Raise(nameof(Details)); if (value) { _selected = false; Raise(nameof(Selected)); } Raise(nameof(Quiet)); Raise(nameof(CanSelect)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); } }
+        set { if (Set(ref _removed, value)) { Raise(nameof(Details)); if (value) { _selected = false; Raise(nameof(Selected)); } Raise(nameof(Quiet)); Raise(nameof(CanSelect)); Raise(nameof(TagKind)); Raise(nameof(ShortTag)); Raise(nameof(ShowTag)); Raise(nameof(MarkWord)); Raise(nameof(MarkKind)); Raise(nameof(MarkSays)); } }
     }
     public string Phase { get => _phase; set { if (Set(ref _phase, value)) Raise(nameof(HasPhase)); } }
     public bool HasPhase => _phase.Length > 0;
@@ -322,6 +351,12 @@ public sealed class WinAppVM : DetailRow
         RemoveTier.Optional => HasWarning ? WinAppCatalog.ReasonFor(Def) : "Optional",
         _ => "Required",
     };
+
+    /// <summary>Its mark. None for the best kept and required ones: the heading over them says it already.</summary>
+    public string MarkWord => ShowTag && TagKind is not ("core" or "keep") ? ShortTag : "";
+    public string MarkKind => TagKind switch { "goes" => "goes", "warn" or "perm" => "warn", _ => "info" };
+    public string MarkSays => _removed ? "The Microsoft Store stopped offering this app, so there is no page to get it back from."
+        : Goes ? "It goes when you press Remove apps." : TagKind == "perm" && HasWarning && Warning != Hint ? Hint + " " + Warning : HasWarning ? "If you remove it: " + Warning : Hint;
 
     public string Hint => Def.Tier switch
     {

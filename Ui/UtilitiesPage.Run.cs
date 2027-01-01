@@ -25,7 +25,7 @@ public partial class UtilitiesPage
             _win.StopRequested += () => _cts?.Cancel();
             _win.Closed += (_, _) => _win = null;
         }
-        _win.Start(vm.Title, vm.Glyph, sub ?? (vm.Fact.EndsWith("min") ? $"Usually {vm.Fact[..^4]} minutes. You can keep using your PC." : "You can keep using your PC."), steps, measured);
+        _win.Start(vm.Title, sub ?? (vm.Fact.EndsWith("min") ? $"Usually {vm.Fact[..^4]} minutes. You can keep using your PC." : "You can keep using your PC."), steps, measured);
         _win.Open();
         return _win;
     }
@@ -169,7 +169,7 @@ public partial class UtilitiesPage
     {
         var tool = UtilityCatalog.Tools.First(t => t.Id == "repair-system");
         var win = new RunWindow();
-        win.Start(tool.Title, tool.Glyph, "Usually 10 to 30 minutes. You can keep using your PC.", tool.Steps.Select(s => s.Label), measured: true);
+        win.Start(tool.Title, "Usually 10 to 30 minutes. You can keep using your PC.", tool.Steps.Select(s => s.Label), measured: true);
         if (which == "found")
         {
             win.Show(new[]

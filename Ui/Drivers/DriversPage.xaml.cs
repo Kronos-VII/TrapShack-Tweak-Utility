@@ -191,10 +191,6 @@ public partial class DriversPage : UserControl, ISectionPage
         if (_result == null) return;
         CheckedText.Text = "Last checked " + Words.Day(_result.ScannedAt);
         ScanButton.Content = "Scan again";
-        var (ready, tools) = (_offers.Count, _result.Tools.Count(t => t.App == null && t.AppName.Length > 0));
-        (StatUpdates.Figure, StatUpdates.Says) = (ready.ToString(), ready == 0 ? "Nothing newer right now" : "Newer versions for this PC");
-        (StatCurrent.Figure, StatCurrent.Says) = (_result.UpToDate.Count.ToString(), _result.WindowsUpdateOk ? "Drivers with nothing newer" : "Microsoft's catalog didn't answer");
-        (StatTools.Figure, StatTools.Says) = (tools.ToString(), tools == 0 ? "Nothing is missing" : "Makers' apps not installed");
     }
 
     /// <summary>The PC's main parts as the app read them when it started. A scan replaces this with what it finds.</summary>
@@ -328,7 +324,8 @@ public partial class DriversPage : UserControl, ISectionPage
         Counted?.Invoke();
         (SecOffers.Figure, SecOffers.Hot, SecOffers.Has) = (_offers.Count > 0 ? Words.Count(_offers.Count, "update") : "None", _offers.Count > 0, true);
         AllGood.Visibility = _offers.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        AllPart.Visibility = _offers.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        AllPart.Visibility = _offers.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        AllTick.Visibility = _offers.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         ShowIgnoredFigure();
         UpdateSelection();
     }
@@ -458,7 +455,7 @@ public partial class DriversPage : UserControl, ISectionPage
             if (blocked.Count > 0)
             {
                 foreach (var o in picked) o.StatusText = "Not started";
-                PanelTitle.Text = "Not installed yet";
+                PanelTitle.Text = "Not installed yet"; PanelMark.State = WorkState.Warn;
                 PanelText.Text = string.Join("\n", blocked.Select(c => c.Message));
                 ProgressBlock.Visibility = Visibility.Collapsed;
                 await Ask(null, "Close");
@@ -471,7 +468,7 @@ public partial class DriversPage : UserControl, ISectionPage
             var rp = await Task.Run(DriverInstaller.CreateRestorePoint);
             if (!rp.Ok)
             {
-                PanelTitle.Text = "No restore point";
+                PanelTitle.Text = "No restore point"; PanelMark.State = WorkState.Ask;
                 PanelText.Text = "Windows couldn't create a restore point: " + rp.Message +
                                  (picked.Any(p => p.Offer.Source == OfferSource.AmdChipset)
                                      ? "\n\nOther drivers are still backed up before they're replaced, but AMD's chipset package isn't. Install anyway?"
@@ -482,8 +479,8 @@ public partial class DriversPage : UserControl, ISectionPage
             }
 
             // 3. install, one at a time
-            PanelTitle.Text = "Installing drivers";
-            PanelText.Text = "Please leave the PC on. Your screen or network may blink for a moment while a driver switches over.";
+            PanelTitle.Text = "Installing drivers"; PanelMark.State = WorkState.Busy;
+            PanelText.Text = "Keep the app open and leave the PC on. Your screen or network may blink for a moment while a driver switches over.";
             OfferVM? current = null;
             var (results, reboot) = await DriverInstaller.InstallAsync(picked.Select(p => p.Offer).ToList(), step =>
                 Dispatcher.InvokeAsync(() =>
@@ -500,7 +497,7 @@ public partial class DriversPage : UserControl, ISectionPage
                         vm.Status = "Installing";
                     }
                     if (vm != null && vm.Status == "Installing") vm.StatusText = step.Stage;
-                    SetProgress($"{step.Device}: {step.Stage}", step.Fraction);
+                    SetProgress(StageOf(step.Device, step.Stage, vm == null ? 0 : picked.IndexOf(vm) + 1, picked.Count), step.Fraction);
                 }), _result.PolicyLifted);
 
             await Dispatcher.InvokeAsync(() => { });   // let the last progress update land
@@ -527,6 +524,7 @@ public partial class DriversPage : UserControl, ISectionPage
             var ok = results.Count(r => r.Ok);
             SetProgress(ok == results.Count ? "All done" : $"{ok} of {results.Count} installed", 1);
             TaskbarProgress.End("drivers", ok == results.Count);
+            PanelMark.State = ok == results.Count ? WorkState.Good : WorkState.Warn;
             PanelTitle.Text = ok == results.Count ? "Drivers installed" : ok == 0 ? "No drivers were installed" : $"{ok} of {results.Count} drivers installed";
             PanelText.Text = (ok < results.Count ? "Not installed, and left exactly as before: " + Words.Names(results.Where(r => !r.Ok).Select(r => r.Offer.DeviceName)) + ". " : "")
                              + (reboot ? "Restart your PC to finish. " + Restarting.SaveFirst : "No restart needed.");
@@ -541,7 +539,7 @@ public partial class DriversPage : UserControl, ISectionPage
         {
             Log.Error("[Drivers] Install crashed: " + ex);
             TaskbarProgress.End("drivers", good: false);
-            PanelTitle.Text = "The driver install stopped";
+            PanelTitle.Text = "The driver install stopped"; PanelMark.State = WorkState.Warn;
             PanelText.Text = PlainError.Say(ex) + "\nAny restore point and driver backups already made are kept. Scan again to see which drivers are installed.";
             await Ask(null, "Close");
         }
@@ -606,17 +604,18 @@ public partial class DriversPage : UserControl, ISectionPage
             OpenPanel("Go back to the saved driver?", $"{row.Name}\nFrom version {row.Now} to {row.Saved.Version}" + (row.Saved.Date is { } d ? $" from {d:MMMM yyyy}" : "") +
                       ".\n\nA restore point and a copy of the driver you have now are made first.");
             ProgressBlock.Visibility = Visibility.Collapsed;
+            PanelMark.State = WorkState.Ask;
             if (!await Ask("Cancel", "Put back")) return;
 
-            PanelTitle.Text = "Putting the saved driver back";
-            PanelText.Text = "Please leave the PC on. Your screen, sound or network may stop for a moment while the driver switches over.";
+            PanelTitle.Text = "Putting the saved driver back"; PanelMark.State = WorkState.Busy;
+            PanelText.Text = "Keep the app open and leave the PC on. Your screen, sound or network may stop for a moment while the driver switches over.";
             ProgressBlock.Visibility = Visibility.Visible;
             SetProgress("Safety checks", 0);
             // nothing is downloaded, so the internet and Windows Update don't matter here
             var blocked = (await PreFlight.RunAsync(_savedPc)).Where(c => c.Blocking && !c.Ok && c.Name is not ("Internet" or "Windows Update service")).ToList();
             if (blocked.Count > 0)
             {
-                PanelTitle.Text = "Nothing was changed yet";
+                PanelTitle.Text = "Nothing was changed yet"; PanelMark.State = WorkState.Warn;
                 PanelText.Text = string.Join("\n", blocked.Select(c => c.Message));
                 ProgressBlock.Visibility = Visibility.Collapsed;
                 await Ask(null, "Close");
@@ -628,11 +627,11 @@ public partial class DriversPage : UserControl, ISectionPage
             if (!rp.Ok)
             {
                 var (title, text) = (PanelTitle.Text, PanelText.Text);
-                PanelTitle.Text = "No restore point";
+                PanelTitle.Text = "No restore point"; PanelMark.State = WorkState.Ask;
                 PanelText.Text = "Windows couldn't create a restore point: " + rp.Message + "\n\nThe driver you have now is still copied first. Go on anyway?";
                 ProgressBlock.Visibility = Visibility.Collapsed;
                 if (!await Ask("Cancel", "Go on")) return;
-                (PanelTitle.Text, PanelText.Text) = (title, text);
+                (PanelTitle.Text, PanelText.Text) = (title, text); PanelMark.State = WorkState.Busy;
                 ProgressBlock.Visibility = Visibility.Visible;
             }
 
@@ -646,6 +645,7 @@ public partial class DriversPage : UserControl, ISectionPage
                 Journal.Add(Journal.Change, "Older driver put back: " + row.Name, $"Version {row.Saved.Version}");
             }
             TaskbarProgress.End("drivers", done.Ok);
+            PanelMark.State = done.Ok ? WorkState.Good : WorkState.Warn;
             PanelTitle.Text = done.Ok ? "The saved driver is back" : "The driver wasn't put back";
             PanelText.Text = done.Message + (done.Ok ? "\n\nTrapShack won't offer the newer one again: it is under Ignored. Windows Update can still install it by itself." : "") + (done.Reboot ? "\n\nRestart your PC to finish. " + Restarting.SaveFirst : "");
             if (!done.Reboot) await Ask(null, "Done");
@@ -656,7 +656,7 @@ public partial class DriversPage : UserControl, ISectionPage
         {
             Log.Error("[Drivers] Putting back crashed: " + ex);
             TaskbarProgress.End("drivers", good: false);
-            PanelTitle.Text = "Putting the driver back stopped";
+            PanelTitle.Text = "Putting the driver back stopped"; PanelMark.State = WorkState.Warn;
             PanelText.Text = PlainError.Say(ex) + "\nAny restore point and driver backups already made are kept. Scan again to see which drivers are installed.";
             ProgressBlock.Visibility = Visibility.Collapsed;
             await Ask(null, "Close");
@@ -672,14 +672,14 @@ public partial class DriversPage : UserControl, ISectionPage
     }
 
     /// <summary>Example rows for the pictures of this page; nothing is scanned or installed.</summary>
-    internal void ShowExample()
+    internal void ShowExample(bool newer = true)
     {
         MakerTool Maker(ToolKind kind, string title, string detail, string app, string button) => new() { Kind = kind, Title = title, Detail = detail, AppName = app, Url = "https://example.com", UrlLabel = button };
         DeviceInfo Device(string name, string cls, string by, string version, int year, int month) => new() { Name = name, Class = cls, DriverProvider = by, DriverVersion = version, DriverDate = new DateTime(year, month, 1) };
         var here = FromSystem(SystemInfo.Current);
         here.Devices = new() { Device("NVIDIA GeForce RTX 5070 Ti", "display", "NVIDIA", "32.0.16.1062", DateTime.Today.Year, 1), Device("Realtek PCIe 2.5GbE Family Controller", "net", "Realtek", "10.77.1104.2025", 2025, 11),
             Device("Intel(R) Wireless Bluetooth(R)", "bluetooth", "Intel", "23.60.0.1", 2025, 3), Device("Standard NVM Express Controller", "scsiadapter", "Microsoft", "10.0.26100.1", 2006, 6) };
-        Show(new ScanResult
+        var example = new ScanResult
         {
             Pc = here, WindowsUpdateOk = true, ScannedAt = DateTime.Now,
             Offers =
@@ -702,8 +702,10 @@ public partial class DriversPage : UserControl, ISectionPage
                 Device("Realtek PCIe 2.5GbE Family Controller", "net", "Realtek", "10.77.1104.2025", 2025, 11), Device("Standard NVM Express Controller", "scsiadapter", "Microsoft", "10.0.26100.1", 2006, 6),
                 Device("Intel(R) Wireless Bluetooth(R)", "bluetooth", "Intel", "23.60.0.1", 2025, 3),
             },
-        });
-        _offers[0].ShowInfo = true;
+        };
+        if (!newer) example.Offers.Clear();
+        Show(example);
+        if (newer) _offers[0].ShowInfo = true;
         LastList.ItemsSource = new[] { new LastVM(new(new("", "AMD chipset", "", "7.02.13.148", "7.06.04.129", null, DateTime.Now), true, "In use")) };
         ShowLast(DateTime.Now);
         SavedDriver Old(string name, string version, int year, int month, int daysAgo) => new("", DateTime.Today.AddDays(-daysAgo), name, "", version, new DateTime(year, month, 1), "");
@@ -718,10 +720,15 @@ public partial class DriversPage : UserControl, ISectionPage
     {
         PanelTitle.Text = title;
         PanelText.Text = text;
+        PanelMark.State = WorkState.Busy;
         ProgressBlock.Visibility = Visibility.Visible;
         PanelButtons.Visibility = Visibility.Collapsed;
         Overlay.Visibility = Visibility.Visible;
     }
+
+    /// <summary>"1 of 3: Realtek Audio, downloading from Microsoft". Without the count when there is only one.</summary>
+    internal static string StageOf(string device, string stage, int at, int of) =>
+        (of > 1 && at > 0 ? $"{at} of {of}: " : "") + device + (stage.Length > 0 ? ", " + char.ToLowerInvariant(stage[0]) + stage[1..] : "");
 
     void SetProgress(string stage, double fraction)
     {

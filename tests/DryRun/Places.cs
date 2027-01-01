@@ -45,6 +45,8 @@ static class Places
         await w.CheckReady.Task;
         await Task.Delay(9000);
         await LookChecks.Decks(w, problems, Settle);
+        await LookChecks.Folds(w, problems, Settle);
+        await LookChecks.Marks(w, problems, Settle);
         if (Environment.GetCommandLineArgs().Contains("--decks")) { w.CheckClose(); return; }   // only how the sections of every page behave
         var all = w.CheckPlaces();
         var count = 0;

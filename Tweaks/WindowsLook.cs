@@ -7,6 +7,10 @@ namespace TrapShack.Tweaks;
 // clean Windows installation has; on means the change its title describes.
 public static partial class Catalog
 {
+    /// <summary>Windows 11 took the hover delay out of its taskbar with version 24H2.</summary>
+    static Verdict HoverDelay(SystemInfo pc, Verdict ok) =>
+        pc.Is24H2OrNewer ? Verdict.No("Windows 11 no longer uses this setting since version 24H2.") : ok;
+
     static IEnumerable<Tweak> WindowsLook()
     {
         yield return Mk("opt.get-updates-other-microsoft-products", Category.Updates, "Update behaviour",
@@ -20,8 +24,10 @@ public static partial class Catalog
             "Hide all Windows Update notifications",
             "No pop-ups about available updates or update progress, including restart warnings.",
             s => Verdict.Opt(),
-            L(new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", @"SetUpdateNotificationLevel", 2, RegistryValueKind.DWord, null),
-              new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", @"SetUpdateNotificationLevel", 2, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.CurrentUser, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", @"SetUpdateNotificationLevel", 1, RegistryValueKind.DWord, null),
+              new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", @"SetUpdateNotificationLevel", 1, RegistryValueKind.DWord, null),
+              // the policy is two values: the one above turns it on, this one says how much to hide (2 = restart warnings too)
+              new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", @"UpdateNotificationLevel", 2, RegistryValueKind.DWord, null)),
             detail: "No pop-ups about available updates or update progress, including restart warnings. Updates still install on their own, so a restart can come as a surprise.");
 
         yield return Mk("opt.tell-me-restart-needed", Category.Updates, "Update behaviour",
@@ -55,7 +61,7 @@ public static partial class Catalog
         yield return Mk("opt.no-desktop-composition-effects", Category.Gaming, "Graphics",
             "Turn off desktop composition effects",
             "Only for very old hardware: removes window effects for a tiny speed-up.",
-            s => Verdict.Opt(),
+            s => s.IsWindows11 ? Verdict.No("Windows 11 no longer uses this setting.") : Verdict.Opt(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\DWM", @"CompositionPolicy", 0, RegistryValueKind.DWord, null)),
             detail: "Only for very old hardware: removes window effects for a tiny speed-up. Current versions of Windows always draw the desktop this way, so expect little or no change.");
 
@@ -146,7 +152,7 @@ public static partial class Catalog
         yield return Mk("opt.keep-taskbar-thumbnail-previews-saved", Category.Performance, "Visual effects",
             "Keep taskbar thumbnail previews saved",
             "Saves window previews so they show faster when you hover the taskbar.",
-            s => Verdict.Opt(),
+            s => s.IsWindows11 ? Verdict.No("Windows 11 no longer uses this setting.") : Verdict.Opt(),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\DWM", @"AlwaysHibernateThumbnails", 1, RegistryValueKind.DWord, 0)),
             detail: "Saves window previews so they show faster when you hover the taskbar. Uses a little drive space.", restart: true);
 
@@ -477,21 +483,21 @@ public static partial class Catalog
             "Icon cache size: Windows default",
             "How many icons File Explorer keeps ready, so big folders load faster.",
             s => Verdict.Opt(),
-            L(new RegistryDeleteAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", @"MaxCachedIcons", RegistryValueKind.String, null)),
+            L(new RegistryDeleteAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", @"Max Cached Icons", RegistryValueKind.String, null)),
             detail: "How many icons File Explorer keeps ready, so big folders load faster. Windows keeps about 500 by default. More only helps in folders with a great many different icons.", restart: true));
 
         yield return Choice("Icon cache size", "Large (4,096 icons)", Mk("cz.icon-cache-size.large-4-096-icons", Category.Customize, "File Explorer",
             "Icon cache size: Large (4,096 icons)",
             "How many icons File Explorer keeps ready, so big folders load faster.",
             s => Verdict.Opt(),
-            L(new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", @"MaxCachedIcons", @"4096", RegistryValueKind.String, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", @"Max Cached Icons", @"4096", RegistryValueKind.String, null)),
             detail: "How many icons File Explorer keeps ready, so big folders load faster. Windows keeps about 500 by default. More only helps in folders with a great many different icons.", restart: true));
 
         yield return Choice("Icon cache size", "Very large (8,192 icons)", Mk("cz.icon-cache-size.very-large", Category.Customize, "File Explorer",
             "Icon cache size: Very large (8,192 icons)",
             "How many icons File Explorer keeps ready, so big folders load faster.",
             s => Verdict.Opt(),
-            L(new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", @"MaxCachedIcons", @"8192", RegistryValueKind.String, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, @"SOFTWARE\Microsoft\Windows\CurrentVersion\Explorer", @"Max Cached Icons", @"8192", RegistryValueKind.String, null)),
             detail: "How many icons File Explorer keeps ready, so big folders load faster. Windows keeps about 500 by default. More only helps in folders with a great many different icons.", restart: true));
 
         yield return Mk("cz.keep-thumbnail-cache", Category.Customize, "File Explorer",
@@ -794,42 +800,42 @@ public static partial class Catalog
         yield return Choice("Taskbar preview delay", "Instant", Mk("cz.taskbar-preview-delay.instant", Category.Customize, "Taskbar & clock",
             "Taskbar preview delay: Instant",
             "How long you hover a taskbar button before its preview appears.",
-            s => Verdict.Rec(),
+            s => HoverDelay(s, Verdict.Rec()),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ExtendedUIHoverTime", 1, RegistryValueKind.DWord, 400)),
             detail: "How long you hover a taskbar button before its preview appears. Shorter feels quicker. Longer stops previews popping up when the mouse only passes by.", restart: true));
 
         yield return Choice("Taskbar preview delay", "10 ms", Mk("cz.taskbar-preview-delay.10-ms", Category.Customize, "Taskbar & clock",
             "Taskbar preview delay: 10 ms",
             "How long you hover a taskbar button before its preview appears.",
-            s => Verdict.Opt(),
+            s => HoverDelay(s, Verdict.Opt()),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ExtendedUIHoverTime", 10, RegistryValueKind.DWord, 400)),
             detail: "How long you hover a taskbar button before its preview appears. Shorter feels quicker. Longer stops previews popping up when the mouse only passes by.", restart: true));
 
         yield return Choice("Taskbar preview delay", "50 ms", Mk("cz.taskbar-preview-delay.50-ms", Category.Customize, "Taskbar & clock",
             "Taskbar preview delay: 50 ms",
             "How long you hover a taskbar button before its preview appears.",
-            s => Verdict.Opt(),
+            s => HoverDelay(s, Verdict.Opt()),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ExtendedUIHoverTime", 50, RegistryValueKind.DWord, 400)),
             detail: "How long you hover a taskbar button before its preview appears. Shorter feels quicker. Longer stops previews popping up when the mouse only passes by.", restart: true));
 
         yield return Choice("Taskbar preview delay", "100 ms", Mk("cz.taskbar-preview-delay.100-ms", Category.Customize, "Taskbar & clock",
             "Taskbar preview delay: 100 ms",
             "How long you hover a taskbar button before its preview appears.",
-            s => Verdict.Opt(),
+            s => HoverDelay(s, Verdict.Opt()),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ExtendedUIHoverTime", 100, RegistryValueKind.DWord, 400)),
             detail: "How long you hover a taskbar button before its preview appears. Shorter feels quicker. Longer stops previews popping up when the mouse only passes by.", restart: true));
 
         yield return Choice("Taskbar preview delay", "200 ms", Mk("cz.taskbar-preview-delay.200-ms", Category.Customize, "Taskbar & clock",
             "Taskbar preview delay: 200 ms",
             "How long you hover a taskbar button before its preview appears.",
-            s => Verdict.Opt(),
+            s => HoverDelay(s, Verdict.Opt()),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ExtendedUIHoverTime", 200, RegistryValueKind.DWord, 400)),
             detail: "How long you hover a taskbar button before its preview appears. Shorter feels quicker. Longer stops previews popping up when the mouse only passes by.", restart: true));
 
         yield return Choice("Taskbar preview delay", "400 ms (default)", Mk("cz.taskbar-preview-delay.400-ms", Category.Customize, "Taskbar & clock",
             "Taskbar preview delay: 400 ms (default)",
             "How long you hover a taskbar button before its preview appears.",
-            s => Verdict.Opt(),
+            s => HoverDelay(s, Verdict.Opt()),
             L(new RegistryAction(RegistryHive.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced", @"ExtendedUIHoverTime", 400, RegistryValueKind.DWord, 400)),
             detail: "How long you hover a taskbar button before its preview appears. Shorter feels quicker. Longer stops previews popping up when the mouse only passes by.", restart: true));
 

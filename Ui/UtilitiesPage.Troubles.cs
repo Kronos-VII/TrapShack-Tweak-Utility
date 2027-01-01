@@ -102,6 +102,7 @@ public partial class UtilitiesPage
         return rows;
     }
 
+    void OnTroubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e) => OnPickTrouble(sender, e);
     void OnPickTrouble(object sender, RoutedEventArgs e)
     {
         if (((FrameworkElement)sender).DataContext is TroubleVM vm) OpenTrouble(vm.Trouble.Key);

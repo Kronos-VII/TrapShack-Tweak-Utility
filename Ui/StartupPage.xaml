@@ -10,7 +10,7 @@
             <Border x:Name="Row" Style="{StaticResource PanelRow}" ToolTip="{Binding Tip}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto" MinWidth="212.5"/>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto" MinWidth="156"/>
                     </Grid.ColumnDefinitions>
                     <Border x:Name="Tile" Style="{StaticResource RowIcon}">
                         <Grid>
@@ -22,16 +22,14 @@
                         <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <!-- what to do with it, where that is certain -->
-                    <StackPanel Grid.Column="2" Margin="16.9,0,0,0" Style="{StaticResource RowStatus}" ToolTip="{Binding AdviceTip}" Visibility="{Binding HasNote, Converter={StaticResource B2V}}">
-                        <ui:SectionIcon Glyph="{Binding AdviceGlyph}" Style="{StaticResource RowStatusIcon}"/><TextBlock Text="{Binding Note}"/>
-                    </StackPanel>
                     <!-- how much it slows startup -->
                     <TextBlock Grid.Column="3" Text="{Binding Impact}" Style="{StaticResource RowFigure}" Margin="24,0,0,0" Visibility="{Binding HasImpact, Converter={StaticResource B2V}}"/>
                     <StackPanel Grid.Column="4" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                         <!-- only on an entry whose program is gone, and on one that was removed -->
                         <Button Style="{StaticResource RowButton}" Content="{Binding Action}" ToolTip="{Binding ActionTip}" Margin="16.9,0,0,0"
                                 IsEnabled="{Binding NotBusy}" Visibility="{Binding HasAction, Converter={StaticResource B2V}}" Click="OnAction"/>
+                        <!-- what to do with it, where that is certain -->
+                        <ui:RowMark Margin="12,0,-4,0" Kind="{Binding MarkKind}" Glyph="{Binding AdviceGlyph}" Word="{Binding Note}" Says="{Binding MarkSays}"/>
                         <ToggleButton AutomationProperties.Name="{Binding Name}" Visibility="{Binding HasSwitch, Converter={StaticResource B2V}}" Style="{StaticResource Switch}" Margin="16.9,0,0,0" VerticalAlignment="Center"
                                       IsChecked="{Binding Enabled, Mode=OneWay}" IsEnabled="{Binding NotBusy}" Click="OnSwitch"/>
                     </StackPanel>
@@ -69,7 +67,7 @@
             </ui:Workspace.Bar>
             <ui:Workspace.Context>
                 <StackPanel>
-                    <ui:DetailCard Glyph="info" Head="Program details" Hint="Pick a program to see what starts it, how long it took and what switching it off means."/>
+                    <ui:DetailCard Glyph="info" Head="Program details" Hint="Windows measures the delay itself, and 0.4 seconds or more counts as slow. Its own scheduled tasks aren't listed. Pick one to see what starts it and what switching it off means."/>
                     <ui:NoteCard Glyph="&#xE7E8;" Header="Switching one off" Text="It stays installed and still opens when you start it yourself. Switch it on again any time."/>
                 </StackPanel>
             </ui:Workspace.Context>
@@ -103,7 +101,6 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     </ItemsControl>
                 </ui:Section>
-                <TextBlock Style="{StaticResource PageFoot}" Text="The delay is what Windows itself measured on this PC. Scheduled tasks that belong to Windows aren't listed."/>
             </StackPanel>
         </ScrollViewer>
         </ui:Workspace>

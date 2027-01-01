@@ -47,6 +47,7 @@ public sealed class TweakVM : INotifyPropertyChanged, IDetails
 
     /// <summary>What that panel says: what it does, what it costs, what it needs, how to undo it, and what it changes.</summary>
     public Details Details => new(Title, HasDetail ? DetailText : Summary,
+        new("On this PC", _isOn ? "" : PcFacts.Now.About(T.Id)?.Says ?? "", PcFacts.Now.About(T.Id)?.How is Suits.Costs or Suits.NotYet),
         new(NoteWarns ? "Trade-off" : V.Fit == Fit.Unavailable && !_isOn ? "Not on this PC" : V.Fit == Fit.Recommended ? "Recommended for this PC" : "Good to know",
             Note ?? (V.Fit == Fit.Recommended && !_isOn ? "Apply recommended turns this on." : ""), NoteWarns),
         new("Needed afterwards", T.RestartRequired ? "Restart your PC for this to take effect." : T.SignOutRequired ? "Sign out of Windows and back in for this to take effect." : ""),
@@ -98,7 +99,7 @@ public sealed class TweakVM : INotifyPropertyChanged, IDetails
     public bool OnAdvancedTab
     {
         get => _advancedTab;
-        set { if (_advancedTab == value) return; _advancedTab = value; foreach (var n in new[] { nameof(Label), nameof(LabelKind), nameof(LabelGlyph) }) Raise(n); }
+        set { if (_advancedTab == value) return; _advancedTab = value; foreach (var n in new[] { nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(MarkSays), nameof(MarkMore) }) Raise(n); }
     }
     bool _advancedTab;
 
@@ -124,15 +125,23 @@ public sealed class TweakVM : INotifyPropertyChanged, IDetails
     {
         "rec" => "pick",
         "warn" => "\uE7BA",
-        "info" when Label is "Needs a restart" or "Sign out required" => "again",
+        "info" when Label == After => "again",
+        "info" when Label == "Not available" => "\uE72E",
+        "info" when Label == "Store reinstall" => "box",
         _ => "\uE946"
     };
+
+    /// <summary>What the box of its mark says.</summary>
+    public string MarkSays => Label == "" ? "" : Label == After ? (T.RestartRequired ? "It takes effect after you restart your PC." : "It takes effect after you sign out and in again.") : Label == "Store reinstall" ? "Switching it off doesn't bring these apps back. You get them from the Microsoft Store."
+        : Note is { Length: > 0 } note ? note : LabelKind == "rec" ? "It suits this PC, and it is off right now." : Label == "Advanced" ? "It changes how Windows works. Read what it does before you turn it on." : "";
+    /// <summary>A restart it needs as well.</summary>
+    public string MarkMore => Label == "" || Label == After || After == "" || DisplayFit == Fit.Unavailable ? "" : AlsoTip + ".";
 
     public void SetOn(bool on)
     {
         _isOn = on;
         // Always raise, even if the value is unchanged, so a ToggleButton the user clicked snaps back to the real state.
-        foreach (var name in new[] { nameof(IsOn), nameof(Details), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(NoteWarns), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(AlsoRestart), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
+        foreach (var name in new[] { nameof(IsOn), nameof(Details), nameof(CanToggle), nameof(FitKind), nameof(FitText), nameof(Note), nameof(HasNote), nameof(NoteWarns), nameof(Label), nameof(LabelKind), nameof(LabelGlyph), nameof(MarkSays), nameof(MarkMore), nameof(AlsoRestart), nameof(StatusNote), nameof(StateLine), nameof(StateTip) })
             Raise(name);
     }
 

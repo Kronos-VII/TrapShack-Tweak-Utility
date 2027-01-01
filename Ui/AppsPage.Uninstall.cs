@@ -58,7 +58,7 @@ public sealed class LeftoverVM : Notify
 /// <summary>The line over the programs: their order, and what there is to say about them.</summary>
 public sealed class ProgramTools : Notify
 {
-    public const string Usual = "Runs each program's own uninstaller. Tick several to remove them in one go.";
+    public const string Usual = "Tick several to remove them in one go.";
     int _sort;
     /// <summary>0 biggest, 1 newest, 2 A to Z.</summary>
     public int Sort { get => _sort; set { if (Set(ref _sort, value)) { Raise(nameof(Biggest)); Raise(nameof(Newest)); Raise(nameof(ByName)); } } }

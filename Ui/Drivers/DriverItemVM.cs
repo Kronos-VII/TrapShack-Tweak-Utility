@@ -31,6 +31,7 @@ public sealed class OfferVM : DetailRow, IFindable
         : "";
     public string Badge => Offer.VerifiedBy;
     /// <summary>Every driver here is checked and nearly all by Microsoft, which the page says once. Only the exceptions carry a label.</summary>
+    public string MarkWord => HasBadge ? Badge : "";
     public bool HasBadge => Badge.Length > 0 && Badge != "Microsoft verified";
 
     public bool HasInfo => Offer.Description.Length > 0 || Offer.InfoUrl.Length > 0;

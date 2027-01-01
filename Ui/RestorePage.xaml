@@ -70,6 +70,22 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+
+        <!-- one of the last changes, with its own way back -->
+        <DataTemplate DataType="{x:Type ui:LastChangeVM}">
+            <Border Style="{StaticResource PanelRow}">
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="again" Style="{StaticResource PanelIcon}"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,18,8">
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
+                        <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Style="{StaticResource RowButton}" MinWidth="113" Content="{Binding Button}" Click="OnUndoLast" ToolTip="Puts it back as it was. You're asked first"
+                            AutomationProperties.HelpText="{Binding Title}"/>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
     <Grid>
@@ -100,20 +116,24 @@
             </ui:Workspace.Bar>
             <ui:Workspace.Context>
                 <StackPanel>
-                    <ui:DetailCard Glyph="info" Head="Backup details" Hint="Pick a restore point or a backup to read what it holds and what going back does."/>
+                    <ui:DetailCard Glyph="info" Head="Backup details" Hint="Windows makes restore points too, before updates and driver installs, and deletes the oldest when their space runs out. Pick one to read what it holds and what going back does."/>
                     <ui:NoteCard Glyph="help" Header="Which one to use" Text="Undo a setting first: it changes the least. A registry backup puts back one group of settings. A restore point takes all of Windows back and needs a restart."/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
             <StackPanel Margin="0,0,0,16">
-                <ui:StatRow x:Name="Stats">
-                    <ui:StatCard x:Name="StatPoints" Glyph="&#xE81C;" Head="Restore points" Figure="&#x2013;" Says=""/>
-                    <ui:StatCard x:Name="StatBackups" Glyph="&#xE8B7;" Head="Registry backups" Figure="&#x2013;" Says=""/>
-                    <ui:StatCard x:Name="StatUndo" Glyph="again" Head="Settings to undo" Figure="&#x2013;" Says=""/>
-                    <ui:StatCard x:Name="StatSystem" Glyph="shield" Head="System Restore" Figure="&#x2013;" Says=""/>
-                </ui:StatRow>
                 <ui:Shimmer x:Name="Loading" Rows="4" RowHeight="61" Gap="8.5" Closed="True" ToolTip="Looking for restore points…"/>
                 <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
+                <ui:Section x:Name="SecLast" Flat="True" Title="Your last changes" Glyph="again">
+                    <StackPanel>
+                        <Border Style="{StaticResource RowHeadLine}">
+                            <TextBlock Text="Your last changes" FontSize="12.8" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" ui:PageFit.Inset="True" Margin="51,0,0,0" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
+                        </Border>
+                        <ItemsControl x:Name="LastList" Focusable="False">
+                            <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </ui:Section>
                 <ui:Section x:Name="SecPoints" Title="Restore points" About="Take Windows back to an earlier day" Glyph="&#xE81C;">
                     <StackPanel>
                         <Border Style="{StaticResource SectionTools}">
@@ -127,8 +147,7 @@
                                         <RadioButton Style="{StaticResource FilterKey}" Content="By Windows" GroupName="pointkind" Tag="w" Checked="OnKind"/>
                                     </StackPanel>
                                 </Border>
-                                <Border Style="{StaticResource RowIcon}" Height="1" Background="Transparent"/>
-                                <TextBlock Tag="aside" Text="Windows makes them too, before updates and driver installs." Style="{StaticResource PanelRowSub}" VerticalAlignment="Center" Margin="0,6"/>
+                                <Border/>
                             </DockPanel>
                         </Border>
                         <Border x:Name="Empty" Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True" Visibility="Collapsed">
@@ -143,7 +162,7 @@
                     </ItemsControl>
                     </StackPanel>
                 </ui:Section>
-                <ui:Section x:Name="SecBackups" Title="Registry backups" About="Copies of Windows' settings, made before bigger changes" Glyph="&#xE8B7;">
+                <ui:Section x:Name="SecBackups" Title="Registry backups" About="Saved before bigger changes" Glyph="&#xE8B7;">
                     <StackPanel>
                         <Border Style="{StaticResource SectionTools}">
                             <DockPanel>
@@ -185,7 +204,6 @@
                         </Grid>
                     </Border>
                 </ui:Section>
-                <TextBlock Style="{StaticResource PageFoot}" Text="Windows keeps restore points in a share of your drive and removes the oldest when it fills up. Deleting one can't be undone."/>
             </StackPanel>
         </ScrollViewer>
         </ui:Workspace>

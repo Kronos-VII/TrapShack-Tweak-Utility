@@ -49,7 +49,7 @@ And under **Utilities**:
 | **Repair tools** | Finds out what is wrong with Windows or your network, then fixes it with Windows' own tools. |
 | **Restore points** | Makes and uses Windows restore points and registry backups. |
 | **PC Health** | One score, what is wrong, and a fix beside each problem where there is one. |
-| **FPS check** | Looks at six things that often hold games back, such as Resizable BAR or the wrong refresh rate. |
+| **FPS check** | Looks at seven things that can hold games back, such as Resizable BAR or the wrong refresh rate. |
 | **Test my gear** | Tests your mouse, keyboard, controller, screen, headset and microphone. |
 
 Press <kbd>Ctrl</kbd> + <kbd>K</kbd> to search all of it. Everyday words work too, such as "lag", "ads" or "wifi".

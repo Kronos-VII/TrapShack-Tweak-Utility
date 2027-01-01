@@ -40,7 +40,7 @@ public partial class AppsPage : UserControl, ISectionPage
     IPageHost? _host;
     readonly List<AppCardVM> _apps = new();
     readonly List<PairCardVM> _pairs = new();
-    readonly SectionVM _list, _new, _gone;
+    readonly SectionVM _list, _new, _gone, _more;
     readonly List<SectionVM> _sections = new();
     bool _building, _scanning, _working;
     DateTime _lastScan = DateTime.MinValue;
@@ -69,6 +69,7 @@ public partial class AppsPage : UserControl, ISectionPage
         _sections.Add(_list = new(ListKey, new(), "\uE8F1", "Save the apps this PC has, or install the ones from a saved list"));
         _sections.Add(_new = new(UpdatesKey, new(), "update", "Newer versions of the programs you have"));
         foreach (var (name, glyph, about) in Groups) _sections.Add(new(name, new(), glyph, about));
+        _sections.Add(_more = new(MoreKey, new(), "\uE721", "From Windows' package list, not checked by TrapShack"));
         _sections.Add(_gone = new(UninstallKey, new(), "\uE74D", "Remove a program and what it leaves behind") { Extra = _programTools });
         // what they show is only looked up once someone wants to see it
         // once it is open: reading the list again rebuilds the sections, and in the middle of opening that would close this one
@@ -89,7 +90,7 @@ public partial class AppsPage : UserControl, ISectionPage
         foreach (var a in _apps) a.Selected = picks.Contains(a.Id);
         _building = false;
         host.Win.Activated += OnBackInFront;
-        ThemeMode.Changed += () => { foreach (var art in _apps.Concat(_extra).Select(a => a.Art).Concat((_programs ?? new()).Select(p => p.Art))) art.Recolour(); };
+        ThemeMode.Changed += () => { foreach (var art in Every.Select(a => a.Art).Concat((_programs ?? new()).Select(p => p.Art))) art.Recolour(); };
         Rebuild();
     }
 
@@ -116,6 +117,7 @@ public partial class AppsPage : UserControl, ISectionPage
             var found = await Task.Run(WingetService.DetectInstalled);
             _building = true;
             foreach (var a in _apps) a.Installed = found.Contains(a.Id);
+            LookAtFound();
             _building = false;
             Scanned = true; _lastScan = DateTime.Now;
             SavePicks();
@@ -126,12 +128,41 @@ public partial class AppsPage : UserControl, ISectionPage
         Rebuild();
         ScanFinished?.Invoke();
         _ = LoadRealIconsAsync();
+        _ = LookWhatIsOfferedAsync();
+    }
+
+    DateTime _askedOffered;
+    HashSet<string>? _notOffered;
+
+    /// <summary>Marks the apps Windows' package list doesn't have right now, before anyone ticks them. Takes two seconds, in the background, at most twice an hour.</summary>
+    async Task LookWhatIsOfferedAsync()
+    {
+        if (MainWindow.CheckMode || (DateTime.Now - _askedOffered).TotalMinutes < 30) return;
+        _askedOffered = DateTime.Now;
+        try { if (await Task.Run(() => WingetService.NotOffered(AppCatalog.All)) is { } gone && !_working) { _notOffered = gone; MarkMissing(); } }
+        catch (Exception ex) { Log.Error("Which apps are offered: " + ex.Message); }
+    }
+
+    void MarkMissing() { if (_notOffered is { } gone) foreach (var a in _apps) a.Missing = gone.Contains(a.Def.Winget); }
+
+    /// <summary>Made-up: two apps the list doesn't have, one of them with a website.</summary>
+    internal void ExampleMissing()
+    {
+        var page = _apps.First(a => a.Page != null);
+        _notOffered = new(StringComparer.OrdinalIgnoreCase) { page.Def.Winget, _apps.First(a => a.Group == page.Group && a.Page == null && !a.Installed).Def.Winget };
+        MarkMissing(); Deck.GoTo(page.Group);
+    }
+
+    void OnOpenPage(object sender, RoutedEventArgs e)
+    {
+        if (!MainWindow.CheckMode && ((FrameworkElement)sender).DataContext is AppCardVM { Page: { } page }) CommandRunner.Open(page);
     }
 
     // ------------------------------------------------------------------ selection
 
     void OnVmChanged(AppCardVM vm)
     {
+        Keep(vm);
         if (_building) return;
         SavePicks();
         UpdateStats();
@@ -144,7 +175,7 @@ public partial class AppsPage : UserControl, ISectionPage
         _host.Cfg.Save();
     }
 
-    List<AppCardVM> Picked => _apps.Concat(_extra).Where(a => a.Selected && !a.Installed).ToList();
+    List<AppCardVM> Picked => Every.Where(a => a.Selected && !a.Installed).ToList();
 
     void OnCardClick(object sender, MouseButtonEventArgs e)
     {
@@ -183,7 +214,7 @@ public partial class AppsPage : UserControl, ISectionPage
         if (_working) return;
         _building = true;
         foreach (var v in Ticked) v.Selected = false;
-        foreach (var a in _apps.Concat(_extra)) { a.Selected = false; a.Failed = false; a.Phase = ""; }
+        foreach (var a in Every) { a.Selected = false; a.Failed = false; a.Phase = ""; }
         _building = false;
         SavePicks(); UpdateStats();
     }
@@ -193,6 +224,7 @@ public partial class AppsPage : UserControl, ISectionPage
     void OnSearchChanged(object sender, TextChangedEventArgs e)
     {
         SearchHint.Visibility = Search.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (Search.Text.Trim().Length >= 2) _ = ReadEverythingAsync();
         Rebuild();
         PageList.ScrollToTop();
     }
@@ -221,6 +253,7 @@ public partial class AppsPage : UserControl, ISectionPage
         var all = q.Length == 0 || s.Title.Contains(q, StringComparison.OrdinalIgnoreCase);
         if (ReferenceEquals(s, _list)) return !_listShown ? new() : all ? ListRows() : _fromFile.Where(a => a.Matches(q)).ToList<object>();
         if (ReferenceEquals(s, _new)) return all ? UpdateRows() : UpdateRows().Where(r => r is UpdateVM u && u.Name.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList();
+        if (ReferenceEquals(s, _more)) return MoreRows(q);
         if (ReferenceEquals(s, _gone)) return all ? ProgramRows("") : ProgramRows(q);
         var rows = _apps.Where(a => a.Group == s.Title).Select(RowOf).Distinct();
         return HereFirst(all ? rows : rows.Where(r => r is PairCardVM p ? p.Matches(q) : ((AppCardVM)r).Matches(q)));
@@ -244,7 +277,7 @@ public partial class AppsPage : UserControl, ISectionPage
         foreach (var a in _apps) a.Update = _updates?.FirstOrDefault(u => u.Id.Equals(a.Package, StringComparison.OrdinalIgnoreCase) && !IsSkipped(u));
         foreach (var s in _sections)
         {
-            if (ReferenceEquals(s, _new) || ReferenceEquals(s, _gone)) continue;
+            if (ReferenceEquals(s, _new) || ReferenceEquals(s, _gone) || ReferenceEquals(s, _more)) continue;
             var apps = ReferenceEquals(s, _list) ? _fromFile : _apps.Where(a => a.Group == s.Title).ToList();
             var here = apps.Count(a => a.Installed);
             s.Figure = apps.Count == 0 ? "" : !Scanned ? Words.Count(apps.Count, "app") : here == 0 ? "None installed" : $"{here} of {apps.Count} installed";

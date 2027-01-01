@@ -11,6 +11,8 @@ namespace TrapShack.Core;
 /// </summary>
 public static class FullSpeed
 {
+    /// <summary>Said with everything that is changed in the BIOS.</summary>
+    const string KeyFirst = "If your drive is encrypted, have your BitLocker recovery key ready first.";
     const int DDR4 = 26, DDR5 = 34, LaptopStick = 12;
 
     /// <summary>One memory stick: its part number, kind (SMBIOS), and the rated and running speed Windows reports, in MT/s.</summary>
@@ -26,7 +28,7 @@ public static class FullSpeed
 
     const string Unclear = "This PC doesn't report it clearly enough to judge.";
 
-    /// <summary>All six checks, always in this order. One that fails says so and doesn't stop the others.</summary>
+    /// <summary>All seven checks, always in this order. One that fails says so and doesn't stop the others.</summary>
     public static List<Check> Checks()
     {
         var pc = SystemInfo.Current;
@@ -82,14 +84,35 @@ public static class FullSpeed
                 return new("games", name, "", GameGpu.Judge(strong, weak, GameGpu.Games(), pc.IsLaptop),
                     strong == null ? Unclear : "This PC has one graphics chip, so every game uses it.", $"No game is told to use the weaker chip instead of the {strong?.Name}.");
             }),
+            One(IntegrityKey, "Memory Integrity", () =>
+            {
+                var on = PcDiagnosis.Ask(@"root\Microsoft\Windows\DeviceGuard", "SELECT SecurityServicesRunning FROM Win32_DeviceGuard").Select(r => r["SecurityServicesRunning"] as uint[]).FirstOrDefault(r => r != null)?.Contains(2u);
+                return Integrity(on, PcFacts.AntiCheatsHere());
+            }),
         };
+    }
+
+    public const string IntegrityKey = "integrity";
+
+    /// <summary>
+    /// A security feature that costs some speed. Having it on is a choice and never counts as held back: it only says what it costs, and which
+    /// games here may ask for it.
+    /// </summary>
+    public static Check Integrity(bool? on, List<string> antiCheats)
+    {
+        const string name = "Memory Integrity";
+        var asks = antiCheats.Count > 0 ? $" {PcFacts.Names(antiCheats)} can ask for it, so {(on == true ? "leave it on for those games" : "turn it back on if one of those games won't start")}." : "";
+        if (on == null) return new(IntegrityKey, name, "", null, Unclear);
+        return on.Value
+            ? new(IntegrityKey, name, "On", null, "It protects Windows from bad drivers, and costs most PCs about 5% or less in games." + asks)
+            : new(IntegrityKey, name, "Off", new(), "", "It takes no speed from your games. Windows is a little less protected." + asks);
     }
 
     static string Listed(List<int> rates) => rates.Count == 0 ? "" : (rates.Count == 1 ? $"{rates[0]}" : string.Join(", ", rates.Take(rates.Count - 1)) + " and " + rates[^1]) + " Hz";
 
     public static List<Found> Look()
     {
-        var checks = Checks();
+        var checks = Checks().Where(c => c.Key != IntegrityKey).ToList();   // being less protected is nothing to praise
         return Sum(checks.SelectMany(c => c.Result ?? new()).ToList(), checks.Where(c => c.Result is { Count: 0 }).Select(c => c.Name.ToLowerInvariant().Replace("resizable bar", "Resizable BAR")).ToList());
     }
 
@@ -155,7 +178,7 @@ public static class FullSpeed
         var worth = ddr5 && amd ? Math.Min(rated, 6000) : rated;
         if (now >= worth * 0.9) return new();
         return new() { Found.Note($"Memory runs at {now} MT/s, but was sold as {rated}", "New memory starts slower until its profile is turned on. That costs some speed in games, mostly where the processor is the limit.",
-            "Turn on EXPO, XMP or DOCP in the BIOS. It is an overclock: if you turned it off because of crashes, or your board doesn't offer it, hide this note.") with { Key = "speed:memory" } };
+            "Turn on EXPO, XMP or DOCP in the BIOS. It is an overclock: if you turned it off because of crashes, or your board doesn't offer it, hide this note. " + KeyFirst) with { Key = "speed:memory" } };
     }
 
     // ------------------------------------------------------------------ memory channels
@@ -260,7 +283,7 @@ public static class FullSpeed
         return off.Select(c => Found.Note($"Resizable BAR is off for {c.Name}",
             c.Name.Contains("Arc") ? "Intel's Arc cards depend on it and are clearly slower without it." : "It lets the processor reach all of the card's memory at once. Many newer games gain a few percent, some more, and a few nothing.",
             biosMode ? "This Windows was installed in the older BIOS mode, and Resizable BAR needs UEFI. Don't just turn off CSM in the BIOS: Windows wouldn't start any more. It has to be converted first (Microsoft's MBR2GPT)."
-                : "In the BIOS, turn on Above 4G Decoding and Resizable BAR (also called Smart Access Memory). If the options are missing, the board or the card may need its maker's BIOS update first.")
+                : "In the BIOS, turn on Above 4G Decoding and Resizable BAR (also called Smart Access Memory). If the options are missing, the board or the card may need its maker's BIOS update first. " + KeyFirst)
             with { Key = "speed:rebar:" + c.Name }).ToList();
     }
 

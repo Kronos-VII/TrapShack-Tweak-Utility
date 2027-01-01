@@ -14,7 +14,7 @@ public static partial class Catalog
             "Uninstall OneDrive",
             "Removes the OneDrive app. Your files in the cloud are not deleted.",
             s => s.DocumentsInOneDrive
-                ? Verdict.Warn("Your Documents folder is synced with OneDrive. Move it back to a local folder first or those files will no longer be on this PC.")
+                ? Verdict.Warn("Some of your own folders, such as Documents, are inside OneDrive. Turn that off in OneDrive's settings first (Sync and backup, Manage backup). Until then TrapShack leaves OneDrive alone, so you lose no files.")
                 : Verdict.Opt(),
             L(new CustomAction(
                   "Uninstall OneDrive (restore reinstalls it with Windows' own installer)",

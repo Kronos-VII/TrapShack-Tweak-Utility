@@ -127,7 +127,7 @@ public partial class MainWindow
         HomeCleanValue.Text = total > 0 ? CleanScan.Format(total) : "None";
         HomeCleanText.Text = total >= WorthCleaning ? "Safe to clear, from Windows and your apps" : total > 0 ? "A little to clear, nothing urgent" : "Nothing to clean right now";
         Highlight(HomeCleanTile, total >= WorthCleaning);
-        Tab("cleaner", total > 0 ? CleanScan.Format(total) + " to clean" : "Nothing to clean", CleanLevel(total));
+        Tab("cleaner", total > 0 ? CleanScan.Format(total) + " to clean" : "Nothing to clean", CleanLevel(total), total >= WorthCleaning);
         ShowLookNote();
     }
 
@@ -142,7 +142,7 @@ public partial class MainWindow
         HomeDrvText.Text = scanning ? "Looking for newer drivers now" : n == null ? "Not checked yet. It takes about a minute." : n == 0 ? "Up to date" : "Newer drivers from the maker";
         Highlight(HomeDrvTile, n > 0);
         var full = n == 0 && !scanning ? 1 : -1;   // a full ring when every driver is up to date
-        Tab("drivers", scanning ? "Checking" : n == null ? "Not checked" : n == 0 ? "Up to date" : n == 1 ? "1 update" : $"{n} updates", full);
+        Tab("drivers", scanning ? "Checking" : n == null ? "Not checked" : n == 0 ? "Up to date" : n == 1 ? "1 update" : $"{n} updates", full, !scanning && n > 0);
         ShowLookNote();
     }
 
@@ -162,7 +162,7 @@ public partial class MainWindow
                           : a.On == 0 ? "Nothing opens with Windows" : Words.Count(a.On, "app") + " open with Windows";
         Highlight(HomeBootTile, a.Slow > 0);
         var meter = a.On == 0 || a.Ms <= 0 ? 0 : Math.Clamp(a.Ms / 15000.0, 0.08, 1);   // a full meter at 15 seconds added
-        Tab("startup", a.On == 0 ? "None" : added != "" ? added + " added" : Words.Count(a.On, "app"), meter);
+        Tab("startup", a.On == 0 ? "None" : added != "" ? added + " added" : Words.Count(a.On, "app"), meter, a.Slow > 0);
         ShowLookNote();
     }
 
@@ -201,7 +201,7 @@ public partial class MainWindow
     {
         var old = !CheckMode && _settings.HealthAt is { } at && Age.BeforeRestart(at);
         var score = CheckMode ? 64 : old ? -1 : _settings.HealthScore;
-        Tab("health", score < 0 ? "Not checked" : $"{score} / 100", score < 0 ? -1 : score / 100.0);
+        Tab("health", score < 0 ? "Not checked" : $"{score} / 100", score < 0 ? -1 : score / 100.0, CheckMode || !old && _settings.HealthOpen.Count > 0);
         HomeHealthValue.Text = score < 0 ? "Check" : $"{score} / 100";
         HomeHealthText.Text = old ? "Not checked since the PC restarted. It takes a few seconds." : score < 0 ? "Not checked yet. It takes a few seconds." : _settings.HealthOpen.Count > 0 ? Words.Count(_settings.HealthOpen.Count, "problem") + ": " + Words.Names(_settings.HealthOpen.Values) : "What is wrong with this PC, and a fix for each problem";
         Highlight(HomeHealthTile, !old && _settings.HealthOpen.Count > 0);
@@ -213,7 +213,7 @@ public partial class MainWindow
         var old = !CheckMode && _settings.FpsAt is { } at && Age.BeforeRestart(at);
         var n = CheckMode ? 2 : old ? null : _settings.FpsCount;
         var word = n switch { null => "Not checked", < 0 => "Can't tell", 0 => "All good", _ => $"{n} to fix" };
-        Tab("fps", word, n == 0 ? 1 : -1);
+        Tab("fps", word, n == 0 ? 1 : -1, n > 0);
         HomeFpsValue.Text = n == null ? "Check" : word;
         HomeFpsText.Text = n switch
         {

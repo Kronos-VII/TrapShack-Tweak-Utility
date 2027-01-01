@@ -18,13 +18,7 @@
                     </Grid.ColumnDefinitions>
 
                     <Border Style="{StaticResource ListCardTile}">
-                        <Grid>
-                            <Ellipse x:Name="Spin" Width="24" Height="24" StrokeThickness="3" StrokeDashArray="3.4 1.9"
-                                     Stroke="{DynamicResource AccentBrush}" RenderTransformOrigin="0.5,0.5">
-                                <Ellipse.RenderTransform><RotateTransform x:Name="SpinRot"/></Ellipse.RenderTransform>
-                            </Ellipse>
-                            <ui:SectionIcon x:Name="Glyph" Width="24" Height="24" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
-                        </Grid>
+                        <ui:WorkMark x:Name="Mark"/>
                     </Border>
 
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,12,0">

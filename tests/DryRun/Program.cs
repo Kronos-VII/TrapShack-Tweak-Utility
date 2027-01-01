@@ -40,6 +40,16 @@ static class Program
                     Console.WriteLine($"{TrapShack.Ui.PageDefs.KeyOf(t)}\t{t.Id}\t{(t.OneShot ? "once" : t.ChoiceGroup != null ? "choice" : "")}\t{t.Risk}\t{t.Title}\t{t.Summary}\t{v.Note}\t{t.Confirm}\t{v.Fit}");
             return 0;
         }
+        if (args.Contains("--catalog"))   // every setting with exactly what it writes, for checking it against Windows' own documentation
+        {
+            Console.OutputEncoding = Encoding.UTF8;
+            foreach (var t in Catalog.Build())
+            {
+                var v = TrapShack.Ui.Recommended.Judge(t, SystemInfo.Current);
+                Console.WriteLine($"{TrapShack.Ui.PageDefs.KeyOf(t)}\t{t.Id}\t{v.Fit}\t{t.Title}\t{t.Summary}\t{string.Join(" | ", new TrapShack.Ui.TweakVM(t, v).ChangeLines)}");
+            }
+            return 0;
+        }
         if (args.Contains("--ids")) { foreach (var t in Catalog.Build()) Console.WriteLine(t.Id); return 0; }   // makes tweak-ids.txt
         if (args.Contains("--words")) { Console.OutputEncoding = Encoding.UTF8; foreach (var t in Catalog.Build()) Console.WriteLine($"{t.Id}\t{t.Title}\t{t.Summary}\t{Icon(TrapShack.Ui.TweakGlyph.For(t))}\t{t.ChoiceGroup}\t{TrapShack.Ui.PageDefs.KeyOf(t)}\t{t.Group}"); static string Icon(string g) => g.Length == 1 ? ((int)g[0]).ToString("X4") : g; return 0; }   // every setting's words, to read through
         if (args.Contains("--latency")) { LatencyChecks.Real(); return 0; }   // looks at this PC's hardware, changes nothing
@@ -1029,9 +1039,24 @@ static class Program
             Check(set.Count > 100, $"Apply recommended is nearly empty on {pc.Cpu}");
             Check(!set.Any(t => t.Actions.Any(a => Regex.IsMatch(a.Describe(), "DeviceGuard|HypervisorEnforced"))), "Apply recommended touches VBS or Memory integrity");
             Check(!set.Any(t => HardwareRules.HardwareReason(t, pc) != null), "Apply recommended ignores a hardware rule");
-            foreach (var id in new[] { "opt.search-only-when-needed", "opt.no-edge-sidebar", "opt.no-device-extra-installers", "opt.no-automatic-maintenance" }.Concat(pc.IsLaptop ? Array.Empty<string>() : new[] { "opt.power.screen-off", "opt.power.sleep-when-idle" }))
+            foreach (var id in new[] { "opt.search-only-when-needed", "opt.no-edge-sidebar", "opt.no-device-extra-installers" }.Concat(pc.IsLaptop ? Array.Empty<string>() : new[] { "opt.power.screen-off", "opt.power.sleep-when-idle" }))
                 Check(set.Any(t => t.Id == id), $"Apply recommended leaves out {id} on {pc.Cpu}");
         }
+        // values no current Windows, Edge or Paint reads, checked against Microsoft's policy files and Windows' own programs (December 2026):
+        // a setting that has nothing else to change can't be switched on there
+        var unread = new HashSet<string>
+        {
+            "ExtendedUIHoverTime", "CompositionPolicy", "AlwaysHibernateThumbnails", "ShowCopilotNudges", "DisableAgentConnectors", "DisableAgentWorkspaces",
+            "DisableRemoteAgentConnectors", "DisableGenerativeErase", "DisableRemoveBackground", "CopilotCDPPageContext", "MaxCachedIcons",
+        };
+        foreach (var t in all.Where(t => t.Actions.Count > 0 && t.Actions.All(a => unread.Any(u => a.Describe().Contains("  " + u + " ")))))
+            Check(Recommended.Judge(t, Pc(build: 26200)).Fit == Fit.Unavailable, $"{t.Id} can be switched on, but Windows doesn't read it");
+        string Does(string id) => string.Join("\n", byId[id].Actions.Select(a => a.Describe()));
+        Check(Does("cz.icon-cache-size.very-large").Contains("Max Cached Icons = 8192"), "the icon cache size isn't written under the name Windows reads");
+        Check(Does("privacy.telemetry-tasks").Contains("Compatibility Appraiser Exp"), "the telemetry task of newer Windows stays on");
+        Check(Does("opt.no-recall-snapshots").Contains("DisableAIDataAnalysis = 1"), "Recall snapshots aren't turned off with Microsoft's own policy");
+        Check(Does("opt.hide-all-windows-update-notifications") is var quiet && quiet.Contains("  UpdateNotificationLevel = 2") && !quiet.Contains("SetUpdateNotificationLevel = 2"), "the update notification policy isn't what Microsoft's policy file says");
+        Check(Recommended.Judge(byId["opt.no-automatic-maintenance"], Pc()).Fit == Fit.Optional, "Automatic Maintenance, which looks after the drives, is turned off for everyone");
         if (Environment.GetEnvironmentVariable("TS_DUMP") is { } dumpTo)
             System.IO.File.WriteAllLines(dumpTo, all.SelectMany(t => t.Actions.Select((x, n) => string.Join("\t", t.Id, n, x.GetType().Name,
                 string.Join("\t", x.GetType().GetFields(System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)

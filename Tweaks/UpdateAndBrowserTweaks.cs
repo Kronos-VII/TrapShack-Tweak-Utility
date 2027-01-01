@@ -16,7 +16,7 @@ public static partial class Catalog
     {
         yield return Mk("updates.delay-features", Category.Updates, Behaviour,
             "Security updates only (delay feature updates)",
-            "Installs security fixes after a week, and holds back big feature upgrades for a year.",
+            "Security fixes come after a week and big upgrades after a year. Windows asks before it downloads them.",
             Always,
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "AUOptions", 2, RegistryValueKind.DWord, null),
               new RegistryAction(RegistryHive.CurrentUser, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsUpdate\\AU", "AUOptions", 2, RegistryValueKind.DWord, null),
@@ -135,7 +135,7 @@ public static partial class Catalog
         yield return Mk("browsers.edge-remove", Category.Browsers, EdgeGroup,
             "Uninstall Microsoft Edge",
             "Removes the Edge browser. The WebView2 runtime that many apps rely on is kept.",
-            s => Verdict.Warn("Windows still opens some links and help pages in Edge. Only do this if you have another browser installed."),
+            s => Verdict.Warn("Windows still opens some links and help pages in Edge, and those may not open without it."),
             L(new CustomAction(
                   "Uninstall Microsoft Edge with its own installer (restore reinstalls it with winget)",
                   isApplied: () => !EdgeOps.IsInstalled(),
@@ -144,7 +144,7 @@ public static partial class Catalog
             detail: "Runs Edge's own uninstaller. WebView2 is left alone, and TrapShack checks it is still there afterwards. Some Windows builds block the removal; if that happens TrapShack tells you and Edge stays. A big Windows update can bring Edge back. " +
                     "Restoring reinstalls Edge from Microsoft.",
             risk: Risk.Advanced,
-            confirm: "Edge will be uninstalled. Make sure you have another browser installed first. Some Windows builds refuse this, in which case nothing changes.");
+            confirm: "Edge will be uninstalled, so you need another browser. Some Windows builds refuse this, in which case nothing changes.");
 
         yield return Mk("browsers.brave-debloat", Category.Browsers, BraveGroup,
             "Debloat Brave",

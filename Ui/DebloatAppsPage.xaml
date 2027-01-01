@@ -23,11 +23,8 @@
                         <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Desc}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <!-- "Best kept", "Will be removed", "Required", or what goes wrong without it -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16.9,0,13.1,0" ToolTip="{Binding Warning}" Visibility="{Binding ShowTag, Converter={StaticResource B2V}}">
-                        <ui:SectionIcon x:Name="Mark" Glyph="&#xE7BA;" Width="15" Height="15" Foreground="{DynamicResource AmberBrush}" Margin="0,1,7,0" VerticalAlignment="Center" Visibility="Collapsed"/>
-                        <TextBlock x:Name="Tag" Text="{Binding ShortTag}" Style="{StaticResource RowFigure}" Margin="0"/>
-                    </StackPanel>
+                    <!-- "Will be removed", "Optional", or what goes wrong without it -->
+                    <ui:RowMark x:Name="Mark" Grid.Column="2" Margin="14,0,10,0" Kind="{Binding MarkKind}" Word="{Binding MarkWord}" Says="{Binding MarkSays}"/>
                     <CheckBox x:Name="Pick" Grid.Column="3" AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding Selected, Mode=TwoWay}" IsEnabled="{Binding CanSelect}" VerticalAlignment="Center"/>
                     <ui:SectionIcon x:Name="Lock" Grid.Column="3" Glyph="&#xE72E;" Width="17" Height="17" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
                     <!-- a removed one: the way back -->
@@ -35,10 +32,6 @@
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding HasWarning}" Value="True"><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="core"><Setter TargetName="Mark" Property="Visibility" Value="Collapsed"/></DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="goes"><Setter TargetName="Mark" Property="Visibility" Value="Collapsed"/><Setter TargetName="Tag" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding TagKind}" Value="warn"><Setter TargetName="Tag" Property="Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger>
                 <DataTrigger Binding="{Binding Quiet}" Value="True"><Setter TargetName="Logo" Property="Opacity" Value="0.5"/><Setter TargetName="Tile" Property="Background" Value="{DynamicResource OffTileBrush}"/></DataTrigger>
                 <DataTrigger Binding="{Binding ShowLock}" Value="True"><Setter TargetName="Lock" Property="Visibility" Value="Visible"/><Setter TargetName="Row" Property="Cursor" Value="Arrow"/><Setter TargetName="Pick" Property="Visibility" Value="Hidden"/></DataTrigger>
                 <DataTrigger Binding="{Binding Removed}" Value="True"><Setter TargetName="Row" Property="Cursor" Value="Arrow"/><Setter TargetName="Pick" Property="Visibility" Value="Hidden"/></DataTrigger>
@@ -60,7 +53,7 @@
                         <TextBlock x:Name="SearchHint" Text="Search apps" ToolTip="Ctrl+F" Style="{StaticResource HeadSearchHint}"/>
                     </ui:SearchSpot>
                     <Button x:Name="SafeBtn" Style="{StaticResource PageButton}" Content="Tick the safe ones" Click="OnPickSafe"
-                            ToolTip="Picks the apps that are safe for everyone to remove. Core, optional and warned apps are left alone."/>
+                            ToolTip="Picks the apps that are safe for everyone to remove. Core and optional apps, and apps you may have installed yourself, are left alone."/>
                     <Button x:Name="RemoveBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Remove apps" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Click="OnRemoveClick"/>
                 </StackPanel>
             </Grid>
@@ -78,8 +71,8 @@
             <ui:Workspace.Context>
                 <StackPanel>
                     <ui:FigureCard x:Name="Chosen" Glyph="&#xE74D;" Head="Ticked to remove" Figure="0"/>
-                    <ui:DetailCard Glyph="info" Head="App details" Hint="Pick an app to read what it does and what happens without it."/>
-                    <ui:NoteCard Glyph="undo" Header="Getting an app back" Text="Removed apps are listed under Removed, with a button to its Store page. Apps marked No reinstall are no longer in the Store."/>
+                    <ui:DetailCard Glyph="info" Head="App details" Hint="The safest to remove come first. “Best kept” ones are everyday apps most people want, and Windows or other apps stop working without the “Required” ones. Pick an app to read what happens without it."/>
+                    <ui:NoteCard Glyph="undo" Header="Getting an app back" Text="Removed apps are listed under Removed, with a button to its Store page."/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
@@ -87,7 +80,6 @@
                 <ui:Shimmer x:Name="Loading" Rows="8" RowHeight="61" Gap="8.5" Closed="True" ToolTip="Looking at what's installed…"/>
                 <ui:EmptyNote x:Name="Empty" Acted="OnEmptyAct" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                 <ItemsControl x:Name="Rows" Style="{StaticResource SectionList}"/>
-                <TextBlock Style="{StaticResource PageFoot}" Text="“Best kept” means everyday Windows apps most people want. “Required” means Windows or other apps stop working without it."/>
             </StackPanel>
         </ScrollViewer>
         </ui:Workspace>

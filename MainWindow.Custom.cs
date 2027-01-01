@@ -21,13 +21,15 @@ public partial class MainWindow
 
     void SetUpCustom(CustomPage page)
     {
-        page.Init(new(Shares, ApplyCustomAsync, ticked => SaveTicks(this, ticked)));
+        page.Init(new(Shares, ApplyCustomAsync, ticked => SaveTicks(this, ticked), ((IPageHost)this).GoTo));
+        Activated += (_, _) => { if (_open == "custom" && page.Waits && !_busy) _ = page.LookAsync(true); };   // back from OneDrive's settings, or a new browser
         DebloatAppsPanel.Counted += _ => { if (_open == "custom" && !page.HasApps(DebloatAppsPanel.SafeToRemove)) page.Fill(CustomRows()); };   // the apps are read after the page opened
     }
 
     void FillCustom()
     {
         CustomPanel.Fill(CustomRows());
+        _ = CustomPanel.LookAsync();
         _ = DebloatAppsPanel.LoadAsync();
     }
 
@@ -78,8 +80,8 @@ public partial class MainWindow
         FillCustom();
     }
 
-    string CarefulText(List<TweakVM> careful) => careful.Count == 1 ? Downside(careful[0])
-        : "These have a downside. What it is, is on the row of each.\n\n" + string.Join("\n", careful.Take(8).Select(v => "\u2022 " + v.Title)) + (careful.Count > 8 ? $"\n\u2022 and {careful.Count - 8} more" : "");
+    string CarefulText(List<TweakVM> careful) => careful.Count == 1 ? string.Join("\n\n", new[] { PcFacts.Now.About(careful[0].T.Id)?.Says ?? "", Downside(careful[0]) }.Where(s => s.Length > 0))
+        : "These have a downside. Point at the triangle on a row to read it.\n\n" + string.Join("\n", careful.Take(8).Select(v => "\u2022 " + v.Title)) + (careful.Count > 8 ? $"\n\u2022 and {careful.Count - 8} more" : "");
 
     // for the tests
     internal CustomPage CheckCustom => CustomPanel;

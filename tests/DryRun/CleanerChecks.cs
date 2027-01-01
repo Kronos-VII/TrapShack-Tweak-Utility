@@ -295,6 +295,15 @@ static class CleanerChecks
 
     public static void Safety(Action<bool, string> check)
     {
+        // the programs added by hand: found by their own folder, and never near settings, sign-ins, worlds or open files
+        var ours = CleanRules.Bundled();
+        foreach (var name in new[] { "Visual Studio Code", "VSCodium", "Cursor", "Lunar Client", "Prism Launcher" })
+        {
+            var r = ours.SingleOrDefault(r => r.Name == name);
+            check(r is { StartsUnticked: false, Registry.Count: 0 } && r.SeenOnDrive.Count > 0 && CleanNotes.For(name) != null, $"{name} isn't in PC Cleaner");
+            foreach (var t in r?.Targets ?? new())
+                check(System.Text.RegularExpressions.Regex.IsMatch(t.Folder, @"^%AppData%\\[^\\]+\\(Cache|CachedData|Code Cache|GPUCache|DawnGraphiteCache|DawnWebGPUCache|Crashpad\\reports|logs|cache)$"), $"{name} cleans {t.Folder}");
+        }
         foreach (var r in CleanRules.Bundled())
             foreach (var k in r.Registry)
             {

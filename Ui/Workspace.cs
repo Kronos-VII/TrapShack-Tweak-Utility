@@ -218,6 +218,9 @@ public sealed class Workspace : ContentControl
         if (row != null) row.Picked = true;
     }
 
+    /// <summary>What the picked row says has changed: it is read again.</summary>
+    public void Refresh() { if (Picked is IDetails row) { Take(null); Take(row); } }
+
     /// <summary>These rows show now. The picked one stays when it is still among them; otherwise the first one is picked.</summary>
     public void Show(IEnumerable<object> rows)
     {

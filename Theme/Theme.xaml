@@ -1061,6 +1061,27 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <!-- the arrow at the end of a row that leads further: the whole row does the same with the mouse -->
+    <Style x:Key="RowGo" TargetType="Button">
+        <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Grid Background="Transparent">
+                        <Path x:Name="Car" Data="M0,0 L5.2,5.2 L0,10.4" Stroke="{DynamicResource TabIconBrush}" StrokeThickness="1.7" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                              HorizontalAlignment="Center" VerticalAlignment="Center" SnapsToDevicePixels="False"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=Border}}" Value="True"><Setter TargetName="Car" Property="Stroke" Value="{DynamicResource TextBrush}"/></DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <!-- what a finding means and what to do about it, under its line -->
     <DataTemplate x:Key="FindingMore">
         <StackPanel>
@@ -1316,7 +1337,7 @@
             <StackPanel>
                 <ContentPresenter Content="{Binding Extra, Mode=OneTime}"/>
                 <ItemsControl ItemsSource="{Binding Laid}" ItemTemplateSelector="{DynamicResource SectionRowSelector}" Focusable="False">
-                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="{Binding Across, Mode=OneTime}" MinItemWidth="560" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="{Binding Across, Mode=OneTime}" MinItemWidth="430" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                 </ItemsControl>
             </StackPanel>
         </ui:Section>
@@ -1742,6 +1763,7 @@
                             <Setter TargetName="Mark" Property="Foreground" Value="{DynamicResource AccentBrush}"/>
                             <Setter TargetName="Val" Property="Foreground" Value="{DynamicResource SoftTextBrush}"/>
                         </Trigger>
+                        <Trigger Property="ui:Dest.Needs" Value="True"><Setter TargetName="Val" Property="Foreground" Value="{DynamicResource AccentHotBrush}"/><Setter TargetName="Val" Property="FontWeight" Value="SemiBold"/></Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>

@@ -32,6 +32,10 @@ public static class OneDriveOps
 
     public static void Remove()
     {
+        // whichever page or profile asked for it: files in there can be online only, and without OneDrive they don't open any more
+        if (PcFacts.FoldersInOneDrive() is { Count: > 0 } inside)
+            throw new InvalidOperationException($"OneDrive was left alone, because your {PcFacts.Names(inside)} {(inside.Count == 1 ? "folder is" : "folders are")} inside it. " +
+                $"In OneDrive's settings, open Sync and backup, then Manage backup, turn {(inside.Count == 1 ? "it" : "them")} off, and try again.");
         Shell.KillProcess("OneDrive.exe");
         var r = Shell.Run(SetupExe(), "/uninstall", 300_000);
         Log.Info($"OneDrive uninstall exit code {r.ExitCode}");

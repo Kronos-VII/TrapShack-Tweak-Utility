@@ -9,13 +9,15 @@
         <DataTemplate DataType="{x:Type ui:CleanRuleVM}">
             <Border x:Name="Row" Style="{StaticResource PanelRow}" Cursor="Hand" MouseLeftButtonUp="OnRuleRowClick">
                 <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <Border x:Name="Tile" Style="{StaticResource RowIcon}"><ui:SectionIcon x:Name="Ico" Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
                         <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <TextBlock Grid.Column="2" Text="{Binding SizeText}">
+                    <!-- why it starts unticked -->
+                    <ui:RowMark Grid.Column="2" Margin="14,0,0,0" Kind="info" Word="{Binding WhyWord}" Says="{Binding WhySays}"/>
+                    <TextBlock Grid.Column="3" Text="{Binding SizeText}" MinWidth="72" TextAlignment="Right">
                         <TextBlock.Style>
                             <Style TargetType="TextBlock" BasedOn="{StaticResource RowFigure}">
                                 <Style.Triggers>
@@ -25,7 +27,7 @@
                             </Style>
                         </TextBlock.Style>
                     </TextBlock>
-                    <CheckBox Grid.Column="3" AutomationProperties.Name="{Binding FullName}" Style="{StaticResource TsCheck}" IsChecked="{Binding Checked, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" VerticalAlignment="Center"/>
+                    <CheckBox Grid.Column="4" AutomationProperties.Name="{Binding FullName}" Style="{StaticResource TsCheck}" IsChecked="{Binding Checked, Mode=TwoWay}" IsEnabled="{Binding CanEdit}" VerticalAlignment="Center"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
@@ -56,10 +58,10 @@
             <Border Style="{StaticResource PanelRow}" Cursor="{Binding Hand}" ToolTip="{Binding Tip}" MouseLeftButtonUp="OnDriveRow">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="100"/><ColumnDefinition Width="96"/>
+                        <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="96"/>
                     </Grid.ColumnDefinitions>
                     <!-- the same click for the keyboard and screen readers; it has no look of its own -->
-                    <Button Grid.ColumnSpan="4" Margin="-4,0,8,0" Cursor="Hand" FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"
+                    <Button Grid.ColumnSpan="3" Margin="-4,0,8,0" Cursor="Hand" FocusVisualStyle="{StaticResource FocusRing}" AutomationProperties.Name="{Binding Name, StringFormat='Open {0}'}"
                             Visibility="{Binding CanOpen, Converter={StaticResource B2V}}" Click="OnDriveOpen">
                         <Button.Template><ControlTemplate TargetType="Button"><Border Background="Transparent"/></ControlTemplate></Button.Template>
                     </Button>
@@ -70,9 +72,11 @@
                         <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis"/>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis"/>
                     </StackPanel>
-                    <ProgressBar Grid.Column="2" Style="{StaticResource ThinBar}" Width="130" Height="5" Maximum="1" Value="{Binding Share, Mode=OneWay}" VerticalAlignment="Center"/>
-                    <TextBlock Grid.Column="3" Text="{Binding SizeText}" Style="{StaticResource RowFigure}" Margin="0"/>
-                    <Button Grid.Column="4" Style="{StaticResource RowButton}" Content="Show" ToolTip="Shows it in File Explorer" AutomationProperties.HelpText="{Binding Name}" HorizontalAlignment="Right"
+                    <StackPanel Grid.Column="2" Width="76" VerticalAlignment="Center" IsHitTestVisible="False">
+                        <TextBlock Text="{Binding SizeText}" Style="{StaticResource RowFigure}" HorizontalAlignment="Right" Margin="0,0,0,4"/>
+                        <ProgressBar Style="{StaticResource ThinBar}" Height="3" Maximum="1" Value="{Binding Share, Mode=OneWay}"/>
+                    </StackPanel>
+                    <Button Grid.Column="3" Style="{StaticResource RowButton}" Content="Show" ToolTip="Shows it in File Explorer" AutomationProperties.HelpText="{Binding Name}" HorizontalAlignment="Right"
                             Visibility="{Binding CanShow, Converter={StaticResource B2V}}" Click="OnDriveReveal"/>
                 </Grid>
             </Border>
@@ -115,16 +119,11 @@
                     <ui:NoteCard Glyph="shield" Header="Before you continue" Text="Only what is ticked is cleaned. Files a program has open are left alone. Windows and your apps make caches again when they need them.">
                         <Button Style="{StaticResource RowButton}" Content="Review selection" ToolTip="Opens every category, so you can see what is ticked" Margin="0,12,0,0" HorizontalAlignment="Stretch" Click="OnReview"/>
                     </ui:NoteCard>
-                    <ui:DetailCard Glyph="info" Head="Item details" Hint="Open a category and pick a line to read what it is."/>
+                    <ui:DetailCard Glyph="info" Head="Item details" Hint="Shader caches and event logs are never ticked for you: games rebuild the first, and the second explain a crash. Open a category and pick a line to read what it is."/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
             <StackPanel Margin="0,0,0,16">
-                <ui:StatRow x:Name="Stats">
-                    <ui:StatCard x:Name="StatFound" Glyph="&#xEA99;" Head="Available to clean" Figure="&#x2013;" Says="Not scanned yet"/>
-                    <ui:StatCard x:Name="StatLast" Glyph="&#xE81C;" Head="Last clean" Figure="&#x2013;" Says="Nothing cleaned yet"/>
-                    <ui:StatCard x:Name="StatKinds" Glyph="apps" Head="Categories" Figure="&#x2013;" Says="Review before cleaning"/>
-                </ui:StatRow>
                 <ui:Shimmer x:Name="Loading" Rows="6" RowHeight="61" Gap="8.5" Closed="True" ToolTip="Finding the programs on this PC…"/>
                 <ui:EmptyNote x:Name="PaneEmpty" Acted="OnEmptyAct" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
                 <ItemsControl x:Name="Programs" Style="{StaticResource SectionList}"/>
@@ -170,7 +169,7 @@
                 </ui:Section>
 
                 <Button x:Name="EmptyToggle" Style="{StaticResource PageButton}" ToolTip="Programs the scan found nothing to clean in" Margin="0,1.9,0,9.4" HorizontalAlignment="Left" Visibility="Collapsed" Click="OnToggleEmptyGroups"/>
-                <TextBlock Style="{StaticResource PageFoot}" Text="Caches are rebuilt by Windows and your apps when needed. Cleaning rules: winapp2.ini safe set (CC BY-SA 4.0)."/>
+                <TextBlock Style="{StaticResource PageFoot}" Text="Cleaning rules: winapp2.ini safe set (CC BY-SA 4.0)."/>
             </StackPanel>
         </ScrollViewer>
         </ui:Workspace>

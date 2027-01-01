@@ -51,10 +51,13 @@ public partial class MainWindow
         yield return ("winapps", "Debloat apps");
         yield return ("winapps:ticked", "Debloat apps - Ticked");
         yield return ("winapps:removed", "Debloat apps - Removed");
+        yield return ("winapps:safe", "Debloat apps - Safe ones");
         yield return ("apps", "Apps");
         yield return ("apps:list", "Apps - All apps");
         yield return ("apps:file", "Apps - Loaded list");
         yield return ("apps:both", "Apps - Install and uninstall");
+        yield return ("apps:missing", "Apps - Not available");
+        yield return ("apps:found", "Apps - Found by search");
         yield return ("apps:remove", "Apps - Uninstall ticked");
         yield return ("apps:uninstall", "Apps - Uninstall");
         yield return ("apps:several", "Apps - Uninstall several");
@@ -64,6 +67,8 @@ public partial class MainWindow
         yield return ("cleaner:files", "PC Cleaner - Biggest files");
         yield return ("drivers", "Drivers");
         yield return ("drivers:saved", "Drivers - Saved");
+        yield return ("drivers:none", "Drivers - Nothing newer");
+        yield return ("cleaner:before", "PC Cleaner - Cleaned before");
         yield return ("startup", "Startup apps");
         yield return ("temps", "Temperatures");
         yield return ("temps:driver", "Temperatures - driver missing");
@@ -172,6 +177,8 @@ public partial class MainWindow
         if (key == "power:unfit") { CheckOpen("power"); foreach (var g in _groups.Take(1)) g.Refresh(0, 5, 3); return; }
         if (key == "health:history") { SelectNav("health"); HealthPanel.OpenHistory(); return; }
         if (key == "drivers:saved") { SelectNav("drivers"); DriversPanel.ShowExample(); return; }
+        if (key == "drivers:none") { SelectNav("drivers"); DriversPanel.ShowExample(newer: false); return; }
+        if (key == "cleaner:before") { (_settings.CleanedAt, _settings.CleanedBytes) = (DateTime.Today.AddDays(-9), 3_300_000_000); SelectNav("cleaner"); CleanerPanel.ShowLastClean(); return; }
         if (key.StartsWith("custom:")) { SelectNav("custom"); if (key is "custom:fresh" or "custom:apps" or "custom:wanted") CustomPanel.Fill(CustomRows(true)); CustomPanel.ShowExample(key["custom:".Length..]); return; }
         if (key == "winapps:ticked") { SelectNav("winapps"); DebloatAppsPanel.ShowTickedExample(); return; }
         if (key == "winapps:removed") { SelectNav("winapps"); DebloatAppsPanel.ShowRemovedExample(); return; }
@@ -184,6 +191,9 @@ public partial class MainWindow
         if (key.StartsWith("temps:")) { SelectNav("temps"); MonitorPanel.ShowExample(double.Parse(key["temps:".Length..])); return; }
         if (key == "utilities:dns") { SelectNav("utilities"); UtilitiesPanel.ShowDnsExample(); return; }
         if (key.StartsWith("cleaner:")) { SelectNav("cleaner"); CleanerPanel.ShowDriveExample(key == "cleaner:files"); return; }
+        if (key == "apps:found") { SelectNav("apps"); AppsPanel.ExampleFound(); return; }
+        if (key == "apps:missing") { SelectNav("apps"); AppsPanel.ExampleMissing(); return; }
+        if (key == "winapps:safe") { SelectNav("winapps"); DebloatAppsPanel.ShowSafeExample(); return; }
         if (key == "apps:file") { SelectNav("apps"); AppsPanel.ExampleList(); return; }
         if (key is "apps:both" or "apps:remove") { SelectNav("apps"); AppsPanel.ExampleTicks(key == "apps:both"); return; }
         if (key == "apps:several") { SelectNav("apps"); AppsPanel.ShowUninstall(); AppsPanel.ExamplePrograms(picked: true); return; }
@@ -360,7 +370,7 @@ public partial class MainWindow
             case "busy": BusyText.Text = "Creating a restore point"; BusySlide.X = 90; BusyOverlay.Visibility = Visibility.Visible; break;
             case "install":
                 DriversPanel.PanelTitle.Text = "Installing drivers"; DriversPanel.PanelText.Text = "Keep the app open until this is done.";
-                DriversPanel.StageText.Text = "Downloading: Realtek Audio"; DriversPanel.PercentText.Text = "38%"; DriversPanel.Bar.Level = 0.38;
+                DriversPanel.StageText.Text = TrapShack.Ui.Drivers.DriversPage.StageOf("Realtek Audio", "Downloading from Microsoft", 1, 3); DriversPanel.PercentText.Text = "38%"; DriversPanel.Bar.Level = 0.38;
                 DriversPanel.Overlay.Visibility = Visibility.Visible; break;
         }
     }

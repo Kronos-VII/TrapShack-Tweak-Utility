@@ -114,6 +114,7 @@ public partial class MainWindow
         _setDeck = new SectionDeck(SettingsScroll, SetOpenAll);
         SetProfiles.Figure = "Save and load";
         RecentHead.Content = new RowHead("Recent profiles");
+        SetSearch.TextChanged += (_, _) => ShowColourRows();   // before the search looks at the rows
         _setDeck.Keep(SetSearch, SetSearchHint, SetNone, SetAppearance, SetProfiles, SetSafety, SetUpdates);
         _ = new SectionRail(SysRail, _sysDeck, SysScroll);
         _ = new SectionRail(SetRail, _setDeck, SettingsScroll);

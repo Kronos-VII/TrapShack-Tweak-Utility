@@ -16,6 +16,8 @@ public interface ISection
     bool Open { get; set; }
     /// <summary>The only one on its page: no header, just the rows.</summary>
     bool Solo { get; set; }
+    /// <summary>What the page is opened for: always open, without a header, whatever else is there.</summary>
+    bool Flat => false;
     /// <summary>It has something in it. One that hasn't is left out of the page.</summary>
     bool Shown { get; }
 }
@@ -112,6 +114,8 @@ public sealed class Section : ContentControl, ISection
     public static readonly DependencyProperty ActProperty = Reg(nameof(Act), typeof(string), "");
     public static readonly DependencyProperty ActTipProperty = Reg(nameof(ActTip), typeof(string), "");
     public static readonly DependencyProperty SoloProperty = Reg(nameof(Solo), typeof(bool), false, (d, _) => ((Section)d).Round());
+    /// <summary>What the page is opened for: always open, without a header.</summary>
+    public bool Flat { get; set; }
     public static readonly DependencyProperty StuckProperty = Reg(nameof(Stuck), typeof(bool), false);
     public static readonly DependencyProperty SaysProperty = Reg(nameof(Says), typeof(string), "");
     public static readonly DependencyProperty OpenProperty = DependencyProperty.Register(nameof(Open), typeof(bool), typeof(Section),

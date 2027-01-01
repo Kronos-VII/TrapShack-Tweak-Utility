@@ -35,6 +35,7 @@ public partial class MainWindow : Window, IPageHost
     public MainWindow()
     {
         StartClock.Reached("window fields");
+        if (CheckMode) (PcFacts.Pretend, PcFacts.Now) = (true, PcFacts.Example);   // pictures and tests show a made-up PC
         InitializeComponent();
         SetUpSections();
         _xamlAfter = SinceStart();
@@ -464,7 +465,7 @@ public partial class MainWindow : Window, IPageHost
     void OnNavReclick(object sender, System.Windows.Input.MouseButtonEventArgs e)
     {
         if (!_loaded || sender is not RadioButton rb || rb.IsChecked != true || !_navKeys.TryGetValue(rb, out var key)) return;
-        if (key == "settings") _setDeck.CloseAll();
+        if (key == "settings") { _setDeck.CloseAll(); ColourOpen.IsChecked = false; }
     }
 
     void OnNavChecked(object sender, RoutedEventArgs e)
@@ -631,11 +632,19 @@ public partial class MainWindow : Window, IPageHost
 
     string _area = PageDefs.AreaOrder[0];   // the Optimize area last open
 
+    /// <summary>The panel beside the list says what a bigger change means on this PC, as soon as that is known.</summary>
+    async Task ReadFactsAsync()
+    {
+        var before = PcFacts.Now;
+        if (!ReferenceEquals(await PcFacts.ReadAsync(), before)) TweakWork.Refresh();
+    }
+
     /// <summary>A page of settings: Debloat or Optimize, with its categories on the left and the chosen one beside them.</summary>
     void ShowTweakPage(PageDef page, string? area = null)
     {
         _page = page;
         ShowPanel(TweakPanel);
+        _ = ReadFactsAsync();
         TweakWork.SideTitle = area != null ? "Tweaks" : "Debloat";
         TweakSafety.Visibility = area != null ? Visibility.Collapsed : Visibility.Visible;
         _cat = area;
@@ -878,8 +887,18 @@ public partial class MainWindow : Window, IPageHost
         TweakStatus.Level = tab.Level;
         var left = StillToApply(TabScope()).Count;
         var picks = RecommendedSet(TabScope()).Count;
-        TweakStatus.Mark = left > 0 ? "pick" : picks > 0 ? "tick" : "info";
-        TweakStatus.Says = left > 0 ? StillToApply(TabScope()).All(v => v.T.OneShot) ? $"{Words.Count(left, "clean-up")} left to run" : $"{Words.Count(left, "recommended setting")} left" : picks > 0 ? "All recommended on" : "Nothing here is recommended for everyone. Pick what you like.";
+        TweakStatus.Mark = left > 0 ? "pick" : picks > 0 ? "" : "info";
+        TweakStatus.Says = left > 0 ? StillToApply(TabScope()).All(v => v.T.OneShot) ? $"{Words.Count(left, "clean-up")} left to run" : $"{Words.Count(left, "recommended setting")} left" : picks > 0 ? "" : "Nothing here is recommended for everyone. Pick what you like.";   // the button says it when all of them are on
+        TweakDetail.Hint = TweakHint(_vms.Where(TabScope()).ToList());
+    }
+
+    /// <summary>What is worth knowing about a list before one of its settings is picked.</summary>
+    internal static string TweakHint(IReadOnlyCollection<TweakVM> list)
+    {
+        var (restart, ask) = (list.Count(v => v.T.RestartRequired), "Pick one to read what it does, what it costs and how to put it back.");
+        return restart == 0 ? "Nothing here needs a restart. " + ask
+            : restart == list.Count ? "These work after a restart. " + ask
+            : "Some of these only work after a restart, and say so here. " + ask;
     }
 
     /// <summary>The lists of one category, in order, each with its small heading.</summary>
@@ -1142,11 +1161,12 @@ public partial class MainWindow : Window, IPageHost
     };
 
     /// <summary>What a page tab shows under its name, and how far its graphic is filled.</summary>
-    void Tab(string key, string value, double level)
+    void Tab(string key, string value, double level, bool needs = false)
     {
         if (!_navByKey.TryGetValue(key, out var rb)) return;
         Dest.SetValue(rb, value);
         Dest.SetLevel(rb, level);
+        Dest.SetNeeds(rb, needs);
     }
 
     /// <summary>What each place in the top bar shows under its name: what is there right now.</summary>
@@ -1220,7 +1240,7 @@ public partial class MainWindow : Window, IPageHost
     // Settings an update of TrapShack improved: they were on, but now read as off until their new part is applied too.
     // The recommended ones are on the Dashboard's list like any other that is off, and the setting's own details say why it is
     // off. Nothing asks for the rest: they aren't recommended on this PC. (Raise the number when an update changes more of them.)
-    const string ImprovedKey = "app.improved/3";
+    const string ImprovedKey = "app.improved/4";
     static readonly string[] ImprovedNow =
     {
         "extra.hide-settings-home-page", "debloat.no-game-bar-pop-ups", "updates.delay-features",
@@ -1230,6 +1250,7 @@ public partial class MainWindow : Window, IPageHost
         "opt.power.cpu-cores-awake", "opt.power.changing-wallpaper", "opt.power.screen-off",
         "opt.power.usb-hub-wait", "debloat.no-windows-ai-service", "extra.telemetry", "debloat.no-bing-copilot-windows-search", "debloat.no-network-asleep",
         "ai.copilot", "ai.recall-policy", "clean.store-search", "clean.start-recommended", "custom.classic-menu", "perf.startup-delay", "cz.hide-recent-files-start",
+        "privacy.telemetry-tasks", "opt.no-recall-snapshots", "cz.icon-cache-size.large-4-096-icons", "cz.icon-cache-size.very-large", "opt.hide-all-windows-update-notifications",
     };
     List<TweakVM> _improved = new();
 
@@ -1495,6 +1516,16 @@ public partial class MainWindow : Window, IPageHost
         if (_busy) { vm.SetOn(vm.IsOn); return; }
         if (DriversInstalling()) { vm.SetOn(vm.IsOn); return; }
 
+        // what it means on this PC, looked at now: a printer or another browser can have come since the page opened
+        Suited? here = null;
+        if (wantOn && PcFacts.Covers(vm.T.Id))
+        {
+            vm.SetBusy(true);
+            try { here = (await PcFacts.ReadAsync(true)).About(vm.T.Id); } finally { vm.SetBusy(false); }
+            if (_busy) { vm.SetOn(vm.IsOn); return; }
+            if (here is { Blocks: true, Go: not "apps" }) { Dialogs.Info(this, "Not yet", here.Says); vm.SetOn(vm.IsOn); return; }
+        }
+
         var clashing = wantOn && _clash.TryGetValue(vm.T.Id, out var cl) ? cl.Where(o => o.IsOn).ToList() : new List<TweakVM>();
         if (wantOn)
         {
@@ -1502,6 +1533,7 @@ public partial class MainWindow : Window, IPageHost
             if (clashing.Count > 0)
                 parts.Add("This changes the same Windows setting as " + string.Join(", ", clashing.Select(o => "\u201c" + o.T.Title + "\u201d")) +
                           ". To keep them from fighting, " + (clashing.Count == 1 ? "that one is" : "those are") + " switched off first.");
+            if (here != null && (vm.T.Confirm != null || vm.V.Fit == Fit.Caution || here.Blocks)) parts.Add(here.Says);   // a setting that asks nothing keeps asking nothing
             if (vm.T.Confirm != null) parts.Add(vm.T.Confirm);
             if (vm.V.Fit == Fit.Caution && vm.V.Note != null) parts.Add("Heads-up for this PC: " + vm.V.Note);
 
@@ -2687,6 +2719,10 @@ public partial class MainWindow : Window, IPageHost
     void StopSensors() => _monitorPage?.Hide();
 
     readonly HsvState _hsv = new();
+    /// <summary>The bars and the code show once asked for, and while a search may be looking for one of them.</summary>
+    void ShowColourRows() => ColourRows.Visibility = ColourOpen.IsChecked == true || SetSearch.Text.Trim().Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    void OnColourOpen(object sender, RoutedEventArgs e) => ShowColourRows();
+    void OnCustomColour(object sender, MouseButtonEventArgs e) => ColourOpen.IsChecked = ColourOpen.IsChecked != true;
     ColorBar[] ColorBars => new[] { HueBar, RichBar, BrightBar };
 
     /// <summary>Puts the colour bars, the code and the quick colours on the accent in use.</summary>

@@ -238,9 +238,9 @@ public static partial class Catalog
         yield return Mk("opt.no-automatic-maintenance", Category.Privacy, "Security",
             "Turn off Automatic Maintenance",
             "Windows no longer runs its maintenance tasks while the PC is idle.",
-            _ => Verdict.Rec("Windows also stops optimizing your drives by itself. Do that now and then with Windows' own Optimize Drives."),
+            _ => Verdict.Opt("Windows also stops optimizing your drives by itself. Do that now and then with Windows' own Optimize Drives."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\Maintenance", "MaintenanceDisabled", 1, RegistryValueKind.DWord, 0)),
-            detail: "Windows no longer runs its maintenance tasks while the PC is idle, so they can't start in the middle of something. That includes drive optimizing (TRIM on an SSD) and system diagnostics. Windows updates and Defender's live protection carry on.", risk: Risk.Advanced);
+            detail: "Windows no longer runs its maintenance tasks while the PC is idle. That includes drive optimizing (TRIM on an SSD) and system diagnostics. Windows already stops this work as soon as you use the PC, so turning it off won't make games faster. Windows updates and Defender's live protection carry on.", risk: Risk.Advanced);
 
         yield return Mk("opt.no-smart-app-control", Category.Privacy, "Security",
             "Turn off Smart App Control",
@@ -367,7 +367,9 @@ public static partial class Catalog
             "Turn off Recall snapshots",
             "Recall can no longer save pictures of what is on your screen.",
             Always,
-            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "TurnOffSavingSnapshots", 1, RegistryValueKind.DWord, null)),
+            L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "TurnOffSavingSnapshots", 1, RegistryValueKind.DWord, null),
+              // the name Microsoft gives this policy; the one above is from before Recall came out
+              new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "DisableAIDataAnalysis", 1, RegistryValueKind.DWord, null)),
             detail: "Recall can no longer save pictures of what is on your screen. Recommended for most PCs.");
 
         yield return Mk("opt.no-ai-agent-settings", Category.Privacy, "Windows AI",
@@ -380,23 +382,23 @@ public static partial class Catalog
         yield return Mk("opt.no-ai-agent-connectors", Category.Privacy, "Windows AI",
             "Turn off AI agent connectors",
             "AI agents can no longer use connectors to reach other apps and services.",
-            Always,
+            _ => Verdict.No("Windows has no such switch on home PCs. Its own is in Settings > System > AI components, and is off unless you turned it on."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "DisableAgentConnectors", 1, RegistryValueKind.DWord, null)),
-            detail: "AI agents can no longer use connectors to reach other apps and services. Recommended for most PCs.");
+            detail: "AI agents can no longer use connectors to reach other apps and services.");
 
         yield return Mk("opt.no-ai-agent-workspaces", Category.Privacy, "Windows AI",
             "Turn off AI agent workspaces",
             "AI agents can no longer work in a workspace of their own in Windows.",
-            Always,
+            _ => Verdict.No("Windows has no such switch on home PCs. Its own is in Settings > System > AI components, and is off unless you turned it on."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "DisableAgentWorkspaces", 1, RegistryValueKind.DWord, null)),
-            detail: "AI agents can no longer work in a workspace of their own in Windows. Recommended for most PCs.");
+            detail: "AI agents can no longer work in a workspace of their own in Windows.");
 
         yield return Mk("opt.no-remote-ai-agent-connectors", Category.Privacy, "Windows AI",
             "Turn off remote AI agent connectors",
             "AI agents can no longer use connectors that run on other computers.",
-            Always,
+            _ => Verdict.No("Windows has no such switch on home PCs. Its own is in Settings > System > AI components, and is off unless you turned it on."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Windows\\WindowsAI", "DisableRemoteAgentConnectors", 1, RegistryValueKind.DWord, null)),
-            detail: "AI agents can no longer use connectors that run on other computers. Recommended for most PCs.");
+            detail: "AI agents can no longer use connectors that run on other computers.");
 
         yield return Mk("opt.no-copilot-key", Category.Privacy, "Windows AI",
             "Turn off the Copilot key",
@@ -477,16 +479,16 @@ public static partial class Catalog
         yield return Mk("opt.no-paint-generative-erase", Category.Privacy, "Windows AI",
             "Turn off Paint generative erase",
             "Removes AI generative erase from Paint.",
-            Always,
+            _ => Verdict.No("Microsoft has no switch for this one in Paint."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "DisableGenerativeErase", 1, RegistryValueKind.DWord, null)),
-            detail: "Removes AI generative erase from Paint. Recommended for most PCs.");
+            detail: "Removes AI generative erase from Paint.");
 
         yield return Mk("opt.no-paint-background-removal", Category.Privacy, "Windows AI",
             "Turn off Paint background removal",
             "Removes AI background removal from Paint.",
-            Always,
+            _ => Verdict.No("Microsoft has no switch for this one in Paint."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Policies\\Paint", "DisableRemoveBackground", 1, RegistryValueKind.DWord, null)),
-            detail: "Removes AI background removal from Paint. Recommended for most PCs.");
+            detail: "Removes AI background removal from Paint.");
 
         yield return Mk("opt.no-input-insights", Category.Privacy, "Windows AI",
             "Turn off input insights",
@@ -498,7 +500,7 @@ public static partial class Catalog
         yield return Mk("opt.no-copilot-nudges", Category.Privacy, "Windows AI",
             "Turn off Copilot nudges",
             "Stops the prompts and background notifications that promote Copilot.",
-            Always,
+            s => s.Is24H2OrNewer ? Verdict.No("This version of Windows no longer uses this setting.") : Verdict.Rec(),
             L(new RegistryAction(RegistryHive.CurrentUser, "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", "ShowCopilotNudges", 0, RegistryValueKind.DWord, null)),
             detail: "Stops the prompts and background notifications that promote Copilot. Recommended for most PCs.");
 
@@ -519,9 +521,9 @@ public static partial class Catalog
         yield return Mk("opt.no-edge-copilot-page-reading-cdp", Category.Privacy, "Microsoft Edge AI",
             "Stop Edge Copilot reading pages (CDP)",
             "Closes a second way for Copilot to read pages: Edge's developer interface (CDP).",
-            Always,
+            _ => Verdict.No("Edge dropped this in version 133. \"Stop Edge Copilot reading pages\" does the job now."),
             L(new RegistryAction(RegistryHive.LocalMachine, "SOFTWARE\\Policies\\Microsoft\\Edge", "CopilotCDPPageContext", 0, RegistryValueKind.DWord, null)),
-            detail: "Closes a second way for Copilot to read pages: Edge's developer interface (CDP). Recommended for most PCs.");
+            detail: "Closes a second way for Copilot to read pages: Edge's developer interface (CDP).");
 
         yield return Mk("opt.no-edge-copilot-page-reading", Category.Privacy, "Microsoft Edge AI",
             "Stop Edge Copilot reading pages",

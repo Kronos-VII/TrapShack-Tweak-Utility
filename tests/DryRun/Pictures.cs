@@ -193,6 +193,32 @@ static class Pictures
                 w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
                 await Floats(w, Path.Combine(folder, look), look, problems);
             }
+        if (!_quick || QuickPages.Contains("marks"))
+            foreach (var (look, light, accent) in Looks.Take(4))
+            {
+                // the boxes that open over the marks, one of each kind
+                w.CheckLook(light, (Color)ColorConverter.ConvertFromString(accent));
+                var all = new WrapPanel { Width = 1120, Margin = new(20) };
+                foreach (var (kind, glyph, word, says, more) in new[]
+                {
+                    ("warn", "", "Less protection", "You have Riot Vanguard, which can ask for this. Its games may not start without it.", "VBS keeps Windows' secrets in a walled-off part of memory. Without it, malware has an easier time."),
+                    ("rec", "", "Recommended", "It suits this PC, and it is off right now.", "Needs a restart after you turn it on."),
+                    ("info", "again", "Needs a restart", "Needs a restart after you turn it on.", ""), ("good", "", "Fine here", "You have Firefox. WebView2 stays, so your apps keep working.", ""),
+                    ("goes", "", "Will be removed", "It goes when you press Remove apps.", ""), ("info", "", "Not ticked for you", "Games build it again, and may stutter for a while until they have.", ""),
+                })
+                {
+                    new TrapShack.Ui.RowMark { Kind = kind, Glyph = glyph, Word = word, Says = says, More = more }.Fill();
+                    var box = (UIElement)TrapShack.Ui.RowMark.Box.Content; TrapShack.Ui.RowMark.Box.Content = null;
+                    var around = new Border { Child = box, BorderThickness = new(1), CornerRadius = new(8), Padding = new(12, 8, 12, 8), Margin = new(10), VerticalAlignment = VerticalAlignment.Top };
+                    around.SetResourceReference(Border.BackgroundProperty, "PopupFillBrush"); around.SetResourceReference(Border.BorderBrushProperty, "PopupEdgeBrush");
+                    System.Windows.Documents.TextElement.SetFontFamily(around, w.FontFamily);
+                    all.Children.Add(around);
+                }
+                var page = new Border { Child = all }; page.SetResourceReference(Border.BackgroundProperty, "BgBrush");
+                page.Measure(new Size(1160, 2000)); page.Arrange(new Rect(page.DesiredSize)); page.UpdateLayout();
+                Directory.CreateDirectory(Path.Combine(folder, look));
+                Picture(page, 1, Path.Combine(folder, look, "Z Marks.png"));
+            }
         if (!_quick || QuickPages.Contains("startscreen")) await StartScreen(w, folder);
         Console.WriteLine("Slowest pages to open: " + string.Join(", ", slowest.OrderByDescending(x => x.Ms).Take(10).Select(x => $"{x.Name} {x.Ms:0} ms")));
         w.CheckClose();

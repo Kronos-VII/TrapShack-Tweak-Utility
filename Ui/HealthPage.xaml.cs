@@ -119,9 +119,9 @@ public partial class HealthPage : UserControl, ISectionPage
     {
         InitializeComponent();
         Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
-        foreach (var s in new[] { SecFix, SecNotes, SecUnsure, SecGood, SecHistory }) s.Has = false;
+        foreach (var s in new[] { SecClear, SecFix, SecNotes, SecUnsure, SecGood, SecHistory }) s.Has = false;
         SecHistory.Figure = "Last 30 days";
-        Deck.Keep(Search, SearchHint, NoneFound, SecFix, SecNotes, SecUnsure, SecGood, SecHistory);
+        Deck.Keep(Search, SearchHint, NoneFound, SecClear, SecFix, SecNotes, SecUnsure, SecGood, SecHistory);
         // Windows' logs are read once someone wants to see them, or searches the page
         System.ComponentModel.DependencyPropertyDescriptor.FromProperty(Section.OpenProperty, typeof(Section)).AddValueChanged(SecHistory, (_, _) => { if (SecHistory.Open) _ = ReadPastAsync(); });
         Search.GotKeyboardFocus += (_, _) => _ = ReadPastAsync();
@@ -330,7 +330,7 @@ public partial class HealthPage : UserControl, ISectionPage
         var found = all.Select(x => x.Found).ToList();
         var parts = Parts;
         // what the last fix did comes first; then how the PC is, the score and when it was checked
-        StateLine.Text = (_news ?? Health.Word(found)) + ".";   // the score and when it was read are on the cards under it
+        StateLine.Text = (_news ?? Health.Word(found)) + ".";   // the score and when it was read are on the card at the right
         StateLine.ToolTip = $"The score starts at 100. A problem takes off {Health.ProblemCost}, one that can lose your files {Health.SeriousCost}, and a note {Health.NoteCost}. It looks at what Windows and your hardware reported in the last 30 days.";
 
         var order = Health.Sort(found);
@@ -357,10 +357,8 @@ public partial class HealthPage : UserControl, ISectionPage
         SecUnsure.Figure = Words.Count(groups[2].Rows.Count, "check");
         SecGood.Figure = Words.Count(groups[3].Rows.Count, "check");
         var score = Health.Score(found);
-        (StatScore.Figure, StatScore.Says) = ($"{score} / 100", at is { } day ? "Checked " + Words.Day(day) : "Checked just now");
-        (StatFix.Figure, StatFix.Says) = (fix.ToString(), fix == 0 ? "No problems found" : "Each one has a next step");
-        (StatNotes.Figure, StatNotes.Says) = (notes.ToString(), hidden > 0 ? $"{hidden} hidden" : notes == 0 ? "Nothing to note" : "Not broken");
-        (StatGood.Figure, StatGood.Says) = (groups[3].Rows.Count.ToString(), groups[2].Rows.Count is > 0 and var unsure ? $"{unsure} couldn't be checked" : "Checks in good shape");
+        SecClear.Has = fix == 0 && found.Any(f => f.Level != FoundLevel.Unknown);
+        (ScoreCard.Figure, ScoreCard.Level, ScoreCard.Says) = ($"{score} / 100", score / 100.0, at is { } day ? "Checked " + Words.Day(day) : "Checked just now");
         ScoreNote.Text = StateLine.ToolTip as string ?? "";
         HiddenLine.Visibility = hidden > 0 ? Visibility.Visible : Visibility.Collapsed;
         HiddenText.Text = hidden == 1 ? "1 note is hidden" : $"{hidden} notes are hidden";

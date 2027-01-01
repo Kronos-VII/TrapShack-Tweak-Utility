@@ -159,6 +159,8 @@ public sealed class ChoiceVM : DetailRow
     public bool PickLeft => Options.Any(o => o.IsPick && !o.Vm.IsOn);
     public string PickTip => "Recommended for this PC: " + Words.Names(Options.Where(o => o.IsPick && !o.Vm.IsOn).Select(o => o.Label));
     /// <summary>What a screen reader adds to the drop-down's name.</summary>
+    public string PickWord => PickLeft ? "Recommended" : "";
+    public string PickMark => PickLeft ? "For this PC: " + Words.Names(Options.Where(o => o.IsPick && !o.Vm.IsOn).Select(o => o.Label)) + "." : "";
     public string PickSays => PickLeft ? PickTip : "";
 
     string _selected = "";
@@ -172,7 +174,7 @@ public sealed class ChoiceVM : DetailRow
         foreach (var o in Options) { o.IsCurrent = ReferenceEquals(o, on); o.Refresh(); }
         SelectedLabel = on?.Label ?? "No change";
         Raise(nameof(CanPick)); Raise(nameof(Sub)); Raise(nameof(Tip)); Raise(nameof(IsChanged));
-        Raise(nameof(PickLeft)); Raise(nameof(PickTip)); Raise(nameof(PickSays));
+        Raise(nameof(PickLeft)); Raise(nameof(PickTip)); Raise(nameof(PickSays)); Raise(nameof(PickWord)); Raise(nameof(PickMark));
         Raise(nameof(Details));
     }
 }

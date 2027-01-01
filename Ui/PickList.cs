@@ -42,6 +42,9 @@ public sealed class PickRow : Notify
     public string Label { get; } = "";
     public string LabelKind { get; } = "";
     public string LabelGlyph => _vm?.LabelGlyph ?? "";
+    public string MarkWord => LabelKind == "figure" ? "" : Label;
+    public string MarkSays => _vm == null ? "" : LabelKind == "warn" && Warn.Length > 0 ? Warn : _vm.MarkSays;
+    public string MarkMore => _vm?.MarkMore ?? "";
     /// <summary>What its row doesn't say yet.</summary>
     public string? Tip { get; }
     /// <summary>The heading it is under in the app, when it is the first of several in a long section.</summary>
@@ -69,7 +72,7 @@ public sealed class PickRow : Notify
 /// </summary>
 public sealed class PickGroup : Notify
 {
-    public PickGroup(string title, string glyph, string about, List<PickRow> rows, bool whole = true) { Title = title; Glyph = glyph; About = about; Rows = rows; Whole = whole; }
+    public PickGroup(string title, string glyph, string about, List<PickRow> rows, bool whole = true) { Title = title; Glyph = glyph; About = about.TrimEnd('.'); Rows = rows; Whole = whole; }
 
     public string Title { get; }
     public string Glyph { get; }

@@ -66,14 +66,14 @@ public partial class RunWindow : Window
     // ------------------------------------------------------------------ while it runs
 
     /// <param name="measured">Every step reports a percentage of its own, so the whole can show one too.</param>
-    public void Start(string title, string glyph, string sub, IEnumerable<string> steps, bool measured = false)
+    public void Start(string title, string sub, IEnumerable<string> steps, bool measured = false)
     {
         Running = true;
         _measured = measured;
         _dragged = false;
         _now = null; _next = null; _percent = -1; _closesAt = DateTime.MaxValue; _sub = sub;
         TitleText.Text = title;
-        IconMark.Glyph = glyph;
+        Mark.State = WorkState.Busy;
         _rows.Clear();
         foreach (var s in steps) _rows.Add(new RunRow { Label = s });
         Term.Clear();
@@ -184,6 +184,7 @@ public partial class RunWindow : Window
         TitleText.Text = title;
         SubText.Text = sub;
         BigText.Text = big;
+        Mark.State = good ? WorkState.Good : WorkState.Warn;
         BigText.SetResourceReference(TextBlock.ForegroundProperty, good ? "AccentBrush" : "AmberBrush");
         Meter.SetResourceReference(LiveMark.FillProperty, good ? "AccentBrush" : "AmberBrush");
         Progress();

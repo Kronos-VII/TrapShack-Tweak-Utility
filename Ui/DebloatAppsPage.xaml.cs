@@ -124,7 +124,7 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
         return c.Length > 3 && (c == w || w.StartsWith(c) || c.StartsWith(w) && w.Length > 5);
     }
 
-    void OnChanged(WinAppVM vm) { if (!_building) UpdateStats(); }
+    void OnChanged(WinAppVM vm) { if (_building) return; _left = new(); UpdateStats(); }
 
     void OnEmptyAct(object sender, RoutedEventArgs e) => Search.Text = "";
 
@@ -145,8 +145,22 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
     {
         if (_working) return;
         _building = true;
-        foreach (var a in _all) if (WinAppCatalog.IsSafePick(a.Def) && a.CanSelect) a.Selected = true;
-        _building = false; UpdateStats();
+        var came = WinAppCatalog.CameWithWindows();
+        var (go, yours) = SafePicks(_all, came);
+        foreach (var a in go) a.Selected = true;
+        _building = false;
+        _left = yours.Where(a => !a.Selected).Select(a => a.Name).ToList();
+        UpdateStats();
+    }
+
+    /// <summary>Apps "Tick the safe ones" left alone, for the line above the list. Empty again at the next tick.</summary>
+    List<string> _left = new();
+
+    /// <summary>What "Tick the safe ones" ticks, and what it leaves alone because you may have installed it yourself.</summary>
+    internal static (List<WinAppVM> Go, List<WinAppVM> Yours) SafePicks(IEnumerable<WinAppVM> all, IReadOnlyCollection<string> cameWithWindows)
+    {
+        var safe = all.Where(a => WinAppCatalog.IsSafePick(a.Def) && a.CanSelect).ToLookup(a => WinAppCatalog.MayBeYours(a.Def, cameWithWindows));
+        return (safe[false].ToList(), safe[true].ToList());
     }
 
     void OnClear(object sender, RoutedEventArgs e)
@@ -154,6 +168,7 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
         if (_working) return;
         _building = true;
         foreach (var a in _all) a.Selected = false;
+        _left = new();
         _building = false; UpdateStats();
     }
 
@@ -201,6 +216,7 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
             s.Figure = gone ? $"{apps.Count} removed" : $"{apps.Count} installed";
             if (apps.Count == 0 && _empty.TryGetValue(s.Title, out var note)) none.Add(note);
             var rows = apps.Where(a => a.Matches(q) || s.Title.Contains(q, StringComparison.OrdinalIgnoreCase)).ToList<object>();
+            if (!gone) rows = WithHeads(rows);
             if (!rows.SequenceEqual(s.Items)) s.Items = rows;   // the same apps keep their rows
         }
         var shown = _sections.Where(s => s.Items.Count > 0).ToList();
@@ -218,6 +234,18 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
         UpdateStats();
     }
 
+    /// <summary>A small heading over the apps most people keep, and one over the locked ones, in place of the same words on every row.</summary>
+    internal static List<object> WithHeads(List<object> apps)
+    {
+        var rows = new List<object>();
+        foreach (var g in apps.Cast<WinAppVM>().GroupBy(a => a.Def.Tier is RemoveTier.Core or RemoveTier.Protected ? a.Def.Tier : RemoveTier.Ok))
+        {
+            if (g.Key != RemoveTier.Ok) rows.Add(new RowHead(g.Key == RemoveTier.Core ? "Best kept" : "Required", g.Count().ToString()));
+            rows.AddRange(g);
+        }
+        return rows;
+    }
+
     List<WinAppVM> Picked => _all.Where(a => a.Selected && !a.Removed).ToList();
 
     void UpdateStats()
@@ -226,7 +254,8 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
         var perm = p.Count(a => a.Def.Tier == RemoveTier.Perm);
         var warn = p.Count(a => a.HasWarning && a.Def.Tier != RemoveTier.Perm);
         ClearBtn.Visibility = p.Count > 0 && !_working ? Visibility.Visible : Visibility.Collapsed;
-        BarLine.Text = p.Count == 0 ? "Most of them can be put back from Removed."
+        BarLine.Text = _left.Count > 0 ? $"Left alone, because you may have installed {(_left.Count == 1 ? "it" : "them")} yourself: {Words.Names(_left, 4)}."
+            : p.Count == 0 ? "Most of them can be put back from Removed."
             : perm > 0 || warn > 0
             ? string.Join(", ", new[]
               {
@@ -256,6 +285,17 @@ public partial class DebloatAppsPage : UserControl, ISectionPage
     {
         Deck.GoTo("Windows");
         foreach (var a in _all.Where(a => !a.Locked && !a.Removed)) a.Selected = true;
+    }
+
+    /// <summary>"Tick the safe ones" on a PC with two apps of your own, for the pictures.</summary>
+    internal void ShowSafeExample()
+    {
+        Deck.GoTo("Windows");
+        _building = true;
+        foreach (var a in SafePicks(_all, Array.Empty<string>()).Go) a.Selected = true;
+        _building = false;
+        _left = new() { "PC Manager", "Spotify" };
+        UpdateStats();
     }
 
     /// <summary>Made-up removed apps for the pictures of this page.</summary>

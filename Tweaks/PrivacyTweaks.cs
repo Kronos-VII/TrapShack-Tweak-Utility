@@ -22,7 +22,9 @@ public static partial class Catalog
               new ScheduledTaskAction(@"\Microsoft\Windows\Customer Experience Improvement Program\Consolidator"),
               new ScheduledTaskAction(@"\Microsoft\Windows\Customer Experience Improvement Program\UsbCeip"),
               new ScheduledTaskAction(@"\Microsoft\Windows\Feedback\Siuf\DmClient"),
-              new ScheduledTaskAction(@"\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload")),
+              new ScheduledTaskAction(@"\Microsoft\Windows\Feedback\Siuf\DmClientOnScenarioDownload"),
+              // what newer Windows 11 calls the Compatibility Appraiser
+              new ScheduledTaskAction(@"\Microsoft\Windows\Application Experience\Microsoft Compatibility Appraiser Exp")),
             detail: "A standard set of telemetry tasks. Only tasks that exist on your PC are touched, and each one is put back exactly as it was when you restore.");
 
         // ---------------------------------------------------------------- Windows AI

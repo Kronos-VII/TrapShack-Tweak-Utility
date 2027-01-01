@@ -40,7 +40,7 @@ public sealed class StartupVM : DetailRow, IFindable
     public bool Enabled => E.Enabled;
     bool _busy;
     public bool NotBusy { get => !_busy && !E.Locked; set { _busy = !value; Raise(); } }
-    public void Refresh() { Raise(nameof(Details)); Raise(nameof(Advice)); Raise(nameof(Note)); Raise(nameof(HasNote)); Raise(nameof(Enabled)); Raise(nameof(Impact)); Raise(nameof(HasImpact)); }
+    public void Refresh() { Raise(nameof(Details)); Raise(nameof(Advice)); Raise(nameof(Note)); Raise(nameof(HasNote)); Raise(nameof(AdviceGlyph)); Raise(nameof(MarkKind)); Raise(nameof(MarkSays)); Raise(nameof(Enabled)); Raise(nameof(Impact)); Raise(nameof(HasImpact)); }
 
     /// <summary>"Keep this on" or "Safe to switch off", only where that is certain and only while it is on.</summary>
     public string Advice => !E.Enabled || Removed != null || E.Leftover ? "" : StartupPage.AdviceFor(this);
@@ -48,6 +48,8 @@ public sealed class StartupVM : DetailRow, IFindable
     public string Note => Removed == null && E.Leftover ? "Its program is gone" : Advice;
     public bool HasNote => Note.Length > 0;
     public string AdviceGlyph => Note != Advice ? "info" : Advice == StartupPage.Keep ? "shield" : "tick";
+    public string MarkKind => Note == StartupPage.Safe ? "good" : "info";
+    public string MarkSays => Note == Advice ? AdviceTip ?? "" : "The program isn't on this PC any more. Remove only takes this entry away, and you can put it back.";
     public string? AdviceTip => Advice == StartupPage.Safe ? "Nothing in Windows needs it. It still works when you open it yourself, but it can't notify you until then." : StartupPage.StartupWarning(this);
     public string TagKind => "optional";
 

@@ -85,11 +85,16 @@ public static class WingetService
             Parallel.ForEach(direct, new ParallelOptions { MaxDegreeOfParallelism = 4 }, a => { if (IsInstalled(a)) extra.Add(a.Id); });
             foreach (var id in extra) found.Add(id);
             var tokens = list.GetAwaiter().GetResult();
+            _here = tokens;
             foreach (var a in rest) if (!found.Contains(a.Id) && Listed(a, tokens)) found.Add(a.Id);
         }
         catch (Exception ex) { Log.Error("Installed-app scan failed: " + ex.Message); }
         return found;
     }
+
+    static volatile HashSet<string>? _here;
+    /// <summary>An app outside TrapShack's own list was on this PC at the last scan.</summary>
+    public static bool WasHere(string id) => _here?.Contains(id) == true;
 
     /// <summary>Checks one app again (used right after an install or uninstall).</summary>
     public static bool IsInstalled(AppDef a) => StillThere(a) == true;
@@ -405,6 +410,25 @@ public static class WingetService
             ended?.Invoke(i, r);
         }
         return all;
+    }
+
+    /// <summary>
+    /// Which of these apps can't be installed right now, because Windows' package list doesn't have them. Null when it
+    /// couldn't say, so nobody is told an app is gone only because the internet was. The whole list comes in one go.
+    /// </summary>
+    public static HashSet<string>? NotOffered(IReadOnlyCollection<AppDef> apps)
+    {
+        if (!Available || apps.Count == 0) return null;
+        var gone = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var r = Shell.Ask(Exe!, "search --query \"\" --source winget --accept-source-agreements --disable-interactivity", 60_000);
+        var there = new HashSet<string>((r.Output ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
+        // thousands of apps, and most of the ones asked about: anything less is half a list or an error
+        var desktop = apps.Where(a => !IsStore(a)).ToList();
+        if (r.ExitCode != 0 || there.Count < 5000 || desktop.Count(a => there.Contains(a.Winget)) * 2 < desktop.Count) return null;
+        foreach (var a in desktop) if (!there.Contains(a.Winget)) gone.Add(a.Winget);
+        foreach (var a in apps.Where(IsStore))
+            if (Shell.Ask(Exe!, $"show --id {a.Winget} -e --source msstore --accept-source-agreements --disable-interactivity", 30_000).ExitCode == NotFound) gone.Add(a.Winget);
+        return gone;
     }
 
     /// <summary>Microsoft Store apps are identified by a 12-character id such as 9P1NXTW0PPMJ and come from the msstore source.</summary>

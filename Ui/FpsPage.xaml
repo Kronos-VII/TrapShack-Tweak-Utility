@@ -63,19 +63,26 @@
             </ui:Workspace.Bar>
             <ui:Workspace.Context>
                 <StackPanel>
+                    <ui:FigureCard x:Name="GoodCard" Glyph="&#xEC4A;" Head="In good shape" Figure="&#x2013;" Says="Not checked yet"/>
                     <ui:DetailCard Glyph="info" Head="Check details" Hint="Pick a check to read what was measured and what to do about it."/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
             <StackPanel Margin="0,0,0,16">
-                <ui:StatRow x:Name="Stats">
-                    <ui:StatCard x:Name="StatFix" Glyph="warn" Head="Holding games back" Figure="&#x2013;" Says="Not checked yet"/>
-                    <ui:StatCard x:Name="StatGood" Glyph="&#xE930;" Head="In good shape" Figure="&#x2013;" Says=""/>
-                    <ui:StatCard x:Name="StatOther" Glyph="info" Head="Hidden or unknown" Figure="&#x2013;" Says=""/>
-                </ui:StatRow>
                 <ui:Shimmer x:Name="Loading" Rows="3" RowHeight="61" Gap="8.5" Closed="True" Visibility="Collapsed"/>
                 <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
-                <ui:Section x:Name="SecFix" Title="Holding your games back" About="What it costs you, and how to fix it" Glyph="warn">
+                <ui:Section x:Name="SecClear" Flat="True" Title="Nothing is holding your games back" Glyph="tick">
+                    <Border Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True" MinHeight="64">
+                        <DockPanel>
+                            <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="tick" Style="{StaticResource PanelIcon}"/></Border>
+                            <StackPanel VerticalAlignment="Center" Margin="0,8">
+                                <TextBlock Text="Nothing is holding your games back" Style="{StaticResource PanelRowTitle}"/>
+                                <TextBlock Text="Everything that could be checked is as fast as it can be." Style="{StaticResource PanelRowSub}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </ui:Section>
+                <ui:Section x:Name="SecFix" Flat="True" Title="Holding your games back" About="What it costs you, and how to fix it" Glyph="warn">
                     <ItemsControl x:Name="FixList" Focusable="False">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     </ItemsControl>
@@ -90,12 +97,11 @@
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     </ItemsControl>
                 </ui:Section>
-                <ui:Section x:Name="SecOther" Title="Everything else" About="What you hid, or what this PC doesn't tell" Glyph="info">
+                <ui:Section x:Name="SecOther" Title="Everything else" About="What is your choice, what you hid, or what this PC doesn't tell" Glyph="info">
                     <ItemsControl x:Name="OtherList" Focusable="False">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     </ItemsControl>
                 </ui:Section>
-                <TextBlock Style="{StaticResource PageFoot}" Text="Before you change anything in the BIOS, have your BitLocker recovery key at hand if your drive is encrypted: Windows can ask for it afterwards."/>
             </StackPanel>
         </ScrollViewer>
         </ui:Workspace>

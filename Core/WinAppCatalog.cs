@@ -275,6 +275,37 @@ public static class WinAppCatalog
         return names.Any(SafePick.Contains) && !names.Any(Warnings.ContainsKey);
     }
 
+    /// <summary>Microsoft's own apps that Windows doesn't bring along: whoever has one chose it, or their PC's maker did.</summary>
+    static readonly HashSet<string> Chosen = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "Microsoft.PCManager", "Microsoft.MicrosoftPCManager", "Microsoft.MicrosoftJournal", "Microsoft.MicrosoftPowerBIForWindows",
+        "Microsoft.NetworkSpeedTest", "Microsoft.BingTranslator",
+    };
+
+    /// <summary>
+    /// An app someone may well have installed themselves, such as Spotify. Windows keeps a list of the apps it sets up for
+    /// every new account; one on that list came with the PC.
+    /// </summary>
+    public static bool MayBeYours(WinAppDef d, IReadOnlyCollection<string> cameWithWindows)
+    {
+        var names = d.Appx.Split('|');
+        if (d.Group != "Third-party apps" && !names.Any(n => Chosen.Contains(n.Trim('*')))) return false;
+        return !names.Any(n => cameWithWindows.Any(c => n.Contains('*') ? c.Contains(n.Trim('*'), StringComparison.OrdinalIgnoreCase) : c.Equals(n, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>The apps Windows sets up for every new account, by package name. Empty when it can't be read.</summary>
+    public static HashSet<string> CameWithWindows()
+    {
+        var all = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            using var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Appx\AppxAllUserStore\Applications");
+            foreach (var full in k?.GetSubKeyNames() ?? Array.Empty<string>()) all.Add(full.Split('_')[0]);
+        }
+        catch (Exception ex) { Log.Error("The list of apps that came with Windows couldn't be read: " + ex.Message); }
+        return all;
+    }
+
     /// <summary>
     /// What stops working when an app is removed, in plain words. Shown on the tile and again, in full, before anything
     /// is removed, so nobody removes something they rely on by accident.

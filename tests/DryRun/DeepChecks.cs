@@ -181,6 +181,57 @@ static class DeepChecks
             check(restart is { Ok: true, Restart: true }, "an app that needs a restart doesn't say so");
             foreach (var (code, word) in new[] { (0x8A150101u, "Close it"), (0x8A150107u, "internet"), (0x8A150105u, "full"), (0x8A150008u, "downloaded"), (0x8A150010u, "this PC"), (0x8A15010Au, "Restart"), (0x8A15003Au, "policy"), (0x8A150011u, "match"), (5u, "0x00000005") })
                 check(WingetService.WhyNot(unchecked((int)code)).Contains(word) && !WingetService.WhyNot(unchecked((int)code)).Contains("pdate it"), $"0x{code:X8} is explained as: {WingetService.WhyNot(unchecked((int)code))}");
+            // which apps can't be had: only from a whole list, and never because the internet was gone
+            {
+                var two = AppCatalog.All.Where(a => a.Winget.Contains('.')).Take(6).ToList();
+                var store = app with { Winget = "9ABCDEFGHIJK" };
+                var lots = string.Join("\n", Enumerable.Range(0, 6000).Select(i => $"App {i}   Maker.App{i}   1.0"));
+                string All(IEnumerable<AppDef> there) => lots + "\n" + string.Join("\n", there.Select(a => $"{a.Name}   {a.Winget}   1.0"));
+                exe.SetValue(null, works);
+                HashSet<string>? Ask(string list, int code, int storeCode)
+                {
+                    Shell.DryRunner = (_, a) => a.StartsWith("search") ? new(code, list, "") : new(storeCode, "", "");
+                    try { return WingetService.NotOffered(two.Append(store).ToList()); } finally { Shell.DryRunner = shell; }
+                }
+                check(Ask(All(two), 0, 0) is { Count: 0 }, "an app that is offered counts as gone");
+                check(Ask(All(two.Skip(1)), 0, NotThere) is { Count: 2 } g && g.Contains(two[0].Winget) && g.Contains(store.Winget), "an app that is gone isn't noticed");
+                check(Ask(All(two), 0, 5) is { Count: 0 }, "a Store that can't be reached makes its app look gone");
+                check(Ask("", 0, 0) == null && Ask(All(two), 1, 0) == null && Ask("Name Id Version\n" + two[0].Winget, 0, 0) == null && Ask(lots, 0, 0) == null, "half a list or an error counts as an answer");
+
+                var card = new AppCardVM(AppCatalog.All.First(a => WingetService.OwnPages.ContainsKey(a.Id))) { Selected = true };
+                card.Missing = true;
+                check(!card.Selected && !card.CanSelect && !card.ShowTick && card.HasPage && card.Desc.Contains("website"), "an app that is gone can still be ticked");
+                card.Selected = true; check(!card.Selected, "an app that is gone is ticked by a list");
+                card.Installed = true; check(card.ShowTick && card.CanSelect && !card.HasPage && card.Desc == Words.Line(card.Def.Desc), "an app you have looks unavailable");
+                card.Installed = false; card.Missing = false; card.Selected = true; check(card.Selected && card.ShowTick, "an app that is back can't be ticked");
+            }
+            // searching the whole list: table, hostile ids, order, half a list
+            {
+                var head = "Name                 Id                     Version\n" + new string('-', 51) + "\n";
+                string Row(string n, string i, string v) => n.PadRight(21) + i.PadRight(23) + v;
+                var some = string.Join("\n", new[] { Row("GIMP", "GIMP.GIMP", "3.0.4"), Row("GIMP Nightly", "GIMP.GIMP.Nightly", "3.1"), Row("Plug-ins for GIMP", "Somebody.Plugins", "1.0"),
+                    Row("Two words", "Evil.App --force", "1.0"), Row("Quote", "Evil.\"App", "1.0"), Row("Dash", "-e.App", "1.0"), "\u5FAE\u4FE1\u8F93\u5165\u6CD5          Tencent.WeType         1.4.2", "broken" });
+                var read = PackageList.Parse(head + some);
+                check(string.Join(",", read.Select(p => p.Id)) == "GIMP.GIMP,GIMP.GIMP.Nightly,Somebody.Plugins,Tencent.WeType", "the package list is read as: " + string.Join(",", read.Select(p => p.Id)));
+                check(read[0] is { Name: "GIMP", Version: "3.0.4" } && read[^1].Version == "1.4.2", "a package has the wrong name or version");
+                check(PackageList.Parse("").Count == 0 && PackageList.Parse("No package found").Count == 0, "an error is read as packages");
+                check(PackageList.Find(read.AsEnumerable().Reverse().ToList(), " gimp ").Select(p => p.Id).SequenceEqual(new[] { "GIMP.GIMP", "GIMP.GIMP.Nightly", "Somebody.Plugins" }), "the exact name doesn't come first");
+                check(PackageList.Find(read, "nightly gimp").Count == 1 && PackageList.Find(read, "g").Count == 0 && PackageList.Find(read, "zzz").Count == 0, "searching for two words, one letter or nothing");
+                exe.SetValue(null, works);
+                List<PackageList.Package>? Asked(string list, int code) { Shell.DryRunner = (_, _) => new(code, list, ""); try { return PackageList.Read(); } finally { Shell.DryRunner = shell; } }
+                var full = head + string.Join("\n", Enumerable.Range(0, 1500).Select(i => Row("App " + i, "Maker.App" + i, "1.0")));
+                check(Asked(full, 0) is { Count: 1500 } && Asked(full, 1) == null && Asked(head + some, 0) == null && Asked("", 0) == null, "half a list or an error counts as the package list");
+            }
+            // the last changes, each with its own way back
+            {
+                var at = new DateTime(2026, 5, 1, 12, 0, 0);
+                Journal.Entry Did(int day, string title, params string[] ids) => new(at.AddDays(day), Journal.Change, title, null, null, ids.Length == 0 ? null : ids.ToList());
+                var on = new HashSet<string> { "a", "b", "c", "e" };
+                var rows = LastChangeVM.From(new[] { Did(1, "first", "a", "b", "d"), Did(2, "apps installed"), Did(3, "again", "b"), Did(4, "undone already", "d"), Did(5, "newest", "c") }, id => on.Contains(id) ? "Setting " + id : null);
+                check(string.Join("|", rows.Select(r => r.Title + ":" + string.Join(",", r.Left.Select(l => l.Id)))) == "Setting c:c|Setting b:b|first:a", "the last changes are " + string.Join("|", rows.Select(r => r.Title + ":" + r.Left.Count)));
+                check(rows[0].Button == "Undo" && rows[0].Sub.StartsWith("Turned on ") && rows[2].Sub.Contains("1 of 3"), "a change that is partly undone doesn't say so");
+                check(LastChangeVM.From(Enumerable.Range(1, 9).Select(i => Did(i, "x" + i, "a" + i)), id => id).Count == 3, "more than three last changes");
+            }
             check(WingetService.OwnPages.All(p => AppCatalog.All.Any(a => a.Id == p.Key) && p.Value.StartsWith("https://")), "an app's own page belongs to nothing");
         }
         finally { exe.SetValue(null, was); WingetService.AsPerson = person; Shell.DryRunner = shell; try { Directory.Delete(folder, true); } catch (IOException) { } }
@@ -538,7 +589,7 @@ static class DeepChecks
         var wasLight = TrapShack.Ui.ThemeMode.IsLight; TrapShack.Ui.ThemeMode.Apply(!wasLight); await Settle();
         check(Of(lettered.Art.Tile) == Now("CardHoverBrush"), "Uninstall: the tile behind a program's own icon keeps the colour of the other look");
         check(toldTile && Of(winApp.TileBg) == Now("CardHoverBrush"), "Debloat apps: the tile behind an app's icon keeps the colour of the other look");
-        var (figure, sign) = (Of(((TextBlock)dock.FindName("PercentText")).Foreground), Of(((SectionIcon)dock.FindName("Glyph")).Foreground));
+        var (figure, sign) = (Of(((TextBlock)dock.FindName("PercentText")).Foreground), Of(((WorkMark)dock.FindName("Mark")).Children.OfType<SectionIcon>().Single(g => g.Visibility == Visibility.Visible).Foreground));
         check(Now("AmberBrush") != amberBefore && figure == Now("AmberBrush") && sign == Now("AmberBrush"), $"the result in the progress panel keeps the colours of the other look (figure {figure}, sign {sign}, amber was {amberBefore}, is {Now("AmberBrush")})");
         TrapShack.Ui.ThemeMode.Apply(wasLight); winApps.Remove(winApp); dock.Dismiss(); await Settle();
 

@@ -9,7 +9,9 @@ public static class CautionWord
     static readonly (string[] Words, string Label)[] Map =
     {
         (new[] { "X3D" }, "Not for X3D"),
-        (new[] { "will no longer be on this PC" }, "Move files first"),
+        (new[] { "inside OneDrive" }, "Move your files out of OneDrive first"),
+        (new[] { "only browser here" }, "Install another browser first"),
+        (new[] { "over IPv6 only" }, "Your internet needs it"),
         (new[] { "security patches", "security feature", "security setting", "Smart App Control", "protect", "encryption", "about threats", "unsigned files" }, "Less protection"),
         (new[] { "joined to a domain", "Company IT" }, "Work PC"),
         (new[] { "battery" }, "Uses battery"),

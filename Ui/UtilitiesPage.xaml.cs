@@ -22,12 +22,15 @@ public sealed partial class UtilVM : DetailRow
     public string Title => Tool.Title;
     public string Desc => Words.Line(_said ?? About);
     /// <summary>What it does, without the closing words its label on the right already says.</summary>
-    string About => System.Text.RegularExpressions.Regex.Replace(Tool.Desc, @"( About)? \d+ to \d+ minutes\.$| Changes nothing\.$", "");
+    string About => System.Text.RegularExpressions.Regex.Replace(Tool.Desc, @"( About)? \d+ to \d+ minutes\.$| Changes nothing\.$| and changes nothing(?=\.$)", "");
     public string Glyph => Tool.Glyph;
     /// <summary>The one thing to know before running it: how long it takes, that it changes nothing, or that a restart follows.</summary>
     public string Fact => System.Text.RegularExpressions.Regex.Match(Tool.Desc, @"(\d+ to \d+) minutes") is { Success: true } m ? m.Groups[1].Value + " min"
                         : Tool.Desc.Contains("hanges nothing") ? "Changes nothing" : Tool.Restart ? "Restart after" : "";
     public string FactGlyph => Fact.EndsWith("min") ? "\uE81C" : Fact == "Restart after" ? "again" : "tick";
+    public string FactKind => Fact == "Changes nothing" ? "good" : "info";
+    public string MarkWord => !HasFact ? "" : Fact.EndsWith("min") ? "Takes " + Fact[..^3] + "minutes" : Fact == "Restart after" ? "Needs a restart" : Fact;
+    public string FactSays => Fact.EndsWith("min") ? "You can keep using the PC while it runs, but leave TrapShack open." : Fact == "Restart after" ? "Restart your PC when it is done." : "It only looks. Nothing on this PC is changed.";
     public bool HasFact => Fact != "" && !Tested;
     public bool OpensWindow => Tool.Steps.Length == 0 && !Tool.Builtin;
     /// <summary>One of several to choose from, rather than a job to run.</summary>

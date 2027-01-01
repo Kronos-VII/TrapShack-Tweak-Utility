@@ -85,6 +85,40 @@ public sealed class BackupItemVM
     public string Tip => string.Join("\n", _i.Places.Take(12)) + (_i.Places.Count > 12 ? $"\n…and {_i.Places.Count - 12} more" : "");
 }
 
+/// <summary>Settings switched on together not long ago, which can still go back.</summary>
+public sealed class LastChangeVM : DetailRow, IFindable
+{
+    public LastChangeVM(DateTime at, string title, int all, List<(string Id, string Title)> left)
+    {
+        // one setting goes by its own name: "Turned on: Turn off Widgets" says it twice
+        (Title, Left) = (all == 1 ? left[0].Title : title, left);
+        var day = Words.Day(at);
+        Sub = (all == 1 ? "Turned on " + day : char.ToUpper(day[0]) + day[1..]) + (left.Count < all ? $", {left.Count} of {all} can still go back" : "");
+    }
+    public string Title { get; }
+    public string Sub { get; }
+    public List<(string Id, string Title)> Left { get; }
+    public string Button => Left.Count == 1 ? "Undo" : $"Undo {Left.Count}";
+    string IFindable.Words => $"{Title} {Sub} {string.Join(" ", Left.Select(l => l.Title))}";
+    public override Details Details => new(Title, Sub,
+        new("Going back to it", "Only these settings go back to how they were. You see the list first and can keep any of them."),
+        new("Settings", "", false, Left.Select(l => l.Title).ToList()));
+
+    /// <summary>The newest changes with something left to undo. A setting switched on twice belongs to the last time only.</summary>
+    internal static List<LastChangeVM> From(IEnumerable<Journal.Entry> entries, Func<string, string?> undoable, int most = 3)
+    {
+        var (list, seen) = (new List<LastChangeVM>(), new HashSet<string>());
+        foreach (var e in entries.Where(e => e.Ids is { Count: > 0 }).OrderByDescending(e => e.At))
+        {
+            var ids = e.Ids!.Distinct().ToList();
+            var left = ids.Where(seen.Add).Select(id => (Id: id, Title: undoable(id))).Where(x => x.Title != null).Select(x => (x.Id, x.Title!)).ToList();
+            if (left.Count > 0) list.Add(new(e.At, e.Title, ids.Count, left));
+            if (list.Count == most) break;
+        }
+        return list;
+    }
+}
+
 /// <summary>The Restore points page: see, create and delete System Restore points.</summary>
 public partial class RestorePage : UserControl, ISectionPage
 {
@@ -102,7 +136,7 @@ public partial class RestorePage : UserControl, ISectionPage
         Deck.Keep(Search, SearchHint, NoneFound, All);
     }
 
-    Section[] All => new[] { SecPoints, SecBackups, SecUndo, SecBroke };
+    Section[] All => new[] { SecLast, SecPoints, SecBackups, SecUndo, SecBroke };
     public void FocusSearch() => Search.Focus();
 
     List<RegBackupVM> _backups = new();
@@ -138,11 +172,13 @@ public partial class RestorePage : UserControl, ISectionPage
         Backups.Visibility = _backups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RegRestoreBtn.Visibility = RegFolderBtn.Visibility = _backups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         RegLine.Text = _backups.Count == 0 ? "None yet. TrapShack saves one by itself before it applies a group of settings."
-            : "The last 20 of each kind are kept. Restoring one only changes the values it holds, and how they are now is saved first.";
+            : "The last 20 of each kind are kept.";
         SecBackups.Figure = _backups.Count > 0 ? Words.Count(_backups.Count, "backup") : "None yet";
 
-        (StatPoints.Figure, StatPoints.Says) = (_points.Count.ToString(), _points.Count > 0 && _points.Max(p => p.P.Created) is var last && last > DateTime.MinValue ? "Newest " + Words.Day(last.ToLocalTime()) : "None yet");
-        (StatBackups.Figure, StatBackups.Says) = (_backups.Count.ToString(), _backups.Count > 0 ? "Newest " + Words.Day(_backups.Max(b => b.File.Made)) : "None yet");
+        SecPoints.About = "Take Windows back to an earlier day" + (_points.Count > 0 && _points.Max(p => p.P.Created) is var last && last > DateTime.MinValue ? ". Newest " + Words.Day(last.ToLocalTime()) : "");
+        SecBackups.About = "Saved before bigger changes" + (_backups.Count > 0 ? ". Newest " + Words.Day(_backups.Max(b => b.File.Made)) : "");
+        LastList.ItemsSource = _last;
+        SecLast.Has = _last.Count > 0;
         ShowUndo();
         ShowState();
         Deck.Fit();
@@ -155,7 +191,6 @@ public partial class RestorePage : UserControl, ISectionPage
     void ShowState()
     {
         var drive = (Environment.GetEnvironmentVariable("SystemDrive") ?? "C:").TrimEnd('\\');
-        (StatSystem.Figure, StatSystem.Says) = _on ? ("On", $"For the {drive} drive") : ("Off", "Windows can't go back");
         StateLine.Text = _say ?? (_on ? $"System Restore is on for the {drive} drive." : "System Restore is off.");
     }
 
@@ -164,7 +199,6 @@ public partial class RestorePage : UserControl, ISectionPage
     {
         var n = _example ? 42 : _host?.UndoCount ?? 0;
         SecUndo.Figure = n > 0 ? Words.Count(n, "setting") : "Nothing to undo";
-        (StatUndo.Figure, StatUndo.Says) = (n.ToString(), n > 0 ? "Can be put back" : "Nothing to undo");
         UndoAllBtn.IsEnabled = n > 0;
     }
 
@@ -172,6 +206,22 @@ public partial class RestorePage : UserControl, ISectionPage
     {
         if (_host == null || _host.Busy) return;
         await _host.UndoEverythingAsync();
+        await LoadAsync();
+    }
+
+    List<LastChangeVM> _last = new();
+
+    void ReadLast(List<Journal.Entry> entries)
+    {
+        if (_host == null || _example) return;
+        var on = _host.AllSettings.Where(_host.CanUndo).ToDictionary(v => v.T.Id, v => v.T.Title);
+        _last = LastChangeVM.From(entries, on.GetValueOrDefault);
+    }
+
+    async void OnUndoLast(object sender, RoutedEventArgs e)
+    {
+        if (_host == null || _host.Busy || _working || MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not LastChangeVM row) return;
+        await _host.UndoAsync(row.Left.Select(l => l.Id).ToList());
         await LoadAsync();
     }
 
@@ -185,8 +235,10 @@ public partial class RestorePage : UserControl, ISectionPage
     public async Task LoadAsync()
     {
         var read = Task.Run(() => (RestorePoints.IsEnabled(), RestorePoints.List()));   // while the backups are read
+        var journal = Task.Run(Journal.Read);
         await ReadBackupsAsync();
         var (on, points) = await read;
+        ReadLast(await journal);
         if (!_example) { _points = points.Select(p => new RestoreVM(p)).ToList(); _on = on; }
         _say = null;
         Newest = points.Count > 0 && points[0].Created != DateTime.MinValue ? points[0].Created.ToLocalTime() : null;
@@ -328,6 +380,12 @@ public partial class RestorePage : UserControl, ISectionPage
         var d = DateTime.Today;
         _on = true;
         _points = new() { new(new(3, "Before TrapShack settings", d.AddHours(0.2), "Settings changed")), new(new(2, "Before a driver update", d.AddDays(-7).AddHours(18), "Driver installed")), new(new(1, "Windows Update", d.AddDays(-10).AddHours(3.3), "System change")) };
+        _last = new()
+        {
+            new(d.AddHours(10.4), "Turned on: Turn off Widgets", 1, new() { ("a", "Turn off Widgets") }),
+            new(d.AddDays(-1).AddHours(20), "TrapShack turned on 38 settings", 38, Enumerable.Range(1, 38).Select(i => ("b" + i, "Example setting " + i)).ToList()),
+            new(d.AddDays(-4).AddHours(17.5), "TrapShack turned on 6 settings", 6, new() { ("c", "Turn off tips"), ("d", "Dark mode for apps") }),
+        };
         ShowBackupsExample();
         Deck.CloseAll();
     }

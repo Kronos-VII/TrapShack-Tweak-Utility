@@ -30,6 +30,12 @@ public static class Dest
     public static double GetLevel(DependencyObject o) => (double)o.GetValue(LevelProperty);
     public static void SetLevel(DependencyObject o, double value) => o.SetValue(LevelProperty, value);
 
+    /// <summary>There is something to do there, by the same measure as its line on the Dashboard: its figure is in the accent.</summary>
+    public static readonly DependencyProperty NeedsProperty =
+        DependencyProperty.RegisterAttached("Needs", typeof(bool), typeof(Dest), new PropertyMetadata(false));
+    public static bool GetNeeds(DependencyObject o) => (bool)o.GetValue(NeedsProperty);
+    public static void SetNeeds(DependencyObject o, bool value) => o.SetValue(NeedsProperty, value);
+
     /// <summary>A second figure: the graphics card's temperature.</summary>
     public static readonly DependencyProperty Level2Property =
         DependencyProperty.RegisterAttached("Level2", typeof(double), typeof(Dest), new PropertyMetadata(-1.0));

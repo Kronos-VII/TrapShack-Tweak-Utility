@@ -72,23 +72,19 @@
             </Grid.RowDefinitions>
 
             <Border Background="Transparent" MouseLeftButtonDown="OnDrag">
-                <ContentControl Style="{StaticResource ListCard}" Margin="0">
-                    <Grid>
-                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                        <Border Style="{StaticResource IconPill}" Width="44" Height="44" Margin="0,0,14,0">
-                            <ui:SectionIcon x:Name="IconMark" Width="24" Height="24" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
-                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                            <TextBlock x:Name="TitleText" Style="{StaticResource ListCardTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                            <TextBlock x:Name="SubText" Style="{StaticResource ListCardSub}" FontSize="14.5" TextWrapping="Wrap"/>
-                        </StackPanel>
-                        <TextBlock x:Name="BigText" Grid.Column="2" FontSize="25" FontWeight="Bold" FontFamily="{StaticResource DisplayFont}" Typography.NumeralAlignment="Tabular"
-                                   Margin="18,0,0,0" VerticalAlignment="Center"/>
-                    </Grid>
-                </ContentControl>
+                <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Border Style="{StaticResource ListCardTile}"><ui:WorkMark x:Name="Mark"/></Border>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                        <TextBlock x:Name="TitleText" Style="{StaticResource ListCardTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock x:Name="SubText" FontSize="15" Foreground="{DynamicResource SoftTextBrush}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                    <TextBlock x:Name="BigText" Grid.Column="2" FontSize="25" FontWeight="Bold" FontFamily="{StaticResource DisplayFont}" Typography.NumeralAlignment="Tabular"
+                               Margin="18,0,0,0" VerticalAlignment="Center"/>
+                </Grid>
             </Border>
 
-            <ui:LiveMark x:Name="Meter" Grid.Row="1" Kind="slants" Height="9" Margin="2,12,2,12"/>
+            <ui:LiveMark x:Name="Meter" Grid.Row="1" Kind="slants" Height="9" Margin="2,13,2,13"/>
 
             <ScrollViewer x:Name="Scroller" Grid.Row="2" VerticalScrollBarVisibility="Auto" MinHeight="60" Focusable="False">
                 <ItemsControl x:Name="Rows" ItemTemplate="{StaticResource StepRow}" Focusable="False"/>

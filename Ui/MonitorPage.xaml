@@ -133,6 +133,8 @@
                                 <TextBlock x:Name="HeatLine" Style="{StaticResource ListCardSub}" Typography.NumeralAlignment="Tabular" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                            <ui:RowMark Alone="True" Margin="0,0,10,0" Kind="info" Word="What the colours mean" Says="Green is cool, amber is warm and red is hot: 85 °C and up for a processor, 83 °C for a graphics card. A drive uses its own limit."
+                                        More="Hot under a long game or render is normal for a short while. Hot at rest means the cooling needs a look."/>
                             <Border Style="{StaticResource FilterRow}">
                                 <StackPanel Orientation="Horizontal">
                                     <RadioButton Style="{StaticResource FilterKey}" Content="Temperature" GroupName="graph" IsChecked="True" Checked="OnGraphTab"/>
@@ -197,8 +199,6 @@
                             </ItemsControl.ItemsPanel>
                         </ItemsControl>
                     </StackPanel>
-                    <TextBlock Grid.Row="3" Style="{StaticResource PageFoot}" Margin="0,11.3,0,0"
-                               Text="Green is cool, amber is warm, red is hot (85 °C and up for a processor, 83 °C for a graphics card; a drive uses its own limit). Hot under a long game or render is normal for a short while; hot at rest means the cooling needs a look."/>
                 </Grid>
             </Grid>
         </ScrollViewer>

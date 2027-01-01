@@ -55,19 +55,18 @@
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
                         <TextBlock Text="{Binding Title, Mode=OneTime}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Sub, Mode=OneTime}" Style="{StaticResource PanelRowSub}"/>
-                        <!-- what to know about it, once it is ticked -->
-                        <TextBlock x:Name="Note" Text="{Binding Says}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource AmberBrush}" Margin="0,3,0,0"/>
+                        <!-- only what has to be done first, or what this tick took the place of; the rest is in the box of its mark -->
+                        <TextBlock x:Name="Note" Text="{Binding Line}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource AmberBrush}" Margin="0,3,0,0"/>
                     </StackPanel>
-                    <StackPanel x:Name="Word" Grid.Column="2" Style="{StaticResource RowStatus}" Margin="16.9,0,16,0" Visibility="{Binding HasTag, Mode=OneTime, Converter={StaticResource B2V}}">
-                        <ui:SectionIcon x:Name="WordIcon" Glyph="{Binding TagGlyph, Mode=OneTime}" Style="{StaticResource RowStatusIcon}"/>
-                        <TextBlock Text="{Binding Tag, Mode=OneTime}" VerticalAlignment="Center"/>
-                    </StackPanel>
-                    <CheckBox Grid.Column="3" Style="{StaticResource TsCheck}" IsChecked="{Binding Ticked, Mode=TwoWay}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title, Mode=OneTime}" AutomationProperties.HelpText="{Binding Reads, Mode=OneTime}"/>
+                    <ui:RowMark Grid.Column="2" Margin="14,0,10,0" Kind="{Binding MarkKind, Mode=OneWay}" Glyph="{Binding MarkGlyph, Mode=OneWay}" Word="{Binding Tag, Mode=OneWay}" Says="{Binding MarkSays, Mode=OneWay}" More="{Binding MarkMore, Mode=OneWay}"/>
+                    <CheckBox x:Name="Tick" Grid.Column="3" Style="{StaticResource TsCheck}" IsChecked="{Binding Ticked, Mode=TwoWay}" VerticalAlignment="Center" AutomationProperties.Name="{Binding Title, Mode=OneTime}" AutomationProperties.HelpText="{Binding Reads, Mode=OneWay}"/>
+                    <Button x:Name="StepBtn" Grid.Column="3" Style="{StaticResource RowButton}" Content="{Binding Step, Mode=OneWay}" VerticalAlignment="Center" Visibility="Collapsed" Click="OnStep"/>
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding IsApp, Mode=OneTime}" Value="True"><Setter TargetName="Mark" Property="Visibility" Value="Collapsed"/><Setter TargetName="Logo" Property="Visibility" Value="Visible"/><Setter TargetName="Logo" Property="Content" Value="{Binding App}"/></DataTrigger>
-                <DataTrigger Binding="{Binding Says}" Value=""><Setter TargetName="Note" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <DataTrigger Binding="{Binding Line}" Value=""><Setter TargetName="Note" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <DataTrigger Binding="{Binding Blocked}" Value="True"><Setter TargetName="Tick" Property="Visibility" Value="Collapsed"/><Setter TargetName="StepBtn" Property="Visibility" Value="Visible"/></DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
 
@@ -75,17 +74,18 @@
         <DataTemplate DataType="{x:Type ui:CustomChoiceVM}">
             <Border Style="{StaticResource PanelRow}">
                 <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Glyph, Mode=OneTime}" Style="{StaticResource PanelIcon}"/></Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,8,18,9">
                         <TextBlock Text="{Binding Title, Mode=OneTime}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Sub, Mode=OneTime}" Style="{StaticResource PanelRowSub}"/>
-                        <TextBlock x:Name="Note" Text="{Binding Says, Mode=OneWay}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource AmberBrush}" Margin="0,3,0,0"/>
+                        <TextBlock x:Name="Note" Text="{Binding Line, Mode=OneWay}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource AmberBrush}" Margin="0,3,0,0"/>
                     </StackPanel>
-                    <ui:ChoicePicture Grid.Column="2" Width="64" Height="40" Margin="0,4,18,4" VerticalAlignment="Center" Group="{Binding Title, Mode=OneTime}" Option="{Binding Pictured, Mode=OneWay}"
+                    <ui:RowMark Grid.Column="2" Margin="0,0,14,0" Kind="warn" Word="{Binding MarkWord, Mode=OneWay}" Says="{Binding MarkSays, Mode=OneWay}"/>
+                    <ui:ChoicePicture Grid.Column="3" Width="64" Height="40" Margin="0,4,18,4" VerticalAlignment="Center" Group="{Binding Title, Mode=OneTime}" Option="{Binding Pictured, Mode=OneWay}"
                                       Visibility="{Binding HasPicture, Mode=OneTime, Converter={StaticResource B2V}}"/>
-                    <ToggleButton x:Name="Drop" Grid.Column="3" Style="{StaticResource PickButton}" Content="{Binding SelectedLabel, Mode=OneWay}" AutomationProperties.Name="{Binding Title, Mode=OneTime}" AutomationProperties.HelpText="{Binding SelectedLabel, Mode=OneWay}"/>
-                    <Popup Grid.Column="3" IsOpen="{Binding IsChecked, ElementName=Drop, Mode=TwoWay}" PlacementTarget="{Binding ElementName=Drop}" Opened="OnPopOpened"
+                    <ToggleButton x:Name="Drop" Grid.Column="4" Style="{StaticResource PickButton}" Content="{Binding SelectedLabel, Mode=OneWay}" AutomationProperties.Name="{Binding Title, Mode=OneTime}" AutomationProperties.HelpText="{Binding SelectedLabel, Mode=OneWay}"/>
+                    <Popup Grid.Column="4" IsOpen="{Binding IsChecked, ElementName=Drop, Mode=TwoWay}" PlacementTarget="{Binding ElementName=Drop}" Opened="OnPopOpened"
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4" MinWidth="{Binding ActualWidth, ElementName=Drop}">
                         <Border Background="{DynamicResource PopupFillBrush}" BorderBrush="{DynamicResource PopupEdgeBrush}" BorderThickness="1" CornerRadius="10" Padding="6">
                             <ItemsControl ItemsSource="{Binding Options}" Focusable="False">
@@ -98,7 +98,7 @@
                 </Grid>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding Says}" Value=""><Setter TargetName="Note" Property="Visibility" Value="Collapsed"/></DataTrigger>
+                <DataTrigger Binding="{Binding Line}" Value=""><Setter TargetName="Note" Property="Visibility" Value="Collapsed"/></DataTrigger>
                 <!-- picked here: its box has the accent, as a tick box has -->
                 <DataTrigger Binding="{Binding IsChosen}" Value="True"><Setter TargetName="Drop" Property="BorderBrush" Value="{DynamicResource AccentBrush}"/></DataTrigger>
             </DataTemplate.Triggers>
@@ -117,7 +117,6 @@
                     <ui:SectionIcon Glyph="&#xE721;" Width="19" Height="19" Foreground="{DynamicResource TabIconBrush}" Margin="12,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center"/>
                     <TextBlock x:Name="SearchHint" Text="Search this page" ToolTip="Ctrl+F" Style="{StaticResource HeadSearchHint}"/>
                 </ui:SearchSpot>
-                <Button x:Name="BestBtn" Style="{StaticResource PageButton}" Content="Tick the best" ToolTip="Ticks everything recommended and every best extra, never an app or a bigger change. You can still untick any of it, and nothing changes until you press Apply." Click="OnBest"/>
                 <Button x:Name="ApplyBtn" Style="{StaticResource RecommendButton}" Margin="11.3,0,0,0" Content="Apply" IsEnabled="False" ToolTipService.ShowOnDisabled="True" Click="OnApply"/>
             </StackPanel>
         </Grid>
@@ -141,8 +140,20 @@
             <ui:Workspace.Context>
                 <StackPanel>
                     <ui:FigureCard x:Name="Chosen" Glyph="pick" Head="Ticked" Figure="0"/>
-                    <ui:DetailCard Glyph="info" Head="Details" Hint="Pick a row to read what it does."/>
-                    <ui:NoteCard Glyph="undo" Header="Before it applies" Text="A registry backup is made first, and settings can be switched off again. Apps come back from the Microsoft Store. Apps and bigger changes are never ticked for you.">
+                    <ui:NoteCard x:Name="Notice" Glyph="bulb" Header="What you would notice" Text="Once this is applied:" Visibility="Collapsed">
+                        <ItemsControl x:Name="NoticeList" Focusable="False">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <DockPanel Margin="0,5,0,0">
+                                        <Ellipse Width="5" Height="5" Margin="1,7,10,0" VerticalAlignment="Top" Fill="{DynamicResource AccentBrush}"/>
+                                        <TextBlock Text="{Binding}" Style="{StaticResource ContextText}"/>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ui:NoteCard>
+                    <ui:DetailCard Glyph="info" Head="Details" Hint="Only what isn't done yet is listed. Apps and bigger changes are never ticked for you, and nothing changes until you press Apply. Pick a row to read what it does."/>
+                    <ui:NoteCard Glyph="undo" Header="Before it applies" Text="A registry backup is made first. Settings can be switched off again, and apps come back from the Microsoft Store.">
                         <StackPanel>
                             <Button x:Name="SaveBtn" Style="{StaticResource RowButton}" Content="Save as a profile" Margin="0,12,0,0" ToolTip="Saves what is on now and what you ticked, to use again or share" Click="OnSave"/>
                             <TextBlock x:Name="SavedText" Style="{StaticResource ContextText}" Margin="0,8,0,0" Visibility="Collapsed"/>

@@ -84,8 +84,7 @@ public partial class ProgressDock : UserControl
         SubText.ToolTip = null;
         PercentText.Text = "0%";
         Bar.Level = 0;
-        Spin.Visibility = Visibility.Visible;
-        Glyph.Visibility = Visibility.Collapsed;
+        Mark.State = WorkState.Busy;
         CloseBtn.Visibility = KeepBtn.Visibility = Visibility.Collapsed;
         ClosingText.Text = "";
         CancelBtn.Visibility = canCancel ? Visibility.Visible : Visibility.Collapsed;
@@ -98,8 +97,6 @@ public partial class ProgressDock : UserControl
         Card.BeginAnimation(OpacityProperty, new DoubleAnimation(1, TimeSpan.FromMilliseconds(220)));
         Slide.BeginAnimation(TranslateTransform.YProperty,
             new DoubleAnimation(0, TimeSpan.FromMilliseconds(260)) { EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut } });
-        SpinRot.BeginAnimation(RotateTransform.AngleProperty,
-            new DoubleAnimation(0, 360, TimeSpan.FromSeconds(1.1)) { RepeatBehavior = RepeatBehavior.Forever });
         _timer.Start();
         TaskbarProgress.Show("apply", 0);
     }
@@ -142,11 +139,7 @@ public partial class ProgressDock : UserControl
         SubText.Text = note;
         SubText.TextWrapping = TextWrapping.Wrap;   // the result may need a few lines: what changed, what didn't and why
         SubText.ToolTip = note;
-        SpinRot.BeginAnimation(RotateTransform.AngleProperty, null);
-        Spin.Visibility = Visibility.Collapsed;
-        Glyph.Glyph = bad ? "\uE7BA" : "\uE73E";
-        Glyph.SetResourceReference(SectionIcon.ForegroundProperty, bad ? Warn : Ok);
-        Glyph.Visibility = Visibility.Visible;
+        Mark.State = bad ? WorkState.Warn : WorkState.Good;
         CancelBtn.Visibility = Visibility.Collapsed;
         CloseBtn.Visibility = Visibility.Visible;
         _autoClose = autoClose && !bad;
@@ -200,7 +193,6 @@ public partial class ProgressDock : UserControl
     {
         _timer.Stop();
         TaskbarProgress.End("apply");
-        SpinRot.BeginAnimation(RotateTransform.AngleProperty, null);
         _closed?.TrySetResult();
         var v = ++_version;
         var fade = new DoubleAnimation(0, TimeSpan.FromMilliseconds(180));

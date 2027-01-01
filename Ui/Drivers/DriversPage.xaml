@@ -14,35 +14,6 @@
             <Setter Property="VerticalAlignment" Value="Center"/>
         </Style>
 
-        <!-- a button that opens something under its own row -->
-        <Style x:Key="OpenToggle" TargetType="ToggleButton">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRing}"/>
-            <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FontSize" Value="13.4"/>
-            <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Height" Value="35"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="ToggleButton">
-                        <Grid>
-                            <Border Background="{DynamicResource PageKeyBrush}" BorderBrush="{DynamicResource PageKeyEdgeBrush}" BorderThickness="1" CornerRadius="7"/>
-                            <Border x:Name="Hov" Background="{DynamicResource Ink_0DFFFFFF}" CornerRadius="7" Visibility="Hidden"/>
-                            <StackPanel Orientation="Horizontal" Margin="14,0">
-                                <ContentPresenter VerticalAlignment="Center"/>
-                                <TextBlock x:Name="Car" Text="&#xE70D;" FontFamily="{StaticResource IconFont}" FontSize="10" Margin="9,1,0,0" VerticalAlignment="Center"
-                                           Foreground="{DynamicResource MutedBrush}"/>
-                            </StackPanel>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="IsChecked" Value="True"><Setter TargetName="Car" Property="Text" Value="&#xE70E;"/></Trigger>
-                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Hov" Property="Visibility" Value="Visible"/></Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
         <ItemsPanelTemplate x:Key="RowsPanel"><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate>
         <ItemsPanelTemplate x:Key="MoreFollows"><ui:AdaptiveGrid Columns="1" Gap="0" Ends="False"/></ItemsPanelTemplate>
 
@@ -53,17 +24,13 @@
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
-                            <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
                         <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Icon}" Style="{StaticResource PanelIcon}"/></Border>
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,18,8">
                             <TextBlock Text="{Binding Name}" Style="{StaticResource PanelRowTitle}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
                             <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Sub}"/>
                         </StackPanel>
-                        <ToggleButton Grid.Column="3" Style="{StaticResource OpenToggle}" IsChecked="{Binding ShowInfo}" Content="What's new"
-                                      Visibility="{Binding HasInfo, Converter={StaticResource B2V}}"/>
-                        <Button Grid.Column="4" Style="{StaticResource RowButton}" Content="Ignore" Tag="{Binding}" Click="OnIgnoreOffer" Margin="11.3,0,24,0"
-                                ToolTip="Hide updates for this device until you choose to show them again"/>
                         <StackPanel Grid.Column="5" VerticalAlignment="Center" HorizontalAlignment="Right" MinWidth="176">
                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
                                 <TextBlock Text="{Binding From}" FontSize="14.1" Typography.NumeralAlignment="Tabular" Foreground="{DynamicResource MutedBrush}" VerticalAlignment="Center"/>
@@ -72,22 +39,25 @@
                             </StackPanel>
                             <TextBlock Text="{Binding Dates}" Style="{StaticResource PanelRowSub}" Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Right"/>
                         </StackPanel>
-                        <StackPanel Grid.Column="2" Style="{StaticResource RowStatus}" Visibility="{Binding HasBadge, Converter={StaticResource B2V}}">
-                            <ui:SectionIcon Glyph="tick" Style="{StaticResource RowStatusIcon}"/><TextBlock Text="{Binding Badge}"/>
-                        </StackPanel>
+                        <ui:RowMark Grid.Column="2" Margin="14,0,0,0" Kind="good" Word="{Binding MarkWord}"/>
                         <CheckBox Grid.Column="6" AutomationProperties.Name="{Binding Name}" Style="{StaticResource TsCheck}" IsChecked="{Binding IsSelected}" VerticalAlignment="Center" Margin="13.1,0,0,0"
                                   ToolTip="Install this one"/>
+                        <ToggleButton Grid.Column="7" Style="{StaticResource OpenToggle}" IsChecked="{Binding ShowInfo}" Margin="9,0,-4.7,0" ToolTip="What's new, and ignoring it"
+                                      AutomationProperties.Name="{Binding Name, StringFormat='More about {0}'}"/>
                     </Grid>
                     <!-- what's new: the maker's own notes and page -->
                     <StackPanel Visibility="{Binding ShowInfo, Converter={StaticResource B2V}}" ui:PageFit.Inset="True" Margin="51,0,0,14">
                         <TextBlock Text="{Binding Description}" Style="{StaticResource PanelRowSub}"/>
-                        <Button AutomationProperties.Name="Open the maker's notes" Style="{StaticResource MiniButton}" Tag="{Binding}" Click="OnOfferInfo" Margin="0,10,0,0" HorizontalAlignment="Left"
-                                Visibility="{Binding HasInfoUrl, Converter={StaticResource B2V}}">
-                            <StackPanel Orientation="Horizontal">
-                                <TextBlock Text="Open the maker's notes"/>
-                                <ui:SectionIcon Glyph="&#xE8A7;" Width="16" Height="16" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
-                            </StackPanel>
-                        </Button>
+                        <StackPanel Orientation="Horizontal" Margin="0,10,0,0">
+                            <Button AutomationProperties.Name="Open the maker's notes" Style="{StaticResource MiniButton}" Tag="{Binding}" Click="OnOfferInfo" Margin="0,0,10,0"
+                                    Visibility="{Binding HasInfoUrl, Converter={StaticResource B2V}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="Open the maker's notes"/>
+                                    <ui:SectionIcon Glyph="&#xE8A7;" Width="16" Height="16" Margin="8,0,0,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentBrush}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource MiniButton}" Content="Ignore this update" Tag="{Binding}" Click="OnIgnoreOffer" ToolTip="Hide updates for this device until you choose to show them again"/>
+                        </StackPanel>
                     </StackPanel>
                 </StackPanel>
             </Border>
@@ -266,17 +236,12 @@
             </ui:Workspace.Bar>
             <ui:Workspace.Context>
                 <StackPanel>
-                    <ui:DetailCard Glyph="info" Head="Driver details" Hint="Pick a driver to see its versions, where it comes from and what is known about it."/>
+                    <ui:DetailCard Glyph="info" Head="Driver details" Hint="Updates come from Microsoft, and from AMD for its own chipset. Your graphics card's maker has its own app for its driver. Pick one to read what is known about it."/>
                     <ui:NoteCard Glyph="shield" Header="Before an update" Text="Windows makes a restore point first, and TrapShack keeps a copy of the driver you have now, so you can go back. Nothing restarts without you."/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
             <StackPanel Margin="0,0,0,16">
-                <ui:StatRow x:Name="Stats">
-                    <ui:StatCard x:Name="StatUpdates" Glyph="update" Head="Updates ready" Figure="&#x2013;" Says="Newer versions for this PC"/>
-                    <ui:StatCard x:Name="StatCurrent" Glyph="&#xE930;" Head="Up to date" Figure="&#x2013;" Says="Drivers with nothing newer"/>
-                    <ui:StatCard x:Name="StatTools" Glyph="wrench" Head="Missing software" Figure="&#x2013;" Says="Makers' apps not installed"/>
-                </ui:StatRow>
                 <!-- a scan is running: hard to miss -->
                 <Border x:Name="StatusRow" Margin="0,0,0,9.4" Padding="20,18" CornerRadius="10" BorderThickness="1" Visibility="Collapsed"
                         Background="{DynamicResource AccentPillBrush}" BorderBrush="{DynamicResource AccentEdgeBrush}">
@@ -347,14 +312,17 @@
                 </Border>
                 <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
 
-                <ui:Section x:Name="SecOffers" Title="Driver updates" About="Newer versions from Microsoft's catalog and AMD" Glyph="down">
+                <ui:Section x:Name="SecOffers" Flat="True" Title="Driver updates" About="Newer versions from Microsoft's catalog and AMD" Glyph="down">
                     <StackPanel>
                         <!-- the words come first, so the box stands right above the ones it ticks -->
                         <Border x:Name="AllPart" Style="{StaticResource SectionTools}">
-                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnAllWords">
+                            <DockPanel>
+                            <StackPanel x:Name="AllTick" DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,34.3,0" Background="Transparent" Cursor="Hand" MouseLeftButtonUp="OnAllWords">
                                 <TextBlock Text="Tick all" Tag="aside" Style="{StaticResource RowFigure}"/>
                                 <CheckBox AutomationProperties.Name="Tick all" x:Name="SelectAll" Style="{StaticResource TsCheck}" IsChecked="True" Click="OnSelectAll" VerticalAlignment="Center"/>
                             </StackPanel>
+                            <TextBlock Text="Updates ready to install" FontSize="12.8" FontWeight="SemiBold" Foreground="{DynamicResource MutedBrush}" ui:PageFit.Inset="True" Margin="51,0,0,0" VerticalAlignment="Center" AutomationProperties.HeadingLevel="Level2"/>
+                            </DockPanel>
                         </Border>
                         <Border x:Name="AllGood" Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True" Visibility="Collapsed">
                             <DockPanel>
@@ -428,28 +396,21 @@
         <Grid x:Name="Overlay" Grid.RowSpan="2" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle" Background="{DynamicResource Ink_D80B0B0E}">
             <Border Style="{StaticResource FloatPanel}" Width="760" Padding="20,18" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel>
-                    <ContentControl Style="{StaticResource ListCard}" Margin="0">
-                        <Grid>
-                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource ListCardTile}">
-                                <ui:SectionIcon Glyph="chip" Width="21" Height="21" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                <TextBlock x:Name="PanelTitle" Text="Installing drivers" Style="{StaticResource ListCardTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
-                                <TextBlock x:Name="PanelText" FontSize="14.5" Foreground="{DynamicResource SoftTextBrush}" TextWrapping="Wrap"/>
-                            </StackPanel>
-                        </Grid>
-                    </ContentControl>
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <Border Style="{StaticResource ListCardTile}"><ui:WorkMark x:Name="PanelMark"/></Border>
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock x:Name="PanelTitle" Text="Installing drivers" Style="{StaticResource ListCardTitle}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                            <TextBlock x:Name="StageText" FontSize="15" Foreground="{DynamicResource SoftTextBrush}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
+                                       Visibility="{Binding Visibility, ElementName=ProgressBlock}"/>
+                        </StackPanel>
+                        <TextBlock x:Name="PercentText" Grid.Column="2" FontSize="25" FontWeight="Bold" FontFamily="{StaticResource DisplayFont}" Typography.NumeralAlignment="Tabular" MinWidth="64" TextAlignment="Right"
+                                   Margin="12,0,0,0" VerticalAlignment="Center" Visibility="{Binding Visibility, ElementName=ProgressBlock}"/>
+                    </Grid>
+                    <Grid x:Name="ProgressBlock"><ui:LiveMark x:Name="Bar" Kind="slants" Height="9" Margin="2,13,2,0"/></Grid>
+                    <TextBlock x:Name="PanelText" FontSize="14.5" LineHeight="20" Margin="2,13,2,0" Foreground="{DynamicResource SoftTextBrush}" TextWrapping="Wrap"/>
 
-                    <StackPanel x:Name="ProgressBlock" Margin="2,14,2,0">
-                        <DockPanel>
-                            <TextBlock x:Name="PercentText" DockPanel.Dock="Right" Typography.NumeralAlignment="Tabular" FontSize="25" FontWeight="Bold" FontFamily="{StaticResource DisplayFont}" Margin="16,0,0,0" VerticalAlignment="Center"/>
-                            <TextBlock x:Name="StageText" FontSize="16" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <ui:LiveMark x:Name="Bar" Kind="slants" Height="9" Margin="0,9,0,0"/>
-                    </StackPanel>
-
-                    <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="0,16,0,0">
+                    <ScrollViewer MaxHeight="260" VerticalScrollBarVisibility="Auto" Margin="2,13,0,0">
                         <ItemsControl x:Name="InstallList" Margin="0,0,14,0" ItemTemplate="{StaticResource InstallRow}"/>
                     </ScrollViewer>
 

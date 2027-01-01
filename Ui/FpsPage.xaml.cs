@@ -19,20 +19,22 @@ public sealed class FpsRowVM : FindingRow, IFindable
     public string Reading { get; init; } = "";
     public Found? Found { get; init; }
     public bool Hidden { get; init; }
-    public string Button => Found?.Do?.Label ?? "";
+    /// <summary>A setting of this app it is about, for one that is a choice and no fault.</summary>
+    public string Leads { get; init; } = "";
+    public string Button => Found?.Do?.Label ?? (Leads.Length > 0 ? "See the setting" : "");
     /// <summary>Repairs it here (red, as on PC Health), or only leads to the place for it.</summary>
     public bool HasFix => HasButton && Button == "Fix";
     public bool HasStep => HasButton && Button != "Fix";
     public string? ButtonTip => Found?.Do?.Kind == FixKind.Games ? "Sets them to High performance, after a registry backup" : null;
     protected override bool HasMore => HasSecond;
-    bool HasButton => Found?.Do != null && !Hidden;
+    bool HasButton => (Found?.Do != null || Leads.Length > 0) && !Hidden;
     public string Second => Found is not { Level: FoundLevel.Note } ? "" : Hidden ? "Show again" : "Hide";
     public string SecondTip => Hidden ? "Counts this again" : "For something you chose on purpose. PC Health and the Dashboard leave it out too";
     public bool HasSecond => Second.Length > 0;
 }
 
 /// <summary>
-/// The FPS check: six places where a PC often runs slower than it could. It uses the same checks as PC Health, but shows
+/// The FPS check: seven places where a PC often runs slower than it could. It uses the same checks as PC Health, but shows
 /// all of them with what was measured, also the ones that are fine. It only reads, except for the button that sets games to the stronger graphics card.
 /// </summary>
 public partial class FpsPage : UserControl, ISectionPage
@@ -51,8 +53,8 @@ public partial class FpsPage : UserControl, ISectionPage
     {
         InitializeComponent();
         Deck = new(PageList, OpenAllBtn); Work.Follow(Deck);
-        foreach (var s in new[] { SecFix, SecGood, SecGames, SecOther }) s.Has = false;
-        Deck.Keep(Search, SearchHint, NoneFound, SecFix, SecGood, SecGames, SecOther);
+        foreach (var s in new[] { SecClear, SecFix, SecGood, SecGames, SecOther }) s.Has = false;
+        Deck.Keep(Search, SearchHint, NoneFound, SecClear, SecFix, SecGood, SecGames, SecOther);
     }
 
     public void FocusSearch() => Search.Focus();
@@ -104,7 +106,9 @@ public partial class FpsPage : UserControl, ISectionPage
 
     async void OnFix(object sender, RoutedEventArgs e)
     {
-        if (_host == null || _host.Busy || MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not FpsRowVM { Found.Do: { } fix }) return;
+        if (_host == null || _host.Busy || MainWindow.CheckMode || ((FrameworkElement)sender).DataContext is not FpsRowVM row) return;
+        if (row.Leads.Length > 0) { _host.GoTo("find:" + row.Leads); return; }
+        if (row.Found?.Do is not { } fix) return;
         await _running;   // clicking into the window also looks again; the click still counts
         if (_host.Busy) return;
         _at = default;   // it is checked again when you come back
@@ -138,7 +142,9 @@ public partial class FpsPage : UserControl, ISectionPage
         Show();
     }
 
-    static string GlyphOf(string key) => key switch { "rebar" => "chip", "channels" => "ram", "memory" => "\uE945", "screens" => "monitor", "games" => "\uE7FC", _ => "gpu" };
+    static string GlyphOf(string key) => key switch { "rebar" => "chip", "channels" => "ram", "memory" => "\uE945", "screens" => "monitor", "games" => "\uE7FC", FullSpeed.IntegrityKey => "shield", _ => "gpu" };
+    /// <summary>The title of its setting.</summary>
+    internal const string MemoryIntegrity = "Turn off Memory Integrity (HVCI)";
 
     string _looks = "";
 
@@ -155,7 +161,7 @@ public partial class FpsPage : UserControl, ISectionPage
         foreach (var c in _checks)
         {
             var fine = c.Key == "games" ? FpsPlace.Games : FpsPlace.Good;
-            if (c.Result == null) rows.Add(new() { Key = c.Key, Title = c.Name, Line = c.Why, Glyph = GlyphOf(c.Key), Place = FpsPlace.Other, Reading = c.Reading.Length > 0 ? c.Reading : "Can't tell" });
+            if (c.Result == null) rows.Add(new() { Key = c.Key, Title = c.Name, Line = c.Why, Glyph = GlyphOf(c.Key), Place = FpsPlace.Other, Reading = c.Reading.Length > 0 ? c.Reading : "Can't tell", Leads = c.Key == FullSpeed.IntegrityKey && c.Reading.Length > 0 ? MemoryIntegrity : "" });
             else if (c.Result.Count == 0) rows.Add(new() { Key = c.Key, Title = c.Name, Line = c.Good, Glyph = GlyphOf(c.Key), Place = fine, Reading = c.Reading });
             else foreach (var f in c.Result)
                 rows.Add(new()
@@ -175,13 +181,13 @@ public partial class FpsPage : UserControl, ISectionPage
         }
         int Of(FpsPlace place) => rows.Count(r => r.Place == place);
         var good = Of(FpsPlace.Good) + Of(FpsPlace.Games);
-        (StatFix.Figure, StatFix.Says) = (Of(FpsPlace.Fix).ToString(), Of(FpsPlace.Fix) > 0 ? "Worth changing" : "Nothing found");
-        (StatGood.Figure, StatGood.Says) = ($"{good} / {rows.Count}", "Nothing to change");
-        (StatOther.Figure, StatOther.Says) = (Of(FpsPlace.Other).ToString(), Of(FpsPlace.Other) > 0 ? "Under Everything else" : "Every check gave an answer");
+        (GoodCard.Figure, GoodCard.Level) = ($"{good} / {rows.Count}", rows.Count > 0 ? (double)good / rows.Count : -1);
+        GoodCard.Says = Of(FpsPlace.Fix) > 0 ? $"{Of(FpsPlace.Fix)} worth changing" : "Nothing to change";
         SecFix.Hot = true;
         _looks = looks;
         var n = Count(_checks, hidden);
-        StateLine.Text = (n < 0 ? "Nothing here can be judged on this PC. " : n == 0 ? "Nothing is holding your games back. " : "") + "The check only reads. Nothing changes until you press a button.";
+        SecClear.Has = n == 0;
+        StateLine.Text = (n < 0 ? "Nothing here can be judged on this PC. " : "") + "The check only reads. Nothing changes until you press a button.";
         Deck.Fit();
     }
 
@@ -196,6 +202,7 @@ public partial class FpsPage : UserControl, ISectionPage
             new("screens", "Screen refresh rate", "60 Hz", FullSpeed.Screens(new() { new("x", 2560, 1440, 60, 165) }, false)),
             new("card", "Graphics card slot", "16 of 16 lanes", new(), "", "The card gets all the data it can use."),
             new("games", "Graphics card per game", "", GameGpu.Judge(new(1, "NVIDIA GeForce RTX 5070 Ti", true), new(2, "AMD Radeon Graphics", false), new() { new("a", "Example Game", "GpuPreference=1;"), new("b", "Another Game", "GpuPreference=1;") }, false)),
+            FullSpeed.Integrity(true, new() { "Riot Vanguard" }),
         };
         Show();
     }

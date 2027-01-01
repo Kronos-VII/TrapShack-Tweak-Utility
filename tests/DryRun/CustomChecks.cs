@@ -63,7 +63,7 @@ public static class CustomChecks
             if (v.V.Fit == Fit.Recommended) continue;
             var big = v.V.Fit == Fit.Caution || v.T.Confirm != null || PickList.Shelf(v) is PickList.Security or PickList.Removes;
             Is(!v.T.OneShot, $"lists {v.Title}, which is a tool");
-            Is(big == (r.Kind == CustomRowVM.Why.Careful) && (!big || r.Warn.Length > 20 && r.Tag == "Read first"), $"{v.Title}: its downside isn't said");
+            Is(big == (r.Kind == CustomRowVM.Why.Careful) && (!big || r.Warn.Length > 20 && r.Tag.Length > 2), $"{v.Title}: its downside isn't said");
             Is(!(big || v.NoteWarns) || !r.IsBest && r.Warn.Length > 0, $"a button ticks {v.Title}, which has a downside");
         }
         Is(rows.All(r => r.App == null || !r.IsBest), "a button ticks an app");
@@ -93,7 +93,8 @@ public static class CustomChecks
 
         // what it would apply is caught here
         (List<TweakVM> Settings, List<WinAppVM> Apps)? sent = null;
-        page.Init(new(w.CheckShares, (s, a) => { sent = (s, a); return Task.CompletedTask; }, _ => null));
+        var went = "";
+        page.Init(new(w.CheckShares, (s, a) => { sent = (s, a); return Task.CompletedTask; }, _ => null, p => went = p));
         void Press(System.Windows.Controls.Primitives.ButtonBase b) => b.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
         HashSet<CustomRowVM> Ticked() => rows.Where(r => r.Ticked).ToHashSet();
 
@@ -117,9 +118,6 @@ public static class CustomChecks
             page.CheckSection(s); Is(Ticked().SetEquals(own) && s.Act == "Untick all", $"{s.Title}: its button ticks {Ticked().Count} instead of {own.Count}");
             page.CheckSection(s); Is(Ticked().Count == 0, $"{s.Title}: its button doesn't untick");
         }
-        Press(page.BestBtn); await Settle(w);
-        Is(Ticked().SetEquals(rows.Where(r => r.IsBest)) && !page.BestBtn.IsEnabled, "Tick the best ticks something else");
-        Press(page.ClearBtn); await Settle(w);
         // both together, and the button gets exactly those
         if (page.RecCard.IsEnabled) Press(page.RecCard);
         if (page.ExtraCard.IsEnabled) Press(page.ExtraCard);
@@ -181,6 +179,31 @@ public static class CustomChecks
         Is(missing.Count == 0, "most wanted, but not there: " + string.Join(", ", missing));
         Is(top.Title == CustomPage.MostWanted && top.Items.OfType<CustomRowVM>().Select(r => r.Setting!.T.Id).SequenceEqual(Recommended.Popular.Where(id => offered.Any(v => v.T.Id == id))), "Most wanted has something else in it");
         foreach (var id in new[] { "browsers.edge-remove", "opt.no-virtualization-based-security", "opt.no-memory-integrity" }) Is(rows.Any(r => r.Setting?.T.Id == id && r.Kind == CustomRowVM.Why.Careful), $"{id} isn't offered with its warning");
+        // what was found on the PC: the made-up one has its folders in OneDrive, another browser, and no printer
+        CustomRowVM Row(string id) => rows.Single(r => r.Setting?.T.Id == id);
+        var drive = Row("debloat.onedrive");
+        drive.Ticked = true;
+        Is(!drive.Ticked && drive.Blocked && drive.Step == "Check again" && drive.FoundSays.Contains("Documents"), "OneDrive can be ticked while folders are inside it");
+        Is(Row("browsers.edge-remove").Tag == "Fine here" && Row("browsers.edge-remove").FoundSays.Contains("Firefox"), "Edge doesn't say which browser is left");
+        Is(Row("opt.no-memory-integrity").Found is { How: Suits.Costs, Says: var mi } && mi.Contains("Vanguard"), "Memory Integrity doesn't name the anti-cheat");
+        foreach (var r in rows.Where(r => r.Found != null)) Is(r.FoundSays.Length is > 15 and < 190 && (r.Found!.How != Suits.Fine || r.Setting!.T.Id is not ("opt.no-memory-integrity" or "opt.no-virtualization-based-security")), $"{r.Title}: {r.FoundSays}");
+        foreach (var id in Noticed.Ids) Is(w.CheckSetting(id) != null, $"what you would notice names {id}, which isn't there");
+        // nothing found and nothing known claims nothing; no other browser sends you to get one
+        Is(w.CheckSetting("browsers.edge-remove") is { } ed && new PcFacts().About(ed.T.Id) == null && new PcFacts { Browsers = new() }.About(ed.T.Id) is { Blocks: true, Go: "apps" }, "Edge without another browser");
+        Is(new PcFacts { InOneDrive = new(), OneDriveSignedIn = false }.About("debloat.onedrive") is { How: Suits.Fine } && new PcFacts { InOneDrive = new() }.About("debloat.onedrive") == null, "OneDrive that nobody uses");
+        Is(PcFacts.Within(@"C:\Users\a\OneDrive\Documents", @"C:\Users\a\OneDrive") && !PcFacts.Within(@"C:\Users\a\OneDrive old\Documents", @"C:\Users\a\OneDrive"), "a folder beside OneDrive counts as inside it");
+        Row("browsers.edge-remove").Ticked = true; await Settle(w);
+        Is(page.Notice.IsVisible && page.NoticeList.Items.Cast<string>().First().Contains("Edge"), "ticking Edge doesn't say what you would notice");
+        Row("browsers.edge-remove").Ticked = false; await Settle(w);
+        Is(!page.Notice.IsVisible, "what you would notice stays with nothing ticked");
+        PcFacts.Now = PcFacts.Example with { InOneDrive = new(), Browsers = new() };
+        Row("browsers.edge-remove").Ticked = true;
+        await page.LookAsync(true); await Settle(w);
+        Is(drive.CanTick && !Row("browsers.edge-remove").Ticked && Row("browsers.edge-remove").Blocked, "a new look at the PC changes nothing");
+        PcFacts.Now = PcFacts.Example; await page.LookAsync(true); await Settle(w);
+        Console.WriteLine("  labels: " + string.Join("; ", rows.Where(r => r.Tag.Length > 0).Select(r => $"{r.Title} = {r.Tag}")));
+        Is(FullSpeed.Integrity(true, new()) is { Result: null, Reading: "On" } && FullSpeed.Integrity(false, new() { "Riot Vanguard" }) is { Result.Count: 0 } off && off.Good.Contains("Vanguard"), "the FPS check reads Memory Integrity wrong");
+        Is(w.CheckSetting("opt.no-memory-integrity")!.Title == FpsPage.MemoryIntegrity, "the FPS check leads to a setting that isn't there");
         var wanted = rows.Where(r => r.IsBest).ToList();
         Press(page.RecCard); Press(page.ExtraCard); await Settle(w);
         var dropped = wanted.Where(r => !r.Ticked).Select(r => r.Title).ToList();
@@ -188,6 +211,7 @@ public static class CustomChecks
         sent = null; Press(page.ApplyBtn); await Settle(w);
         Is(sent is { } s2 && s2.Apps.Count == 0 && s2.Settings.Count == wanted.Count, "on a fresh PC the button applies something else than what is ticked");
         Is(page.Tabs.Items.OfType<MainWindow.RailItem>().Single(r => r.Key == CustomPage.Apps).Figure == $"{free.Count} to pick from", "the Windows apps tab counts wrong");
+        _ = went;
         Console.WriteLine($"  fresh PC: {rows.Count} listed, {rows.Count(r => r.IsRecommended)} recommended, {wanted.Count - rows.Count(r => r.IsRecommended)} extras, {rows.Count(r => r.Kind == CustomRowVM.Why.Careful)} bigger changes, {free.Count} apps");
         w.CheckClose();
     }

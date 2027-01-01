@@ -9,22 +9,22 @@
         <DataTemplate DataType="{x:Type ui:UtilVM}">
             <Border x:Name="Row" Style="{StaticResource PanelRow}">
                 <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto" MinWidth="212.5"/></Grid.ColumnDefinitions>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto" MinWidth="141"/></Grid.ColumnDefinitions>
                     <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Desc}" Style="{StaticResource PanelRowSub}"/>
+                        <!-- when it last ran and how it went -->
+                        <TextBlock Text="{Binding LastText, StringFormat='Last time: {0}'}" Style="{StaticResource PanelRowSub}" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}" Margin="0,3,0,0" Visibility="{Binding HasLast, Converter={StaticResource B2V}}"/>
                     </StackPanel>
-                    <!-- when it last ran and how it went -->
-                    <TextBlock Grid.Column="2" Text="{Binding LastText}" Style="{StaticResource RowFigure}" FontSize="14.1" Margin="16.9,0,0,0" Visibility="{Binding HasLast, Converter={StaticResource B2V}}"/>
-                    <StackPanel Grid.Column="3" Margin="24,0,0,0" Style="{StaticResource RowStatus}" Visibility="{Binding HasFact, Converter={StaticResource B2V}}">
-                        <ui:SectionIcon Glyph="{Binding FactGlyph}" Style="{StaticResource RowStatusIcon}"/><TextBlock Text="{Binding Fact}"/>
-                    </StackPanel>
+                    <ui:RowMark Grid.Column="3" Margin="14,0,0,0" Kind="{Binding FactKind}" Glyph="{Binding FactGlyph}" Word="{Binding MarkWord}" Says="{Binding FactSays}"/>
                     <!-- after the DNS speed test: how long this server takes to answer, shorter is faster -->
                     <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center" Margin="16.9,0,0,0" Visibility="{Binding Tested, Converter={StaticResource B2V}}">
                         <TextBlock Text="Fastest" FontSize="14.1" FontWeight="SemiBold" Foreground="{DynamicResource AccentHotBrush}" Margin="0,0,16.9,0" VerticalAlignment="Center" Visibility="{Binding Fastest, Converter={StaticResource B2V}}"/>
-                        <ProgressBar Style="{StaticResource ThinBar}" Width="150" Height="6" VerticalAlignment="Center" Value="{Binding SpeedBar, Mode=OneWay}"/>
-                        <TextBlock Text="{Binding SpeedText}" MinWidth="86" Style="{StaticResource RowFigure}" Margin="0"/>
+                        <StackPanel Width="92" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding SpeedText}" Style="{StaticResource RowFigure}" HorizontalAlignment="Right" Margin="0,0,0,4"/>
+                            <ProgressBar Style="{StaticResource ThinBar}" Height="3" Value="{Binding SpeedBar, Mode=OneWay}"/>
+                        </StackPanel>
                     </StackPanel>
                     <Button x:Name="Go" AutomationProperties.Name="{Binding Title}" Grid.Column="4" Style="{StaticResource RowButton}" HorizontalAlignment="Right" Margin="16.9,0,0,0"
                             Click="OnRunTool" IsEnabled="{Binding CanRun}" Content="{Binding ButtonText}"/>
@@ -54,7 +54,7 @@
 
         <!-- something that can stop working -->
         <DataTemplate DataType="{x:Type ui:TroubleVM}">
-            <Border Style="{StaticResource PanelRow}">
+            <Border Style="{StaticResource AppTile}" MouseLeftButtonUp="OnTroubleClick">
                 <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                     <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="{Binding Glyph}" Style="{StaticResource PanelIcon}"/></Border>
@@ -62,7 +62,7 @@
                         <TextBlock Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <Button AutomationProperties.Name="{Binding Title}" Grid.Column="2" Style="{StaticResource RowButton}" Margin="16.9,0,0,0" Click="OnPickTrouble" Content="Open"/>
+                    <Button AutomationProperties.Name="{Binding Title}" Grid.Column="2" Style="{StaticResource RowGo}" Margin="16.9,0,-4.7,0" Click="OnPickTrouble"/>
                 </Grid>
             </Border>
         </DataTemplate>
@@ -184,20 +184,19 @@
             <ui:Workspace.Bar>
                     <DockPanel>
                         <Button x:Name="OpenAllBtn" Style="{StaticResource OpenAllButton}"/>
-                        <TextBlock Style="{StaticResource PageBarText}" Text="Tools that only look are safe to run at any time."/>
+                        <TextBlock Style="{StaticResource PageBarText}" Text="A green tick means the tool only looks and changes nothing."/>
                     </DockPanel>
             </ui:Workspace.Bar>
             <ui:Workspace.Context>
                 <StackPanel>
-                    <ui:DetailCard Glyph="info" Head="Tool details" Hint="Pick a tool to read what it does, how long it takes and whether it changes anything."/>
-                    <ui:NoteCard Glyph="play" Header="How they run" Text="One tool runs at a time, in its own window that shows every step. Tools that say Changes nothing only look."/>
+                    <ui:DetailCard Glyph="info" Head="Tool details" Hint="Not sure where to begin? Diagnose my PC looks for failing drives, crashes, broken devices and damaged files, and names the tool that fixes each. Pick any tool to read about it."/>
+                    <ui:NoteCard Glyph="play" Header="How they run" Text="One tool runs at a time, in its own window that shows every step. Nearly all of it is Windows' own tools."/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
             <StackPanel Margin="0,0,0,16">
                 <ui:EmptyNote x:Name="NoMatch" Action="Clear search" Acted="OnEmptyAct" Glyph="&#xE721;" Text="Nothing matches that." Visibility="Collapsed"/>
                 <ItemsControl x:Name="Rows" Style="{StaticResource SectionList}"/>
-                <TextBlock Style="{StaticResource PageFoot}" Text="The tools use Windows' own programs with their documented options, or checks built into TrapShack. The only download is Gaming Services, from the Microsoft Store."/>
             </StackPanel>
         </ScrollViewer>
         </ui:Workspace>

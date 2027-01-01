@@ -48,7 +48,7 @@ public sealed class CleanRuleVM : DetailRow
     bool Has(params string[] words) => words.Any(w => FullName.Contains(w, StringComparison.OrdinalIgnoreCase));
 
     bool _checked = true, _busy, _edit = true;
-    public bool Checked { get => _checked; set { if (Set(ref _checked, value)) { Raise(nameof(Sub)); Changed?.Invoke(); } } }
+    public bool Checked { get => _checked; set { if (Set(ref _checked, value)) { Raise(nameof(Sub)); Raise(nameof(WhyWord)); Changed?.Invoke(); } } }
     public bool IsBusy { get => _busy; set { if (Set(ref _busy, value)) { Raise(nameof(SizeText)); Raise(nameof(Sub)); } } }
     public bool CanEdit { get => _edit; set => Set(ref _edit, value); }
 
@@ -72,6 +72,10 @@ public sealed class CleanRuleVM : DetailRow
     public bool Scanned => _scan != null;
     public string SizeText => _scan == null && _last > 0 ? CleanScan.Format(_last) : _busy ? "…" : _scan == null ? "" : _left > 0 ? "In use" : _scan.Count == 0 ? "Clean" : _scan.Bytes > 0 ? CleanScan.Format(_scan.Bytes) : Words.Count(_scan.Count, "item");
 
+    /// <summary>Shader caches and event logs say why they start unticked, in the box of their mark.</summary>
+    public string WhyWord => _checked || !Rule.StartsUnticked ? "" : "Not ticked for you";
+    public string WhySays => Rule.ShaderCache ? "Games build it again, and may stutter for a while until they have." : "These logs show why a PC crashed. Keep them if you are looking for a problem.";
+
     /// <summary>The line under the name: what the scan found.</summary>
     public string Sub => Words.Line(Found);
     string Found
@@ -81,13 +85,7 @@ public sealed class CleanRuleVM : DetailRow
             if (_busy) return "Checking…";
             if (LeftOut && !_checked && _scan is { Count: > 0 })
                 return (_scan.Files.Count > 0 ? Words.Count(_scan.Files.Count, "file") : Words.Count(_scan.Registry.Count, "registry item")) + ". Not ticked: you left it last time";
-            // shader caches and event logs say why they start unticked
-            var note = _checked || !Rule.StartsUnticked ? null
-                     : Rule.ShaderCache ? "Not ticked by default: games rebuild it and may stutter for a while"
-                     : "Not ticked by default: these logs show why a PC crashed";
-            if (_scan == null) return note ?? "Not scanned yet";
-            if (note != null && _scan.Count > 0)
-                return (_scan.Files.Count == 1 ? "1 file" : $"{_scan.Files.Count:N0} files") + (Rule.ShaderCache ? ". Not ticked by default: games rebuild it" : ". Not ticked by default: they explain crashes");
+            if (_scan == null) return "Not scanned yet";
             if (_left > 0) return (_left == 1 ? "1 item is" : $"{_left:N0} items are") + " in use and couldn't be deleted";
             if (_scan.Count == 0) return "Nothing to clean";
             var parts = new List<string>();
@@ -371,18 +369,10 @@ public partial class CleanerPage : UserControl, ISectionPage
     /// <summary>"Tick the safe ones" is only there when it would change something.</summary>
     void UpdateReset() => ResetBtn.Visibility = _all.SelectMany(c => c.Rules).Any(r => r.Checked == r.Rule.StartsUnticked) ? Visibility.Visible : Visibility.Collapsed;
 
-    /// <summary>The figures on top and the breakdown beside the list: what is ticked, by category, the biggest first.</summary>
+    /// <summary>The breakdown beside the list: what is ticked, by category, the biggest first.</summary>
     void ShowFigures()
     {
         var total = Ticked.Sum(r => r.Bytes);
-        StatFound.Figure = total > 0 ? CleanScan.Format(total) : _scanned ? "Nothing" : "\u2013";
-        StatFound.Says = _working ? "Working\u2026" : _scanned ? $"Last scan: {_scanAt:t}" : total > 0 ? "From last time. Checking again" : "Not scanned yet";
-        StatLast.Figure = _host?.Cfg.CleanedAt is DateTime at ? CleanScan.Format(_host.Cfg.CleanedBytes) : "Not yet";
-        StatLast.Says = _host?.Cfg.CleanedAt is DateTime day ? $"Freed {Words.Day(day)}" : "What a clean freed shows here";
-        var kinds = _all.Where(c => !_scanned || c.HasFound).ToList();
-        StatKinds.Figure = _loaded ? kinds.Count.ToString() : "\u2013";
-        StatKinds.Says = _scanned ? "With something to clean" : "Programs on this PC";
-
         var by = _all.Select(c => (c.Title, c.Bytes)).Where(c => c.Bytes > 0).OrderByDescending(c => c.Bytes).ToList();
         var lines = by.Take(by.Count > 5 ? 4 : 5).ToList();
         if (by.Count > 5) lines.Add(("Other", by.Skip(4).Sum(c => c.Bytes)));
@@ -638,7 +628,10 @@ public partial class CleanerPage : UserControl, ISectionPage
     string StateLineAfter = "";
 
     /// <summary>When the cleaner last ran and what it freed, or nothing before the first time.</summary>
-    string LastCleaned => _host?.Cfg.CleanedAt is DateTime at ? $" Last cleaned {Words.Day(at)}: {CleanScan.Format(_host.Cfg.CleanedBytes)} freed." : "";
+    /// <summary>For the pictures and tests: the line above the list again, after an example of an earlier clean.</summary>
+    internal void ShowLastClean() => UpdateHeader();
+    string LastCleaned => _host?.Cfg.CleanedAt is DateTime at
+        ? $" Last clean: {CleanScan.Format(_host.Cfg.CleanedBytes)}, {(at.Date == DateTime.Today ? "today" : at.Date == DateTime.Today.AddDays(-1) ? "yesterday" : at.ToString(at.Year == DateTime.Today.Year ? "d MMM" : "d MMM yyyy"))}." : "";
 
     static readonly (string Process, string Name, string Area)[] Known =
     {

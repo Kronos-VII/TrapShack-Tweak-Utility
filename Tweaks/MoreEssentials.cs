@@ -110,7 +110,7 @@ public static partial class Catalog
             Always,
             L(LM(@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoRebootWithLoggedOnUsers", 1),
               CU(@"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate\AU", "NoAutoRebootWithLoggedOnUsers", 1)),
-            detail: "Updates still install. Restart when it suits you. Do restart regularly so security patches finish applying.");
+            detail: "Updates still install. Restart when it suits you. Microsoft says newer Windows can still restart by itself after a long wait, so do restart regularly: that also finishes the security patches.");
 
         yield return Mk("updates.store-auto", Category.Updates, Behaviour,
             "Don't auto-update Microsoft Store apps",

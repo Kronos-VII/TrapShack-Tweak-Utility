@@ -19,18 +19,6 @@
 
         <!-- Shared Tweaks and Debloat row templates -->
 
-        <!-- one word on a row, as plain text with a small mark: accent = recommended, amber = read first, grey = good to know -->
-        <Style x:Key="StatusInk" TargetType="FrameworkElement">
-            <Setter Property="TextElement.Foreground" Value="{DynamicResource MutedBrush}"/>
-            <Setter Property="VerticalAlignment" Value="Center"/>
-            <Setter Property="HorizontalAlignment" Value="Right"/>
-            <Style.Triggers>
-                <DataTrigger Binding="{Binding LabelKind}" Value=""><Setter Property="Visibility" Value="Collapsed"/></DataTrigger>
-                <DataTrigger Binding="{Binding LabelKind}" Value="rec"><Setter Property="TextElement.Foreground" Value="{DynamicResource AccentHotBrush}"/></DataTrigger>
-                <DataTrigger Binding="{Binding LabelKind}" Value="warn"><Setter Property="TextElement.Foreground" Value="{DynamicResource AmberBrush}"/></DataTrigger>
-            </Style.Triggers>
-        </Style>
-
         <!-- what-it-does pop-up, shared by every setting row -->
         <DataTemplate x:Key="InfoPopupBody">
             <Border Background="{DynamicResource PopupFillBrush}" BorderBrush="{DynamicResource PopupEdgeBrush}" BorderThickness="1" CornerRadius="12" Padding="18,7,12,16" Width="380">
@@ -50,11 +38,8 @@
                         <TextBlock x:Name="Ttl" Text="{Binding Title}" Style="{StaticResource PanelRowTitle}"/>
                         <TextBlock x:Name="Sum" Text="{Binding Summary}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
-                    <DockPanel Grid.Column="2" Style="{StaticResource StatusInk}" Margin="16.9,0,0,0">
-                        <Border DockPanel.Dock="Right" Background="Transparent" Padding="8,1,0,0" VerticalAlignment="Center" ToolTip="{Binding AlsoTip}" Visibility="{Binding AlsoRestart, Converter={StaticResource B2V}}"><ui:SectionIcon Glyph="again" Width="15" Height="15" Foreground="{DynamicResource MutedBrush}"/></Border>
-                        <ui:SectionIcon Glyph="{Binding LabelGlyph}" Width="15" Height="15" Margin="0,1,7,0" VerticalAlignment="Center" Foreground="{Binding (TextElement.Foreground), RelativeSource={RelativeSource AncestorType=DockPanel}}"/>
-                        <TextBlock Text="{Binding Label}" FontSize="13.6" FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center"/>
-                    </DockPanel>
+                    <!-- the one thing to know about it: what it is opens on hover -->
+                    <ui:RowMark x:Name="Mark" Grid.Column="2" HorizontalAlignment="Right" Kind="{Binding LabelKind}" Glyph="{Binding LabelGlyph}" Word="{Binding Label}" Says="{Binding MarkSays}" More="{Binding MarkMore}"/>
                     <ui:InfoButton x:Name="InfoBtn" Grid.Column="3" Style="{StaticResource InfoToggle}" ToolTip="What this does" AutomationProperties.Name="{Binding Title, StringFormat='Details for {0}'}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
                     <Popup Grid.Column="3" IsOpen="{Binding IsChecked, ElementName=InfoBtn, Mode=TwoWay}" PlacementTarget="{Binding ElementName=InfoBtn}"
                            Placement="Bottom" StaysOpen="False" AllowsTransparency="True" PopupAnimation="Fade" VerticalOffset="4">
@@ -70,10 +55,7 @@
             </Border>
             <DataTemplate.Triggers>
                 <!-- nothing stands in the status column: the words may use it -->
-                <MultiDataTrigger>
-                    <MultiDataTrigger.Conditions><Condition Binding="{Binding LabelKind}" Value=""/><Condition Binding="{Binding AlsoRestart}" Value="False"/></MultiDataTrigger.Conditions>
-                    <Setter TargetName="Says" Property="Grid.ColumnSpan" Value="2"/>
-                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding LabelKind}" Value=""><Setter TargetName="Says" Property="Grid.ColumnSpan" Value="2"/></DataTrigger>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions><Condition Binding="{Binding IsOn}" Value="False"/><Condition Binding="{Binding IsSwitch}" Value="True"/></MultiDataTrigger.Conditions>
                     <Setter TargetName="Ico" Property="Foreground" Value="{DynamicResource OffIconBrush}"/>
@@ -149,11 +131,7 @@
                         <TextBlock Text="{Binding Sub}" Style="{StaticResource PanelRowSub}"/>
                     </StackPanel>
                     <!-- the same star a switch has, while another option than this one is recommended -->
-                    <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="0,0,18,0" VerticalAlignment="Center" Background="Transparent" ToolTip="{Binding PickTip, Mode=OneWay}"
-                                Visibility="{Binding PickLeft, Mode=OneWay, Converter={StaticResource B2V}}">
-                        <ui:SectionIcon Glyph="pick" Width="15" Height="15" Margin="0,1,7,0" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
-                        <TextBlock Text="Recommended" FontSize="13.6" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource AccentHotBrush}"/>
-                    </StackPanel>
+                    <ui:RowMark Grid.Column="2" Margin="0,0,14,0" Kind="rec" Word="{Binding PickWord, Mode=OneWay}" Says="{Binding PickMark, Mode=OneWay}"/>
                     <!-- what the choice in effect looks like -->
                     <ui:ChoicePicture Grid.Column="3" Width="64" Height="40" Margin="0,4,18,4" VerticalAlignment="Center" Group="{Binding Title}" Option="{Binding SelectedLabel}"
                                       Visibility="{Binding HasPicture, Converter={StaticResource B2V}}"/>
@@ -266,6 +244,18 @@
                                 <StackPanel x:Name="SwatchRow" Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="16.9,0,0,0"/>
                             </Grid>
                         </Border>
+                        <Border Style="{StaticResource PanelRow}" Cursor="Hand" MouseLeftButtonUp="OnCustomColour">
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                                <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="&#xE70F;" Style="{StaticResource PanelIcon}"/></Border>
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,7,0,8">
+                                    <TextBlock Text="Custom colour" Style="{StaticResource PanelRowTitle}"/>
+                                    <TextBlock Text="Mix any colour, or type its code." Style="{StaticResource PanelRowSub}"/>
+                                </StackPanel>
+                                <ToggleButton x:Name="ColourOpen" Grid.Column="2" Style="{StaticResource OpenToggle}" Margin="16.9,0,-4.7,0" Checked="OnColourOpen" Unchecked="OnColourOpen" AutomationProperties.Name="Custom colour"/>
+                            </Grid>
+                        </Border>
+                        <StackPanel x:Name="ColourRows" Visibility="Collapsed">
                         <Border Style="{StaticResource PanelRow}">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -319,6 +309,7 @@
                                 <TextBox AutomationProperties.Name="Accent colour code" x:Name="AccentHex" Grid.Column="2" Width="133" FontSize="14.5" MaxLength="9" Height="41.4" Padding="14,0" Margin="16.9,0,0,0" VerticalContentAlignment="Center" VerticalAlignment="Center" KeyDown="OnAccentHexKey" LostFocus="OnAccentHexLost"/>
                             </Grid>
                         </Border>
+                        </StackPanel>
                         <Border Style="{StaticResource PanelRow}">
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -1127,7 +1118,7 @@
                     <ui:Workspace.Context>
                         <StackPanel>
                             <ui:FigureCard x:Name="TweakStatus" Glyph="bars" Head="Settings enabled"/>
-                            <ui:DetailCard Glyph="info" Head="Setting details" Hint="Pick a setting to read what it does, what it costs and how to put it back."/>
+                            <ui:DetailCard x:Name="TweakDetail" Glyph="info" Head="Setting details" Hint="Pick a setting to read what it does, what it costs and how to put it back."/>
                             <!-- Debloat only: the way back, before anything is removed -->
                             <ui:NoteCard Glyph="shield" x:Name="TweakSafety" Header="Before you start" Visibility="Collapsed" Text="Make a restore point first. It puts Windows back as it was if you change your mind.">
                                 <Button Style="{StaticResource RowButton}" Content="Restore points" Margin="0,12,0,0" HorizontalAlignment="Left" Tag="restore" Click="OnHomeJump"/>
@@ -1141,7 +1132,6 @@
                     <StackPanel Margin="0,0,0,16">
                         <ui:EmptyNote x:Name="PanelEmpty" Acted="OnPanelEmptyAct" Glyph="&#xE721;" Text="Nothing matches that. Try another word." Visibility="Collapsed"/>
                         <ItemsControl x:Name="TweakList" Style="{StaticResource SectionList}"/>
-                        <TextBlock x:Name="TweakFoot" Style="{StaticResource PageFoot}" Text="Every switch can be turned back off. TrapShack keeps the original Windows value."/>
                     </StackPanel>
                 </ScrollViewer>
                 </ui:Workspace>

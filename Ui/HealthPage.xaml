@@ -20,8 +20,8 @@
                         <TextBlock Text="{Binding Line}" Style="{StaticResource PanelRowSub}" Visibility="{Binding HasLine, Converter={StaticResource B2V}}"/>
                     </StackPanel>
                     <TextBlock Grid.Column="2" Text="{Binding CostText}" ToolTip="What this takes off your score" Style="{StaticResource RowFigure}" Margin="16.9,0,0,0" Visibility="{Binding HasCost, Converter={StaticResource B2V}}"/>
-                    <Button Grid.Column="3" Style="{StaticResource RowMainButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="168" Margin="16.9,0,0,0" Click="OnFix" Visibility="{Binding HasFix, Converter={StaticResource B2V}}"/>
-                    <Button Grid.Column="3" Style="{StaticResource RowButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="168" Margin="16.9,0,0,0" Click="OnFix" Visibility="{Binding HasStep, Converter={StaticResource B2V}}"/>
+                    <Button Grid.Column="3" Style="{StaticResource RowMainButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="141" Margin="16.9,0,0,0" Click="OnFix" Visibility="{Binding HasFix, Converter={StaticResource B2V}}"/>
+                    <Button Grid.Column="3" Style="{StaticResource RowButton}" Content="{Binding Button}" ToolTip="{Binding ButtonTip}" MinWidth="141" Margin="16.9,0,0,0" Click="OnFix" Visibility="{Binding HasStep, Converter={StaticResource B2V}}"/>
                     <!-- right under the arrow of the section's header -->
                     <ToggleButton Grid.Column="4" Style="{StaticResource OpenToggle}" HorizontalAlignment="Right" IsChecked="{Binding Open}" ToolTip="What it means and what to do" Margin="0,0,-4.7,0"
                                   AutomationProperties.Name="{Binding Title, StringFormat='More about {0}'}" Visibility="{Binding CanOpen, Converter={StaticResource B2V}}"/>
@@ -104,21 +104,27 @@
             </ui:Workspace.Bar>
             <ui:Workspace.Context>
                 <StackPanel>
-                    <ui:DetailCard Glyph="info" Head="Finding details" Hint="Pick a finding to read what it means and what to do about it."/>
+                    <ui:FigureCard x:Name="ScoreCard" Glyph="&#xEA18;" Head="Health score" Figure="&#x2013;" Says="Not checked yet"/>
+                    <ui:DetailCard Glyph="info" Head="Finding details" Hint="What needs you most comes first. The check only looks; nothing changes until you press Fix. Pick a finding to read what it means and what to do."/>
                     <ui:NoteCard x:Name="ScoreNote" Glyph="help" Header="How the score works" Text=""/>
                 </StackPanel>
             </ui:Workspace.Context>
         <ScrollViewer x:Name="PageList" Style="{StaticResource WorkScroll}">
             <StackPanel Margin="0,0,0,16">
-                <ui:StatRow x:Name="Stats">
-                    <ui:StatCard x:Name="StatScore" Glyph="&#xEA18;" Head="Health score" Figure="&#x2013;" Says="Not checked yet"/>
-                    <ui:StatCard x:Name="StatFix" Glyph="warn" Head="To fix" Figure="&#x2013;" Says=""/>
-                    <ui:StatCard x:Name="StatNotes" Glyph="bulb" Head="Worth knowing" Figure="&#x2013;" Says=""/>
-                    <ui:StatCard x:Name="StatGood" Glyph="&#xE930;" Head="Passed" Figure="&#x2013;" Says=""/>
-                </ui:StatRow>
                 <ui:Shimmer x:Name="Loading" Rows="3" RowHeight="61" Gap="8.5" Closed="True" Visibility="Collapsed"/>
                 <ui:EmptyNote x:Name="NoneFound" Glyph="&#xE721;" Text="Nothing matches that." Action="Clear search" Visibility="Collapsed"/>
-                <ui:Section x:Name="SecFix" Title="Needs fixing" About="Problems on this PC, each with a fix" Glyph="warn">
+                <ui:Section x:Name="SecClear" Flat="True" Title="Nothing needs fixing" Glyph="tick">
+                    <Border Style="{StaticResource PanelRow}" ui:AdaptiveGrid.LastRow="True" MinHeight="64">
+                        <DockPanel>
+                            <Border Style="{StaticResource RowIcon}"><ui:SectionIcon Glyph="tick" Style="{StaticResource PanelIcon}"/></Border>
+                            <StackPanel VerticalAlignment="Center" Margin="0,8">
+                                <TextBlock Text="Nothing needs fixing" Style="{StaticResource PanelRowTitle}"/>
+                                <TextBlock Text="Every check that gave an answer came back without a problem." Style="{StaticResource PanelRowSub}"/>
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </ui:Section>
+                <ui:Section x:Name="SecFix" Flat="True" Title="Needs fixing" About="Problems on this PC, each with a fix" Glyph="warn">
                     <ItemsControl x:Name="FixList" Focusable="False">
                         <ItemsControl.ItemsPanel><ItemsPanelTemplate><ui:AdaptiveGrid Columns="1" Gap="0"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
                     </ItemsControl>
@@ -167,7 +173,6 @@
                     </ItemsControl>
                     </StackPanel>
                 </ui:Section>
-                <TextBlock Style="{StaticResource PageFoot}" Text="The check only reads. Nothing changes until you press a button."/>
             </StackPanel>
         </ScrollViewer>
         </ui:Workspace>
